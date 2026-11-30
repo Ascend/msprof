@@ -59,6 +59,13 @@ constexpr uint64_t COMM_BYTES_PER_MB = 1000ULL * 1000ULL;
 constexpr double COMM_BYTES_PER_GB = 1000.0 * 1000.0 * 1000.0;
 const uint16_t STARS_MAGIC_NUM = 0x6bd3;
 
+// ===== 设备标识 =====
+// HOST_ID：host 侧数据；INVALID_DEVICE_ID：非法或未指定设备；
+// DEFAULT_DEVICE_ID：未识别到具体设备时使用的默认设备号
+const uint16_t HOST_ID = 64;
+const uint16_t INVALID_DEVICE_ID = UINT16_MAX;
+const uint16_t DEFAULT_DEVICE_ID = HOST_ID + 1;
+
 const std::string HOST = "host";
 const std::string DEVICE_PREFIX = "device_";
 const std::string SQLITE = "sqlite";

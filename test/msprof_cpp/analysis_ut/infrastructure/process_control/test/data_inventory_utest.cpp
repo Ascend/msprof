@@ -124,3 +124,118 @@ TEST_F(DataInventoryUTest, ShouldGetDataInventoryFromFunctionReturnByMove)
     ASSERT_TRUE(intPtr);
     EXPECT_EQ(*intPtr, 300);  // 测试数据300
 }
+
+TEST_F(DataInventoryUTest, ShouldSeparateDataByDeviceId)
+{
+    ASSERT_TRUE(dataInventory_.Inject(std::make_shared<int>(100), 0));  // 测试数据100
+    ASSERT_TRUE(dataInventory_.Inject(std::make_shared<int>(200), 1));  // 测试数据200
+
+    auto device0 = dataInventory_.GetPtr<int>(0);
+    auto device1 = dataInventory_.GetPtr<int>(1);
+    ASSERT_TRUE(device0);
+    ASSERT_TRUE(device1);
+    EXPECT_EQ(*device0, 100);  // 测试数据100
+    EXPECT_EQ(*device1, 200);  // 测试数据200
+    EXPECT_EQ(dataInventory_.Size(), 2ul);  // 两个 device 各一条
+}
+
+TEST_F(DataInventoryUTest, ShouldRejectDuplicatedTypeAndDevice)
+{
+    ASSERT_TRUE(dataInventory_.Inject(std::make_shared<int>(100), 0));  // 测试数据100
+    EXPECT_FALSE(dataInventory_.Inject(std::make_shared<int>(200), 0));  // 同类型同 device 拒绝
+    EXPECT_TRUE(dataInventory_.Inject(std::make_shared<int>(300), 1));  // 测试数据300
+
+    auto device0 = dataInventory_.GetPtr<int>(0);
+    ASSERT_TRUE(device0);
+    EXPECT_EQ(*device0, 100);  // 首写值保持不变
+}
+
+TEST_F(DataInventoryUTest, ShouldKeepFirstValueWhenInjectIfAbsent)
+{
+    ASSERT_TRUE(dataInventory_.InjectIfAbsent(std::make_shared<int>(100), 0));  // 测试数据100
+    EXPECT_TRUE(dataInventory_.InjectIfAbsent(std::make_shared<int>(200), 0));  // 已存在视为成功
+
+    auto device0 = dataInventory_.GetPtr<int>(0);
+    ASSERT_TRUE(device0);
+    EXPECT_EQ(*device0, 100);  // 首写生效
+}
+
+TEST_F(DataInventoryUTest, ShouldReturnAllDevicesInOrder)
+{
+    auto device0 = std::make_shared<std::vector<int>>();
+    device0->push_back(10);  // 测试数据10
+    auto device2 = std::make_shared<std::vector<int>>();
+    device2->push_back(30);  // 测试数据30
+    ASSERT_TRUE(dataInventory_.Inject(device0, 0));
+    ASSERT_TRUE(dataInventory_.Inject(device2, 2));
+
+    auto all = dataInventory_.GetAll<std::vector<int>>();
+    ASSERT_TRUE(all);
+    ASSERT_EQ(all->size(), 2ul);
+    auto it = all->begin();
+    EXPECT_EQ(it->first, 0);
+    EXPECT_EQ(it->second->at(0), 10);  // 测试数据10
+    ++it;
+    EXPECT_EQ(it->first, 2);
+    EXPECT_EQ(it->second->at(0), 30);  // 测试数据30
+}
+
+TEST_F(DataInventoryUTest, ShouldReturnNullptrWhenTypeAbsent)
+{
+    EXPECT_FALSE(dataInventory_.GetAll<std::vector<int>>());
+
+    ASSERT_TRUE(dataInventory_.Inject(std::make_shared<std::vector<double>>(), 0));
+    EXPECT_FALSE(dataInventory_.GetAll<std::vector<int>>());  // 类型不同，取不到
+}
+
+TEST_F(DataInventoryUTest, ShouldMergeAllDevicesInOrder)
+{
+    auto device0 = std::make_shared<std::vector<int>>();
+    device0->push_back(10);  // 测试数据10
+    auto device1 = std::make_shared<std::vector<int>>();
+    device1->push_back(20);  // 测试数据20
+    device1->push_back(21);  // 测试数据21
+    ASSERT_TRUE(dataInventory_.Inject(device1, 1));
+    ASSERT_TRUE(dataInventory_.Inject(device0, 0));
+
+    auto all = dataInventory_.GetAll<std::vector<int>>();
+    ASSERT_TRUE(all);
+    std::vector<int> merged;
+    MergeAll(*all, merged);
+    ASSERT_EQ(merged.size(), 3ul);
+    EXPECT_EQ(merged[0], 10);  // device_0 在前
+    EXPECT_EQ(merged[1], 20);  // 测试数据20
+    EXPECT_EQ(merged[2], 21);  // 测试数据21
+}
+
+TEST_F(DataInventoryUTest, ShouldRemoveAllDeviceEntriesOfType)
+{
+    ASSERT_TRUE(dataInventory_.Inject(std::make_shared<int>(100), 0));  // 测试数据100
+    ASSERT_TRUE(dataInventory_.Inject(std::make_shared<int>(200), 1));  // 测试数据200
+    ASSERT_TRUE(dataInventory_.Inject(std::make_shared<double>(1.0), 0));
+
+    auto removed = dataInventory_.RemoveRestData({typeid(double)});
+    EXPECT_EQ(removed.count(typeid(int)), 1ul);
+    EXPECT_FALSE(dataInventory_.GetPtr<int>(0));
+    EXPECT_FALSE(dataInventory_.GetPtr<int>(1));
+    EXPECT_TRUE(dataInventory_.GetPtr<double>(0));
+}
+
+TEST_F(DataInventoryUTest, ShouldResetAllData)
+{
+    ASSERT_TRUE(dataInventory_.Inject(std::make_shared<int>(100), 0));  // 测试数据100
+    ASSERT_TRUE(dataInventory_.Inject(std::make_shared<int>(200), 1));  // 测试数据200
+    dataInventory_.Reset();
+    EXPECT_EQ(dataInventory_.Size(), 0ul);
+    EXPECT_FALSE(dataInventory_.GetPtr<int>(0));
+    EXPECT_FALSE(dataInventory_.GetAll<int>());
+}
+
+TEST_F(DataInventoryUTest, ShouldKeepDefaultKeyBehaviour)
+{
+    ASSERT_TRUE(dataInventory_.Inject(std::make_shared<int>(100)));  // 不传 deviceId
+    auto defaultValue = dataInventory_.GetPtr<int>();
+    ASSERT_TRUE(defaultValue);
+    EXPECT_EQ(*defaultValue, 100);  // 测试数据100
+    EXPECT_FALSE(dataInventory_.GetPtr<int>(0));  // 缺省键与显式 device 隔离
+}

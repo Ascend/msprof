@@ -22,6 +22,7 @@
 #include <string>
 #include <unordered_map>
 
+#include "analysis/csrc/infrastructure/utils/common_constant.h"
 #include "analysis/csrc/infrastructure/utils/singleton.h"
 #include "analysis/csrc/infrastructure/utils/time_utils.h"
 #include "opensource/json/include/nlohmann/json.hpp"
@@ -32,10 +33,10 @@ namespace Domain
 {
 namespace Environment
 {
-const uint16_t HOST_ID = 64;
-// UINT16_MAX为非法device id, HOST_ID + 1 为默认device id
-const uint16_t INVALID_DEVICE_ID = UINT16_MAX;
-const uint16_t DEFAULT_DEVICE_ID = HOST_ID + 1;
+// 设备标识常量统一在 infrastructure/utils/common_constant.h 中定义，此处引入保持既有名字可见
+using ::Analysis::Common::DEFAULT_DEVICE_ID;
+using ::Analysis::Common::HOST_ID;
+using ::Analysis::Common::INVALID_DEVICE_ID;
 enum class Chip : uint16_t
 {
     CHIP_V2_1_0 = 1,

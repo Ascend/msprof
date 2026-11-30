@@ -25,7 +25,7 @@ namespace Analysis
 namespace Infra
 {
 
-bool DataInventory::InputToData(std::type_index idx, BaseTypePtr ptr)
+bool DataInventory::InputToData(std::type_index idx, uint16_t deviceId, BaseTypePtr ptr, bool ignoreExisting)
 {
     if (ptr == nullptr)
     {
@@ -34,8 +34,16 @@ bool DataInventory::InputToData(std::type_index idx, BaseTypePtr ptr)
     }
 
     std::lock_guard<std::mutex> lg(mutex_);
-    auto ret = data_.emplace(idx, ptr);
-    return ret.second;
+    auto ret = data_.emplace(std::make_pair(idx, deviceId), ptr);
+    if (!ret.second)
+    {
+        if (!ignoreExisting)
+        {
+            WARN("duplicated data type: %, deviceId: %", idx.name(), static_cast<uint32_t>(deviceId));
+        }
+        return ignoreExisting;
+    }
+    return true;
 }
 
 std::set<std::type_index> DataInventory::RemoveRestData(const std::set<std::type_index>& keepingDataType)
@@ -44,9 +52,9 @@ std::set<std::type_index> DataInventory::RemoveRestData(const std::set<std::type
     std::lock_guard<std::mutex> lg(mutex_);
     for (auto it = data_.begin(); it != data_.end();)
     {
-        if (std::find(keepingDataType.begin(), keepingDataType.end(), it->first) == std::end(keepingDataType))
+        if (keepingDataType.find(it->first.first) == keepingDataType.end())
         {
-            removedTypes.insert(it->first);
+            removedTypes.insert(it->first.first);
             it = data_.erase(it);
             continue;
         }
@@ -55,16 +63,28 @@ std::set<std::type_index> DataInventory::RemoveRestData(const std::set<std::type
     return removedTypes;
 }
 
-BaseTypePtr DataInventory::GetPtr(std::type_index idx) const
+BaseTypePtr DataInventory::GetRawPtr(std::type_index idx, uint16_t deviceId) const
 {
     std::lock_guard<std::mutex> lg(mutex_);
-    auto it = data_.find(idx);
+    auto it = data_.find(std::make_pair(idx, deviceId));
     if (it == data_.end())
     {
         return {};
     }
 
     return it->second;
+}
+
+void DataInventory::Reset()
+{
+    std::lock_guard<std::mutex> lg(mutex_);
+    data_.clear();
+}
+
+std::size_t DataInventory::Size() const
+{
+    std::lock_guard<std::mutex> lg(mutex_);
+    return data_.size();
 }
 
 }  // namespace Infra
