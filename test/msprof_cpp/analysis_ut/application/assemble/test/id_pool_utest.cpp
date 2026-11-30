@@ -247,18 +247,15 @@ TEST_F(IdPoolUTest, IdsShouldBeUniqueWhenInputIsTupleInTheMultiThreadScenario)
     IdPool::GetInstance().Clear();
 }
 
-TEST_F(IdPoolUTest, NonzeroStringAliasKeepsTheOriginalZeroId)
+TEST_F(IdPoolUTest, SharedStringZeroIdIsReusedWithoutAliases)
 {
     auto& pool = IdPool::GetInstance();
     EXPECT_EQ(0U, pool.GetUint64Id(""));
-    const auto alias = pool.GetNonzeroStringId("");
-    EXPECT_NE(0U, alias);
-    EXPECT_EQ(alias, pool.GetNonzeroStringId(""));
     EXPECT_EQ(0U, pool.GetUint64Id(""));
-    EXPECT_EQ(std::make_pair(alias, std::string()), pool.GetZeroStringAlias());
-    EXPECT_NE(alias, pool.GetUint64Id("another string"));
+    EXPECT_EQ(1U, pool.GetUint64Id("another string"));
+    EXPECT_EQ(2U, pool.GetAllUint64Ids().size());
 
     pool.Clear();
-    EXPECT_EQ(0U, pool.GetZeroStringAlias().first);
+    EXPECT_EQ(0U, pool.GetUint64Id("next export"));
     EXPECT_EQ(0U, pool.GetUint64Id("next export"));
 }

@@ -27,12 +27,6 @@ namespace Analysis
 {
 namespace Domain
 {
-// GENERIC_EVENTS.flags bit1: a field failed the layout/bounds check, so its value columns are
-// placeholders. Lets a consumer tell a decoded 0 (for example the idle tid) from a
-// zero-filled decode failure.
-constexpr uint32_t FTRACE_EVENT_FLAG_FIELD_FAILED = 1U << 1;
-constexpr uint32_t FTRACE_EVENT_FLAG_INCOMPLETE = 1U;
-
 struct FtraceCpuFile
 {
     std::string path;

@@ -962,14 +962,13 @@ bool SaveStringIdsData(DataInventory& dataInventory, DBInfo& msprofDB, const std
     using ProcessedDataFormat = std::vector<std::tuple<uint64_t, std::string>>;
     auto& idPool = IdPool::GetInstance();
     OriDataFormat oriData = idPool.GetAllUint64Ids();
-    const auto zeroAlias = idPool.GetZeroStringAlias();
     if (oriData.empty())
     {
         WARN("No StringIds data.");
         return true;
     }
     ProcessedDataFormat res;
-    if (!Utils::Reserve(res, oriData.size() + (zeroAlias.first != 0 ? 1 : 0)))
+    if (!Utils::Reserve(res, oriData.size()))
     {
         ERROR("Reserve for stringIds data failed.");
         return false;
@@ -977,10 +976,6 @@ bool SaveStringIdsData(DataInventory& dataInventory, DBInfo& msprofDB, const std
     for (const auto& pair : oriData)
     {
         res.emplace_back(pair.second, pair.first);
-    }
-    if (zeroAlias.first != 0)
-    {
-        res.emplace_back(zeroAlias.first, zeroAlias.second);
     }
     return SaveData(res, TABLE_NAME_STRING_IDS, msprofDB);
 }
@@ -1696,7 +1691,14 @@ bool SaveFtraceGenericEventData(DataInventory& dataInventory, DBInfo& msprofDB, 
         return false;
     }
     const auto& bundle = bundles->front();
-    if (bundle.events.empty())
+    const auto rejectedEvents =
+        static_cast<size_t>(std::count_if(bundle.events.begin(), bundle.events.end(), [](const GenericEventData& event)
+                                          { return (event.flags & FTRACE_EVENT_FLAG_FIELD_FAILED) != 0; }));
+    if (rejectedEvents > 0)
+    {
+        WARN("Skip % ftrace events with field decode failures during DB export.", rejectedEvents);
+    }
+    if (rejectedEvents == bundle.events.size())
     {
         return true;
     }
@@ -1716,7 +1718,8 @@ bool SaveFtraceGenericEventData(DataInventory& dataInventory, DBInfo& msprofDB, 
         {0, "Signed", "Signed integer"},
         {1, "Unsigned", "Unsigned integer"},
         {2, "Float", "Float"},
-        {3, "Double", "Double"}};
+        {3, "Double", "Double"},
+        {4, "String", "String"}};
     if (!SaveData(sourceEnums, TABLE_NAME_ENUM_GENERIC_EVENT_SOURCE, msprofDB) ||
         !SaveData(groupEnums, TABLE_NAME_ENUM_GENERIC_EVENT_GROUP, msprofDB) ||
         !SaveData(fieldTypeEnums, TABLE_NAME_ENUM_GENERIC_EVENT_FIELD_TYPE, msprofDB))
@@ -1760,23 +1763,8 @@ bool SaveFtraceGenericEventData(DataInventory& dataInventory, DBInfo& msprofDB, 
         uint64_t fieldIdx = 0;
         for (const auto& field : type.fields)
         {
-            // 0 = Signed, 1 = Unsigned (ENUM_GENERIC_EVENT_FIELD_TYPE). The enum has no string
-            // Logical type, not the physical one: string columns keep their text in STRING_IDS
-            // and stay Signed (0) as in the reference schema, so consumers keep using
-            // "type == 0 && size > 8" / "strId != 0" to recognise them.
-            uint64_t fieldType = 0;  // 0=Signed
-            if (field.kind == GenericFieldKind::UINT_VALUE)
-            {
-                fieldType = 1;
-            }
-            else if (field.kind == GenericFieldKind::FLOAT_VALUE)
-            {
-                fieldType = 2;
-            }
-            else if (field.kind == GenericFieldKind::DOUBLE_VALUE)
-            {
-                fieldType = 3;
-            }
+            // Field type selects the value column, including String (4) for strId.
+            const auto fieldType = static_cast<uint64_t>(field.kind);
             typeFields.emplace_back(type.typeId, fieldIdx, idPool.GetUint64Id(field.name),
                                     static_cast<uint64_t>(field.offset), static_cast<uint64_t>(field.size), fieldType,
                                     field.name + "=", std::string(" "));
@@ -1795,24 +1783,48 @@ bool SaveFtraceGenericEventData(DataInventory& dataInventory, DBInfo& msprofDB, 
     }
 
     // GENERIC_EVENTS + GENERIC_EVENT_DATA
-    std::vector<std::tuple<uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint32_t>> events;
-    std::vector<std::tuple<uint64_t, uint64_t, int64_t, uint64_t, double, double, uint64_t>> eventData;
-    events.reserve(bundle.events.size());
-    eventData.reserve(bundle.events.size() * 4);
+    std::vector<std::tuple<uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t>> events;
+    using EventValueRow = std::tuple<uint64_t, uint64_t, int64_t, uint64_t, double, double, uint64_t>;
+    std::vector<EventValueRow> eventData;
+    events.reserve(bundle.events.size() - rejectedEvents);
+    eventData.reserve((bundle.events.size() - rejectedEvents) * 4);
     uint64_t eventId = 0;
     for (const auto& event : bundle.events)
     {
+        if ((event.flags & FTRACE_EVENT_FLAG_FIELD_FAILED) != 0)
+        {
+            continue;
+        }
         eventId++;
         events.emplace_back(eventId, event.rawTimestamp, event.timestamp, event.typeId, event.globalTid,
-                            static_cast<uint64_t>(event.cpuId), event.flags);
+                            static_cast<uint64_t>(event.cpuId));
         for (const auto& value : event.values)
         {
-            const auto strId =
-                value.kind == GenericFieldKind::STRING_VALUE ? idPool.GetNonzeroStringId(value.strVal) : 0;
-            const auto floatVal = value.kind == GenericFieldKind::FLOAT_VALUE ? value.realVal : 0.0;
-            const auto doubleVal = value.kind == GenericFieldKind::DOUBLE_VALUE ? value.realVal : 0.0;
-            eventData.emplace_back(eventId, static_cast<uint64_t>(value.fieldIdx), value.intVal, value.uintVal,
-                                   floatVal, doubleVal, strId);
+            int64_t intVal = 0;
+            uint64_t uintVal = 0;
+            double floatVal = 0.0;
+            double doubleVal = 0.0;
+            uint64_t strId = 0;
+            switch (value.kind)
+            {
+                case GenericFieldKind::INT_VALUE:
+                    intVal = value.intVal;
+                    break;
+                case GenericFieldKind::UINT_VALUE:
+                    uintVal = value.uintVal;
+                    break;
+                case GenericFieldKind::FLOAT_VALUE:
+                    floatVal = value.realVal;
+                    break;
+                case GenericFieldKind::DOUBLE_VALUE:
+                    doubleVal = value.realVal;
+                    break;
+                case GenericFieldKind::STRING_VALUE:
+                    strId = idPool.GetUint64Id(value.strVal);
+                    break;
+            }
+            eventData.emplace_back(eventId, static_cast<uint64_t>(value.fieldIdx), intVal, uintVal, floatVal, doubleVal,
+                                   strId);
         }
     }
     if (!SaveData(events, TABLE_NAME_GENERIC_EVENTS, msprofDB))

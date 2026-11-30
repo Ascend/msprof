@@ -157,7 +157,7 @@ const std::string PROCESSOR_NAME_META_DATA = "META_DATA";
 const std::string TABLE_NAME_META_DATA = "META_DATA";
 // The selected dataset contains ftrace artifacts, even if no event rows could be exported.
 const std::string FTRACE_META_PRESENT_KEY = "ftrace";
-// Event tables, indexes and referenced strings are persisted. Row flags describe capture completeness.
+// Accepted event tables, indexes and referenced strings are persisted; this does not imply capture completeness.
 const std::string FTRACE_META_COMPLETE_KEY = "ftrace_events_complete";
 const std::string FTRACE_META_COMPLETE_VALUE = "1";
 
