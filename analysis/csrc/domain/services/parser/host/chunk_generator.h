@@ -17,23 +17,37 @@
 #ifndef ANALYSIS_PARSER_CHUNK_GENERATOR_H
 #define ANALYSIS_PARSER_CHUNK_GENERATOR_H
 
-#include <string>
+#include <deque>
 #include <sstream>
-#include <queue>
+#include <string>
+#include <utility>
+#include <vector>
 
 #include "analysis/csrc/infrastructure/utils/utils.h"
 
-namespace Analysis {
-namespace Domain {
-// 该类是数据chunk生成类
-// 主要包括以下特性：
-// 1. 根据文件名的前后缀，获取要读取的文件路径
-// 2. ReadChunk：从文件读取二进制数据，保存在std::stringstream对象中
-// 3. Pop：从std::stringstream对象Pop出chunkSize_大小的二进制数据
-class ChunkGenerator {
-public:
+namespace Analysis
+{
+namespace Domain
+{
+enum class ChunkMode
+{
+    BINARY = 0,  // fixed-size binary records, one record per chunk of chunkSize_ bytes
+    TEXT = 1,    // text lines, one line per chunk
+};
+
+// Generates data chunks for a parser.
+// It provides the following:
+// 1. Resolves the files to read from the file name prefixes and suffixes
+// 2. ReadChunk: loads data; BINARY stores it into std::stringstream, TEXT loads all lines at once
+// 3. Pop: BINARY yields one record of chunkSize_ bytes, TEXT yields one line
+class ChunkGenerator
+{
+   public:
     explicit ChunkGenerator(uint32_t chunkSize) : chunkSize_(chunkSize) {}
-    ChunkGenerator(uint32_t chunkSize, const std::string &path, const std::vector<std::string> &filePrefix);
+    // A non-empty prefix enumerates the directory. An empty prefix means the caller already resolved
+    // the source to a single file, so the path is taken as that file.
+    ChunkGenerator(uint32_t chunkSize, const std::string &path, const std::vector<std::string> &filePrefix = {},
+                   ChunkMode mode = ChunkMode::BINARY);
     virtual ~ChunkGenerator();
 
     int ReadChunk();
@@ -41,13 +55,24 @@ public:
     bool Empty() const;
     size_t Size() const;
 
-private:
+   private:
+    // Fills the buffer from every file as fixed-size binary records, counting chunkSize_ bytes per chunk.
+    int ReadChunkBinary();
+    // Fills the line buffer from every file, one line per chunk.
+    int ReadChunkText();
+    // Takes one fixed-size record out of the binary buffer.
+    Utils::CHAR_PTR PopBinary();
+    // Takes one NUL-terminated line out of the text buffer.
+    Utils::CHAR_PTR PopText();
+
     std::stringstream ss_;
     std::deque<std::string> readFiles_;
-    std::streamsize chunkSize_ = 0;  // one data chunk bytes
-    size_t remainSize_ = 0;  // remain chunk number in ss_
+    ChunkMode mode_ = ChunkMode::BINARY;  // keeps the original binary chunking by default
+    std::streamsize chunkSize_ = 0;       // one data chunk bytes, used by BINARY only
+    size_t remainSize_ = 0;               // remain chunk number in ss_
+    std::deque<std::string> lines_;       // pending text lines, loaded once by ReadChunk in TEXT mode
 };  // class ChunkGenerator
 }  // namespace Domain
 }  // namespace Analysis
 
-#endif // ANALYSIS_PARSER_CHUNK_GENERATOR_H
+#endif  // ANALYSIS_PARSER_CHUNK_GENERATOR_H
