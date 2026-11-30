@@ -53,6 +53,7 @@
 #include "analysis/csrc/domain/data_process/system/host_platform_processor.h"
 #include "analysis/csrc/domain/data_process/system/host_pmu_counter_processor.h"
 #include "analysis/csrc/domain/data_process/system/host_usage_processor.h"
+#include "analysis/csrc/domain/data_process/system/l2_cache_processor.h"
 #include "analysis/csrc/domain/data_process/system/llc_processor.h"
 #include "analysis/csrc/domain/data_process/system/low_power_processor.h"
 #include "analysis/csrc/domain/data_process/system/netdev_stats_processor.h"
@@ -64,6 +65,7 @@
 #include "analysis/csrc/domain/data_process/system/qos_processor.h"
 #include "analysis/csrc/domain/data_process/system/sio_processor.h"
 #include "analysis/csrc/domain/data_process/system/soc_bandwidth_processor.h"
+#include "analysis/csrc/domain/data_process/system/soc_pmu_processor.h"
 #include "analysis/csrc/domain/data_process/system/sys_io_processor.h"
 #include "analysis/csrc/domain/data_process/system/ub_processor.h"
 
@@ -162,7 +164,12 @@ REGISTER_PROCESSOR(SioProcessor, PROCESSOR_NAME_SIO, true, TOPO_DEPS(TOPO_NODE(D
 REGISTER_PROCESSOR(SocBandwidthProcessor, PROCESSOR_NAME_SOC, true,
                    TOPO_DEPS(TOPO_NODE(DEVICE_PERSISTENCE, "InterSocPersistence")));
 
-REGISTER_PROCESSOR(PageFaultProcessor, PROCESSOR_NAME_PAGE_FAULT, true, TOPO_DEPS());
+REGISTER_PROCESSOR(PageFaultProcessor, PROCESSOR_NAME_PAGE_FAULT, true,
+                   TOPO_DEPS(TOPO_NODE(DEVICE_PERSISTENCE, "SocPmuPersistence")));
+REGISTER_PROCESSOR(L2CacheProcessor, PROCESSOR_NAME_L2_CACHE, true,
+                   TOPO_DEPS(TOPO_NODE(DEVICE_PERSISTENCE, "L2CachePersistence")));
+REGISTER_PROCESSOR(SocPmuProcessor, PROCESSOR_NAME_SOC_PMU, true,
+                   TOPO_DEPS(TOPO_NODE(DEVICE_PERSISTENCE, "SocPmuPersistence")));
 
 REGISTER_PROCESSOR_WITH_DATA(AicpuProcessor, PROCESSOR_NAME_AICPU, true,
                              TOPO_DEPS(TOPO_NODE(DATA_PROCESSING, PROCESSOR_NAME_TASK),

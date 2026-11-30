@@ -17,6 +17,12 @@
 #ifndef MSPROF_ANALYSIS_LOAD_HOST_DATA_H
 #define MSPROF_ANALYSIS_LOAD_HOST_DATA_H
 
+#include <cstdint>
+#include <map>
+#include <string>
+#include <utility>
+#include <vector>
+
 #include "analysis/csrc/domain/entities/hal/include/ascend_obj.h"
 #include "analysis/csrc/domain/valueobject/include/task_id.h"
 #include "analysis/csrc/infrastructure/process/include/process.h"
@@ -27,12 +33,16 @@ namespace Domain
 {
 
 using TaskId2HostTask = std::map<TaskId, std::vector<HostTask>>;
+// {taskId, streamId} -> opName，供 system 侧 summary（如 l2_cache / soc_pmu）关联 op 名
+using TaskOpMap = std::map<std::pair<uint32_t, uint32_t>, std::string>;
 
 class LoadHostData : public Infra::Process
 {
    public:
     static bool ReadHostRuntimeFromDB(std::string& profPath, TaskId2HostTask& hostRuntime,
                                       const std::vector<std::string>& deviceIds);
+    static bool ReadTaskOpMapFromDB(const std::string& profPath, const std::string& devicePath, uint16_t deviceId,
+                                    TaskOpMap& names);
 
    private:
     uint32_t ProcessEntry(Infra::DataInventory& dataInventory, const Infra::Context& deviceContext) override;

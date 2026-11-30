@@ -47,6 +47,8 @@ const std::vector<std::string> DATA_ASSEMBLE_LIST{
     PROCESSOR_NAME_HBM,
     PROCESSOR_NAME_UB,
     PROCESSOR_NAME_LLC,
+    PROCESSOR_NAME_SOC_PMU,
+    PROCESSOR_NAME_L2_CACHE,
 };
 
 const std::unordered_map<std::string, std::string> SUMMARY_DELIVERABLES{
@@ -66,6 +68,8 @@ const std::unordered_map<std::string, std::string> SUMMARY_DELIVERABLES{
     {"hbm", PROCESSOR_NAME_HBM},
     {"ub", PROCESSOR_NAME_UB},
     {"llc_read_write", PROCESSOR_NAME_LLC},
+    {"soc_pmu", PROCESSOR_NAME_SOC_PMU},
+    {"l2_cache", PROCESSOR_NAME_L2_CACHE},
 };
 
 }  // namespace

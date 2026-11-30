@@ -21,6 +21,7 @@
 #include <string>
 #include <vector>
 
+#include "analysis/csrc/domain/entities/hal/include/hal_soc_pmu.h"
 #include "analysis/csrc/infrastructure/process/include/process.h"
 
 namespace Analysis
@@ -28,6 +29,7 @@ namespace Analysis
 namespace Domain
 {
 constexpr int L2_CACHE_DECIMAL_ACCURACY = 6;
+double RoundTaskPmuRatio(double ratio);
 
 struct L2CacheSummaryRow
 {
@@ -37,6 +39,9 @@ struct L2CacheSummaryRow
     double hitRate{0.0};
     double victimRate{0.0};
 };
+
+bool CalculateSocHaMetrics(uint32_t chipId, const std::vector<std::string> &events, const HalSocPmu &raw,
+                           L2CacheSummaryRow &result);
 
 class L2CacheTaskCalculator : public Infra::Process
 {

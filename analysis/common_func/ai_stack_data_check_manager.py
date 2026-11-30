@@ -72,6 +72,8 @@ class AiStackDataCheckManager(DataCheckManager):
         """
         The data path contain l2_cache data or not
         """
+        if cls.check_export_with_so():
+            return False
         return cls.check_data_exist(
             result_dir, file_name_manager.get_l2_cache_compiles(), device_id=device_id
         ) or cls.check_data_exist(result_dir, file_name_manager.get_soc_pmu_compiles(), device_id=device_id)

@@ -220,6 +220,8 @@ class SystemDataCheckManager(DataCheckManager):
         """
         The data path contain soc pmu data or not
         """
+        if cls.check_export_with_so():
+            return False
         return cls.check_data_exist(result_dir, file_name_manager.get_soc_pmu_compiles(), device_id=device_id)
 
     @classmethod

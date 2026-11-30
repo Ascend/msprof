@@ -77,7 +77,7 @@ TEST(SummaryManagerUTest, ShouldSelectAllDeliverablesWhenSelectionIsEmpty)
 {
     std::vector<TopoNodeId> roots;
     ASSERT_TRUE(SummaryManager::GetTopologyRoots({}, roots));
-    EXPECT_EQ(roots.size(), 14UL);
+    EXPECT_EQ(roots.size(), 16UL);
     std::unordered_set<TopoNodeId, TopoNodeIdHash> uniqueRoots;
     for (const auto& root : roots)
     {
@@ -112,6 +112,24 @@ TEST(SummaryManagerUTest, ShouldRegisterUbAndLlcReadWriteForCppExport)
         EXPECT_NE(nullptr, TopoNodeRegistry::Find(root));
         std::vector<TopoNodeId> roots;
         ASSERT_TRUE(SummaryManager::GetTopologyRoots({selection.first}, roots));
+        EXPECT_EQ(roots, (std::vector<TopoNodeId>{root}));
+    }
+}
+
+TEST(SummaryManagerUTest, ShouldRegisterSocPmuAndL2CacheForCppExport)
+{
+    std::vector<TopoNodeId> allRoots;
+    ASSERT_TRUE(SummaryManager::GetTopologyRoots({}, allRoots));
+    for (const auto &selection : std::vector<std::pair<std::string, std::string>>{
+             {"soc_pmu", PROCESSOR_NAME_SOC_PMU}, {"l2_cache", PROCESSOR_NAME_L2_CACHE}})
+    {
+        EXPECT_TRUE(SummaryManager::IsDeliverableSupported(selection.first));
+        EXPECT_NE(nullptr, SummaryFactory::GetAssemblerByName(selection.second, PROF_PATH));
+        const TopoNodeId root{TopoNodeStage::SUMMARY_GENERATION, selection.second};
+        EXPECT_NE(nullptr, TopoNodeRegistry::Find(root));
+        EXPECT_EQ(1, std::count(allRoots.begin(), allRoots.end(), root));
+        std::vector<TopoNodeId> roots;
+        ASSERT_TRUE(SummaryManager::GetTopologyRoots({selection.first, selection.first}, roots));
         EXPECT_EQ(roots, (std::vector<TopoNodeId>{root}));
     }
 }

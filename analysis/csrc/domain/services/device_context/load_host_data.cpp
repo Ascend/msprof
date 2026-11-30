@@ -60,6 +60,7 @@ using HcclOpOriDataFormat =
                            int32_t, int32_t, std::string, std::string, uint64_t, std::string, std::string>>;
 using AicpuOpNameDataFormat = std::vector<std::tuple<uint32_t, uint32_t, uint32_t, uint32_t, std::string>>;
 using Mc2CommInfoDataFormat = std::vector<std::tuple<std::string, int64_t, uint32_t, std::string>>;
+using TaskOpOriDataFormat = std::vector<std::tuple<std::string, uint32_t, uint32_t>>;
 bool CheckPathAndTableExists(const std::string& path, DBRunner& dbRunner, const std::string& tableName)
 {
     if (!File::Exist(path))
@@ -192,6 +193,51 @@ bool LoadHostData::ReadHostRuntimeFromDB(std::string& profPath, TaskId2HostTask&
         hostRuntime[id].push_back(hostTask);
     }
     return true;
+}
+
+bool ReadTaskOpName(DBRunner& runner, bool hostNames, uint16_t deviceId, TaskOpMap& names)
+{
+    std::string sql{"SELECT op_name, task_id, stream_id FROM " + TASK_INFO_TABLE};
+    if (hostNames)
+    {
+        sql += " WHERE device_id = " + std::to_string(deviceId);
+    }
+    sql += " ORDER BY rowid";
+    TaskOpOriDataFormat ops;
+    if (!runner.QueryData(sql, ops))
+    {
+        ERROR("Failed to obtain data from the % table.", TASK_INFO_TABLE);
+        return false;
+    }
+    for (const auto& op : ops)
+    {
+        std::string opName;
+        uint32_t taskId = 0;
+        uint32_t streamId = 0;
+        std::tie(opName, taskId, streamId) = op;
+        names[{taskId, streamId}] = opName;
+    }
+    return true;
+}
+
+bool LoadHostData::ReadTaskOpMapFromDB(const std::string& profPath, const std::string& devicePath, uint16_t deviceId,
+                                       TaskOpMap& names)
+{
+    GEInfoDB geInfoDb;
+    // 设备级 ge_info.db 优先，缺失时回退到 host 级 ge_info.db。
+    std::string dbPath = File::PathJoin({devicePath, SQLITE, geInfoDb.GetDBName()});
+    DBRunner deviceRunner(dbPath);
+    if (CheckPathAndTableExists(dbPath, deviceRunner, TASK_INFO_TABLE))
+    {
+        return ReadTaskOpName(deviceRunner, false, deviceId, names);
+    }
+    dbPath = File::PathJoin({profPath, HOST, SQLITE, geInfoDb.GetDBName()});
+    DBRunner hostRunner(dbPath);
+    if (!CheckPathAndTableExists(dbPath, hostRunner, TASK_INFO_TABLE))
+    {
+        return true;  // 无 ge_info.db/TaskInfo，不视为错误
+    }
+    return ReadTaskOpName(hostRunner, true, deviceId, names);
 }
 
 uint32_t ReadHostRuntime(DataInventory& dataInventory, const DeviceContext& deviceContext)

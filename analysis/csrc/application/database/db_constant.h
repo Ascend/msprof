@@ -137,6 +137,8 @@ const std::string PROCESSOR_NAME_DDR = "DDR";
 const std::string TABLE_NAME_DDR = "DDR";
 
 const std::string PROCESSOR_NAME_LLC = "LLC";
+const std::string PROCESSOR_NAME_SOC_PMU = "SOC_PMU";
+const std::string PROCESSOR_NAME_L2_CACHE = "L2_CACHE";
 const std::string TABLE_NAME_LLC = "LLC";
 
 const std::string PROCESSOR_NAME_PMU = "PMU";

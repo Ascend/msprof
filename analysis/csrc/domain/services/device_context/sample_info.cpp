@@ -161,6 +161,7 @@ struct adl_serializer<SampleInfo>
         infoData.dynamic = (dynamicStr == "on");
         infoData.llcProfiling = jsonData.value("llc_profiling", "");
         infoData.l2CacheTaskProfilingEventsStr = jsonData.value("l2CacheTaskProfilingEvents", "");
+        infoData.npuEventsStr = jsonData.value("npuEvents", "");
 
         std::string profLevel = jsonData.value("profLevel", "l0");
         std::string profLevelHisi = jsonData.value("prof_level", "level0");

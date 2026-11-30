@@ -44,6 +44,7 @@ struct EventIndex
     int coefficient;
 };
 using MetricIndexes = std::array<std::vector<EventIndex>, 3>;
+using EventSum = __int128;
 
 // Aligns with analysis/msconfig/l2_cache_config.py DATA (request / hit / victim
 // token lists).
@@ -200,7 +201,116 @@ bool CalculateRow(const HalL2CacheRaw &row, const MetricIndexes &indexes, L2Cach
     }
     return true;
 }
+
+bool AppendL2CacheSummary(const std::vector<HalL2CacheRaw> *parsed, const MetricIndexes &indexes, uint32_t chipId,
+                          std::vector<L2CacheSummaryRow> &summary)
+{
+    if (parsed == nullptr)
+    {
+        return true;
+    }
+    for (const auto &row : *parsed)
+    {
+        L2CacheSummaryRow result;
+        if (!CalculateRow(row, indexes, result))
+        {
+            ERROR("invalid or overflowing l2 cache event counts, in platform: %", chipId);
+            return false;
+        }
+        summary.emplace_back(result);
+    }
+    return true;
+}
+
+bool AppendHaSummary(const std::vector<HalSocPmu> *soc, uint32_t chipId, const std::vector<std::string> &events,
+                     std::vector<L2CacheSummaryRow> &summary)
+{
+    if (soc == nullptr)
+    {
+        return true;
+    }
+    for (const auto &row : *soc)
+    {
+        if (row.dataType != SOC_PMU_DATA_HA)
+        {
+            continue;
+        }
+        L2CacheSummaryRow result;
+        if (!CalculateSocHaMetrics(chipId, events, row, result))
+        {
+            return false;
+        }
+        summary.emplace_back(result);
+    }
+    return true;
+}
+bool SumSocPmuEvents(const HalSocPmu &raw, const std::vector<EventIndex> &indexes, EventSum &sum)
+{
+    EventSum total = 0;
+    for (const auto &item : indexes)
+    {
+        if (item.index >= raw.events.size())
+        {
+            ERROR("soc pmu event index % exceeds counter count %.", item.index, raw.events.size());
+            return false;
+        }
+        total += static_cast<EventSum>(raw.events[item.index]) * item.coefficient;
+    }
+    sum = total;
+    return true;
+}
+
+double CalculateEventRate(EventSum value, EventSum request)
+{
+    if (request == 0)
+    {
+        return 0.0;
+    }
+    const auto ratio = static_cast<long double>(value) / static_cast<long double>(request);
+    return RoundTaskPmuRatio(static_cast<double>(ratio));
+}
+
+bool HasL2CacheInput(const std::vector<HalL2CacheRaw> *parsed, const std::vector<HalSocPmu> *soc)
+{
+    const bool hasL2Cache = parsed != nullptr && !parsed->empty();
+    const bool hasSocPmu = soc != nullptr && !soc->empty();
+    if (!hasL2Cache)
+    {
+        WARN("l2 cache parser data is empty");
+    }
+    if (!hasSocPmu)
+    {
+        WARN("soc pmu parser data is empty");
+    }
+    return hasL2Cache || hasSocPmu;
+}
 }  // namespace
+
+double RoundTaskPmuRatio(double ratio) { return RoundRatioToSixDecimals(ratio); }
+
+bool CalculateSocHaMetrics(uint32_t chipId, const std::vector<std::string> &events, const HalSocPmu &raw,
+                           L2CacheSummaryRow &result)
+{
+    MetricIndexes indexes;
+    if (!BuildMetricIndexes(chipId, events, indexes))
+    {
+        return false;
+    }
+    EventSum request = 0;
+    EventSum hit = 0;
+    EventSum victim = 0;
+    if (!SumSocPmuEvents(raw, indexes[0], request) || !SumSocPmuEvents(raw, indexes[1], hit) ||
+        !SumSocPmuEvents(raw, indexes[2], victim))
+    {
+        return false;
+    }
+    result.hitRate = CalculateEventRate(hit, request);
+    result.victimRate = CalculateEventRate(victim, request);
+    result.taskType = raw.taskType;
+    result.streamId = raw.streamId;
+    result.taskId = raw.taskId;
+    return true;
+}
 
 uint32_t L2CacheTaskCalculator::ProcessEntry(Infra::DataInventory &inventory, const Infra::Context &context)
 {
@@ -222,32 +332,23 @@ uint32_t L2CacheTaskCalculator::ProcessEntry(Infra::DataInventory &inventory, co
     }
 
     const auto parsed = inventory.GetPtr<std::vector<HalL2CacheRaw>>();
-    if (!parsed || parsed->empty())
+    const auto soc = inventory.GetPtr<std::vector<HalSocPmu>>();
+    if (!HasL2CacheInput(parsed.get(), soc.get()))
     {
-        WARN("l2 cache parser data is empty");
         return ANALYSIS_OK;
     }
 
     std::vector<L2CacheSummaryRow> summary;
-    summary.reserve(parsed->size());
-    for (const auto &row : *parsed)
+    summary.reserve((parsed ? parsed->size() : 0) + (soc ? soc->size() : 0));
+    if (!AppendL2CacheSummary(parsed.get(), indexes, chipId, summary) ||
+        !AppendHaSummary(soc.get(), chipId, events, summary))
     {
-        L2CacheSummaryRow result;
-        if (!CalculateRow(row, indexes, result))
-        {
-            ERROR("invalid or overflowing l2 cache event counts, in platform: %", chipId);
-            return ANALYSIS_ERROR;
-        }
-        summary.emplace_back(result);
+        return ANALYSIS_ERROR;
     }
     std::shared_ptr<std::vector<L2CacheSummaryRow>> data;
     MAKE_SHARED_RETURN_VALUE(data, std::vector<L2CacheSummaryRow>, ANALYSIS_ERROR, std::move(summary));
     return inventory.Inject(data) ? ANALYSIS_OK : ANALYSIS_ERROR;
 }
 
-// REGISTER_PROCESS_SEQUENCE(L2CacheTaskCalculator, true, L2CacheParser);
-// REGISTER_PROCESS_DEPENDENT_DATA(L2CacheTaskCalculator, std::vector<HalL2CacheRaw>);
-// REGISTER_PROCESS_SUPPORT_CHIP(L2CacheTaskCalculator, CHIP_V2_1_0, CHIP_V3_1_0, CHIP_V3_2_0, CHIP_V3_3_0, CHIP_V4_1_0,
-//                               CHIP_V1_1_1, CHIP_V1_1_2, CHIP_V1_1_3, CHIP_V6_1_0, CHIP_V6_2_0, CHIP_V6_1_1);
 }  // namespace Domain
 }  // namespace Analysis

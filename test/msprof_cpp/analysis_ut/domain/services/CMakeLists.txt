@@ -45,6 +45,7 @@ list(APPEND DEVICE_PARSER_SOURCE
     ${TOP_DIR}/analysis/csrc/domain/services/persistence/device/npu_mem_persistence.cpp
     ${TOP_DIR}/analysis/csrc/domain/services/persistence/device/npu_module_mem_persistence.cpp
     ${TOP_DIR}/analysis/csrc/domain/services/persistence/device/l2_cache_persistence.cpp
+    ${TOP_DIR}/analysis/csrc/domain/services/persistence/device/soc_pmu_persistence.cpp
 )
 
 

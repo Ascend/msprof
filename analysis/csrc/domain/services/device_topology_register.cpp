@@ -29,12 +29,14 @@
 #include "analysis/csrc/domain/entities/hal/include/hal.h"
 #include "analysis/csrc/domain/entities/hal/include/hal_freq.h"
 #include "analysis/csrc/domain/entities/hal/include/hal_hbm.h"
+#include "analysis/csrc/domain/entities/hal/include/hal_l2_cache.h"
 #include "analysis/csrc/domain/entities/hal/include/hal_llc_pcie.h"
 #include "analysis/csrc/domain/entities/hal/include/hal_log.h"
 #include "analysis/csrc/domain/entities/hal/include/hal_netdev_stats.h"
 #include "analysis/csrc/domain/entities/hal/include/hal_npu_mem.h"
 #include "analysis/csrc/domain/entities/hal/include/hal_npu_module_mem.h"
 #include "analysis/csrc/domain/entities/hal/include/hal_qos.h"
+#include "analysis/csrc/domain/entities/hal/include/hal_soc_pmu.h"
 #include "analysis/csrc/domain/entities/hal/include/hal_ub.h"
 #include "analysis/csrc/domain/entities/hal/include/stream_expand_spec.h"
 #include "analysis/csrc/domain/entities/hal/include/top_down_task.h"
@@ -44,6 +46,7 @@
 #include "analysis/csrc/domain/services/association/calculator/hccl/include/kfc_calculator.h"
 #include "analysis/csrc/domain/services/association/include/ascend_task_association.h"
 #include "analysis/csrc/domain/services/association/include/pmu_association.h"
+#include "analysis/csrc/domain/services/calculator/l2_cache/l2_cache_task_calculator.h"
 #include "analysis/csrc/domain/services/device_context/load_host_data.h"
 #include "analysis/csrc/domain/services/device_context/load_stream_expand_spec_data.h"
 #include "analysis/csrc/domain/services/init/include/device_task_process.h"
@@ -55,6 +58,8 @@
 #include "analysis/csrc/domain/services/parser/freq/include/freq_parser.h"
 #include "analysis/csrc/domain/services/parser/freq/include/lpm_info_parser.h"
 #include "analysis/csrc/domain/services/parser/hbm/include/hbm_parser.h"
+#include "analysis/csrc/domain/services/parser/l2_cache/include/l2_cache_parser.h"
+#include "analysis/csrc/domain/services/parser/l2_cache/include/soc_pmu_parser.h"
 #include "analysis/csrc/domain/services/parser/llc/include/llc_parser.h"
 #include "analysis/csrc/domain/services/parser/log/include/stars_soc_parser.h"
 #include "analysis/csrc/domain/services/parser/log/include/stars_soc_profile_parser.h"
@@ -75,6 +80,7 @@
 #include "analysis/csrc/domain/services/persistence/device/freq_persistence.h"
 #include "analysis/csrc/domain/services/persistence/device/hbm_persistence.h"
 #include "analysis/csrc/domain/services/persistence/device/inter_soc_persistence.h"
+#include "analysis/csrc/domain/services/persistence/device/l2_cache_persistence.h"
 #include "analysis/csrc/domain/services/persistence/device/llc_persistence.h"
 #include "analysis/csrc/domain/services/persistence/device/low_power_persistence.h"
 #include "analysis/csrc/domain/services/persistence/device/lpm_info_persistence.h"
@@ -85,6 +91,7 @@
 #include "analysis/csrc/domain/services/persistence/device/pcie_persistence.h"
 #include "analysis/csrc/domain/services/persistence/device/qos_persistence.h"
 #include "analysis/csrc/domain/services/persistence/device/sio_persistence.h"
+#include "analysis/csrc/domain/services/persistence/device/soc_pmu_persistence.h"
 #include "analysis/csrc/domain/services/persistence/device/step_trace_persistence.h"
 #include "analysis/csrc/domain/services/persistence/device/trace_persistence.h"
 #include "analysis/csrc/domain/services/persistence/device/ts_track_persistence.h"
@@ -161,7 +168,6 @@ TopoDependencyResolver HostDataDependencies(TopoDependencyResolver deviceDepende
         return dependencies;
     };
 }
-
 }  // namespace
 
 // Parsers.
@@ -229,6 +235,12 @@ REGISTER_TOPO_NODE_DEPENDENT_DATA(TOPO_NODE(DEVICE_PROCESSING, "TsTrackParser"),
 
 REGISTER_TOPO_NODE_DEFINITION(DeviceDefinition<UbParser>(TOPO_NODE(DEVICE_PROCESSING, "UbParser"), false, TOPO_DEPS(),
                                                          {CHIP_V6_1_0, CHIP_V6_1_1}));
+
+REGISTER_TOPO_NODE_DEFINITION(DeviceDefinition<L2CacheParser>(TOPO_NODE(DEVICE_PROCESSING, "L2CacheParser"), true,
+                                                              TOPO_DEPS(), {CHIP_V4_1_0, CHIP_V6_1_0}));
+
+REGISTER_TOPO_NODE_DEFINITION(DeviceDefinition<SocPmuParser>(TOPO_NODE(DEVICE_PROCESSING, "SocPmuParser"), true,
+                                                             TOPO_DEPS(), {CHIP_V4_1_0, CHIP_V6_1_0}));
 
 // Device inputs and modeling.
 REGISTER_TOPO_NODE_DEFINITION(DeviceDefinition<DeviceTaskProcess>(TOPO_NODE(DEVICE_PROCESSING, "DeviceTaskProcess"),
@@ -307,6 +319,13 @@ REGISTER_TOPO_NODE_DEPENDENT_DATA(TOPO_NODE(DEVICE_PROCESSING, "PmuAssociation")
                                   std::map<TaskId, std::vector<DeviceTask>>, std::vector<HalFreqLpmData>,
                                   HostStreamInfo);
 
+REGISTER_TOPO_NODE_DEFINITION(DeviceDefinition<L2CacheTaskCalculator>(
+    TOPO_NODE(DEVICE_PROCESSING, "L2CacheTaskCalculator"), true,
+    TOPO_DEPS(TOPO_NODE(DEVICE_PROCESSING, "L2CacheParser"), TOPO_NODE(DEVICE_PROCESSING, "SocPmuParser")),
+    {CHIP_V4_1_0, CHIP_V6_1_0}));
+REGISTER_TOPO_NODE_DEPENDENT_DATA(TOPO_NODE(DEVICE_PROCESSING, "L2CacheTaskCalculator"), std::vector<HalL2CacheRaw>,
+                                  std::vector<HalSocPmu>);
+
 // Persistence.
 REGISTER_TOPO_NODE_DEFINITION(DeviceDefinition<AccPmuPersistence>(
     TOPO_NODE(DEVICE_PERSISTENCE, "AccPmuPersistence"), true, TOPO_DEPS(), {CHIP_V4_1_0, CHIP_V6_1_0},
@@ -369,6 +388,12 @@ REGISTER_TOPO_NODE_DEFINITION(DeviceDefinition<LlcPersistence>(TOPO_NODE(DEVICE_
                                                                {CHIP_V4_1_0, CHIP_V6_1_0}));
 REGISTER_TOPO_NODE_DEPENDENT_DATA(TOPO_NODE(DEVICE_PERSISTENCE, "LlcPersistence"), std::vector<HalLlcData>);
 
+REGISTER_TOPO_NODE_DEFINITION(DeviceDefinition<L2CachePersistence>(
+    TOPO_NODE(DEVICE_PERSISTENCE, "L2CachePersistence"), true,
+    TOPO_DEPS(TOPO_NODE(DEVICE_PROCESSING, "L2CacheTaskCalculator")), {CHIP_V4_1_0, CHIP_V6_1_0}));
+REGISTER_TOPO_NODE_DEPENDENT_DATA(TOPO_NODE(DEVICE_PERSISTENCE, "L2CachePersistence"), std::vector<HalL2CacheRaw>,
+                                  std::vector<HalSocPmu>, std::vector<L2CacheSummaryRow>);
+
 REGISTER_TOPO_NODE_DEFINITION(DeviceDefinition<PciePersistence>(TOPO_NODE(DEVICE_PERSISTENCE, "PciePersistence"), true,
                                                                 TOPO_DEPS(TOPO_NODE(DEVICE_PROCESSING, "PcieParser")),
                                                                 {CHIP_V4_1_0, CHIP_V6_1_0}));
@@ -417,6 +442,11 @@ REGISTER_TOPO_NODE_DEFINITION(DeviceDefinition<SioPersistence>(
     TOPO_NODE(DEVICE_PERSISTENCE, "SioPersistence"), false,
     TOPO_DEPS(TOPO_NODE(DEVICE_PROCESSING, "StarsSocProfileParser")), {CHIP_V4_1_0, CHIP_V1_1_1, CHIP_V6_1_0}));
 REGISTER_TOPO_NODE_DEPENDENT_DATA(TOPO_NODE(DEVICE_PERSISTENCE, "SioPersistence"), HalSocProfileData);
+
+REGISTER_TOPO_NODE_DEFINITION(DeviceDefinition<SocPmuPersistence>(
+    TOPO_NODE(DEVICE_PERSISTENCE, "SocPmuPersistence"), true, TOPO_DEPS(TOPO_NODE(DEVICE_PROCESSING, "SocPmuParser")),
+    {CHIP_V4_1_0, CHIP_V6_1_0}));
+REGISTER_TOPO_NODE_DEPENDENT_DATA(TOPO_NODE(DEVICE_PERSISTENCE, "SocPmuPersistence"), std::vector<HalSocPmu>);
 
 REGISTER_TOPO_NODE_DEFINITION(DeviceDefinition<StepTracePersistence>(
     TOPO_NODE(DEVICE_PERSISTENCE, "StepTracePersistence"), true,

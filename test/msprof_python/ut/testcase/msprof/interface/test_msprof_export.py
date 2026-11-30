@@ -112,6 +112,23 @@ class DtoData:
 
 
 class TestExportCommand(unittest.TestCase):
+    def test_soc_pmu_summary_uses_native_data_check(self):
+        for export_format, native in (("csv", True), ("csv", False), ("json", True), ("json", False)):
+            with self.subTest(export_format=export_format, native=native):
+                command = ExportCommand.__new__(ExportCommand)
+                command.command_type = MsProfCommonConstant.SUMMARY
+                command.export_format = export_format
+                command.list_map = {}
+                item = {"export_type": ExportDataType.SOC_PMU,
+                        "handler": SystemDataCheckManager.contain_soc_pmu_data}
+                command.EXPORT_HANDLE_MAP = {MsProfCommonConstant.SUMMARY: [item]}
+                with mock.patch.object(InfoConfReader(), "get_device_list", return_value=["0"]), \
+                        mock.patch.object(SystemDataCheckManager, "check_export_with_so", return_value=native), \
+                        mock.patch.object(SystemDataCheckManager, "check_data_exist", return_value=True) as check_data:
+                    command._add_export_type("unused")
+                self.assertEqual(command.list_map["export_type_list"], [] if native else [item])
+                self.assertEqual(check_data.call_count, 0 if native else 1)
+
     def test_process_should_not_start_worker_when_all_children_are_empty(self):
         with tempfile.TemporaryDirectory() as root:
             os.mkdir(os.path.join(root, 'ordinary_dir'))

@@ -16,10 +16,12 @@
 
 #include "analysis/csrc/domain/services/persistence/device/l2_cache_persistence.h"
 
+#include <algorithm>
 #include <string>
 #include <vector>
 
 #include "analysis/csrc/domain/entities/hal/include/hal_l2_cache.h"
+#include "analysis/csrc/domain/entities/hal/include/hal_soc_pmu.h"
 #include "analysis/csrc/domain/services/calculator/l2_cache/l2_cache_task_calculator.h"
 #include "analysis/csrc/domain/services/device_context/device_context.h"
 #include "analysis/csrc/domain/services/parser/l2_cache/include/l2_cache_parser.h"
@@ -52,7 +54,10 @@ uint32_t L2CachePersistence::ProcessEntry(Infra::DataInventory &inventory, const
     const auto dbPath = Utils::File::PathJoin({device.GetDeviceFilePath(), SQLITE, "l2cache.db"});
     const auto parsed = inventory.GetPtr<std::vector<HalL2CacheRaw>>();
     const auto summary = inventory.GetPtr<std::vector<L2CacheSummaryRow>>();
-    if ((!parsed || parsed->empty()) && (!summary || summary->empty()))
+    const auto soc = inventory.GetPtr<std::vector<HalSocPmu>>();
+    const bool hasHa = soc && std::any_of(soc->begin(), soc->end(),
+                                          [](const HalSocPmu &row) { return row.dataType == SOC_PMU_DATA_HA; });
+    if ((!parsed || parsed->empty()) && (!summary || summary->empty()) && !hasHa)
     {
         return ANALYSIS_OK;
     }
@@ -65,13 +70,30 @@ uint32_t L2CachePersistence::ProcessEntry(Infra::DataInventory &inventory, const
     info.database = database;
     info.dbRunner = runner;
     std::string path = dbPath;
-    if (parsed && !parsed->empty())
+    if (((parsed && !parsed->empty()) || hasHa) && !runner->CheckTableExists("L2CacheParse"))
     {
         std::vector<L2CacheParseDbRow> rows;
-        rows.reserve(parsed->size());
-        for (const auto &row : *parsed)
+        rows.reserve((parsed ? parsed->size() : 0) + (soc ? soc->size() : 0));
+        const std::vector<HalL2CacheRaw> empty;
+        for (const auto &row : parsed ? *parsed : empty)
         {
             rows.emplace_back(row.taskType, row.streamId, row.taskId, JoinEventLists(row));
+        }
+        if (soc)
+        {
+            for (const auto &row : *soc)
+            {
+                if (row.dataType != SOC_PMU_DATA_HA)
+                {
+                    continue;
+                }
+                std::vector<std::string> counts;
+                for (const auto count : row.events)
+                {
+                    counts.emplace_back(std::to_string(count));
+                }
+                rows.emplace_back(row.taskType, row.streamId, row.taskId, Utils::Join(counts, ","));
+            }
         }
         info.tableName = "L2CacheParse";
         if (!SaveData(rows, info, path))
@@ -80,7 +102,7 @@ uint32_t L2CachePersistence::ProcessEntry(Infra::DataInventory &inventory, const
             return ANALYSIS_ERROR;
         }
     }
-    if (summary && !summary->empty())
+    if (summary && !summary->empty() && !runner->CheckTableExists("L2CacheSummary"))
     {
         std::vector<L2CacheSummaryDbRow> rows;
         rows.reserve(summary->size());

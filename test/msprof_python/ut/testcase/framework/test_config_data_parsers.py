@@ -31,6 +31,20 @@ from profiling_bean.prof_enum.chip_model import ChipModel
 
 
 class TestConfigDataParsers(unittest.TestCase):
+    def test_soc_pmu_native_ownership_and_fallback(self):
+        for chip in (ChipModel.CHIP_V4_1_0, ChipModel.CHIP_V6_1_0):
+            for enabled in (False, True):
+                with self.subTest(chip=chip, enabled=enabled), \
+                        mock.patch.object(DeviceParseScene, "is_cpp_enable", return_value=enabled), \
+                        mock.patch.object(CannCalculatorScene, "is_cpp_enable", return_value=False), \
+                        mock.patch.object(InfoConfReader(), "get_device_list", return_value=["0"]), \
+                        mock.patch.object(InfoConfReader(), "is_all_export_version", return_value=True), \
+                        mock.patch.object(ProfilingScene(), "is_all_export", return_value=True), \
+                        mock.patch.object(ChipManager(), "chip_id", chip):
+                    names = self._parser_names(ConfigDataParsers.get_parsers(
+                        ConfigManager.DATA_PARSERS, str(chip.value), True))
+                    self.assertEqual("SocPmuParser" in names, not enabled)
+
     def test_ccu_and_tstrack_use_existing_device_scene_gates(self):
         for enabled, all_export, version, task in (
                 (True, True, True, True), (False, True, True, True),

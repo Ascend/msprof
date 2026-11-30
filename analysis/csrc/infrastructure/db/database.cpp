@@ -565,14 +565,14 @@ const TableColumns QosBwData = {
     {"bw8", SQL_NUMERIC_TYPE},       {"bw9", SQL_NUMERIC_TYPE},    {"bw10", SQL_NUMERIC_TYPE},
 };
 
-const TableColumns L2CacheParse = {{"task_type", SQL_INTEGER_TYPE},
-                                   {"stream_id", SQL_INTEGER_TYPE},
-                                   {"task_id", SQL_INTEGER_TYPE},
+const TableColumns L2CacheParse = {{"task_type", SQL_NUMERIC_TYPE},
+                                   {"stream_id", SQL_NUMERIC_TYPE},
+                                   {"task_id", SQL_NUMERIC_TYPE},
                                    {"event_lists", SQL_TEXT_TYPE}};
 
-const TableColumns L2CacheSummary = {{"task_type", SQL_INTEGER_TYPE},
-                                     {"stream_id", SQL_INTEGER_TYPE},
-                                     {"task_id", SQL_INTEGER_TYPE},
+const TableColumns L2CacheSummary = {{"task_type", SQL_NUMERIC_TYPE},
+                                     {"stream_id", SQL_NUMERIC_TYPE},
+                                     {"task_id", SQL_NUMERIC_TYPE},
                                      {"hit_rate", SQL_REAL_TYPE},
                                      {"victim_rate", SQL_REAL_TYPE}};
 
@@ -1140,6 +1140,22 @@ BiuPerfDB::BiuPerfDB()
 {
     dbName_ = "biu_perf.db";
     tableColNames_["BiuInstrStatus"] = BiuInstrStatus;
+}
+
+SocPmuDB::SocPmuDB()
+{
+    dbName_ = "soc_pmu.db";
+    const TableColumns rawColumns{{"task_type", SQL_NUMERIC_TYPE},
+                                  {"stream_id", SQL_NUMERIC_TYPE},
+                                  {"task_id", SQL_NUMERIC_TYPE},
+                                  {"event_lists", SQL_TEXT_TYPE}};
+    tableColNames_["SocPmu"] = rawColumns;
+    tableColNames_["PageFault"] = rawColumns;
+    tableColNames_["SocPmuSummary"] = {{"task_type", SQL_NUMERIC_TYPE},
+                                       {"stream_id", SQL_NUMERIC_TYPE},
+                                       {"task_id", SQL_NUMERIC_TYPE},
+                                       {"hit_rate", SQL_NUMERIC_TYPE},
+                                       {"miss_rate", SQL_NUMERIC_TYPE}};
 }
 
 L2CacheDB::L2CacheDB()

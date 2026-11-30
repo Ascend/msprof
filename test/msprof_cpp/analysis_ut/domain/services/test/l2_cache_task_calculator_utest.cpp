@@ -24,6 +24,7 @@
 #include <vector>
 
 #include "analysis/csrc/domain/entities/hal/include/hal_l2_cache.h"
+#include "analysis/csrc/domain/entities/hal/include/hal_soc_pmu.h"
 #include "analysis/csrc/domain/services/calculator/l2_cache/l2_cache_task_calculator.h"
 #include "analysis/csrc/domain/services/device_context/device_context.h"
 #include "analysis/csrc/infrastructure/dfx/error_code.h"
@@ -469,6 +470,69 @@ TEST_F(L2CacheTaskCalculatorUTest, TwoPow33RatioKeepsOriginalDouble)
     ASSERT_NE(nullptr, summary);
     ASSERT_EQ(1UL, summary->size());
     EXPECT_DOUBLE_EQ(8589934592.0, summary->at(0).hitRate);
+}
+
+TEST_F(L2CacheTaskCalculatorUTest, SocHaRejectsOutOfBoundsRequestHitAndVictimIndexes)
+{
+    const std::vector<std::vector<std::string>> configs{
+        {"0xfc", "0x90", "0x91", "0x9c", "0x59", "0x5b", "0x5c", "0x62", "0xfb"},
+        {"0xfb", "0xfc", "0x90", "0x9c", "0x59", "0x5b", "0x5c", "0x62", "0x91"},
+        {"0xfb", "0xfc", "0x90", "0x91", "0x59", "0x5b", "0x5c", "0x62", "0x9c"}
+    };
+    HalSocPmu raw;
+    raw.events.fill(10);
+    for (const auto &events : configs)
+    {
+        L2CacheSummaryRow result;
+        result.taskId = 123;
+        result.hitRate = 0.125;
+        result.victimRate = 0.875;
+        EXPECT_FALSE(CalculateSocHaMetrics(CHIP_V4_1_0, events, raw, result));
+        EXPECT_EQ(123U, result.taskId);
+        EXPECT_DOUBLE_EQ(0.125, result.hitRate);
+        EXPECT_DOUBLE_EQ(0.875, result.victimRate);
+    }
+}
+
+TEST_F(L2CacheTaskCalculatorUTest, SocHaRejectsOutOfBoundsNegativeEventIndex)
+{
+    const std::vector<std::string> events{
+        "0x00", "0x81", "0x82", "0x83", "0x74", "0x59", "0x5b", "0x5c", "0x75"
+    };
+    HalSocPmu raw;
+    raw.events.fill(10);
+    L2CacheSummaryRow result;
+    result.hitRate = 0.125;
+    result.victimRate = 0.875;
+    EXPECT_FALSE(CalculateSocHaMetrics(CHIP_V6_1_0, events, raw, result));
+    EXPECT_DOUBLE_EQ(0.125, result.hitRate);
+    EXPECT_DOUBLE_EQ(0.875, result.victimRate);
+}
+
+TEST_F(L2CacheTaskCalculatorUTest, SocHaAcceptsLastCounterSlotOnV4)
+{
+    const std::vector<std::string> events{
+        "0xfb", "0xfc", "0x90", "0x91", "0x59", "0x5b", "0x5c", "0x9c"
+    };
+    HalSocPmu raw;
+    raw.events = {{60, 40, 50, 30, 0, 0, 0, 20}};
+    L2CacheSummaryRow result;
+    ASSERT_TRUE(CalculateSocHaMetrics(CHIP_V4_1_0, events, raw, result));
+    EXPECT_DOUBLE_EQ(0.8, result.hitRate);
+    EXPECT_DOUBLE_EQ(0.2, result.victimRate);
+}
+
+TEST_F(L2CacheTaskCalculatorUTest, SocHaAcceptsLastCounterSlotForNegativeEventOnV6)
+{
+    const std::vector<std::string> events{
+        "0x00", "0x81", "0x82", "0x83", "0x74", "0x59", "0x5b", "0x75"
+    };
+    HalSocPmu raw;
+    raw.events = {{100, 10, 20, 30, 5, 0, 0, 15}};
+    L2CacheSummaryRow result;
+    ASSERT_TRUE(CalculateSocHaMetrics(CHIP_V6_1_0, events, raw, result));
+    EXPECT_DOUBLE_EQ(0.2, result.hitRate);
+    EXPECT_DOUBLE_EQ(0.2, result.victimRate);
 }
 
 }  // namespace Domain

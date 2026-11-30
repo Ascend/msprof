@@ -20,6 +20,8 @@
 
 #include "analysis/csrc/application/database/db_constant.h"
 #include "analysis/csrc/application/summary/summary_manager.h"
+#include "analysis/csrc/domain/data_process/system/l2_cache_processor.h"
+#include "analysis/csrc/domain/data_process/system/soc_pmu_processor.h"
 #include "analysis/csrc/domain/entities/hal/include/ascend_obj.h"
 #include "analysis/csrc/domain/entities/viewer_data/ai_task/include/aicpu_summary_data.h"
 #include "analysis/csrc/domain/entities/viewer_data/ai_task/include/api_data.h"
@@ -83,6 +85,8 @@ REGISTER_TOPO_NODE_DEPENDENT_DATA(TOPO_NODE(SUMMARY_GENERATION, PROCESSOR_NAME_A
 REGISTER_SIMPLE_SUMMARY_NODE(PROCESSOR_NAME_HBM, std::vector<HbmSummaryData>, PROCESSOR_NAME_HBM);
 REGISTER_SIMPLE_SUMMARY_NODE(PROCESSOR_NAME_UB, std::vector<UbData>, PROCESSOR_NAME_UB);
 REGISTER_SIMPLE_SUMMARY_NODE(PROCESSOR_NAME_LLC, std::vector<LLcSummaryData>, PROCESSOR_NAME_LLC);
+REGISTER_SIMPLE_SUMMARY_NODE(PROCESSOR_NAME_SOC_PMU, std::vector<SocPmuSummaryData>, PROCESSOR_NAME_SOC_PMU);
+REGISTER_SIMPLE_SUMMARY_NODE(PROCESSOR_NAME_L2_CACHE, std::vector<L2CacheSummaryData>, PROCESSOR_NAME_L2_CACHE);
 
 REGISTER_TOPO_NODE_SEQUENCE(typeid(void), TOPO_NODE(SUMMARY_GENERATION, PROCESSOR_NAME_FUSION_OP), true,
                             SummaryManager::CreateSummaryAssembler(PROCESSOR_NAME_FUSION_OP),

@@ -397,6 +397,12 @@ class BiuPerfDB : public Database
     BiuPerfDB();
 };
 
+class SocPmuDB : public Database
+{
+   public:
+    SocPmuDB();
+};
+
 class L2CacheDB : public Database
 {
    public:
