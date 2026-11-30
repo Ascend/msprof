@@ -68,14 +68,14 @@ python3 build.py test
 
 1. 执行以下命令为 run 包添加可执行权限：
 
-   ```shell
+   ```bash
    cd ~/msprof/artifacts
    chmod +x mindstudio-profiler_<version>_{arch}.run
    ```
 
 2. 执行安装命令。
 
-   ```shell
+   ```bash
    ./mindstudio-profiler_<version>_{arch}.run --install
    ```
 

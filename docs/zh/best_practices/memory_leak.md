@@ -12,16 +12,16 @@
 
 **时间**：4.10（耗时约 1 天）
 
-**当前现状和分析**：B版本在第 471 个 step 后 OOM，已获取两个版本 step 2 的 profiling 数据，需要对比分析单 step 的内存行为差异。
+**现状和分析**：B版本在第 471 个 step 后 OOM，已获取两个版本 step 2 的 profiling 数据，需要对比分析单 step 的内存行为差异。
 
 **采集配置**
 
-使用 `torch_npu.profiler` 采集内存数据时，需开启以下关键参数：
+使用`torch_npu.profiler`采集内存数据时，需开启以下关键参数：
 
 ```python
 with torch_npu.profiler.profile(
     activities=[torch_npu.profiler.ProfilerActivity.CPU, torch_npu.profiler.ProfilerActivity.NPU],
-    schedule=torch_npu.profiler.schedule(wait=1, warmup=1, active=10, repeat=1),
+    schedule=torch_npu.profiler.schedule(wait=0, warmup=1, active=2, repeat=1),
     on_trace_ready=torch_npu.profiler.tensorboard_trace_handler(output_dir),
     profile_memory=True,
     with_stack=True,
@@ -31,7 +31,7 @@ with torch_npu.profiler.profile(
 
 各参数说明：
 
-- `profile_memory=True`：开启内存数据采集。采集完成后会在 `output_dir` 下生成 `memory_record.csv`，记录 profiling 起始和结束时 `allocated`、`reserved` 等内存快照指标，以及 `operator_memory.csv` 记录每个算子的内存申请与释放详情。
+- `profile_memory=True`：开启内存数据采集。采集完成后会在 `output_dir` 下生成 `memory_record.csv`，记录 profiling 起始和结束时 `allocated`、`reserved` 等内存快照指标，并会生成 `operator_memory.csv`，记录每个算子的内存申请与释放详情。
 - `with_stack=True`：记录调用栈，便于回溯未释放内存的申请来源。
 - `schedule`：需保证 `active` 覆盖到目标 step（如本案例中对比 A/B 两个版本的 step 2），确保两版本采集范围一致。
 
@@ -49,7 +49,7 @@ with torch_npu.profiler.profile(
 
 分析结论：
 
-- A版本单 step 的 `allocated` 增量仅 0.09MB，属于正常的微小波动，step 结束后基本完全释放。
+- A版本单 step 的 `allocated` 增量仅 0.09MB，属于正常的微小波动，step 结束后已完全释放。
 - B版本单 step 的 `allocated` 净增约 47MB，说明单个 step 内存在未释放的内存，这是**典型的内存泄漏特征**。
 - 若每个 step 泄漏约 47MB，运行 471 个 step 后将累积约 22GB，足以导致 OOM。
 

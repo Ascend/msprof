@@ -8,7 +8,7 @@
 
  **使用流程**
 
-1. 通过 Python 装饰器或 with 语句实现对指定函数的执行时间及 CPU PMU 指标采集，支持基于耗时阈值进行数据过滤，并将采集结果持久化写入日志文件。
+1. 通过 Python 装饰器或 with 语句实现对指定函数的执行时间及 CPU PMU 指标的采集，支持基于耗时阈值进行数据过滤，并将采集结果持久化写入日志文件。
 2. 将采集的日志文件进行后处理，转换为 Chrome Trace Json 格式。
 3. 导入[MindStudio Insight](https://gitcode.com/Ascend/msinsight/blob/master/docs/zh/user_guide/overview.md)，进行可视化展示，分析函数执行耗时与 CPU PMU 指标之间的关系。
 

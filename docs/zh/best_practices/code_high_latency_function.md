@@ -37,7 +37,7 @@ import torch_npu
 
 def nonzero_ori():
     shape = (1024, )
-    mask= torch.randint(-1, 2, shape).npu()
+    mask = torch.randint(-1, 2, shape).npu()
     gt_inds = torch.randint(-1, 2, shape).npu()
     tensor_a = torch.ones(shape).float().npu()
     mask_inds = torch.nonzero(gt_inds > 0, as_tuple=False).squeeze(1)
@@ -70,7 +70,7 @@ def run():
 
 ```
 
-相关的流水图如下所示，可见切换新写法确实有相关的性能收益。
+相关的流水图如下所示，可见切换新写法确实有性能收益。
 
 ![](../figures/代码优化-流水图.png)
 

@@ -29,7 +29,7 @@
        gc_detect_threshold=1,    # 打开 GC 检测选项，并设置 GC 检测阈值为 1ms
    )
    
-   # 添加Profiling采集基础配置参数，详细参数介绍可参考下文的参数说明
+   # 添加Profiling采集基础配置参数
    with torch_npu.profiler.profile(
        activities=[
            torch_npu.profiler.ProfilerActivity.CPU,
@@ -96,7 +96,7 @@ Python 作为解释型语言，其底层通过 C 语言实现的解释器逐条�
 
 ## 6. 定位方法论总结
 
-针对于该场景需要优先使用 Ascend PyTorch Profiler 工具，获取模型性能数据分析，查看 Timeline 中是否有 GC 事件发生，若存在，需要分析 GC 事件的触发条件、影响范围及耗时，并调整 Python GC 回收阈值，避免 GC 事件频繁触发。
+针对该场景需要优先使用 Ascend PyTorch Profiler 工具，获取模型性能数据并分析，查看 Timeline 中是否有 GC 事件发生，若存在，需要分析 GC 事件的触发条件、影响范围及耗时，并调整 Python GC 回收阈值，避免 GC 事件频繁触发。
 
 ## 7. 对工具的改进建议
 

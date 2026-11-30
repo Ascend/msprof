@@ -22,12 +22,15 @@
 **采集配置**：
 
 ```python
+experimental_config = torch_npu.profiler._ExperimentalConfig(
+    profiler_level=torch_npu.profiler.ProfilerLevel.Level1
+)
 with torch_npu.profiler.profile(
     activities=[torch_npu.profiler.ProfilerActivity.CPU, torch_npu.profiler.ProfilerActivity.NPU],
     schedule=torch_npu.profiler.schedule(wait=1, warmup=1, active=5, repeat=1),
     on_trace_ready=torch_npu.profiler.tensorboard_trace_handler(output_dir),
-    profile_level=torch_npu.profiler.ProfilerLevel.Level1,
     with_stack=True,
+    experimental_config=experimental_config
 ):
     ...
 ```

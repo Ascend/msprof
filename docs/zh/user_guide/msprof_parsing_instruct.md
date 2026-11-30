@@ -25,7 +25,7 @@ msprof --export=on --output=/home/profiler_data/PROF_XXX
 
 1. 安装配套版本的CANN Toolkit开发套件包和ops算子包并配置CANN环境变量，具体请参见[CANN快速安装](https://www.hiascend.com/zh/cann/download)。
 
-    Ascend EP场景下 msProf 工具路径为：`${INSTALL_DIR}/tools/profiler/bin`，其中 `${INSTALL_DIR}` 请替换为 CANN 软件安装后文件存储路径。若安装的 Toolkit 软件包，以 root 安装举例，则安装后文件存储路径为：`/usr/local/Ascend/cann`。
+    Ascend EP场景下 msProf 工具路径为：`${INSTALL_DIR}/tools/profiler/bin`，其中 `${INSTALL_DIR}` 请替换为 CANN 软件安装后文件存储路径。若安装的是 Toolkit 软件包，以 root 安装举例，则安装后文件存储路径为：`/usr/local/Ascend/cann`。
 
     Ascend RC场景下，设备上不直接执行解析，需要将采集到的 `PROF_XXX` 目录拷贝到安装了 Toolkit 软件包的环境中进行解析。
 
@@ -59,7 +59,7 @@ msprof --export=on --output=/home/profiler_data/PROF_XXX
 
 - 数据落盘约束
 
-    解析性能数据过程中如果配置的落盘路径磁盘或用户目录空间已满，会出现解析失败或文件无法落盘的情况，须自行清理磁盘或用户目录空间。
+    解析性能数据过程中如果配置的落盘路径所在磁盘或用户目录空间已满，会出现解析失败或文件无法落盘的情况，须自行清理磁盘或用户目录空间。
 
 - 数据目录命名约束
 

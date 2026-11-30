@@ -220,7 +220,7 @@ DFX设计：
 | D/U-Die带宽数据采集用例        | Ascend 950PR&950DT CANN软件包正确安装                                                               | 通过msprof执行业务应用：msprof --output=* ./main [args]      | 1、采集到PROF性能数据，并打印自动解析完成<br />2、生成timeline数据，新增泳道可展示D/U-Die带宽柱形曲线 |
 | Fusion Task任务呈现用例        | Ascend 950PR&950DT CANN软件包正确安装                                                               | 通过msprof执行业务应用：msprof --output=* ./main [args]      | 1、采集到PROF性能数据，并打印自动解析完成<br />2、生成timeline数据，Ascend Hardware下可展示fusion task任务耗时信息 |
 | DPU算子耗时统计及呈现能力用例  | Ascend 950PR&950DT CANN软件包正确安装                                                               | 通过msprof执行业务应用：msprof --output=* ./main [args]      | 1、采集到PROF性能数据，并打印自动解析完成<br />2、生成timeline数据，新增CANN：DPU下可展示DPU任务的耗时呈现 |
-| msprof命令行支持reports参数用例 | Ascend 950PR&950DT CANN软件包正确安装<br />内置reports_sample_config.json（只配置“ascend：true”，其他全为false） | 通过msprof执行业务应用：msprof --output=* ./main [args] --reports="reports_sample_config.json" | 1、采集到PROF性能数据，并打印自动解析完成<br />2、生成timeline数据，只支持AscendHardware泳道的呈现 |
+| msprof命令行支持reports参数用例 | Ascend 950PR&950DT CANN软件包正确安装<br />内置reports_sample_config.json（只配置“ascend：true”，其他全为false） | 通过msprof执行业务应用：msprof --output=* ./main [args] --reports="reports_sample_config.json" | 1、采集到PROF性能数据，并打印自动解析完成<br />2、生成timeline数据，只支持Ascend Hardware泳道的呈现 |
 | msprof命令行支持解析默认导出DB | Ascend 950PR&950DT CANN软件包正确安装                                                               | 通过msprof执行业务应用：msprof --output=* ./main [args]      | 1、采集到PROF性能数据，并打印自动解析完成<br />2、生成的交付件包含DB文件 |
 |                                |                                                                              |                                                              |                                                              |
 
