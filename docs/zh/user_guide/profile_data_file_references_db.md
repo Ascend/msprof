@@ -345,7 +345,7 @@ msprof命令执行完成后，会生成一个汇总所有性能数据的msprof\_
 
 ## ENUM\_GENERIC\_EVENT\_FIELD\_TYPE
 
-通用事件字段类型枚举表。字符串以GENERIC_EVENT_DATA表中的非零strId识别。
+通用事件字段类型枚举表，用于选择GENERIC_EVENT_DATA表中对应的值列。字符串类型编号为4。
 
 无对应开关，导出msprof\_\{时间戳\}.db文件时按ftrace采集内容生成。
 
@@ -365,6 +365,7 @@ msprof命令执行完成后，会生成一个汇总所有性能数据的msprof\_
 |1|Unsigned|Unsigned integer|
 |2|Float|Float|
 |3|Double|Double|
+|4|String|String|
 
 ## STRING_IDS
 
@@ -1057,7 +1058,7 @@ PCIe带宽数据。
 |SCHEMA_VERSION_MINOR|中版本号，如0，当更改列或类型时更改，存在兼容性问题|
 |SCHEMA_VERSION_MICRO|小版本号，如2，当更新表时都会更改，不具有兼容性问题|
 |ftrace|值为1时表示发现ftrace采集产物，无ftrace产物时不写入该标记|
-|ftrace_events_complete|值为1时表示通用事件表、索引及关联字符串已写入，无ftrace产物时不写入该标记；采集完整性通过GENERIC_EVENTS表的flags字段判断|
+|ftrace_events_complete|值为1时表示通过过滤的事件表、索引及关联字符串已写入，不代表采集完整。没有可导出事件或无ftrace产物时不写入该标记；全部事件被过滤时仅保留ftrace=1，不生成事件表|
 
 ## GENERIC\_EVENT\_SOURCES
 
@@ -1070,9 +1071,9 @@ ftrace通用事件来源信息，每个ftrace子系统一行。
 |字段名|类型|含义|
 |--|--|--|
 |sourceId|INTEGER|主键，事件来源ID|
-|nameId|INTEGER|ftrace子系统名称，STRING_IDS(nameId)|
-|timeSourceId|INTEGER|时钟来源，ENUM_GENERIC_EVENT_SOURCE(timeSourceId)|
-|sourceGroupId|INTEGER|来源组，ENUM_GENERIC_EVENT_GROUP(sourceGroupId)|
+|nameId|INTEGER|ftrace子系统名称，STRING_IDS.id|
+|timeSourceId|INTEGER|时钟来源，ENUM_GENERIC_EVENT_SOURCE.id|
+|sourceGroupId|INTEGER|来源组，ENUM_GENERIC_EVENT_GROUP.id|
 |data|TEXT|来源扩展信息，以JSON文本形式保存|
 
 ## GENERIC\_EVENT\_TYPES
@@ -1087,7 +1088,7 @@ ftrace通用事件类型信息。
 |--|--|--|
 |typeId|INTEGER|主键，事件类型ID|
 |sourceId|INTEGER|事件来源ID，用于关联GENERIC_EVENT_SOURCES表|
-|nameId|INTEGER|事件类型名称，STRING_IDS(nameId)|
+|nameId|INTEGER|事件类型名称，STRING_IDS.id|
 |ftraceFormat|TEXT|tracefs格式原文|
 |data|TEXT|类型扩展信息，以包含kernelId和formatHash的JSON文本形式保存|
 
@@ -1103,16 +1104,16 @@ ftrace通用事件类型的字段定义，typeId和fieldIdx共同标识一个字
 |--|--|--|
 |typeId|INTEGER|事件类型ID，用于关联GENERIC_EVENT_TYPES表|
 |fieldIdx|INTEGER|类型内的字段索引，从0开始|
-|fieldNameId|INTEGER|字段名称，STRING_IDS(fieldNameId)|
+|fieldNameId|INTEGER|字段名称，STRING_IDS.id|
 |offset|INTEGER|字段偏移量，单位Byte|
 |size|INTEGER|字段大小，单位Byte|
-|type|INTEGER|字段类型，ENUM_GENERIC_EVENT_FIELD_TYPE(type)|
+|type|INTEGER|字段类型，ENUM_GENERIC_EVENT_FIELD_TYPE.id|
 |ftracePrefix|TEXT|字段显示前缀|
 |ftraceSuffix|TEXT|字段显示后缀|
 
 ## GENERIC\_EVENTS
 
-ftrace通用事件记录。
+ftrace通用事件记录。字段解码失败的事件及其全部字段值不导出；CPU文件不完整时，成功解码的事件仍正常导出。文件完整性和过滤数量通过日志报告。
 
 无对应开关，导出msprof\_\{时间戳\}.db文件时按ftrace采集内容生成。
 
@@ -1120,19 +1121,18 @@ ftrace通用事件记录。
 
 |字段名|类型|含义|
 |--|--|--|
-|genericEventId|INTEGER|主键，通用事件ID，按(timestamp, cpuId)稳定排序后分配|
+|genericEventId|INTEGER|主键，通用事件ID；事件按(timestamp, cpuId)稳定排序，过滤后连续分配ID|
 |rawTimestamp|NUMERIC|Host侧CLOCK_MONOTONIC_RAW原始时间，单位ns|
 |timestamp|NUMERIC|通过同一次采集的Host时间锚点换算的Unix时间，单位ns|
 |typeId|INTEGER|事件类型ID，用于关联GENERIC_EVENT_TYPES表|
 |globalTid|INTEGER|全局线程ID，高32位为TGID，低32位为TID|
 |cpuId|INTEGER|CPU编号|
-|flags|INTEGER|事件标志位：<br>bit0：该CPU文件不完整，已成功解码的记录仍可供分析<br>bit1：至少一个字段解码失败|
 
-查询结果需使用ORDER BY指定顺序。原始common_flags作为普通字段写入GENERIC_EVENT_DATA表。
+查询结果需使用ORDER BY指定顺序。
 
 ## GENERIC\_EVENT\_DATA
 
-ftrace通用事件字段值，genericEventId和fieldIdx共同标识一个事件字段。数值字段只有对应类型的值列有效。
+存储 ftrace 通用事件的字段值。`genericEventId` 和 `fieldIdx` 共同标识一个事件字段。
 
 无对应开关，导出msprof\_\{时间戳\}.db文件时按ftrace采集内容生成。
 
@@ -1141,12 +1141,12 @@ ftrace通用事件字段值，genericEventId和fieldIdx共同标识一个事件�
 |字段名|类型|含义|
 |--|--|--|
 |genericEventId|INTEGER|通用事件ID，用于关联GENERIC_EVENTS表|
-|fieldIdx|INTEGER|事件类型内的字段索引，与typeId共同关联GENERIC_EVENT_TYPE_FIELDS表|
-|intVal|NUMERIC|有符号整数值|
-|uintVal|NUMERIC|无符号整数值|
-|floatVal|NUMERIC|单精度浮点数值|
-|doubleVal|NUMERIC|双精度浮点数值|
-|strId|INTEGER|字符串值，非0时引用STRING_IDS(strId)，包括空字符串；数值字段取值为0|
+|fieldIdx|INTEGER|事件类型内的字段索引，与GENERIC_EVENTS表中对应事件的typeId共同关联GENERIC_EVENT_TYPE_FIELDS表|
+|intVal|NUMERIC|`GENERIC_EVENT_TYPE_FIELDS.type = 0` 时存储有符号整数值。其他类型导出时填占位值 `0`。|
+|uintVal|NUMERIC|`GENERIC_EVENT_TYPE_FIELDS.type = 1` 时存储无符号整数值。其他类型导出时填占位值 `0`。|
+|floatVal|NUMERIC|`GENERIC_EVENT_TYPE_FIELDS.type = 2` 时存储单精度浮点数值。其他类型导出时填占位值 `0`。|
+|doubleVal|NUMERIC|`GENERIC_EVENT_TYPE_FIELDS.type = 3` 时存储双精度浮点数值。其他类型导出时填占位值 `0`。|
+|strId|INTEGER|`GENERIC_EVENT_TYPE_FIELDS.type = 4` 时关联 `STRING_IDS.id`，ID `0` 和空字符串均为有效值。其他类型导出时填占位值 `0`。|
 
 ## MSTX\_EVENTS
 

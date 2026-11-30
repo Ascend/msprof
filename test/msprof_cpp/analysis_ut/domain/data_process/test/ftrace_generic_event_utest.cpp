@@ -20,6 +20,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <fstream>
+#include <limits>
 #include <string>
 #include <unistd.h>
 #include <sys/stat.h>
@@ -334,6 +335,10 @@ TEST_F(FtraceBinaryParserTest, DecodesRelativeAndAbsoluteStringsAndRejectsWrongW
     ASSERT_TRUE(FtraceBinaryParser::ParseCpuFile(path, 0, meta, pageSize, events, footerEvents));
     ASSERT_EQ(1U, events.size());
     ASSERT_EQ(4U, events[0].values.size());
+    EXPECT_TRUE(events[0].values[0].valid);
+    EXPECT_TRUE(events[0].values[1].valid);
+    EXPECT_TRUE(events[0].values[2].valid);
+    EXPECT_FALSE(events[0].values[3].valid);
     EXPECT_EQ("abc", events[0].values[0].strVal);
     EXPECT_EQ("def", events[0].values[1].strVal);
     EXPECT_EQ(-42, events[0].values[2].intVal);
@@ -431,4 +436,45 @@ TEST_F(FtraceBinaryParserTest, RejectsMultipleFtraceDatasets)
     std::string metaPath, threadMap, ftraceDir, anchor;
     EXPECT_FALSE(FtraceBinaryParser::LocateFiles(dir_, files, metaPath, threadMap, ftraceDir, anchor));
     EXPECT_TRUE(files.empty());
+}
+
+TEST_F(FtraceBinaryParserTest, DistinguishesEmptyStringsFromFailedFieldDecoding)
+{
+    const std::string json = R"({"types":[{"system":"test","name":"strings","kernelId":42,"fields":[
+      {"name":"empty","offset":4,"size":2,"cType":"char[2]"},
+      {"name":"zero","offset":8,"size":4,"cType":"unsigned int"},
+      {"name":"bounds","offset":80,"size":4,"cType":"char[4]"},
+      {"name":"locator","offset":12,"size":4,"cType":"__data_loc char[]"},
+      {"name":"wrong","offset":16,"size":3,"cType":"float"},
+      {"name":"nan_float","offset":20,"size":4,"cType":"float"},
+      {"name":"nan_double","offset":24,"size":8,"cType":"double"}
+    ]}]})";
+    WriteFile(metaPath_, json.data(), json.size());
+    GenericEventMeta meta;
+    size_t pageSize = 0;
+    ASSERT_TRUE(FtraceBinaryParser::ParseMeta(metaPath_, meta, pageSize));
+    std::vector<uint8_t> data;
+    AppendSmallEvent(data, 8, 1, KERNEL_TYPE, 0);
+    const float nanFloat = std::numeric_limits<float>::quiet_NaN();
+    const double nanDouble = std::numeric_limits<double>::quiet_NaN();
+    memcpy(data.data() + 4 + 20, &nanFloat, sizeof(nanFloat));
+    memcpy(data.data() + 4 + 24, &nanDouble, sizeof(nanDouble));
+    const auto file = MakeCpuFile(MakePage(200, data), 1, true);
+    const auto path = dir_ + "/trace.cpu0.bin";
+    WriteFile(path, file.data(), file.size());
+    std::vector<GenericEventData> events;
+    uint64_t footerEvents = 0;
+    ASSERT_TRUE(FtraceBinaryParser::ParseCpuFile(path, 0, meta, pageSize, events, footerEvents));
+    ASSERT_EQ(1U, events.size());
+    ASSERT_EQ(7U, events[0].values.size());
+    EXPECT_TRUE(events[0].values[0].valid);
+    EXPECT_TRUE(events[0].values[0].strVal.empty());
+    EXPECT_TRUE(events[0].values[1].valid);
+    EXPECT_EQ(0U, events[0].values[1].uintVal);
+    EXPECT_FALSE(events[0].values[2].valid);
+    EXPECT_FALSE(events[0].values[3].valid);
+    EXPECT_FALSE(events[0].values[4].valid);
+    EXPECT_FALSE(events[0].values[5].valid);
+    EXPECT_FALSE(events[0].values[6].valid);
+    EXPECT_EQ(Analysis::Domain::FTRACE_EVENT_FLAG_FIELD_FAILED, events[0].flags);
 }

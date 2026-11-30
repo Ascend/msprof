@@ -329,8 +329,7 @@ const TableColumns GenericEvents = {{"genericEventId", SQL_INTEGER_TYPE, true},
                                     {"timestamp", SQL_NUMERIC_TYPE},
                                     {"typeId", SQL_INTEGER_TYPE},
                                     {"globalTid", SQL_INTEGER_TYPE},
-                                    {"cpuId", SQL_INTEGER_TYPE},
-                                    {"flags", SQL_INTEGER_TYPE}};
+                                    {"cpuId", SQL_INTEGER_TYPE}};
 const TableColumns GenericEventDataCols = {{"genericEventId", SQL_INTEGER_TYPE}, {"fieldIdx", SQL_INTEGER_TYPE},
                                            {"intVal", SQL_NUMERIC_TYPE},         {"uintVal", SQL_NUMERIC_TYPE},
                                            {"floatVal", SQL_NUMERIC_TYPE},       {"doubleVal", SQL_NUMERIC_TYPE},

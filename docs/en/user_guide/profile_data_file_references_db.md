@@ -345,7 +345,7 @@ There is no enable or disable option for this table. It is generated during the 
 
 ## `ENUM_GENERIC_EVENT_FIELD_TYPE`
 
-Enumeration table for generic event field types. Strings are identified by a nonzero `strId` in `GENERIC_EVENT_DATA`.
+Enumeration table for generic event field types, used to select the corresponding value column in `GENERIC_EVENT_DATA`. The string type ID is `4`.
 
 There is no enable or disable option for this table. It is generated during the export of `msprof_{timestamp}.db` based on the collected ftrace data.
 
@@ -365,6 +365,7 @@ There is no enable or disable option for this table. It is generated during the 
 |1|Unsigned|Unsigned integer|
 |2|Float|Float|
 |3|Double|Double|
+|4|String|String|
 
 ## STRING_IDS
 
@@ -1057,7 +1058,7 @@ There is no enable or disable option for this table. It is generated automatical
 |SCHEMA_VERSION_MINOR|Minor version number, such as `0`. When the column or type is changed, compatibility issues occur.|
 |SCHEMA_VERSION_MICRO|Micro version number, such as `2`. The version number changes when the table is updated. There is no compatibility issue.|
 |ftrace|The value `1` indicates that ftrace artifacts were found. This marker is omitted when there are no ftrace artifacts.|
-|ftrace_events_complete|The value `1` indicates that the generic event tables, indexes, and referenced strings were written. This marker is omitted when there are no ftrace artifacts. Use the `flags` field in `GENERIC_EVENTS` to check capture completeness.|
+|ftrace_events_complete|The value `1` indicates that accepted event tables, indexes, and referenced strings were written; it does not imply complete capture. This marker is omitted when there are no exportable events or no ftrace artifacts. If all events are filtered out, only `ftrace=1` remains and event tables are not generated.|
 
 ## `GENERIC_EVENT_SOURCES`
 
@@ -1070,9 +1071,9 @@ There is no enable or disable option for this table. It is generated during the 
 |Field|Type|Description|
 |--|--|--|
 |sourceId|INTEGER|Event source ID, which serves as the primary key.|
-|nameId|INTEGER|Ftrace subsystem name, which maps to `STRING_IDS(nameId)`.|
-|timeSourceId|INTEGER|Clock source, which maps to `ENUM_GENERIC_EVENT_SOURCE(timeSourceId)`.|
-|sourceGroupId|INTEGER|Source group, which maps to `ENUM_GENERIC_EVENT_GROUP(sourceGroupId)`.|
+|nameId|INTEGER|Ftrace subsystem name, which maps to `STRING_IDS.id`.|
+|timeSourceId|INTEGER|Clock source, which maps to `ENUM_GENERIC_EVENT_SOURCE.id`.|
+|sourceGroupId|INTEGER|Source group, which maps to `ENUM_GENERIC_EVENT_GROUP.id`.|
 |data|TEXT|Extended source information stored as JSON text.|
 
 ## `GENERIC_EVENT_TYPES`
@@ -1087,7 +1088,7 @@ There is no enable or disable option for this table. It is generated during the 
 |--|--|--|
 |typeId|INTEGER|Event type ID, which serves as the primary key.|
 |sourceId|INTEGER|Event source ID used to associate with `GENERIC_EVENT_SOURCES`.|
-|nameId|INTEGER|Event type name, which maps to `STRING_IDS(nameId)`.|
+|nameId|INTEGER|Event type name, which maps to `STRING_IDS.id`.|
 |ftraceFormat|TEXT|Original tracefs format text.|
 |data|TEXT|Extended type information stored as JSON text containing `kernelId` and `formatHash`.|
 
@@ -1103,16 +1104,16 @@ There is no enable or disable option for this table. It is generated during the 
 |--|--|--|
 |typeId|INTEGER|Event type ID used to associate with `GENERIC_EVENT_TYPES`.|
 |fieldIdx|INTEGER|Field index within the type, starting at `0`.|
-|fieldNameId|INTEGER|Field name, which maps to `STRING_IDS(fieldNameId)`.|
+|fieldNameId|INTEGER|Field name, which maps to `STRING_IDS.id`.|
 |offset|INTEGER|Field offset (bytes).|
 |size|INTEGER|Field size (bytes).|
-|type|INTEGER|Field type, which maps to `ENUM_GENERIC_EVENT_FIELD_TYPE(type)`.|
+|type|INTEGER|Field type, which maps to `ENUM_GENERIC_EVENT_FIELD_TYPE.id`.|
 |ftracePrefix|TEXT|Field display prefix.|
 |ftraceSuffix|TEXT|Field display suffix.|
 
 ## `GENERIC_EVENTS`
 
-Stores ftrace generic event records.
+Stores ftrace generic event records. Events with field decode failures and all their field values are excluded from DB export. Successfully decoded events from incomplete CPU files are still exported. File completeness and rejected event counts are reported in logs.
 
 There is no enable or disable option for this table. It is generated during the export of `msprof_{timestamp}.db` based on the collected ftrace data.
 
@@ -1120,19 +1121,18 @@ There is no enable or disable option for this table. It is generated during the 
 
 |Field|Type|Description|
 |--|--|--|
-|genericEventId|INTEGER|Generic event ID, which serves as the primary key. Assigned after stable sorting by `(timestamp, cpuId)`.|
+|genericEventId|INTEGER|Generic event ID, which serves as the primary key. Events are stably sorted by `(timestamp, cpuId)` and IDs are assigned consecutively after filtering.|
 |rawTimestamp|NUMERIC|Original host `CLOCK_MONOTONIC_RAW` time (ns).|
 |timestamp|NUMERIC|Unix epoch time converted using the host time anchor from the same collection (ns).|
 |typeId|INTEGER|Event type ID used to associate with `GENERIC_EVENT_TYPES`.|
 |globalTid|INTEGER|Global thread ID. High-order 32 bits: TGID; low-order 32 bits: TID.|
 |cpuId|INTEGER|CPU number.|
-|flags|INTEGER|Event flags:<br>Bit 0: The CPU file is incomplete. Successfully decoded records remain available for analysis.<br>Bit 1: At least one field failed to decode.|
 
-Use `ORDER BY` for ordered query results. The original `common_flags` is stored as an ordinary field in `GENERIC_EVENT_DATA`.
+Use `ORDER BY` for ordered query results.
 
 ## `GENERIC_EVENT_DATA`
 
-Stores ftrace generic event field values. The combination of `genericEventId` and `fieldIdx` identifies an event field. For numeric fields, only the value column for the corresponding type is valid.
+Stores ftrace generic event field values. The combination of `genericEventId` and `fieldIdx` identifies an event field.
 
 There is no enable or disable option for this table. It is generated during the export of `msprof_{timestamp}.db` based on the collected ftrace data.
 
@@ -1141,12 +1141,12 @@ There is no enable or disable option for this table. It is generated during the 
 |Field|Type|Description|
 |--|--|--|
 |genericEventId|INTEGER|Generic event ID used to associate with `GENERIC_EVENTS`.|
-|fieldIdx|INTEGER|Field index within the event type. Combined with `typeId`, it associates with `GENERIC_EVENT_TYPE_FIELDS`.|
-|intVal|NUMERIC|Signed integer value.|
-|uintVal|NUMERIC|Unsigned integer value.|
-|floatVal|NUMERIC|Single-precision floating-point value.|
-|doubleVal|NUMERIC|Double-precision floating-point value.|
-|strId|INTEGER|String value. A nonzero value references `STRING_IDS(strId)`, including for empty strings. Numeric fields use `0`.|
+|fieldIdx|INTEGER|Field index within the event type. Together with the corresponding event's `typeId` in `GENERIC_EVENTS`, it associates with `GENERIC_EVENT_TYPE_FIELDS`.|
+|intVal|NUMERIC|Signed integer value for `GENERIC_EVENT_TYPE_FIELDS.type = 0`. The exporter writes a placeholder `0` for other types.|
+|uintVal|NUMERIC|Unsigned integer value for `GENERIC_EVENT_TYPE_FIELDS.type = 1`. The exporter writes a placeholder `0` for other types.|
+|floatVal|NUMERIC|Single-precision floating-point value for `GENERIC_EVENT_TYPE_FIELDS.type = 2`. The exporter writes a placeholder `0` for other types.|
+|doubleVal|NUMERIC|Double-precision floating-point value for `GENERIC_EVENT_TYPE_FIELDS.type = 3`. The exporter writes a placeholder `0` for other types.|
+|strId|INTEGER|For `GENERIC_EVENT_TYPE_FIELDS.type = 4`, join to `STRING_IDS.id`. ID `0` and empty strings are valid. The exporter writes a placeholder `0` for other types.|
 
 ## `MSTX_EVENTS`
 

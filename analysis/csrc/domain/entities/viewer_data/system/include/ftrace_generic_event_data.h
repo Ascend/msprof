@@ -26,7 +26,11 @@ namespace Analysis
 {
 namespace Domain
 {
-// Value column of GENERIC_EVENT_DATA, mirrors the four typed columns plus the local strId.
+// Internal parsing status; these bits are not columns in GENERIC_EVENTS.
+constexpr uint32_t FTRACE_EVENT_FLAG_FIELD_FAILED = 1U << 1;
+constexpr uint32_t FTRACE_EVENT_FLAG_INCOMPLETE = 1U;
+
+// GENERIC_EVENT_TYPE_FIELDS.type IDs select the corresponding GENERIC_EVENT_DATA value column.
 enum class GenericFieldKind : uint8_t
 {
     INT_VALUE = 0,
@@ -44,6 +48,7 @@ struct GenericEventFieldValue
     uint64_t uintVal = 0;  // uintVal column
     double realVal = 0.0;  // floatVal / doubleVal column
     std::string strVal;    // interned into StringIds by the saver
+    bool valid = true;     // false marks the event for exclusion from DB export
 };
 
 // One row of GENERIC_EVENTS plus its GENERIC_EVENT_DATA rows.
@@ -54,11 +59,9 @@ struct GenericEventData
     uint32_t cpuId = 0;
     uint32_t typeId = 0;
     uint64_t globalTid = 0;
-    // bit0: this row came from an incomplete cpu file
-    // bit1: at least one field failed the layout/bounds check, so its value columns are
-    //       placeholders (all zero) rather than decoded data; a real 0 (for example the idle
-    //       tid) is only trustworthy on rows without this bit
-    // common_flags is exported as an ordinary event field.
+    // Internal status only: bit0 marks an incomplete CPU file; bit1 marks a field decode failure.
+    // DB export retains bit0-only events and excludes events with bit1 set.
+    // The raw common_flags field remains an ordinary event value.
     uint32_t flags = 0;
     std::vector<GenericEventFieldValue> values;
 };

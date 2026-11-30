@@ -2947,7 +2947,7 @@ static std::shared_ptr<std::vector<GenericEventBundle>> MakeFtraceBundle(bool du
     event.typeId = type.typeId;
     event.rawTimestamp = 12;
     event.timestamp = 1715760307197379012ULL;
-    event.flags = 3;
+    event.flags = 0;
     const GenericFieldKind kinds[] = {GenericFieldKind::STRING_VALUE, GenericFieldKind::FLOAT_VALUE,
                                       GenericFieldKind::DOUBLE_VALUE, GenericFieldKind::INT_VALUE};
     for (uint32_t index = 0; index < 4; ++index)
@@ -2997,19 +2997,32 @@ TEST_F(DBAssemblerUTest, FtraceSaverWritesTypedValuesAndMarkersAfterStrings)
 
     using ValueRow = std::tuple<uint64_t, double, double, uint64_t, std::string>;
     std::vector<ValueRow> rows;
-    ASSERT_TRUE(db.QueryData("SELECT fieldIdx, floatVal, doubleVal, strId, IFNULL(value, 'missing') "
-                             "FROM GENERIC_EVENT_DATA LEFT JOIN STRING_IDS ON strId <> 0 AND strId = id "
-                             "ORDER BY fieldIdx", rows));
+    ASSERT_TRUE(db.QueryData("SELECT d.fieldIdx, d.floatVal, d.doubleVal, d.strId, IFNULL(s.value, 'missing') "
+                             "FROM GENERIC_EVENT_DATA d JOIN GENERIC_EVENTS e USING (genericEventId) "
+                             "JOIN GENERIC_EVENT_TYPE_FIELDS f ON f.typeId = e.typeId AND f.fieldIdx = d.fieldIdx "
+                             "LEFT JOIN STRING_IDS s ON f.type = 4 AND s.id = d.strId ORDER BY d.fieldIdx", rows));
     ASSERT_EQ(4U, rows.size());
-    EXPECT_NE(0U, std::get<3>(rows[0]));
+    EXPECT_EQ(0U, std::get<3>(rows[0]));
     EXPECT_EQ("", std::get<4>(rows[0]));
     EXPECT_EQ(ValueRow(1, 1.25, 0, 0, "missing"), rows[1]);
     EXPECT_EQ(ValueRow(2, 0, 1.25, 0, "missing"), rows[2]);
     EXPECT_EQ(ValueRow(3, 0, 0, 0, "missing"), rows[3]);
-    std::vector<std::tuple<uint64_t, uint64_t>> timeAndFlags;
-    ASSERT_TRUE(db.QueryData("SELECT timestamp, flags FROM GENERIC_EVENTS", timeAndFlags));
-    ASSERT_EQ(1U, timeAndFlags.size());
-    EXPECT_EQ(std::make_tuple(1715760307197379012ULL, 3ULL), timeAndFlags[0]);
+    std::vector<std::tuple<uint64_t>> constraints;
+    ASSERT_TRUE(db.QueryData("SELECT count(*) FROM pragma_table_info('GENERIC_EVENT_DATA') "
+                             "WHERE [notnull] != 0 OR dflt_value IS NOT NULL", constraints));
+    EXPECT_EQ((std::vector<std::tuple<uint64_t>>{{0}}), constraints);
+    std::vector<std::tuple<uint64_t>> zeroFilled;
+    ASSERT_TRUE(db.QueryData("SELECT count(*) FROM GENERIC_EVENT_DATA WHERE intVal = 0 AND uintVal = 0 AND strId = 0 "
+                             "AND (fieldIdx = 1 OR floatVal = 0) AND (fieldIdx = 2 OR doubleVal = 0)", zeroFilled));
+    EXPECT_EQ((std::vector<std::tuple<uint64_t>>{{4}}), zeroFilled);
+    std::vector<std::tuple<uint64_t>> emptyStrings;
+    ASSERT_TRUE(db.QueryData("SELECT count(*) FROM STRING_IDS WHERE value = ''", emptyStrings));
+    ASSERT_EQ(1U, emptyStrings.size());
+    EXPECT_EQ(1U, std::get<0>(emptyStrings[0]));
+    std::vector<std::tuple<uint64_t>> timestamps;
+    ASSERT_TRUE(db.QueryData("SELECT timestamp FROM GENERIC_EVENTS", timestamps));
+    ASSERT_EQ(1U, timestamps.size());
+    EXPECT_EQ(1715760307197379012ULL, std::get<0>(timestamps[0]));
     std::vector<std::tuple<uint64_t>> indexes;
     ASSERT_TRUE(db.QueryData("SELECT count(*) FROM sqlite_master WHERE type='index' AND "
                              "(name LIKE 'GenericEvent%Index' OR name LIKE 'UxGenericEvent%')", indexes));
@@ -3023,6 +3036,125 @@ TEST_F(DBAssemblerUTest, FtraceSaverWritesTypedValuesAndMarkersAfterStrings)
         "ORDER BY name",
         eventDataIndexes));
     EXPECT_EQ((std::vector<std::tuple<std::string>>{{"UxGenericEventData"}}), eventDataIndexes);
+}
+
+TEST_F(DBAssemblerUTest, FtraceSaverReusesNonemptyStringZeroId)
+{
+    auto assembler = DBAssembler(PROF, File::PathJoin({PROF, OUTPUT_PATH}));
+    DataInventory inventory;
+    ASSERT_EQ(0U, IdPool::GetInstance().GetUint64Id("worker"));
+    auto bundles = MakeFtraceBundle(false);
+    bundles->front().events.front().values.front().strVal = "worker";
+    inventory.Inject(bundles);
+    ASSERT_TRUE(assembler.RunSaver(PROCESSOR_NAME_FTRACE_GENERIC_EVENT, inventory));
+    DBRunner db(GetMsprofDbPath());
+    std::vector<std::tuple<uint64_t, std::string>> strings;
+    ASSERT_TRUE(db.QueryData("SELECT strId, value FROM GENERIC_EVENT_DATA "
+                             "JOIN STRING_IDS ON strId = id WHERE fieldIdx = 0", strings));
+    EXPECT_EQ((std::vector<std::tuple<uint64_t, std::string>>{{0, "worker"}}), strings);
+}
+
+TEST_F(DBAssemblerUTest, FtraceSaverSelectsValueColumnByFieldType)
+{
+    auto assembler = DBAssembler(PROF, File::PathJoin({PROF, OUTPUT_PATH}));
+    DataInventory inventory;
+    ASSERT_EQ(0U, IdPool::GetInstance().GetUint64Id("worker"));
+    auto bundles = MakeFtraceBundle(false);
+    auto& bundle = bundles->front();
+    bundle.events.front().values.front().strVal = "worker";
+    GenericEventTypeField field;
+    field.name = "unsigned";
+    field.kind = GenericFieldKind::UINT_VALUE;
+    field.size = 8;
+    bundle.meta.types.front().fields.emplace_back(field);
+    GenericEventFieldValue value;
+    value.fieldIdx = 4;
+    value.kind = GenericFieldKind::UINT_VALUE;
+    bundle.events.front().values.emplace_back(value);
+    inventory.Inject(bundles);
+    ASSERT_TRUE(assembler.RunSaver(PROCESSOR_NAME_FTRACE_GENERIC_EVENT, inventory));
+
+    DBRunner db(GetMsprofDbPath());
+    using TypeRow = std::tuple<uint64_t, std::string>;
+    std::vector<TypeRow> types;
+    ASSERT_TRUE(db.QueryData("SELECT id, name FROM ENUM_GENERIC_EVENT_FIELD_TYPE ORDER BY id", types));
+    EXPECT_EQ((std::vector<TypeRow>{{0, "Signed"}, {1, "Unsigned"}, {2, "Float"},
+                                   {3, "Double"}, {4, "String"}}), types);
+    std::vector<TypeRow> rows;
+    ASSERT_TRUE(db.QueryData(
+        "SELECT f.type, CASE f.type WHEN 0 THEN CAST(d.intVal AS TEXT) "
+        "WHEN 1 THEN CAST(d.uintVal AS TEXT) WHEN 2 THEN CAST(d.floatVal AS TEXT) "
+        "WHEN 3 THEN CAST(d.doubleVal AS TEXT) WHEN 4 THEN s.value END "
+        "FROM GENERIC_EVENT_DATA d JOIN GENERIC_EVENTS e USING (genericEventId) "
+        "JOIN GENERIC_EVENT_TYPE_FIELDS f ON f.typeId = e.typeId AND f.fieldIdx = d.fieldIdx "
+        "LEFT JOIN STRING_IDS s ON f.type = 4 AND s.id = d.strId ORDER BY d.fieldIdx", rows));
+    EXPECT_EQ((std::vector<TypeRow>{{4, "worker"}, {2, "1.25"}, {3, "1.25"}, {0, "0"}, {1, "0"}}), rows);
+}
+
+TEST_F(DBAssemblerUTest, FtraceSaverFiltersOnlyFieldFailedEvents)
+{
+    auto assembler = DBAssembler(PROF, File::PathJoin({PROF, OUTPUT_PATH}));
+    DataInventory inventory;
+    auto bundles = MakeFtraceBundle(false);
+    auto& events = bundles->front().events;
+    const auto original = events.front();
+    events.clear();
+    for (uint32_t flags = 0; flags < 4; ++flags)
+    {
+        auto event = original;
+        event.flags = flags;
+        event.rawTimestamp += flags;
+        event.timestamp += flags;
+        event.values.front().strVal = "status" + std::to_string(flags);
+        event.values[1].valid = (flags & FTRACE_EVENT_FLAG_FIELD_FAILED) == 0;
+        events.emplace_back(std::move(event));
+    }
+    inventory.Inject(bundles);
+    ASSERT_TRUE(assembler.RunSaver(PROCESSOR_NAME_FTRACE_GENERIC_EVENT, inventory));
+    DBRunner db(GetMsprofDbPath());
+    std::vector<std::tuple<uint64_t, uint64_t>> accepted;
+    ASSERT_TRUE(db.QueryData("SELECT genericEventId, rawTimestamp FROM GENERIC_EVENTS "
+                             "ORDER BY genericEventId", accepted));
+    EXPECT_EQ((std::vector<std::tuple<uint64_t, uint64_t>>{{1, 12}, {2, 13}}), accepted);
+    std::vector<std::tuple<uint64_t, uint64_t>> fields;
+    ASSERT_TRUE(db.QueryData("SELECT genericEventId, count(*) FROM GENERIC_EVENT_DATA "
+                             "GROUP BY genericEventId ORDER BY genericEventId", fields));
+    EXPECT_EQ((std::vector<std::tuple<uint64_t, uint64_t>>{{1, 4}, {2, 4}}), fields);
+    std::vector<std::tuple<std::string>> columns;
+    ASSERT_TRUE(db.QueryData("SELECT name FROM pragma_table_info('GENERIC_EVENTS') ORDER BY cid", columns));
+    EXPECT_EQ((std::vector<std::tuple<std::string>>{{"genericEventId"}, {"rawTimestamp"}, {"timestamp"},
+                                                 {"typeId"}, {"globalTid"}, {"cpuId"}}), columns);
+    std::vector<std::tuple<std::string>> strings;
+    ASSERT_TRUE(db.QueryData("SELECT s.value FROM GENERIC_EVENT_DATA d JOIN STRING_IDS s ON d.strId = s.id "
+                             "WHERE fieldIdx = 0 ORDER BY genericEventId", strings));
+    EXPECT_EQ((std::vector<std::tuple<std::string>>{{"status0"}, {"status1"}}), strings);
+    std::vector<std::tuple<uint64_t>> counts;
+    ASSERT_TRUE(db.QueryData("SELECT count(*) FROM STRING_IDS WHERE value IN ('status2', 'status3')", counts));
+    EXPECT_EQ((std::vector<std::tuple<uint64_t>>{{0}}), counts);
+}
+
+TEST_F(DBAssemblerUTest, FtraceSaverLeavesOnlyPresenceMarkerWhenAllEventsFailFields)
+{
+    auto assembler = DBAssembler(PROF, File::PathJoin({PROF, OUTPUT_PATH}));
+    DataInventory inventory;
+    auto bundles = MakeFtraceBundle(false);
+    auto& events = bundles->front().events;
+    events.front().flags = FTRACE_EVENT_FLAG_FIELD_FAILED;
+    events.front().values.front().valid = false;
+    auto incomplete = events.front();
+    incomplete.flags |= FTRACE_EVENT_FLAG_INCOMPLETE;
+    events.emplace_back(std::move(incomplete));
+    inventory.Inject(bundles);
+    ASSERT_TRUE(assembler.RunSaver(PROCESSOR_NAME_FTRACE_GENERIC_EVENT, inventory));
+    DBRunner db(GetMsprofDbPath());
+    std::vector<std::tuple<std::string, std::string>> markers;
+    ASSERT_TRUE(db.QueryData("SELECT name, value FROM META_DATA ORDER BY name", markers));
+    EXPECT_EQ((std::vector<std::tuple<std::string, std::string>>{{"ftrace", "1"}}), markers);
+    EXPECT_EQ(nullptr, inventory.GetPtr<FtraceTablesSaved>());
+    std::vector<std::tuple<uint64_t>> tables;
+    ASSERT_TRUE(db.QueryData("SELECT count(*) FROM sqlite_master WHERE type = 'table' "
+                             "AND name IN ('GENERIC_EVENTS', 'GENERIC_EVENT_DATA')", tables));
+    EXPECT_EQ((std::vector<std::tuple<uint64_t>>{{0}}), tables);
 }
 
 TEST_F(DBAssemblerUTest, FtraceSaverDoesNotMarkCompletionAfterUniqueIndexFailure)

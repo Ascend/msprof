@@ -20,6 +20,7 @@
 
 #include <algorithm>
 #include <cerrno>
+#include <cmath>
 #include <cstdlib>
 #include <cstring>
 #include <fstream>
@@ -442,7 +443,7 @@ void DecodeEvent(const uint8_t *payload, size_t payloadLength, const GenericEven
         const size_t size = static_cast<size_t>(field.size);
         if (field.offset < 0 || size == 0 || offset > payloadLength || size > payloadLength - offset)
         {
-            event.flags |= FTRACE_EVENT_FLAG_FIELD_FAILED;
+            value.valid = false;
         }
         else if (field.kind == GenericFieldKind::STRING_VALUE)
         {
@@ -460,7 +461,7 @@ void DecodeEvent(const uint8_t *payload, size_t payloadLength, const GenericEven
             }
             if (length == 0 || start > payloadLength || length > payloadLength - start)
             {
-                event.flags |= FTRACE_EVENT_FLAG_FIELD_FAILED;
+                value.valid = false;
             }
             else
             {
@@ -474,10 +475,12 @@ void DecodeEvent(const uint8_t *payload, size_t payloadLength, const GenericEven
             float real = 0.0F;
             memcpy(&real, payload + offset, sizeof(real));
             value.realVal = static_cast<double>(real);
+            value.valid = !std::isnan(value.realVal);
         }
         else if (field.kind == GenericFieldKind::DOUBLE_VALUE && size == sizeof(double))
         {
             memcpy(&value.realVal, payload + offset, sizeof(double));
+            value.valid = !std::isnan(value.realVal);
         }
         else if ((field.kind == GenericFieldKind::UINT_VALUE || field.kind == GenericFieldKind::INT_VALUE) &&
                  size <= sizeof(uint64_t))
@@ -499,8 +502,12 @@ void DecodeEvent(const uint8_t *payload, size_t payloadLength, const GenericEven
         }
         else
         {
-            event.flags |= FTRACE_EVENT_FLAG_FIELD_FAILED;
+            value.valid = false;
             unsupported.emplace(field.kind, size);
+        }
+        if (!value.valid)
+        {
+            event.flags |= FTRACE_EVENT_FLAG_FIELD_FAILED;
         }
         event.values.emplace_back(std::move(value));
     }
