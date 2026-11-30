@@ -100,13 +100,15 @@ namespace
 {
 template <typename T>
 TopoNodeDefinition DeviceDefinition(TopoNodeId id, bool mandatory, std::vector<TopoNodeId> dependencies,
-                                    std::vector<uint32_t> chips, TopoDependencyResolver resolver = nullptr)
+                                    std::vector<uint32_t> chips, TopoDependencyResolver resolver = nullptr,
+                                    bool runOnDependencyFailure = false)
 {
     TopoNodeDefinition definition;
     definition.id = std::move(id);
     definition.scopeKind = TopoScopeKind::DEVICE;
     definition.runtimeType = typeid(T);
     definition.mandatory = mandatory;
+    definition.runOnDependencyFailure = runOnDependencyFailure;
     definition.chipIds = std::move(chips);
     definition.processDependencies = std::move(dependencies);
     definition.processDependencies.push_back(TOPO_NODE(DEVICE_PROCESSING, "Device.Init"));

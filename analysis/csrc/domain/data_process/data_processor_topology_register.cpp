@@ -70,9 +70,9 @@ namespace Analysis
 {
 namespace Domain
 {
-#define REGISTER_PROCESSOR(Processor, Name, Mandatory, Dependencies)                            \
+#define REGISTER_PROCESSOR(Processor, Name, Mandatory, Dependencies, ...)                       \
     REGISTER_TOPO_NODE_SEQUENCE(typeid(Processor), TOPO_NODE(DATA_PROCESSING, Name), Mandatory, \
-                                CreateDataProcessorFactory<Processor>(Name), Dependencies, nullptr)
+                                CreateDataProcessorFactory<Processor>(Name), Dependencies, nullptr, ##__VA_ARGS__)
 
 #define REGISTER_PROCESSOR_WITH_DATA(Processor, Name, Mandatory, Dependencies, ...) \
     REGISTER_PROCESSOR(Processor, Name, Mandatory, Dependencies);                   \
