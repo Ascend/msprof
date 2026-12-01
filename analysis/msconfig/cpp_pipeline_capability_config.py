@@ -141,7 +141,7 @@ V4_DEVICE_TAGS = frozenset(
         DataTag.LLC.name,
         DataTag.SOC_PMU.name,
         DataTag.L2CACHE.name,
-        # DataTag.PCIE.name,  # PCIe summary 尚未实现 C++ 导出，回退混合流程。
+        DataTag.PCIE.name,
         DataTag.HBM.name,
         DataTag.NETDEV_STATS.name,
         DataTag.QOS.name,
@@ -192,7 +192,7 @@ V6_DEVICE_TAGS = frozenset(
         DataTag.LLC.name,
         DataTag.SOC_PMU.name,
         DataTag.L2CACHE.name,
-        # DataTag.PCIE.name,  # PCIe summary 尚未实现 C++ 导出，回退混合流程。
+        DataTag.PCIE.name,
         DataTag.HBM.name,
         DataTag.CCU_MISSION.name,
         DataTag.CCU_CHANNEL.name,

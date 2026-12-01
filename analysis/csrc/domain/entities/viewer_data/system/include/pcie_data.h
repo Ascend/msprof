@@ -18,16 +18,21 @@
 
 #include "analysis/csrc/domain/entities/viewer_data/basic_data.h"
 
-namespace Analysis {
-namespace Domain {
-struct BandwidthData {
+namespace Analysis
+{
+namespace Domain
+{
+struct BandwidthData
+{
     // 无数据时默认值设置为0
-    uint32_t min = 0;
-    uint32_t max = 0;
-    uint32_t avg = 0;
+    // A uint32_t B/us sample needs 64 bits after conversion to B/s.
+    uint64_t min = 0;
+    uint64_t max = 0;
+    uint64_t avg = 0;
 };
 
-struct PCIeData : public BasicData {
+struct PCIeData : public BasicData
+{
     uint16_t deviceId = UINT16_MAX;
     BandwidthData txPost;
     BandwidthData txNonpost;
@@ -37,6 +42,26 @@ struct PCIeData : public BasicData {
     BandwidthData rxNonpost;
     BandwidthData rxCpl;
 };
-}
-}
-#endif // ANALYSIS_DOMAIN_PCIE_DATA_H
+
+// Summary averages can be fractional; Timeline keeps its existing integer representation.
+struct PCIeSummaryMetric
+{
+    double min = 0;
+    double max = 0;
+    double avg = 0;
+};
+
+struct PCIeSummaryData
+{
+    uint16_t deviceId = UINT16_MAX;
+    PCIeSummaryMetric txPost;
+    PCIeSummaryMetric txNonpost;
+    PCIeSummaryMetric txCpl;
+    PCIeSummaryMetric txNonpostLatency;
+    PCIeSummaryMetric rxPost;
+    PCIeSummaryMetric rxNonpost;
+    PCIeSummaryMetric rxCpl;
+};
+}  // namespace Domain
+}  // namespace Analysis
+#endif  // ANALYSIS_DOMAIN_PCIE_DATA_H

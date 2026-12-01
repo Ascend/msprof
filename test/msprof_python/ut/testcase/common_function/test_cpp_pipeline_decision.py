@@ -103,7 +103,7 @@ class TestCppPipelineDecider(unittest.TestCase):
         self.assertEqual(all_capability.supported_formats, frozenset({"csv"}))
         self.assertTrue(all_capability.supported_formats != timeline.supported_formats)
 
-    def test_pcie_uses_hybrid_flow_for_all_commands(self):
+    def test_pcie_is_supported_by_native_pipeline_for_all_commands(self):
         for chip in (ChipModel.CHIP_V4_1_0, ChipModel.CHIP_V6_1_0):
             for command, command_type, export_format in (
                     (PipelineCommand.IMPORT, None, None),
@@ -116,8 +116,20 @@ class TestCppPipelineDecider(unittest.TestCase):
                     request = replace(self.request, command=command, command_type=command_type,
                                       export_format=export_format)
                     result = self.decide(request, facts=replace(self.facts, result_paths=(path_facts,)))
-                    self.assertFalse(result.can_run_in_cpp, result.issues)
-                    self.assertIn("DATA_TAG_UNSUPPORTED", self.reason_codes(result))
+                    self.assertTrue(result.can_run_in_cpp, result.issues)
+                    self.assertEqual(result.issues, ())
+
+    def test_pcie_keeps_fallback_for_unsupported_requests(self):
+        for chip in (ChipModel.CHIP_V4_1_0, ChipModel.CHIP_V6_1_0):
+            for tags, export_format, reason in (
+                    ({DataTag.PCIE.name}, "json", "EXPORT_FORMAT_UNSUPPORTED"),
+                    ({DataTag.PCIE.name, DataTag.MEMORY_OP.name}, "csv", "DATA_TAG_UNSUPPORTED")):
+                with self.subTest(chip=chip, tags=tags, export_format=export_format):
+                    path_facts = replace(self.path_facts, chip_model=chip, raw_tags=frozenset(tags))
+                    request = replace(self.request, command_type="summary", export_format=export_format)
+                    result = self.decide(request, facts=replace(self.facts, result_paths=(path_facts,)))
+                    self.assertFalse(result.can_run_in_cpp)
+                    self.assertIn(reason, self.reason_codes(result))
 
     def test_llc_is_supported_by_native_pipeline_for_all_commands(self):
         for chip in (ChipModel.CHIP_V4_1_0, ChipModel.CHIP_V6_1_0):

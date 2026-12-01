@@ -77,7 +77,7 @@ TEST(SummaryManagerUTest, ShouldSelectAllDeliverablesWhenSelectionIsEmpty)
 {
     std::vector<TopoNodeId> roots;
     ASSERT_TRUE(SummaryManager::GetTopologyRoots({}, roots));
-    EXPECT_EQ(roots.size(), 16UL);
+    EXPECT_EQ(roots.size(), 17UL);
     std::unordered_set<TopoNodeId, TopoNodeIdHash> uniqueRoots;
     for (const auto& root : roots)
     {

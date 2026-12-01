@@ -147,3 +147,40 @@ TEST_F(PCIeAssemblerUTest, ShouldReturnFalseWhenDataAssembleFail)
     MOCKER_CPP(&JsonEventSink::empty).stubs().will(returnValue(true));
     EXPECT_FALSE(assembler.Run(dataInventory_, PROF_PATH));
 }
+
+TEST_F(PCIeAssemblerUTest, LargeBandwidthIsPreservedInTimelineJson)
+{
+    PCIeAssembler assembler;
+    auto data = GeneratePCIeData();
+    data.resize(1);
+    data.front().txPost.avg = 15754ULL * MICRO_SECOND;
+    data.front().rxPost.avg = 32000ULL * MICRO_SECOND;
+    DataInventory inventory;
+    inventory.Inject(std::make_shared<std::vector<PCIeData>>(data));
+    MOCKER_CPP(&Context::GetPidFromInfoJson).stubs().will(returnValue(2328086));
+    ASSERT_TRUE(assembler.Run(inventory, PROF_PATH));
+    const auto files = File::GetOriginData(RESULT_PATH, {"msprof"}, {});
+    ASSERT_EQ(files.size(), 1UL);
+    FileReader reader(files.front());
+    std::vector<std::string> lines;
+    ASSERT_EQ(Analysis::ANALYSIS_OK, reader.ReadText(lines));
+    ASSERT_FALSE(lines.empty());
+    // The existing JSON writer leaves the array open until the export is finalized.
+    auto text = lines.back();
+    if (text.back() != ']')
+    {
+        text += ']';
+    }
+    const auto events = nlohmann::json::parse(text);
+    bool found = false;
+    for (const auto& event : events)
+    {
+        if (event.at("name") == "PCIe_post")
+        {
+            EXPECT_DOUBLE_EQ(event.at("args").at("Tx").get<double>(), 15754.0);
+            EXPECT_DOUBLE_EQ(event.at("args").at("Rx").get<double>(), 32000.0);
+            found = true;
+        }
+    }
+    EXPECT_TRUE(found);
+}

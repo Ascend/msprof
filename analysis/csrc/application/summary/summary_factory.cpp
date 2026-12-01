@@ -32,6 +32,7 @@
 #include "analysis/csrc/application/summary/op_statistic_assembler.h"
 #include "analysis/csrc/application/summary/op_summary_assembler.h"
 #include "analysis/csrc/application/summary/page_fault_assembler.h"
+#include "analysis/csrc/application/summary/pcie_summary_assembler.h"
 #include "analysis/csrc/application/summary/soc_pmu_summary_assembler.h"
 #include "analysis/csrc/application/summary/summary_step_trace_assembler.h"
 #include "analysis/csrc/application/summary/task_time_assembler.h"
@@ -67,6 +68,8 @@ std::unordered_map<std::string, AssemblerCreator> SummaryFactory::assemblerTable
      { MAKE_SHARED0_NO_OPERATION(assembler, AicpuAssembler, PROCESSOR_NAME_AICPU, profPath); }},
     {PROCESSOR_NAME_HBM, [](const std::string& profPath, std::shared_ptr<SummaryAssembler>& assembler)
      { MAKE_SHARED0_NO_OPERATION(assembler, HbmSummaryAssembler, PROCESSOR_NAME_HBM, profPath); }},
+    {PROCESSOR_NAME_PCIE, [](const std::string& profPath, std::shared_ptr<SummaryAssembler>& assembler)
+     { MAKE_SHARED0_NO_OPERATION(assembler, PcieSummaryAssembler, PROCESSOR_NAME_PCIE, profPath); }},
     {PROCESSOR_NAME_UB, [](const std::string& profPath, std::shared_ptr<SummaryAssembler>& assembler)
      { MAKE_SHARED0_NO_OPERATION(assembler, UbSummaryAssembler, PROCESSOR_NAME_UB, profPath); }},
     {PROCESSOR_NAME_L2_CACHE, [](const std::string& profPath, std::shared_ptr<SummaryAssembler>& assembler)

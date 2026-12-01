@@ -46,14 +46,6 @@ const PCIeDataFormat PCIE_DATA = {
 class PCIeProcessorUTest : public testing::Test
 {
    protected:
-    static void SetUpTestCase()
-    {
-        EXPECT_TRUE(File::CreateDir(PCIE_DIR));
-        EXPECT_TRUE(File::CreateDir(PROF));
-        EXPECT_TRUE(File::CreateDir(File::PathJoin({PROF, DEVICE_PREFIX + "0"})));
-        EXPECT_TRUE(CreatePCIeDB(File::PathJoin({PROF, DEVICE_PREFIX + "0", SQLITE})));
-    }
-
     static bool CreatePCIeDB(const std::string& sqlitePath)
     {
         EXPECT_TRUE(File::CreateDir(sqlitePath));
@@ -67,11 +59,14 @@ class PCIeProcessorUTest : public testing::Test
         return true;
     }
 
-    static void TearDownTestCase() { EXPECT_TRUE(File::RemoveDir(PCIE_DIR, 0)); }
-
     virtual void SetUp()
     {
+        ASSERT_TRUE(File::CreateDir(PCIE_DIR));
+        ASSERT_TRUE(File::CreateDir(PROF));
+        ASSERT_TRUE(File::CreateDir(File::PathJoin({PROF, DEVICE_PREFIX + "0"})));
+        ASSERT_TRUE(CreatePCIeDB(File::PathJoin({PROF, DEVICE_PREFIX + "0", SQLITE})));
         nlohmann::json record = {
+            {"platform_version", "5"},
             {"startCollectionTimeBegin", "1701069323851824"},
             {"endCollectionTimeEnd", "1701069338041681"},
             {"startClockMonotonicRaw", "36470610791630"},
@@ -84,11 +79,8 @@ class PCIeProcessorUTest : public testing::Test
 
     virtual void TearDown()
     {
-        if (File::Exist(DB_PATH))
-        {
-            EXPECT_TRUE(File::DeleteFile(DB_PATH));
-        }
         GlobalMockObject::verify();
+        EXPECT_TRUE(File::RemoveDir(PCIE_DIR, 0));
     }
 };
 
@@ -123,10 +115,10 @@ TEST_F(PCIeProcessorUTest, TestProcessShouldReturnFalseWhenGetRecordOrCheckPathF
 TEST_F(PCIeProcessorUTest, TestFormatDataShouldReturnFalseWhenFormatDataFailed)
 {
     DataInventory dataInventory = DataInventory();
-    // dataFormat empty
+    // No eligible Timeline samples is a valid empty result.
     MOCKER_CPP(&PCIeDataFormat::empty).stubs().will(returnValue(true));
     auto processor1 = PCIeProcessor(PROF);
-    EXPECT_FALSE(processor1.Run(dataInventory, PROCESSOR_NAME_PCIE));
+    EXPECT_TRUE(processor1.Run(dataInventory, PROCESSOR_NAME_PCIE));
     MOCKER_CPP(&PCIeDataFormat::empty).reset();
 
     // Reserve failed
@@ -177,5 +169,138 @@ TEST_F(PCIeProcessorUTest, TestLoadDataShouldReturnOriDataWhenDbIsNull)
     auto processor = PCIeProcessor(PROF);
     DBInfo pcieDB("pcie.db", "PcieOriginalData");
     pcieDB.dbRunner = nullptr;
-    EXPECT_EQ(processor.LoadData("", pcieDB).size(), 0ul);
+    PCIeDataFormat data;
+    EXPECT_FALSE(processor.LoadData("", pcieDB, data));
+    EXPECT_TRUE(data.empty());
+}
+
+TEST_F(PCIeProcessorUTest, SummaryKeepsFractionalAveragesBeforeTimelineConversion)
+{
+    MOCKER_CPP(&Context::IsChipV4).stubs().will(returnValue(false));
+    PCIeProcessor processor(PROF);
+    DataInventory inventory;
+    ASSERT_TRUE(processor.Run(inventory, PROCESSOR_NAME_PCIE));
+    const auto summary = inventory.GetPtr<std::vector<PCIeSummaryData>>();
+    const auto timeline = inventory.GetPtr<std::vector<PCIeData>>();
+    ASSERT_NE(summary, nullptr);
+    ASSERT_EQ(summary->size(), 1UL);
+    ASSERT_NE(timeline, nullptr);
+    EXPECT_EQ(timeline->size(), PCIE_DATA.size());
+    EXPECT_DOUBLE_EQ(summary->front().txCpl.avg, 13.6);
+    EXPECT_DOUBLE_EQ(summary->front().txPost.avg, 1236);
+    EXPECT_EQ(timeline->front().txPost.avg, 1236 * MICRO_SECOND);
+}
+
+TEST_F(PCIeProcessorUTest, LatestSummaryKeepsSentinelRecordExcludedFromTimeline)
+{
+    MOCKER_CPP(&Context::GetPlatformVersion).stubs().will(returnValue(static_cast<uint16_t>(5)));
+    MOCKER_CPP(&Context::IsChipV4).stubs().will(returnValue(true));
+    DBInfo db("pcie.db", "PcieOriginalData");
+    auto dbPath = File::PathJoin({PROF, DEVICE_PREFIX + "0", SQLITE, db.dbName});
+    ASSERT_TRUE(db.ConstructDBRunner(dbPath));
+    // Give the invalid sample the newest timestamp without changing its metric values.
+    ASSERT_TRUE(db.dbRunner->UpdateData("UPDATE PcieOriginalData SET timestamp=999999 WHERE tx_p_bandwidth_min=1048575"));
+    PCIeProcessor processor(PROF);
+    std::vector<PCIeSummaryData> summary;
+    EXPECT_TRUE(processor.ProcessSummaryData(0, db, summary));
+    ASSERT_EQ(summary.size(), 1UL);
+    EXPECT_DOUBLE_EQ(summary.front().txPost.min, 0);
+    EXPECT_DOUBLE_EQ(summary.front().txPost.avg, 0);
+}
+
+TEST_F(PCIeProcessorUTest, SummaryDeviceOrderMatchesPythonDirectoryOrder)
+{
+    for (const auto device : {2, 10})
+    {
+        const auto devicePath = File::PathJoin({PROF, DEVICE_PREFIX + std::to_string(device)});
+        ASSERT_TRUE(File::CreateDir(devicePath));
+        ASSERT_TRUE(CreatePCIeDB(File::PathJoin({devicePath, SQLITE})));
+    }
+    PCIeProcessor processor(PROF);
+    DataInventory inventory;
+    ASSERT_TRUE(processor.Run(inventory, PROCESSOR_NAME_PCIE));
+    const auto summary = inventory.GetPtr<std::vector<PCIeSummaryData>>();
+    ASSERT_NE(summary, nullptr);
+    ASSERT_EQ(summary->size(), 3UL);
+    EXPECT_EQ(summary->at(0).deviceId, 0);
+    EXPECT_EQ(summary->at(1).deviceId, 10);
+    EXPECT_EQ(summary->at(2).deviceId, 2);
+}
+
+TEST_F(PCIeProcessorUTest, SummarySentinelConversionOnlyChangesExactMinimum)
+{
+    MOCKER_CPP(&Context::IsChipV4).stubs().will(returnValue(false));
+    DBInfo db("pcie.db", "PcieOriginalData");
+    auto dbPath = File::PathJoin({PROF, DEVICE_PREFIX + "0", SQLITE, db.dbName});
+    ASSERT_TRUE(db.ConstructDBRunner(dbPath));
+    ASSERT_TRUE(db.dbRunner->UpdateData(
+        "UPDATE PcieOriginalData SET tx_np_bandwidth_min=1048575.5, tx_np_bandwidth_max=1048575, "
+        "tx_np_bandwidth_avg=1048575, rx_np_bandwidth_min=1048575"));
+    PCIeProcessor processor(PROF);
+    std::vector<PCIeSummaryData> summary;
+    ASSERT_TRUE(processor.ProcessSummaryData(0, db, summary));
+    ASSERT_EQ(summary.size(), 1UL);
+    EXPECT_DOUBLE_EQ(summary.front().txNonpost.min, 1048575.5);
+    EXPECT_DOUBLE_EQ(summary.front().txNonpost.max, 1048575);
+    EXPECT_DOUBLE_EQ(summary.front().txNonpost.avg, 1048575);
+    EXPECT_DOUBLE_EQ(summary.front().rxNonpost.min, 0);
+}
+
+TEST_F(PCIeProcessorUTest, TimelineBandwidthConversionPreservesLargeSamples)
+{
+    DBInfo db("pcie.db", "PcieOriginalData");
+    auto dbPath = File::PathJoin({PROF, DEVICE_PREFIX + "0", SQLITE, db.dbName});
+    ASSERT_TRUE(db.ConstructDBRunner(dbPath));
+    for (const uint32_t value : {4294U, 4295U, 4325U, 15754U, 32000U, UINT32_MAX})
+    {
+        for (const std::string field : {"tx_p_bandwidth", "tx_np_bandwidth", "tx_cpl_bandwidth",
+                                        "rx_p_bandwidth", "rx_np_bandwidth", "rx_cpl_bandwidth"})
+        {
+            ASSERT_TRUE(db.dbRunner->UpdateData("UPDATE PcieOriginalData SET " + field + "_min=" +
+                                                std::to_string(value) + ", " + field + "_max=" +
+                                                std::to_string(value) + ", " + field + "_avg=" +
+                                                std::to_string(value)));
+        }
+        PCIeProcessor processor(PROF);
+        DataInventory inventory;
+        ASSERT_TRUE(processor.Run(inventory, PROCESSOR_NAME_PCIE));
+        const auto data = inventory.GetPtr<std::vector<PCIeData>>();
+        ASSERT_NE(data, nullptr);
+        ASSERT_FALSE(data->empty());
+        const auto& item = data->front();
+        for (const auto* metric : {&item.txPost, &item.txNonpost, &item.txCpl, &item.rxPost,
+                                   &item.rxNonpost, &item.rxCpl})
+        {
+            EXPECT_EQ(metric->min, static_cast<uint64_t>(value) * MICRO_SECOND);
+            EXPECT_EQ(metric->max, static_cast<uint64_t>(value) * MICRO_SECOND);
+            EXPECT_EQ(metric->avg, static_cast<uint64_t>(value) * MICRO_SECOND);
+        }
+    }
+}
+
+TEST_F(PCIeProcessorUTest, SummaryQueryFailureIsReported)
+{
+    DBInfo db("pcie.db", "MissingTable");
+    auto dbPath = File::PathJoin({PROF, DEVICE_PREFIX + "0", SQLITE, db.dbName});
+    ASSERT_TRUE(db.ConstructDBRunner(dbPath));
+    PCIeProcessor processor(PROF);
+    std::vector<PCIeSummaryData> summary;
+    EXPECT_FALSE(processor.ProcessSummaryData(0, db, summary));
+    EXPECT_TRUE(summary.empty());
+}
+
+TEST_F(PCIeProcessorUTest, MissingRequiredColumnFailsEvenWithUnchangedColumnCount)
+{
+    DBInfo db("pcie.db", "PcieOriginalData");
+    auto dbPath = File::PathJoin({PROF, DEVICE_PREFIX + "0", SQLITE, db.dbName});
+    ASSERT_TRUE(db.ConstructDBRunner(dbPath));
+    ASSERT_TRUE(db.dbRunner->UpdateData(
+        "ALTER TABLE PcieOriginalData RENAME COLUMN tx_p_bandwidth_avg TO unsupported_metric"));
+    PCIeProcessor processor(PROF);
+    PCIeDataFormat data;
+    EXPECT_FALSE(processor.LoadData(dbPath, db, data));
+    EXPECT_TRUE(data.empty());
+    DataInventory inventory;
+    EXPECT_FALSE(processor.Run(inventory, PROCESSOR_NAME_PCIE));
+    EXPECT_EQ(inventory.GetPtr<std::vector<PCIeSummaryData>>(), nullptr);
 }
