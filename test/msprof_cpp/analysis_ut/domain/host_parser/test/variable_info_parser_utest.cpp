@@ -139,7 +139,7 @@ protected:
         }
         auto fakeGen = std::make_shared<FakeTraceGenerator>(DATA_DIR);
         fakeGen->WriteBin<FakeVariableOpRecord>(traces, EventType::EVENT_TYPE_RUNTIME_OP_INFO, false,
-                                                Analysis::Domain::Environment::HOST_ID, VAR_PREFIX);
+                                                Analysis::Common::HOST_ID, VAR_PREFIX);
     }
 
     static std::string HostDataDir() { return File::PathJoin(std::vector<std::string>{DATA_DIR, "host", "data"}); }

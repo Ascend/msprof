@@ -21,6 +21,8 @@
 #include "analysis/csrc/domain/services/environment/context.h"
 #include "analysis/csrc/infrastructure/dfx/error_code.h"
 
+using namespace Analysis::Common;
+
 namespace Analysis
 {
 namespace Domain
@@ -101,7 +103,7 @@ bool PageFaultProcessor::ProcessSingleDevice(const std::string& devicePath,
         return true;
     }
     auto deviceId = Utils::GetDeviceIdByDevicePath(devicePath);
-    if (deviceId == Environment::INVALID_DEVICE_ID)
+    if (deviceId == Common::INVALID_DEVICE_ID)
     {
         ERROR("The invalid deviceId cannot be identified.");
         return false;

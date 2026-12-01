@@ -114,7 +114,7 @@ TEST(QosParserItemUTest, ShouldDecodeV4QosFields)
     const int code = QosV4ParseItem(record.data(), record.size(), reinterpret_cast<uint8_t*>(&result), 0);
 
     ASSERT_EQ(ANALYSIS_OK, code);
-    ASSERT_EQ(INVALID_VALUE, result.dieId);
+    ASSERT_EQ(Analysis::Common::INVALID_VALUE, result.dieId);
     ASSERT_EQ(static_cast<double>(SYS_CNT), result.timestamp);
     for (uint32_t i = 0; i < 10; ++i) {
         ASSERT_EQ(METRIC_BASE + i, result.metrics[i]);

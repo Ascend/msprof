@@ -28,6 +28,7 @@ namespace Domain
 using namespace Analysis::Domain::Environment;
 using namespace Analysis::Utils;
 using namespace Analysis::Application::Credential;
+using namespace Analysis::Common;
 namespace
 {
 const std::string RELEASE = "release";

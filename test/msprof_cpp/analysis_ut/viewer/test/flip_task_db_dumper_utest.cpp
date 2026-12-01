@@ -21,8 +21,8 @@
 
 using namespace Analysis::Utils;
 using namespace Analysis::Infra;
-using namespace Analysis::Application;
 using namespace Analysis::Domain;
+using namespace Analysis;
 using FlipTask = Analysis::Domain::Adapter::FlipTask;
 using FlipTasks = std::vector<std::shared_ptr<FlipTask>>;
 const std::string TEST_DB_FILE_PATH = "./sqlite";

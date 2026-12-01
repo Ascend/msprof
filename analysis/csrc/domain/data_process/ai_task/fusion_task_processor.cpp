@@ -27,6 +27,7 @@ namespace Domain
 {
 using namespace Analysis::Domain::Environment;
 using namespace Analysis::Utils;
+using namespace Analysis::Common;
 
 FusionTaskProcessor::FusionTaskProcessor(const std::string &profPath) : DataProcessor(profPath) {}
 

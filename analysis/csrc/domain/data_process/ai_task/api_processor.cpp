@@ -28,6 +28,7 @@ namespace Domain
 {
 using namespace Analysis::Domain::Environment;
 using namespace Analysis::Utils;
+using namespace Analysis::Common;
 
 bool isContainedInRange(const std::vector<ApiData> &modelLoadDatas, const ApiData &data)
 {

@@ -27,6 +27,7 @@ namespace Domain
 {
 using namespace Environment;
 using namespace Analysis::Utils;
+using namespace Analysis::Common;
 namespace
 {
 // groupName 依据hash进行转换，对于无hash的数据，直接取用hash值（即groupName）进行转换

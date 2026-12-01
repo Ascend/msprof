@@ -69,6 +69,8 @@
 #include "analysis/csrc/domain/data_process/system/sys_io_processor.h"
 #include "analysis/csrc/domain/data_process/system/ub_processor.h"
 
+using namespace Analysis::Common;
+
 namespace Analysis
 {
 namespace Domain

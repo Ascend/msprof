@@ -29,6 +29,7 @@ namespace Analysis
 namespace Application
 {
 using namespace Analysis::Utils;
+using namespace Analysis::Common;
 BiuPerfAssembler::BiuPerfAssembler() : JsonAssembler(PROCESS_BIU_PERF, {{MSPROF_JSON_FILE, FileCategory::MSPROF}}) {}
 
 std::map<std::pair<uint16_t, std::string>, std::vector<BiuPerfData>> groupBiuPerfData(

@@ -41,7 +41,6 @@ using namespace Analysis::Domain;
 using namespace Analysis::Infra;
 using namespace Analysis::Domain;
 using namespace Analysis::Utils;
-using namespace Analysis::Application;
 
 namespace
 {

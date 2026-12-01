@@ -23,6 +23,7 @@
 #include "analysis/csrc/domain/data_process/data_processor.h"
 #include "analysis/csrc/domain/entities/viewer_data/ai_task/include/step_trace_data.h"
 #include "analysis/csrc/domain/services/environment/context.h"
+#include "analysis/csrc/infrastructure/utils/common_constant.h"
 
 namespace Analysis
 {
@@ -64,7 +65,7 @@ class StepTraceProcessor : public DataProcessor
             ERROR("GetSyscntConversionParams failed, profPath is %.", profPath_);
             return false;
         }
-        std::string dbPath = Utils::File::PathJoin({devPath, SQLITE, info.dbName});
+        std::string dbPath = Utils::File::PathJoin({devPath, Common::SQLITE, info.dbName});
         if (!info.ConstructDBRunner(dbPath) || info.dbRunner == nullptr)
         {
             return false;

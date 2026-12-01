@@ -26,6 +26,7 @@ namespace Domain
 {
 using namespace Analysis::Domain::Environment;
 using namespace Analysis::Utils;
+using namespace Analysis::Common;
 
 Mc2CommInfoProcessor::Mc2CommInfoProcessor(const std::string &profPath) : DataProcessor(profPath) {}
 

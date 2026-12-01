@@ -29,6 +29,7 @@ namespace Domain
 {
 using namespace Analysis::Domain::Environment;
 using namespace Analysis::Utils;
+using namespace Analysis::Common;
 
 const std::string HCCL_OP_REPORT_TABLE = "HcclOpReport";
 const std::string KFC_OP_REPORT_TABLE = "KfcOpReport";

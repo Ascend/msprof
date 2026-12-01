@@ -33,10 +33,6 @@ namespace Domain
 {
 namespace Environment
 {
-// 设备标识常量统一在 infrastructure/utils/common_constant.h 中定义，此处引入保持既有名字可见
-using ::Analysis::Common::DEFAULT_DEVICE_ID;
-using ::Analysis::Common::HOST_ID;
-using ::Analysis::Common::INVALID_DEVICE_ID;
 enum class Chip : uint16_t
 {
     CHIP_V2_1_0 = 1,
@@ -66,31 +62,32 @@ class Context : public Utils::Singleton<Context>
    public:
     // 获取start_info end_info中的时间
     bool GetProfTimeRecordInfo(Utils::ProfTimeRecord &record, const std::string &profPath = "",
-                               uint16_t deviceId = HOST_ID);
+                               uint16_t deviceId = Common::HOST_ID);
     // 返回info.json 中的pid
-    uint32_t GetPidFromInfoJson(uint16_t deviceId = DEFAULT_DEVICE_ID, const std::string &profPath = "");
+    uint32_t GetPidFromInfoJson(uint16_t deviceId = Common::DEFAULT_DEVICE_ID, const std::string &profPath = "");
     // 返回info.json中的pid_name
-    std::string GetPidNameFromInfoJson(uint16_t deviceId = DEFAULT_DEVICE_ID, const std::string &profPath = "");
+    std::string GetPidNameFromInfoJson(uint16_t deviceId = Common::DEFAULT_DEVICE_ID, const std::string &profPath = "");
     // 返回samplejson.json 中的msprofBinPid
     int64_t GetMsBinPid(const std::string &profPath);
     std::string GetLLCProfiling(uint16_t deviceId, const std::string &profPath);
     // 获取start_log中的相关时间
-    bool GetSyscntConversionParams(Utils::SyscntConversionParams &params, uint16_t deviceId = DEFAULT_DEVICE_ID,
+    bool GetSyscntConversionParams(Utils::SyscntConversionParams &params, uint16_t deviceId = Common::DEFAULT_DEVICE_ID,
                                    const std::string &profPath = "");
     // 获取start_log中的clock_monotonic_raw
-    bool GetClockMonotonicRaw(uint64_t &monotonicRaw, bool isHost, uint16_t deviceId = DEFAULT_DEVICE_ID,
+    bool GetClockMonotonicRaw(uint64_t &monotonicRaw, bool isHost, uint16_t deviceId = Common::DEFAULT_DEVICE_ID,
                               const std::string &profPath = "");
     // aic和aiv的freq的值在采集时使用同一个值,即两者频率始终保持一致,这里只取aic_frequency
     // 该频率只在device侧能取到
-    bool GetPmuFreq(double &freq, uint16_t deviceId = DEFAULT_DEVICE_ID, const std::string &profPath = "");
+    bool GetPmuFreq(double &freq, uint16_t deviceId = Common::DEFAULT_DEVICE_ID, const std::string &profPath = "");
     // 采集开关中不支持单独设置aiv-mode,因此ai_core_profiling_mode和aiv_profiling_mode应保持一致,这里使用ai_core_profiling_mode
     bool GetMetricMode(std::string &metricMode, const std::string &profPath = "");
     // 获取info.json中的hostUid
-    std::string GetHostUid(uint16_t deviceId = DEFAULT_DEVICE_ID, const std::string &profPath = "");
+    std::string GetHostUid(uint16_t deviceId = Common::DEFAULT_DEVICE_ID, const std::string &profPath = "");
     // 获取info.json中的hostname
-    std::string GetHostName(uint16_t deviceId = DEFAULT_DEVICE_ID, const std::string &profPath = "");
+    std::string GetHostName(uint16_t deviceId = Common::DEFAULT_DEVICE_ID, const std::string &profPath = "");
     // 获取sample.json中的qosEvents
-    std::vector<std::string> GetQosEvents(uint16_t deviceId = DEFAULT_DEVICE_ID, const std::string &profPath = "");
+    std::vector<std::string> GetQosEvents(uint16_t deviceId = Common::DEFAULT_DEVICE_ID,
+                                          const std::string &profPath = "");
     // 获取ai_core_num
     uint16_t GetAiCoreNum(uint16_t deviceId, const std::string &profPath);
     uint64_t GetTotalMem(uint16_t deviceId, const std::string &profPath);
@@ -101,7 +98,7 @@ class Context : public Utils::Singleton<Context>
 
    public:
     // 获取对应device的芯片型号
-    uint16_t GetPlatformVersion(uint16_t deviceId = DEFAULT_DEVICE_ID, const std::string &profPath = "");
+    uint16_t GetPlatformVersion(uint16_t deviceId = Common::DEFAULT_DEVICE_ID, const std::string &profPath = "");
     // 判断芯片类型
     static bool IsStarsChip(uint16_t platformVersion);
     // 校验是否为 CHIP_V1_1_1、CHIP_V1_1_2、CHIP_V1_1_3
@@ -114,7 +111,8 @@ class Context : public Utils::Singleton<Context>
    private:
     // 返回引用，避免每次查询都深拷贝整份 device json（实测单次约 38us）。
     // 返回值为 const 引用：调用方不得修改，未命中时返回进程内静态空对象。
-    const nlohmann::json &GetInfoByDeviceId(uint16_t deviceId = DEFAULT_DEVICE_ID, const std::string &profPath = "");
+    const nlohmann::json &GetInfoByDeviceId(uint16_t deviceId = Common::DEFAULT_DEVICE_ID,
+                                            const std::string &profPath = "");
     bool LoadJsonData(const std::string &profPath, const std::string &deviceDir, uint16_t deviceId);
     bool LoadLogData(const std::string &profPath, const std::string &deviceDir, uint16_t deviceId);
     bool CheckInfoValueIsValid(const std::string &profPath, uint16_t deviceId);

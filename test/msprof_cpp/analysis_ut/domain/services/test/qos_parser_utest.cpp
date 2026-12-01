@@ -36,6 +36,8 @@
 #include "analysis/csrc/infrastructure/utils/file.h"
 #include "test/msprof_cpp/analysis_ut/domain/services/test/fake_generator.h"
 
+using namespace Analysis::Common;
+
 namespace Analysis
 {
 namespace Domain

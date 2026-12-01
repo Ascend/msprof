@@ -30,6 +30,8 @@
 #include "analysis/csrc/infrastructure/resource/chip_id.h"
 #include "analysis/csrc/infrastructure/utils/utils.h"
 
+using namespace Analysis::Common;
+
 namespace Analysis
 {
 namespace Domain

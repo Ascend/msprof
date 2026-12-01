@@ -26,6 +26,7 @@ namespace Domain
 {
 using namespace Analysis::Utils;
 using namespace Environment;
+using namespace Analysis::Common;
 
 ChipTransV6Processor::ChipTransV6Processor(const std::string& profPaths) : DataProcessor(profPaths) {}
 

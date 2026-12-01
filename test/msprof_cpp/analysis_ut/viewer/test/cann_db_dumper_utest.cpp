@@ -40,6 +40,8 @@ using namespace Analysis::Application;
 using namespace Analysis::Domain;
 using namespace Analysis::Domain::Environment;
 using namespace Analysis::Domain::Cann;
+using namespace Analysis::Common;
+using namespace Analysis;
 using TypeData = Analysis::Domain::Host::Cann::TypeData;
 using HashData = Analysis::Domain::Host::Cann::HashData;
 const std::string TEST_DB_FILE_PATH = "./sqlite";

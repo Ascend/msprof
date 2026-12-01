@@ -23,6 +23,7 @@
 using namespace Analysis::Utils;
 using namespace Analysis::Infra;
 using namespace Analysis::Domain;
+using namespace Analysis;
 using HostTaskData = std::vector<
         std::tuple<
             uint32_t,

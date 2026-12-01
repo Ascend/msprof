@@ -30,7 +30,6 @@
 
 namespace Analysis
 {
-using namespace Common;
 namespace Utils
 {
 using CHAR_PTR = char *;

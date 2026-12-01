@@ -35,6 +35,7 @@ namespace Environment
 using namespace Analysis;
 using namespace Analysis::Utils;
 using namespace Analysis::Application;
+using namespace Analysis::Common;
 
 namespace
 {

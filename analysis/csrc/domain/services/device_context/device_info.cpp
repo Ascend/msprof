@@ -24,6 +24,7 @@
 using namespace Analysis;
 using namespace Analysis::Utils;
 using namespace Analysis::Domain;
+using namespace Analysis::Common;
 
 namespace nlohmann
 {

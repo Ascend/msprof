@@ -23,8 +23,9 @@
 #include "reserve_mock_utils.h"
 
 using namespace Analysis::Domain;
-using namespace Domain::Environment;
+using namespace Analysis::Domain::Environment;
 using namespace Analysis::Utils;
+using namespace Analysis::Common;
 // device_id, replayid, timestamp, bandwidth, rxpacket, rxbyte, rxpackets, rxbytes, rxerrors, rxdropped,
 // txpacket, txbyte, txpackets, txbytes, txerrors, txdropped, funcid
 using SysIODataFormat =

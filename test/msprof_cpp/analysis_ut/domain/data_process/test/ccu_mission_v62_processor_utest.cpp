@@ -26,6 +26,7 @@
 using namespace Analysis::Domain;
 using namespace Analysis::Domain::Environment;
 using namespace Analysis::Utils;
+using namespace Analysis::Common;
 using Analysis::Infra::Database;
 using Analysis::Infra::SQL_NUMERIC_TYPE;
 using Analysis::Infra::SQL_TEXT_TYPE;

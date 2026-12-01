@@ -25,7 +25,6 @@
 #include "mockcpp/mockcpp.hpp"
 
 using DATA_FORMAT = std::vector<std::tuple<int32_t, uint32_t, int64_t, uint16_t, double, double, std::string>>;
-using namespace Analysis::Application;
 using namespace Analysis::Utils;
 using namespace Analysis::Infra;
 

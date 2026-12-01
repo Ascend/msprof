@@ -33,6 +33,8 @@
 #include "analysis/csrc/infrastructure/utils/utils.h"
 #include "securec.h"
 
+using namespace Analysis::Common;
+
 namespace Analysis
 {
 namespace Domain

@@ -25,9 +25,9 @@
 #include "mockcpp/mockcpp.hpp"
 #include "reserve_mock_utils.h"
 
-using namespace Analysis::Application;
 using namespace Analysis::Domain;
 using namespace Analysis::Utils;
+using namespace Analysis::Common;
 namespace
 {
 const int DEPTH = 0;

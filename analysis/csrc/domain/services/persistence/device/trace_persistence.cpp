@@ -31,7 +31,7 @@ namespace Analysis
 {
 namespace Domain
 {
-using namespace Analysis::Application;
+using namespace Analysis::Common;
 namespace
 {
 const uint16_t FP_START_INDEX = 3;

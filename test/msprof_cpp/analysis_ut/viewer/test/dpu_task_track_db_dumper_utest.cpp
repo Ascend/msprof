@@ -24,6 +24,7 @@
 using namespace Analysis::Utils;
 using namespace Analysis::Infra;
 using namespace Analysis::Domain;
+using namespace Analysis;
 
 struct DpuTrackRow {
     uint32_t dpuDeviceId;

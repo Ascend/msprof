@@ -31,6 +31,7 @@ namespace Host
 namespace Cann
 {
 using namespace Analysis::Utils;
+using namespace Analysis::Common;
 using MappingType = Analysis::Domain::NumberMapping::MappingType;
 
 namespace

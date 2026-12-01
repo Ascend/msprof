@@ -24,6 +24,8 @@
 #include "analysis/csrc/domain/data_process/system/soc_pmu_processor.h"
 #include "analysis/csrc/infrastructure/utils/file.h"
 
+using namespace Analysis::Common;
+
 namespace Analysis
 {
 namespace Application

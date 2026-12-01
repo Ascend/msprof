@@ -30,8 +30,8 @@ namespace Analysis
 {
 namespace Domain
 {
-using namespace Analysis::Application;
 using namespace Utils;
+using namespace Analysis::Common;
 const int READ = 0;
 const int WRITE = 1;
 // acc_id, read_bandwidth, write_bandwidth, read_ost, write_ost, timestamp

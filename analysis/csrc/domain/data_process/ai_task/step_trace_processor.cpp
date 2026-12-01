@@ -20,6 +20,8 @@
 
 #include "analysis/csrc/domain/services/environment/context.h"
 
+using namespace Analysis::Common;
+
 namespace Analysis
 {
 namespace Domain

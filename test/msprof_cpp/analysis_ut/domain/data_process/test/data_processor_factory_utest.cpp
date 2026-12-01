@@ -32,6 +32,8 @@
 using namespace Analysis::Application;
 using namespace Analysis::Domain;
 using namespace Analysis::Infra;
+using namespace Analysis::Common;
+using namespace Analysis;
 
 namespace
 {

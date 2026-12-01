@@ -49,6 +49,7 @@
 using namespace Analysis::Application;
 using namespace Analysis::Domain;
 using namespace Analysis::Utils;
+using namespace Analysis::Common;
 using Analysis::Infra::DBRunner;
 using Analysis::Infra::DataInventory;
 

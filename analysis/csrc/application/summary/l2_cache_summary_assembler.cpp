@@ -24,6 +24,8 @@
 #include "analysis/csrc/domain/data_process/system/l2_cache_processor.h"
 #include "analysis/csrc/infrastructure/utils/file.h"
 
+using namespace Analysis::Common;
+
 namespace Analysis
 {
 namespace Application

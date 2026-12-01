@@ -70,28 +70,8 @@ const std::string HOST = "host";
 const std::string DEVICE_PREFIX = "device_";
 const std::string SQLITE = "sqlite";
 const std::string OUTPUT_PATH = "mindstudio_profiler_output";
-}  // namespace Common
 
-// Bring Common constants into Analysis namespace scope
-using Common::BYTE_SIZE;
-using Common::DEVICE_PREFIX;
-using Common::HOST;
-using Common::INVALID_VALUE;
-using Common::KERNEL_SIMT_TASK_TYPE;
-using Common::MICRO_SECOND;
-using Common::MILLI_SECOND;
-using Common::MS_TO_NS;
-using Common::NA;
-using Common::NANO_SECOND;
-using Common::NS_TO_US;
-using Common::OUTPUT_PATH;
-using Common::PERCENTAGE;
-using Common::REFER_TO_KERNEL_NAME;
-using Common::SQLITE;
-using Common::UNKNOWN;
-
-namespace Domain
-{
+// ===== 设备/任务标识与时间换算（原 Domain 与 Application 命名空间合并至此）=====
 const uint16_t DEVICE_ID_MASK = 0xFFF;
 const std::string AI_CPU = "AI_CPU";
 const double INVALID_TIME = -1;
@@ -99,11 +79,7 @@ const uint64_t S_TO_MS = 1000;
 const uint64_t MS_TO_US = 1000;
 const uint64_t US_TO_MS = 1000;
 const uint64_t FREQ_TO_MHz = 1000000;
-}  // namespace Domain
 
-// ===== Analysis::Application specific constants =====
-namespace Application
-{
 // GE 任务类型名（与 number_mapping.cpp 中 GE_TASK_TYPE 映射的取值保持一致）
 const std::string TASK_TYPE_AI_CORE = "AI_CORE";
 const std::string TASK_TYPE_AI_CPU = "AI_CPU";
@@ -117,6 +93,7 @@ const std::string TASK_TYPE_DVPP = "DVPP";
 const std::string TASK_TYPE_COMMUNICATION = "COMMUNICATION";
 const std::string TASK_TYPE_FUSION = "FUSION";
 const std::string TASK_TYPE_INVALID = "INVALID";
+
 const std::string OTHER_DIRECTION = "other";
 const int SORT_INDEX_OFFSET = 70000;
 const std::string ITER_CAT = "Iteration Time";
@@ -128,7 +105,8 @@ const std::string GET_NEXT_CAT = "GetNext Time";
 const size_t EXPECT_TIME_LEN = 14;
 const std::string TASK_INDEX_NAME = "TaskIndex";
 const std::string COMM_INDEX_NAME = "CommunicationTaskIndex";
-}  // namespace Application
+}  // namespace Common
+
 }  // namespace Analysis
 
 #endif  // ANALYSIS_INFRASTRUCTURE_UTILS_COMMON_CONSTANT_H

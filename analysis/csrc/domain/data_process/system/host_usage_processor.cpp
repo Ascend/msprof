@@ -24,6 +24,7 @@ namespace Analysis
 namespace Domain
 {
 using namespace Analysis::Domain::Environment;
+using namespace Analysis::Common;
 HostUsageProcessor::HostUsageProcessor(const std::string &profPath_, const std::string &processorName, DBInfo &&dbInfo)
     : usageDb_(dbInfo), processorName_(processorName), DataProcessor(profPath_)
 {

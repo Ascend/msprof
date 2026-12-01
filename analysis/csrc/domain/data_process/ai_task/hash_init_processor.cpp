@@ -23,6 +23,7 @@ namespace Analysis
 namespace Domain
 {
 using namespace Analysis::Application;
+using namespace Analysis::Common;
 using GeHashFormat = std::vector<std::tuple<std::string, std::string>>;
 using LogicStream = std::vector<std::tuple<uint32_t, uint32_t>>;
 HashInitProcessor::HashInitProcessor(const std::string &profPath) : DataProcessor(profPath) {}

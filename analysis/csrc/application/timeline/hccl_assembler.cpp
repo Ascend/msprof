@@ -20,6 +20,8 @@
 
 #include <map>
 
+using namespace Analysis::Common;
+
 namespace Analysis
 {
 namespace Application

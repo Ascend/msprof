@@ -25,6 +25,7 @@
 #include "analysis/csrc/infrastructure/process/include/process.h"
 #include "analysis/csrc/infrastructure/resource/binary_struct_info.h"
 #include "analysis/csrc/infrastructure/resource/chip_id.h"
+#include "analysis/csrc/infrastructure/utils/common_constant.h"
 
 namespace Analysis
 {
@@ -44,7 +45,6 @@ struct StarsSocHeader
 };
 #pragma pack()
 
-const uint16_t STARS_MAGIC_NUM = 0x6bd3;
 }  // namespace
 
 std::vector<std::string> StarsSocParser::GetFilePattern() { return filePrefix_; }
@@ -60,7 +60,7 @@ uint32_t StarsSocParser::ParseDataItem(uint8_t *binaryData, uint32_t binaryDataS
         return ANALYSIS_ERROR;
     }
     auto *header = ReinterpretConvert<StarsSocHeader *>(binaryData);
-    if (header->magicNum != STARS_MAGIC_NUM)
+    if (header->magicNum != Analysis::Common::STARS_MAGIC_NUM)
     {
         invalidCnt_++;
         return ANALYSIS_ERROR;
@@ -117,7 +117,7 @@ uint32_t StarsSocParser::ParseData(DataInventory &dataInventory, const Infra::Co
     }
     if (invalidCnt_ != 0)
     {
-        ERROR("% chunks have invalid magic number, expected %", invalidCnt_, STARS_MAGIC_NUM);
+        ERROR("% chunks have invalid magic number, expected %", invalidCnt_, Analysis::Common::STARS_MAGIC_NUM);
     }
     std::shared_ptr<std::vector<HalLogData>> data;
     MAKE_SHARED_RETURN_VALUE(data, std::vector<HalLogData>, ANALYSIS_ERROR, std::move(halUniData_));

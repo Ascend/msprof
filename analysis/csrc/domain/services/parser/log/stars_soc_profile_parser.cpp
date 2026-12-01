@@ -32,6 +32,7 @@ namespace Domain
 {
 using namespace Infra;
 using namespace Utils;
+using namespace Analysis::Common;
 
 namespace
 {

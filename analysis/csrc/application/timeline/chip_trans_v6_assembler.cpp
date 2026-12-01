@@ -30,6 +30,7 @@ using namespace Analysis::Domain::Environment;
 using namespace Analysis::Application;
 using namespace Analysis::Infra;
 using namespace Analysis::Utils;
+using namespace Analysis::Common;
 namespace
 {
 const std::vector<std::string> PCIE_COUNTERS{"PCIE Read Bandwidth", "PCIE Write Bandwidth"};

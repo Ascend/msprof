@@ -29,7 +29,6 @@
 #include "analysis/csrc/infrastructure/resource/chip_id.h"
 
 using namespace Analysis;
-using namespace Analysis::Application;
 using namespace Analysis::Infra;
 using namespace Utils;
 

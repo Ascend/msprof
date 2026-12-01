@@ -29,6 +29,7 @@ namespace Analysis
 namespace Domain
 {
 using namespace Analysis::Common;
+using namespace Analysis;
 namespace
 {
 const int CHIP4_DEFAULT_COLUMN_NUM = 4;

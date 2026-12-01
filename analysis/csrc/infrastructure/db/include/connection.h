@@ -33,7 +33,6 @@ namespace Analysis
 {
 namespace Infra
 {
-using namespace Analysis;
 using CHAR_PTR = char *;
 const int TIMEOUT = 2147483647;
 struct TableColumn

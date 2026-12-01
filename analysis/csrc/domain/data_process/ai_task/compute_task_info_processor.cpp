@@ -23,6 +23,7 @@ namespace Analysis
 namespace Domain
 {
 using namespace Analysis::Application;
+using namespace Analysis::Common;
 ComputeTaskInfoProcessor::ComputeTaskInfoProcessor(const std::string &profPath) : DataProcessor(profPath) {}
 
 bool ComputeTaskInfoProcessor::Process(DataInventory &dataInventory)

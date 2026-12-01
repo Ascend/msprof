@@ -27,10 +27,11 @@
 #include "reserve_mock_utils.h"
 
 using namespace Analysis::Domain;
-using namespace Domain::Environment;
+using namespace Analysis::Domain::Environment;
 using namespace Analysis::Utils;
 using namespace Analysis::Application;
 using namespace Analysis::Test;
+using namespace Analysis::Common;
 
 const std::string DPU_DIR = "./dpu_data";
 const std::string PROF0 = File::PathJoin({DPU_DIR, "PROF_0"});

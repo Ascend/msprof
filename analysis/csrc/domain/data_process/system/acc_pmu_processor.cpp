@@ -26,6 +26,7 @@ namespace Domain
 {
 using namespace Analysis::Domain::Environment;
 using namespace Analysis::Utils;
+using namespace Analysis::Common;
 AccPmuProcessor::AccPmuProcessor(const std::string &profPath) : DataProcessor(profPath) {}
 
 bool AccPmuProcessor::Process(DataInventory &dataInventory)

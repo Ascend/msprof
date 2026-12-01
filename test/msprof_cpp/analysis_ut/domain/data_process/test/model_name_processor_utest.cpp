@@ -27,10 +27,12 @@
 #include "reserve_mock_utils.h"
 
 using namespace Analysis::Domain;
-using namespace Domain::Environment;
+using namespace Analysis::Domain::Environment;
 using namespace Analysis::Utils;
 using namespace Analysis::Test;
 using namespace Analysis::Application;
+using namespace Analysis::Common;
+using namespace Analysis;
 
 const std::string API_DIR = "./model_name";
 const std::string PROF0 = File::PathJoin({API_DIR, "PROF_0"});

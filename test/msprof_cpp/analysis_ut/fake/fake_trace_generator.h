@@ -31,6 +31,7 @@
 #include "analysis/csrc/domain/entities/tree/include/event_queue.h"
 #include "analysis/csrc/domain/services/environment/context.h"
 #include "analysis/csrc/infrastructure/dfx/log.h"
+#include "analysis/csrc/infrastructure/utils/common_constant.h"
 #include "analysis/csrc/infrastructure/utils/file.h"
 #include "analysis/csrc/infrastructure/utils/utils.h"
 
@@ -274,7 +275,7 @@ class FakeTraceGenerator
 
     template <typename T>
     void WriteBin(std::vector<T> &traces, EventType eventType, bool isAging,
-                  const int deviceId = Analysis::Domain::Environment::HOST_ID, const std::string &prefixOverride = "")
+                  const int deviceId = Analysis::Common::HOST_ID, const std::string &prefixOverride = "")
     {
         auto saveDir = CreateFakeDataDir(eventType, deviceId);  // 创建PROF_XXX/host or device_<deviceId>/data
         if (saveDir.empty())

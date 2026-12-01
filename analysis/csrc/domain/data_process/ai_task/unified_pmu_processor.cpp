@@ -31,6 +31,7 @@ namespace Domain
 {
 using namespace Environment;
 using namespace Application::Credential;
+using namespace Analysis::Common;
 
 namespace
 {

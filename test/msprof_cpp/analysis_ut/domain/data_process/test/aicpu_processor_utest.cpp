@@ -45,6 +45,7 @@ using namespace Analysis::Domain;
 using namespace Analysis::Domain::Environment;
 using namespace Analysis::Infra;
 using namespace Analysis::Utils;
+using namespace Analysis;
 
 namespace {
 const int DEPTH = 0;

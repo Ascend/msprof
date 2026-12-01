@@ -70,6 +70,7 @@ using namespace Analysis::Domain::Environment;
 using IdPool = Analysis::Application::Credential::IdPool;
 using namespace Analysis::Infra;
 using namespace Analysis::Common;
+using namespace Analysis;
 
 namespace {
 const int DEPTH = 0;

@@ -27,6 +27,7 @@
 using namespace Analysis::Utils;
 using namespace Analysis;
 using namespace Domain::Environment;
+using namespace Analysis::Common;
 
 class UtilsUTest : public testing::Test {
 protected:

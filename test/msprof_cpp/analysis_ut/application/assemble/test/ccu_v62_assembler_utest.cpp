@@ -14,24 +14,26 @@
  * See the Mulan PSL v2 for more details.
  * -------------------------------------------------------------------------*/
 
-#include "gtest/gtest.h"
-#include "mockcpp/mockcpp.hpp"
+#include "analysis/csrc/application/database/db_constant.h"
 #include "analysis/csrc/application/timeline/ccu_assembler.h"
 #include "analysis/csrc/application/timeline/json_constant.h"
 #include "analysis/csrc/domain/entities/viewer_data/ai_task/include/ccu_mission_data.h"
 #include "analysis/csrc/domain/services/environment/context.h"
 #include "analysis/csrc/infrastructure/utils/file.h"
+#include "gtest/gtest.h"
+#include "mockcpp/mockcpp.hpp"
 
 using namespace Analysis::Domain;
-using namespace Analysis::Application;
 using namespace Analysis::Domain::Environment;
 using namespace Analysis::Utils;
+using namespace Analysis::Application;
 
-namespace {
+namespace
+{
 const int DEPTH = 0;
 const std::string BASE_PATH = "./ccu_assembler_info";
 const std::string PROF_PATH = File::PathJoin({BASE_PATH, "PROF_0"});
-const std::string OUTPUT_PATH = File::PathJoin({PROF_PATH, "mindstudio_profiler_output"});
+const std::string OUTPUT_DIR = File::PathJoin({PROF_PATH, "mindstudio_profiler_output"});
 const uint32_t TEST_PID = 1000;
 
 std::vector<CCUMissionTimelineData> MakeV61Data()
@@ -121,18 +123,20 @@ std::vector<CCUV62TimelineData> MakeV62Data()
     data.push_back(loopSetckb);
     return data;
 }
-} // anonymous namespace
+}  // anonymous namespace
 
-class CCUAssemblerUTest : public testing::Test {
-protected:
+class CCUAssemblerUTest : public testing::Test
+{
+   protected:
     void SetUp() override
     {
-        if (File::Check(BASE_PATH)) {
+        if (File::Check(BASE_PATH))
+        {
             File::RemoveDir(BASE_PATH, DEPTH);
         }
         EXPECT_TRUE(File::CreateDir(BASE_PATH));
         EXPECT_TRUE(File::CreateDir(PROF_PATH));
-        EXPECT_TRUE(File::CreateDir(OUTPUT_PATH));
+        EXPECT_TRUE(File::CreateDir(OUTPUT_DIR));
         MOCKER_CPP(&Context::GetPidFromInfoJson).stubs().will(returnValue(TEST_PID));
     }
 
@@ -140,7 +144,8 @@ protected:
     {
         dataInventory_.RemoveRestData({});
         GlobalMockObject::verify();
-        if (File::Check(BASE_PATH)) {
+        if (File::Check(BASE_PATH))
+        {
             EXPECT_TRUE(File::RemoveDir(BASE_PATH, DEPTH));
         }
     }
@@ -163,20 +168,22 @@ protected:
 
     std::string ReadOutput()
     {
-        auto files = File::GetOriginData(OUTPUT_PATH, {MSPROF_JSON_FILE}, {});
-        if (files.empty()) {
+        auto files = File::GetOriginData(OUTPUT_DIR, {MSPROF_JSON_FILE}, {});
+        if (files.empty())
+        {
             return "";
         }
         FileReader reader(files.back());
         std::vector<std::string> res;
-        if (reader.ReadText(res) != 0 || res.empty()) {
+        if (reader.ReadText(res) != 0 || res.empty())
+        {
             return "";
         }
         // Return the last (and usually only) line
         return res.back();
     }
 
-protected:
+   protected:
     DataInventory dataInventory_;
 };
 
@@ -231,7 +238,7 @@ TEST_F(CCUAssemblerUTest, ShouldAssembleV62LoopGroupAndSetckbEvents)
     EXPECT_TRUE(output.find("\"Instruction ID\":400") != std::string::npos);
     EXPECT_TRUE(output.find("\"Notify Instruction ID\":400") != std::string::npos);
     EXPECT_TRUE(output.find("\"Notify Rank ID\"") == std::string::npos);
-    const auto ckbInfo = output.find("\"CKB Info\":\"1010101111001101\""); // 0xABCD
+    const auto ckbInfo = output.find("\"CKB Info\":\"1010101111001101\"");  // 0xABCD
     ASSERT_NE(ckbInfo, std::string::npos);
     EXPECT_EQ(output.find("\"CKB Info\""), ckbInfo);
     EXPECT_EQ(output.find("\"CKB Info\"", ckbInfo + 1), std::string::npos);

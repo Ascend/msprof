@@ -22,6 +22,7 @@
 #include "analysis/csrc/application/database/db_constant.h"
 #include "analysis/csrc/domain/data_process/data_processor.h"
 #include "analysis/csrc/domain/entities/viewer_data/ai_task/include/msprof_tx_host_data.h"
+#include "analysis/csrc/infrastructure/utils/common_constant.h"
 
 namespace Analysis
 {
@@ -50,7 +51,7 @@ class MsprofTxHostProcessor : public DataProcessor
     bool ProcessData(T &oriData, DBInfo &info, bool &notExistFlag,
                      std::function<T(const DBInfo &dbInfo, const std::string &dbPath)> func)
     {
-        std::string dbPath = Utils::File::PathJoin({profPath_, HOST, SQLITE, info.dbName});
+        std::string dbPath = Utils::File::PathJoin({profPath_, Common::HOST, Common::SQLITE, info.dbName});
         if (!info.ConstructDBRunner(dbPath))
         {
             return false;

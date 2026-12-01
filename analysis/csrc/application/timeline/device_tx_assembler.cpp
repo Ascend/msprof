@@ -28,6 +28,7 @@ namespace Application
 using namespace Analysis::Application;
 using namespace Analysis::Infra;
 using namespace Analysis::Utils;
+using namespace Analysis::Common;
 
 void DeviceTxTraceEvent::ProcessArgs(JsonWriter &ostream)
 {

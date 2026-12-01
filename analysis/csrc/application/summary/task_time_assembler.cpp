@@ -32,6 +32,7 @@ namespace Application
 using namespace Analysis::Utils;
 using namespace Analysis::Domain::Environment;
 using namespace Analysis::Application;
+using namespace Analysis::Common;
 
 TaskTimeAssembler::TaskTimeAssembler(const std::string& name, const std::string& profPath)
     : SummaryAssembler(name, profPath)

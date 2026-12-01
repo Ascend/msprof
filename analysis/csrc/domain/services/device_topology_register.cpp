@@ -103,6 +103,7 @@ namespace Analysis
 namespace Domain
 {
 using namespace Application;
+using namespace Analysis::Common;
 namespace
 {
 template <typename T>

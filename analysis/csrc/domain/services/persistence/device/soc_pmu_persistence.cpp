@@ -26,6 +26,8 @@
 #include "analysis/csrc/domain/services/persistence/device/persistence_utils.h"
 #include "analysis/csrc/infrastructure/dfx/error_code.h"
 
+using namespace Analysis::Common;
+
 namespace Analysis
 {
 namespace Domain

@@ -25,8 +25,9 @@
 
 using namespace Analysis::Domain;
 using namespace Analysis::Utils;
-using namespace Domain::Environment;
+using namespace Analysis::Domain::Environment;
 using namespace Analysis::Test;
+using namespace Analysis;
 namespace
 {
 const int DEPTH = 0;

@@ -22,8 +22,8 @@
 
 using namespace Analysis::Utils;
 using namespace Analysis::Infra;
-using namespace Analysis::Application;
 using namespace Analysis::Domain;
+using namespace Analysis;
 using ApiData = std::vector<std::shared_ptr<Event>>;
 const std::string TEST_DB_FILE_PATH = "./sqlite";
 const uint32_t ACL_LEVEL_NUMBER = 20000;

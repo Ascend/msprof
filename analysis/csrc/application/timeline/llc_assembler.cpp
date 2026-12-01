@@ -29,11 +29,11 @@ using namespace Analysis::Domain::Environment;
 using namespace Analysis::Application;
 using namespace Analysis::Infra;
 using namespace Analysis::Utils;
+using namespace Analysis::Common;
 namespace
 {
 const std::string HIT_RATE_SERIES = "Hit Rate(%)";
 const std::string THROUGHPUT_SERIES = "Throughput(MB/s)";
-const int8_t PERCENT_FACTOR = 100;
 struct CounterName
 {
     std::string hitRate;
@@ -62,7 +62,7 @@ void GenerateLLcTrace(const std::vector<LLcData> &llcData, const std::unordered_
         counterName.clear();
         counterName.append("LLC ").append(llcId).append(" ").append(CounterNameMap.at(data.mode).hitRate);
         MAKE_SHARED_RETURN_VOID(event, CounterEvent, pid, DEFAULT_TID, time, counterName);
-        event->SetSeriesDValue(HIT_RATE_SERIES, data.hitRate / PERCENT_FACTOR);
+        event->SetSeriesDValue(HIT_RATE_SERIES, data.hitRate / PERCENTAGE);
         res.push_back(event);
         // throughput
         counterName.clear();

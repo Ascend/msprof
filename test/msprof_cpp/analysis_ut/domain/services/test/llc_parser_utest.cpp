@@ -29,6 +29,8 @@
 #include "analysis/csrc/infrastructure/utils/common_constant.h"
 #include "analysis/csrc/infrastructure/utils/file.h"
 
+using namespace Analysis::Common;
+
 namespace Analysis {
 namespace Domain {
 namespace {

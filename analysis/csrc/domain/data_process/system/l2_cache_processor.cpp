@@ -19,6 +19,8 @@
 #include "analysis/csrc/domain/services/environment/context.h"
 #include "analysis/csrc/infrastructure/utils/file.h"
 
+using namespace Analysis::Common;
+
 namespace Analysis
 {
 namespace Domain

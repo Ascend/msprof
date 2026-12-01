@@ -42,6 +42,7 @@ using TypeData = Analysis::Domain::Host::Cann::TypeData;
 using TypeInfoData = std::unordered_map<uint16_t, std::unordered_map<uint64_t, std::string>>;
 using DBRunner = Analysis::Infra::DBRunner;
 using namespace Analysis::Utils;
+using namespace Analysis;
 
 class KernelParserWorkerUtest : public testing::Test {
 protected:

@@ -29,6 +29,8 @@
 
 namespace Analysis
 {
+using namespace Analysis::Common;
+using namespace Analysis;
 namespace Domain
 {
 namespace

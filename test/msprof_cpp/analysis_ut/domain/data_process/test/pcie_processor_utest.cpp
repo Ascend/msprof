@@ -23,8 +23,10 @@
 #include "reserve_mock_utils.h"
 
 using namespace Analysis::Domain;
-using namespace Domain::Environment;
+using namespace Analysis::Domain::Environment;
 using namespace Analysis::Utils;
+using namespace Analysis::Common;
+using namespace Analysis;
 const std::string PCIE_DIR = "./pcie";
 const std::string MSPROF = "msprof.db";
 const std::string DB_PATH = File::PathJoin({PCIE_DIR, MSPROF});

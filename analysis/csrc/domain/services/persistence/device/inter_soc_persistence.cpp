@@ -33,9 +33,9 @@ namespace Analysis
 {
 namespace Domain
 {
-using namespace Analysis::Application;
 using namespace Infra;
 using namespace Utils;
+using namespace Analysis::Common;
 
 namespace
 {

@@ -23,9 +23,11 @@
 #include "reserve_mock_utils.h"
 
 using namespace Analysis::Domain;
-using namespace Domain::Environment;
+using namespace Analysis::Domain::Environment;
 using namespace Analysis::Utils;
 using namespace Analysis::Test;
+using namespace Analysis::Common;
+using namespace Analysis;
 
 // syscnt, freq
 using FreqDataFormat = std::vector<std::tuple<uint64_t, double>>;

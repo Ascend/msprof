@@ -29,6 +29,7 @@ using namespace Analysis::Domain::Environment;
 using namespace Analysis::Application;
 using namespace Analysis::Infra;
 using namespace Analysis::Utils;
+using namespace Analysis::Common;
 namespace
 {
 const std::vector<std::string> COUNTERS{"req_rx", "rsp_rx", "snp_rx", "dat_rx", "req_tx", "rsp_tx", "snp_tx", "dat_tx"};

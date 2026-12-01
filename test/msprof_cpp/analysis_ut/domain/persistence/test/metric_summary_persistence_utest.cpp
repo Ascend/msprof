@@ -29,6 +29,7 @@
 using namespace testing;
 using namespace Analysis::Infra;
 using namespace Analysis::Utils;
+using namespace Analysis;
 
 namespace Analysis {
 namespace Domain {

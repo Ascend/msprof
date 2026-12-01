@@ -55,7 +55,6 @@ bool IsMixContextIdZeroChip()
 inline uint16_t GetBatchId(uint32_t taskId) { return IsChipV6() ? 0 : static_cast<uint16_t>(taskId >> 16); }
 inline uint32_t GetTaskIdBit() { return IsChipV6() ? 0xFFFFFFFF : 0x0000FFFF; }
 const uint32_t VALID_CTXID_NUM = 2;
-const int64_t INVALID_VALUE = -1;
 const uint64_t INVALID_MODEL_ID = 4294967295;
 const uint64_t PLACEHOLDER_OP_NAME = UINT64_MAX;
 const std::string KERNEL_TASK_PREFIX = "KERNEL";
@@ -66,20 +65,15 @@ const std::string MSPROF_RUNTIME_MODEL_EXECUTE = "MODEL_EXECUTE";             /*
 const std::string MSPROF_RUNTIME_MODEL_WAIT_COMPLETE = "MODEL_WAIT_COMPLETE"; /* model_notify_wait task type */
 const std::string KERNEL_FFTS_PLUS_TASK_TYPE = "FFTS_PLUS";
 const std::string KERNEL_STARS_COMMON_TASK_TYPE = "STARS_COMMON";
-const std::string KERNEL_AI_CORE_TASK_TYPE = "KERNEL_AICORE";
-const std::string KERNEL_AI_VECTOR_CORE_TASK_TYPE = "KERNEL_AIVEC";
-const std::string KERNEL_MIX_AIC_TASK_TYPE = "KERNEL_MIX_AIC";
-const std::string KERNEL_MIX_AIV_TASK_TYPE = "KERNEL_MIX_AIV";
-const std::string KERNEL_AI_CPU_TASK_TYPE = "KERNEL_AICPU";
 
 const std::set<std::string> KERNEL_COMPUTE_WHITE_LIST = {
-    KERNEL_AI_CORE_TASK_TYPE, KERNEL_AI_VECTOR_CORE_TASK_TYPE,
-    KERNEL_AI_CPU_TASK_TYPE,  Analysis::Common::KERNEL_SIMT_TASK_TYPE,
-    KERNEL_MIX_AIC_TASK_TYPE, KERNEL_MIX_AIV_TASK_TYPE};
+    Analysis::Common::KERNEL_AICORE_TASK_TYPE,  Analysis::Common::KERNEL_AIVEC_TASK_TYPE,
+    Analysis::Common::KERNEL_AICPU_TASK_TYPE,   Analysis::Common::KERNEL_SIMT_TASK_TYPE,
+    Analysis::Common::KERNEL_MIX_AIC_TASK_TYPE, Analysis::Common::KERNEL_MIX_AIV_TASK_TYPE};
 
 void BindLaunchItemIdWhenReferToKernelName(ComputeOpDescs &ops, uint64_t launchItemId)
 {
-    if (HashData::GetInstance().Get(launchItemId) != Analysis::REFER_TO_KERNEL_NAME)
+    if (HashData::GetInstance().Get(launchItemId) != Analysis::Common::REFER_TO_KERNEL_NAME)
     {
         return;
     }
@@ -385,7 +379,7 @@ std::shared_ptr<HostTask> TreeAnalyzer::GenHostTask(const std::shared_ptr<Parser
     task->timeStamp = track->timeStamp;
     task->threadId = track->threadId;
     task->taskType = taskType;
-    task->requestId = modelApi != nullptr ? modelApi->reserve : INVALID_VALUE;
+    task->requestId = modelApi != nullptr ? modelApi->reserve : Analysis::Common::INVALID_VALUE;
     task->streamId = track->data.runtimeTrack.streamId;
     task->taskId = static_cast<uint32_t>(track->data.runtimeTrack.taskId & GetTaskIdBit());
     task->batchId = GetBatchId(track->data.runtimeTrack.taskId);
@@ -519,9 +513,11 @@ HostTasks TreeAnalyzer::GetComputeTaskDescs(const std::shared_ptr<TreeNode> &nod
     auto taskTypeVal = track->data.runtimeTrack.taskType;
     std::string type = TypeData::GetInstance().Get(MSPROF_REPORT_RUNTIME_LEVEL, taskTypeVal);
     // 计算类算子不再依赖 context_id 附加信息：仅 V4_1_0/V1_1_x 的 mix 类使用 0，其余使用默认上下文
-    uint32_t ctxId = (type == KERNEL_MIX_AIC_TASK_TYPE || type == KERNEL_MIX_AIV_TASK_TYPE) && IsMixContextIdZeroChip()
-                         ? 0
-                         : DEFAULT_CONTEXT_ID;
+    uint32_t ctxId =
+        (type == Analysis::Common::KERNEL_MIX_AIC_TASK_TYPE || type == Analysis::Common::KERNEL_MIX_AIV_TASK_TYPE) &&
+                IsMixContextIdZeroChip()
+            ? 0
+            : DEFAULT_CONTEXT_ID;
     ComputeOpDescs ops = GetComputeOpDescs(nodeNode);
     // 特殊场景，刷新算子描述
     UpdateComputeDescForFftsSituation(ops, tracks.back());
@@ -597,10 +593,11 @@ std::shared_ptr<HostTask> TreeAnalyzer::GetOtherTaskDesc(const std::shared_ptr<T
     auto track = tracks.back()->compactPtr;
     auto taskTypeVal = track->data.runtimeTrack.taskType;
     auto taskType = TypeData::GetInstance().Get(MSPROF_REPORT_RUNTIME_LEVEL, taskTypeVal);
-    uint32_t contextId =
-        (taskType == KERNEL_MIX_AIC_TASK_TYPE || taskType == KERNEL_MIX_AIV_TASK_TYPE) && IsMixContextIdZeroChip()
-            ? 0
-            : DEFAULT_CONTEXT_ID;
+    uint32_t contextId = (taskType == Analysis::Common::KERNEL_MIX_AIC_TASK_TYPE ||
+                          taskType == Analysis::Common::KERNEL_MIX_AIV_TASK_TYPE) &&
+                                 IsMixContextIdZeroChip()
+                             ? 0
+                             : DEFAULT_CONTEXT_ID;
     // 使用父节点的id作为connection_id，主要是为了将record_event的api与task_track关联起来
     std::shared_ptr<Operator> op;
     std::shared_ptr<OpDesc> desc;

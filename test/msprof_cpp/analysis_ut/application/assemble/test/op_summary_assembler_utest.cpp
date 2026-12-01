@@ -29,7 +29,6 @@
 #include "gtest/gtest.h"
 #include "mockcpp/mockcpp.hpp"
 
-using namespace Analysis::Application;
 using namespace Analysis::Utils;
 using namespace Analysis::Domain;
 using namespace Analysis::Application;

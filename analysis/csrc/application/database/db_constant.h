@@ -22,6 +22,7 @@
 #include <string>
 #include <unordered_map>
 
+#include "analysis/csrc/infrastructure/utils/common_constant.h"
 #include "analysis/csrc/infrastructure/utils/prof_struct.h"
 #include "analysis/csrc/infrastructure/utils/utils.h"
 
@@ -322,29 +323,60 @@ const std::unordered_map<std::string, uint16_t> MODULE_NAME_TABLE = {{"UNKNOWN",
 
 // hccl info DataType
 const std::unordered_map<std::string, uint16_t> HCCL_DATA_TYPE_TABLE = {
-    {"INT8", 0},     {"INT16", 1},    {"INT32", 2},      {"FP16", 3},          {"FP32", 4},
-    {"INT64", 5},    {"UINT64", 6},   {"UINT8", 7},      {"UINT16", 8},        {"UINT32", 9},
-    {"FP64", 10},    {"BFP16", 11},   {"INT128", 12},    {"HIF8", 14},         {"FP8E4M3", 15},
-    {"FP8E5M2", 16}, {"FP8E8M0", 17}, {"RESERVED", 255}, {NA, UINT16_MAX - 1}, {"INVALID_TYPE", UINT16_MAX},
+    {"INT8", 0},
+    {"INT16", 1},
+    {"INT32", 2},
+    {"FP16", 3},
+    {"FP32", 4},
+    {"INT64", 5},
+    {"UINT64", 6},
+    {"UINT8", 7},
+    {"UINT16", 8},
+    {"UINT32", 9},
+    {"FP64", 10},
+    {"BFP16", 11},
+    {"INT128", 12},
+    {"HIF8", 14},
+    {"FP8E4M3", 15},
+    {"FP8E5M2", 16},
+    {"FP8E8M0", 17},
+    {"RESERVED", 255},
+    {Common::NA, UINT16_MAX - 1},
+    {"INVALID_TYPE", UINT16_MAX},
 };
 
 // hccl info LinkType
 const std::unordered_map<std::string, uint16_t> HCCL_LINK_TYPE_TABLE = {
-    {"ON_CHIP", 0}, {"HCCS", 1},       {"PCIE", 2},          {"ROCE", 3},
-    {"SIO", 4},     {"HCCS_SW", 5},    {"STANDARD_ROCE", 6}, {"UB", 7},
-    {"UBoE", 8},    {"RESERVED", 255}, {NA, UINT16_MAX - 1}, {"INVALID_TYPE", UINT16_MAX},
+    {"ON_CHIP", 0},
+    {"HCCS", 1},
+    {"PCIE", 2},
+    {"ROCE", 3},
+    {"SIO", 4},
+    {"HCCS_SW", 5},
+    {"STANDARD_ROCE", 6},
+    {"UB", 7},
+    {"UBoE", 8},
+    {"RESERVED", 255},
+    {Common::NA, UINT16_MAX - 1},
+    {"INVALID_TYPE", UINT16_MAX},
 };
 
 // hccl info TransPortType
 const std::unordered_map<std::string, uint16_t> HCCL_TRANSPORT_TYPE_TABLE = {
-    {"SDMA", 0}, {"RDMA", 1},       {"LOCAL", 2},         {"UB", 3},
-    {"ROCE", 4}, {"RESERVED", 255}, {NA, UINT16_MAX - 1}, {"INVALID_TYPE", UINT16_MAX},
+    {"SDMA", 0},
+    {"RDMA", 1},
+    {"LOCAL", 2},
+    {"UB", 3},
+    {"ROCE", 4},
+    {"RESERVED", 255},
+    {Common::NA, UINT16_MAX - 1},
+    {"INVALID_TYPE", UINT16_MAX},
 };
 
 // hccl info RdmaType
 const std::unordered_map<std::string, uint16_t> HCCL_RDMA_TYPE_TABLE = {
-    {"RDMA_SEND_NOTIFY", 0}, {"RDMA_SEND_PAYLOAD", 1},     {"RESERVED", 255},
-    {NA, UINT16_MAX - 1},    {"INVALID_TYPE", UINT16_MAX},
+    {"RDMA_SEND_NOTIFY", 0},      {"RDMA_SEND_PAYLOAD", 1},     {"RESERVED", 255},
+    {Common::NA, UINT16_MAX - 1}, {"INVALID_TYPE", UINT16_MAX},
 };
 
 // TS为stars时芯片的sqetype

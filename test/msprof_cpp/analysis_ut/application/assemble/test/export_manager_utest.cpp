@@ -44,6 +44,7 @@ using namespace Analysis::Utils;
 using namespace Analysis::Application;
 using namespace Analysis::Domain::Environment;
 using namespace Analysis::Domain;
+using namespace Analysis::Common;
 using EnvContext = Analysis::Domain::Environment::Context;
 
 namespace {

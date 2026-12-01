@@ -35,7 +35,6 @@ using namespace Analysis;
 using namespace Analysis::Infra;
 using namespace Analysis::Domain;
 using namespace Analysis::Utils;
-using namespace Analysis::Application;
 namespace
 {
 const std::string DEVICE_PATH = "./device_1";

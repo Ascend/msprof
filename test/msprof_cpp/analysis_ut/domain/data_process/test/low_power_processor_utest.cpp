@@ -22,8 +22,10 @@
 #include "mockcpp/mockcpp.hpp"
 
 using namespace Analysis::Domain;
-using namespace Domain::Environment;
+using namespace Analysis::Domain::Environment;
 using namespace Analysis::Utils;
+using namespace Analysis::Common;
+using namespace Analysis;
 
 using LowPowerDataFormat =
     std::vector<std::tuple<uint64_t, uint16_t, uint16_t, uint16_t, uint16_t, uint16_t, uint16_t, uint16_t, uint16_t,

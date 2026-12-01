@@ -33,6 +33,7 @@ namespace Analysis {
 namespace Domain {
 using namespace Analysis::Infra;
 using namespace Analysis::Utils;
+using namespace Analysis::Common;
 
 namespace {
 const std::string DEVICE_PATH = "./low_power_device";

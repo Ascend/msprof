@@ -41,7 +41,6 @@ enum PmuHeaderType
 // V6BlockPmu表落盘数据行: stream_id, task_id, subtask_id, batch_id, start_time, duration, core_type, core_id
 using V6BlockPmuData = std::tuple<uint32_t, uint32_t, uint32_t, uint32_t, uint64_t, double, uint8_t, uint8_t>;
 using namespace Infra;
-using namespace Analysis::Application;
 class MetricSummaryPersistence : public Process
 {
    private:

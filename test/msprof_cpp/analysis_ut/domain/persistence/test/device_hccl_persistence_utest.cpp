@@ -29,8 +29,8 @@
 #include "analysis/csrc/infrastructure/db/include/db_runner.h"
 
 using namespace Analysis::Utils;
-using namespace Analysis::Application;
 using namespace Analysis::Infra;
+using namespace Analysis::Common;
 
 const std::string LOCAL_DIR = "./hccl_persistence";
 const std::string DEVICE_DIR = File::PathJoin({LOCAL_DIR, "device_0"});

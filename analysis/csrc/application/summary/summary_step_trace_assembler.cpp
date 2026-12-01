@@ -28,6 +28,7 @@ namespace Application
 using namespace Analysis::Utils;
 using namespace Analysis::Domain::Environment;
 using namespace Analysis::Application;
+using namespace Analysis::Common;
 
 namespace
 {

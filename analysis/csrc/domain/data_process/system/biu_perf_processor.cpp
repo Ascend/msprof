@@ -24,6 +24,7 @@ namespace Analysis
 namespace Domain
 {
 using namespace Analysis::Domain::Environment;
+using namespace Analysis::Common;
 
 BiuPerfProcessor::BiuPerfProcessor(const std::string& profPath) : DataProcessor(profPath) {}
 
@@ -67,7 +68,7 @@ bool BiuPerfProcessor::ProcessSingleDevice(const std::string& devicePath, std::v
                                            LocaltimeContext& localtimeContext, SyscntConversionParams& params)
 {
     DBInfo biuPerfDB("biu_perf.db", "BiuInstrStatus");
-    if (localtimeContext.deviceId == Environment::INVALID_DEVICE_ID)
+    if (localtimeContext.deviceId == Common::INVALID_DEVICE_ID)
     {
         ERROR("the invalid deviceId cannot to be identified, profPath is %", profPath_);
         return false;

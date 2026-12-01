@@ -23,8 +23,8 @@
 
 using namespace Analysis::Utils;
 using namespace Analysis::Infra;
-using namespace Analysis::Application;
 using namespace Analysis::Domain;
+using namespace Analysis;
 using HashData = std::unordered_map<uint64_t, std::string>;
 const std::string TEST_DB_FILE_PATH = "./sqlite";
 const uint32_t HASH_TABLE_SIZE = 4;

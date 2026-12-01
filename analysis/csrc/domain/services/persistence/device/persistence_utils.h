@@ -27,7 +27,6 @@ namespace Analysis
 {
 namespace Domain
 {
-using namespace Analysis::Application;
 using namespace Utils;
 struct DBInfo
 {

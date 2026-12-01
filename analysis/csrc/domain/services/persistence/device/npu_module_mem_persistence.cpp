@@ -29,6 +29,8 @@
 #include "analysis/csrc/infrastructure/process/include/process.h"
 #include "analysis/csrc/infrastructure/resource/chip_id.h"
 
+using namespace Analysis::Common;
+
 namespace Analysis
 {
 namespace Domain

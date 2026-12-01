@@ -24,11 +24,12 @@
 #include "analysis/csrc/infrastructure/process/include/process.h"
 #include "analysis/csrc/infrastructure/resource/chip_id.h"
 
+using namespace Analysis::Common;
+
 namespace Analysis
 {
 namespace Domain
 {
-using namespace Analysis::Application;
 // timestamp stream_id task_id task_type task_state
 using TaskTypeDataFormat = std::tuple<uint64_t, uint32_t, uint32_t, uint64_t, uint16_t>;
 // index_id model_id timestamp stream_id task_id tag_id

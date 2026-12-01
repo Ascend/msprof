@@ -24,11 +24,12 @@
 #include "analysis/csrc/infrastructure/dfx/error_code.h"
 #include "analysis/csrc/infrastructure/resource/chip_id.h"
 
+using namespace Analysis::Common;
+
 namespace Analysis
 {
 namespace Domain
 {
-using namespace Analysis::Application;
 namespace
 {
 // modelId, indexId, opName, taskType, opType, start, end, relay, retry, dataType, algType, count, groupName,

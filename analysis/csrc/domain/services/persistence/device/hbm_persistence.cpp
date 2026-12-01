@@ -38,6 +38,8 @@
 #include "analysis/csrc/infrastructure/utils/time_utils.h"
 #include "analysis/csrc/infrastructure/utils/utils.h"
 
+using namespace Analysis::Common;
+
 namespace Analysis
 {
 namespace Domain

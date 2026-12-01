@@ -85,19 +85,14 @@ Mc2CommInfo MakeCommInfo(const std::string& groupName, int64_t rankSize, uint32_
 }
 }  // namespace
 
-class KfcCalculatorUTest : public testing::Test {
-protected:
-    void SetUp() override
-    {
-        calculator_ = std::make_shared<KfcCalculator>();
-    }
+class KfcCalculatorUTest : public testing::Test
+{
+   protected:
+    void SetUp() override { calculator_ = std::make_shared<KfcCalculator>(); }
 
-    void TearDown() override
-    {
-        calculator_.reset();
-    }
+    void TearDown() override { calculator_.reset(); }
 
-protected:
+   protected:
     std::shared_ptr<KfcCalculator> calculator_;
 };
 
@@ -232,9 +227,9 @@ TEST_F(KfcCalculatorUTest, TestGetHcclAndMc2Op)
 TEST_F(KfcCalculatorUTest, TestFilterMatchedTasks)
 {
     std::vector<DeviceHcclTask> tasks;
-    tasks.emplace_back(MakeTask(1, 1, 0, 0, 100, 10));           // opId 默认 -1 → 过滤
-    tasks.emplace_back(MakeTask(1, 2, 0, 0, 200, 10, 0, 7));     // opId=7 → 保留
-    tasks.emplace_back(MakeTask(1, 3, 0, 0, 300, 10, 0, -1));    // 过滤
+    tasks.emplace_back(MakeTask(1, 1, 0, 0, 100, 10));         // opId 默认 -1 → 过滤
+    tasks.emplace_back(MakeTask(1, 2, 0, 0, 200, 10, 0, 7));   // opId=7 → 保留
+    tasks.emplace_back(MakeTask(1, 3, 0, 0, 300, 10, 0, -1));  // 过滤
 
     auto matched = calculator_->FilterMatchedTasks(tasks);
     ASSERT_EQ(1u, matched.size());
@@ -908,9 +903,9 @@ TEST_F(KfcCalculatorUTest, TestProcessEntryWhenSuccessThenInjectData)
 
 class TestableKfcCalculator : public KfcCalculator
 {
-public:
-    using KfcCalculator::FilterRecordsBeforeStartTime;
+   public:
     using KfcCalculator::BuildKfcTasks;
+    using KfcCalculator::FilterRecordsBeforeStartTime;
     using KfcCalculator::RefineKernelTimesWithMasterStream;
 };
 

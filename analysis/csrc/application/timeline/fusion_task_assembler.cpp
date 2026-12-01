@@ -25,6 +25,7 @@ namespace Analysis
 namespace Application
 {
 using namespace Analysis::Utils;
+using namespace Analysis::Common;
 
 void FusionTaskTraceEvent::ProcessArgs(JsonWriter &ostream)
 {

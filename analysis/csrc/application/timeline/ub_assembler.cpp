@@ -28,6 +28,7 @@ namespace Analysis
 namespace Application
 {
 using namespace Analysis::Utils;
+using namespace Analysis::Common;
 UbAssembler::UbAssembler() : JsonAssembler(PROCESS_UB, {{MSPROF_JSON_FILE, FileCategory::MSPROF}}) {}
 
 void GenerateUbTrace(std::vector<UbData> &ubData, const std::unordered_map<uint16_t, uint32_t> &pidMap,

@@ -25,6 +25,7 @@ namespace Domain
 {
 using namespace Analysis::Domain::Environment;
 using namespace Analysis::Utils;
+using namespace Analysis::Common;
 namespace
 {
 // 通信类：字节按 1000 换算。dataSize(Byte) × (1e9 / 10^6) / duration(ns) = MB/s

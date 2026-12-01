@@ -18,6 +18,8 @@
 
 #include "analysis/csrc/infrastructure/utils/file.h"
 
+using namespace Analysis::Common;
+
 namespace Analysis
 {
 namespace Domain

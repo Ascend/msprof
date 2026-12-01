@@ -29,6 +29,7 @@ using namespace Analysis::Domain::Environment;
 using namespace Analysis::Application;
 using namespace Analysis::Infra;
 using namespace Analysis::Utils;
+using namespace Analysis::Common;
 namespace
 {
 const std::string QOS = "QoS";

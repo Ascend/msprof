@@ -25,6 +25,7 @@ namespace Domain
 {
 using namespace Analysis::Domain::Environment;
 using namespace Analysis::Utils;
+using namespace Analysis::Common;
 DDRProcessor::DDRProcessor(const std::string& profPaths) : DataProcessor(profPaths) {}
 
 OriDataFormat DDRProcessor::LoadData(const Analysis::Infra::DBInfo& DDRDB)

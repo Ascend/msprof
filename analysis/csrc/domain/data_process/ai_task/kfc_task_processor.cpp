@@ -23,6 +23,7 @@ namespace Analysis
 namespace Domain
 {
 using namespace Analysis::Domain::Environment;
+using namespace Analysis::Common;
 
 KfcTaskProcessor::KfcTaskProcessor(const std::string& profPath) : DataProcessor(profPath) {}
 

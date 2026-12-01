@@ -30,9 +30,9 @@ namespace Analysis
 namespace Domain
 {
 using namespace Environment;
+using namespace Analysis::Common;
 namespace
 {
-const int PERCENTAGE_FACTOR = 100;
 const std::unordered_set<std::string> INVALID_COLUMN_NAMES = {
     "job_id",    "host_id",    "device_id",         "task_id",   "stream_id", "index_id",
     "model_id",  "overflow",   "overflowed_cycles", "device_id", "batch_id",  "task_type",
@@ -633,7 +633,7 @@ bool MetricProcessor::AddCubeUsageWithoutDur(std::map<TaskId, std::vector<std::v
                 continue;
             }
 
-            lineData.push_back(std::to_string(static_cast<double>(totalCycle) / (freq * coreNum) * PERCENTAGE_FACTOR));
+            lineData.push_back(std::to_string(static_cast<double>(totalCycle) / (freq * coreNum) * PERCENTAGE));
         }
     }
     return true;

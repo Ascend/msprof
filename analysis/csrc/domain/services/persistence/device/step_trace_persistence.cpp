@@ -26,11 +26,12 @@
 #include "analysis/csrc/infrastructure/process/include/process.h"
 #include "analysis/csrc/infrastructure/resource/chip_id.h"
 
+using namespace Analysis::Common;
+
 namespace Analysis
 {
 namespace Domain
 {
-using namespace Analysis::Application;
 
 StepTraceDataVectorFormat GenerateStepTraceData(std::map<uint32_t, std::vector<StepTraceTasks>>& stepTraceTask)
 {

@@ -38,6 +38,7 @@ namespace Domain
 {
 using namespace Utils;
 using namespace Analysis::Application;
+using namespace Analysis::Common;
 namespace
 {
 static const std::string MI_NAME = "GetNext_dequeue_wait";

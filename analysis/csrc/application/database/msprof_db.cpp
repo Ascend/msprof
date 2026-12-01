@@ -41,20 +41,20 @@ const TableColumns RANK_DEVICE_MAP = {{"rankId", SQL_INTEGER_TYPE}, {"deviceId",
 
 const TableColumns HOST_INFO = {{"hostUid", SQL_TEXT_TYPE}, {"hostName", SQL_TEXT_TYPE}};
 
-const TableColumns NumaLevelsHierarchyNamesTable = {{"id", SQL_INTEGER_TYPE},
-                                                    {"title0Id", SQL_INTEGER_TYPE},
-                                                    {"title1Id", SQL_INTEGER_TYPE},
-                                                    {"title2Id", SQL_INTEGER_TYPE}};
+const TableColumns NUMA_LEVELS_HIERARCHY_NAMES = {{"id", SQL_INTEGER_TYPE},
+                                                  {"title0Id", SQL_INTEGER_TYPE},
+                                                  {"title1Id", SQL_INTEGER_TYPE},
+                                                  {"title2Id", SQL_INTEGER_TYPE}};
 
-const TableColumns NumaMetricsTable = {
+const TableColumns NUMA_METRICS = {
     {"id", SQL_INTEGER_TYPE}, {"ts", SQL_INTEGER_TYPE}, {"value", SQL_REAL_TYPE}, {"levelsId", SQL_INTEGER_TYPE}};
 
-const TableColumns NumaScalingValuesTable = {
+const TableColumns NUMA_SCALING_VALUES = {
     {"id", SQL_INTEGER_TYPE}, {"levelId", SQL_INTEGER_TYPE}, {"maxValue", SQL_REAL_TYPE}};
 
-const TableColumns NumaTitlesNamesTable = {{"id", SQL_INTEGER_TYPE},           {"name", SQL_TEXT_TYPE},
-                                           {"description", SQL_TEXT_TYPE},     {"summaryFlag", SQL_INTEGER_TYPE},
-                                           {"measurementUnit", SQL_TEXT_TYPE}, {"uniqueId", SQL_INTEGER_TYPE}};
+const TableColumns NUMA_TITLES_NAMES = {{"id", SQL_INTEGER_TYPE},           {"name", SQL_TEXT_TYPE},
+                                        {"description", SQL_TEXT_TYPE},     {"summaryFlag", SQL_INTEGER_TYPE},
+                                        {"measurementUnit", SQL_TEXT_TYPE}, {"uniqueId", SQL_INTEGER_TYPE}};
 
 const TableColumns HOST_CORE_THREAD = {{"id", SQL_INTEGER_TYPE, true}, {"tid", SQL_INTEGER_TYPE},
                                        {"name", SQL_TEXT_TYPE},        {"processId", SQL_INTEGER_TYPE},
@@ -310,46 +310,46 @@ const TableColumns CCU = {{"deviceId", SQL_NUMERIC_TYPE}, {"globalTaskId", SQL_N
 }  // namespace
 
 // ftrace generic event model (structure mirrors the Nsight Systems sqlite export)
-const TableColumns GenericEventSources = {{"sourceId", SQL_INTEGER_TYPE, true},
+const TableColumns GENERIC_EVENT_SOURCES = {{"sourceId", SQL_INTEGER_TYPE, true},
+                                            {"nameId", SQL_INTEGER_TYPE},
+                                            {"timeSourceId", SQL_INTEGER_TYPE},
+                                            {"sourceGroupId", SQL_INTEGER_TYPE},
+                                            {"data", SQL_TEXT_TYPE}};
+const TableColumns GENERIC_EVENT_TYPES = {{"typeId", SQL_INTEGER_TYPE, true},
+                                          {"sourceId", SQL_INTEGER_TYPE},
                                           {"nameId", SQL_INTEGER_TYPE},
-                                          {"timeSourceId", SQL_INTEGER_TYPE},
-                                          {"sourceGroupId", SQL_INTEGER_TYPE},
+                                          {"ftraceFormat", SQL_TEXT_TYPE},
                                           {"data", SQL_TEXT_TYPE}};
-const TableColumns GenericEventTypes = {{"typeId", SQL_INTEGER_TYPE, true},
-                                        {"sourceId", SQL_INTEGER_TYPE},
-                                        {"nameId", SQL_INTEGER_TYPE},
-                                        {"ftraceFormat", SQL_TEXT_TYPE},
-                                        {"data", SQL_TEXT_TYPE}};
-const TableColumns GenericEventTypeFields = {{"typeId", SQL_INTEGER_TYPE},      {"fieldIdx", SQL_INTEGER_TYPE},
-                                             {"fieldNameId", SQL_INTEGER_TYPE}, {"offset", SQL_INTEGER_TYPE},
-                                             {"size", SQL_INTEGER_TYPE},        {"type", SQL_INTEGER_TYPE},
-                                             {"ftracePrefix", SQL_TEXT_TYPE},   {"ftraceSuffix", SQL_TEXT_TYPE}};
-const TableColumns GenericEvents = {{"genericEventId", SQL_INTEGER_TYPE, true},
-                                    {"rawTimestamp", SQL_NUMERIC_TYPE},
-                                    {"timestamp", SQL_NUMERIC_TYPE},
-                                    {"typeId", SQL_INTEGER_TYPE},
-                                    {"globalTid", SQL_INTEGER_TYPE},
-                                    {"cpuId", SQL_INTEGER_TYPE}};
-const TableColumns GenericEventDataCols = {{"genericEventId", SQL_INTEGER_TYPE}, {"fieldIdx", SQL_INTEGER_TYPE},
-                                           {"intVal", SQL_NUMERIC_TYPE},         {"uintVal", SQL_NUMERIC_TYPE},
-                                           {"floatVal", SQL_NUMERIC_TYPE},       {"doubleVal", SQL_NUMERIC_TYPE},
-                                           {"strId", SQL_INTEGER_TYPE}};
+const TableColumns GENERIC_EVENT_TYPE_FIELDS = {{"typeId", SQL_INTEGER_TYPE},      {"fieldIdx", SQL_INTEGER_TYPE},
+                                                {"fieldNameId", SQL_INTEGER_TYPE}, {"offset", SQL_INTEGER_TYPE},
+                                                {"size", SQL_INTEGER_TYPE},        {"type", SQL_INTEGER_TYPE},
+                                                {"ftracePrefix", SQL_TEXT_TYPE},   {"ftraceSuffix", SQL_TEXT_TYPE}};
+const TableColumns GENERIC_EVENTS = {{"genericEventId", SQL_INTEGER_TYPE, true},
+                                     {"rawTimestamp", SQL_NUMERIC_TYPE},
+                                     {"timestamp", SQL_NUMERIC_TYPE},
+                                     {"typeId", SQL_INTEGER_TYPE},
+                                     {"globalTid", SQL_INTEGER_TYPE},
+                                     {"cpuId", SQL_INTEGER_TYPE}};
+const TableColumns GENERIC_EVENT_DATA = {{"genericEventId", SQL_INTEGER_TYPE}, {"fieldIdx", SQL_INTEGER_TYPE},
+                                         {"intVal", SQL_NUMERIC_TYPE},         {"uintVal", SQL_NUMERIC_TYPE},
+                                         {"floatVal", SQL_NUMERIC_TYPE},       {"doubleVal", SQL_NUMERIC_TYPE},
+                                         {"strId", SQL_INTEGER_TYPE}};
 
-const TableColumns PmuEvents = {{"eventId", SQL_INTEGER_TYPE, true},
-                                {"name", SQL_TEXT_TYPE},
-                                {"source", SQL_INTEGER_TYPE},
-                                {"unit", SQL_TEXT_TYPE}};
+const TableColumns HOST_PMU_EVENTS = {{"eventId", SQL_INTEGER_TYPE, true},
+                                      {"name", SQL_TEXT_TYPE},
+                                      {"source", SQL_INTEGER_TYPE},
+                                      {"unit", SQL_TEXT_TYPE}};
 
-const TableColumns PmuCounters = {{"counterId", SQL_INTEGER_TYPE, true},
-                                  {"eventId", SQL_INTEGER_TYPE},
-                                  {"pid", SQL_INTEGER_TYPE},
-                                  {"cpu", SQL_INTEGER_TYPE},
-                                  {"intervalNs", SQL_NUMERIC_TYPE}};
+const TableColumns HOST_PMU_COUNTER_INFO = {{"counterId", SQL_INTEGER_TYPE, true},
+                                            {"eventId", SQL_INTEGER_TYPE},
+                                            {"pid", SQL_INTEGER_TYPE},
+                                            {"cpu", SQL_INTEGER_TYPE},
+                                            {"intervalNs", SQL_NUMERIC_TYPE}};
 
-const TableColumns PmuCounterSamples = {{"counterId", SQL_INTEGER_TYPE},  {"timestamp", SQL_NUMERIC_TYPE},
-                                        {"countValue", SQL_REAL_TYPE},    {"valid", SQL_INTEGER_TYPE},
-                                        {"rawValue", SQL_INTEGER_TYPE},   {"timeEnabled", SQL_INTEGER_TYPE},
-                                        {"timeRunning", SQL_INTEGER_TYPE}};
+const TableColumns HOST_PMU_COUNTER_DATA = {{"counterId", SQL_INTEGER_TYPE},  {"timestamp", SQL_NUMERIC_TYPE},
+                                            {"countValue", SQL_REAL_TYPE},    {"valid", SQL_INTEGER_TYPE},
+                                            {"rawValue", SQL_INTEGER_TYPE},   {"timeEnabled", SQL_INTEGER_TYPE},
+                                            {"timeRunning", SQL_INTEGER_TYPE}};
 
 MsprofDB::MsprofDB()
 {
@@ -359,10 +359,10 @@ MsprofDB::MsprofDB()
                       {TABLE_NAME_NPU_INFO, NPU_INFO},
                       {TABLE_NAME_RANK_DEVICE_MAP, RANK_DEVICE_MAP},
                       {TABLE_NAME_HOST_INFO, HOST_INFO},
-                      {TABLE_NAME_NUMA_LEVELS_HIERARCHY_NAMES, NumaLevelsHierarchyNamesTable},
-                      {TABLE_NAME_NUMA_METRICS, NumaMetricsTable},
-                      {TABLE_NAME_NUMA_SCALING_VALUES, NumaScalingValuesTable},
-                      {TABLE_NAME_NUMA_TITLES_NAMES, NumaTitlesNamesTable},
+                      {TABLE_NAME_NUMA_LEVELS_HIERARCHY_NAMES, NUMA_LEVELS_HIERARCHY_NAMES},
+                      {TABLE_NAME_NUMA_METRICS, NUMA_METRICS},
+                      {TABLE_NAME_NUMA_SCALING_VALUES, NUMA_SCALING_VALUES},
+                      {TABLE_NAME_NUMA_TITLES_NAMES, NUMA_TITLES_NAMES},
                       {TABLE_NAME_HOST_CORE_THREAD, HOST_CORE_THREAD},
                       {TABLE_NAME_HOST_CORE_PROCESS, HOST_CORE_PROCESS},
                       {TABLE_NAME_HOST_CORE_METRIC_DESC, HOST_CORE_METRIC_DESC},
@@ -405,14 +405,14 @@ MsprofDB::MsprofDB()
                       {TABLE_NAME_UB, UB},
                       {TABLE_NAME_SIO, SIO},
                       {TABLE_NAME_CCU, CCU},
-                      {TABLE_NAME_GENERIC_EVENT_SOURCES, GenericEventSources},
-                      {TABLE_NAME_GENERIC_EVENT_TYPES, GenericEventTypes},
-                      {TABLE_NAME_GENERIC_EVENT_TYPE_FIELDS, GenericEventTypeFields},
-                      {TABLE_NAME_GENERIC_EVENTS, GenericEvents},
-                      {TABLE_NAME_GENERIC_EVENT_DATA, GenericEventDataCols},
-                      {TABLE_NAME_HOST_PMU_EVENTS, PmuEvents},
-                      {TABLE_NAME_HOST_PMU_COUNTER_INFO, PmuCounters},
-                      {TABLE_NAME_HOST_PMU_COUNTER_DATA, PmuCounterSamples},
+                      {TABLE_NAME_GENERIC_EVENT_SOURCES, GENERIC_EVENT_SOURCES},
+                      {TABLE_NAME_GENERIC_EVENT_TYPES, GENERIC_EVENT_TYPES},
+                      {TABLE_NAME_GENERIC_EVENT_TYPE_FIELDS, GENERIC_EVENT_TYPE_FIELDS},
+                      {TABLE_NAME_GENERIC_EVENTS, GENERIC_EVENTS},
+                      {TABLE_NAME_GENERIC_EVENT_DATA, GENERIC_EVENT_DATA},
+                      {TABLE_NAME_HOST_PMU_EVENTS, HOST_PMU_EVENTS},
+                      {TABLE_NAME_HOST_PMU_COUNTER_INFO, HOST_PMU_COUNTER_INFO},
+                      {TABLE_NAME_HOST_PMU_COUNTER_DATA, HOST_PMU_COUNTER_DATA},
                       // ENUM
                       {TABLE_NAME_ENUM_API_TYPE, ENUM_TABLE_COLS},
                       {TABLE_NAME_ENUM_MODULE, ENUM_TABLE_COLS},

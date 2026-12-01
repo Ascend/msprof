@@ -23,8 +23,9 @@
 #include "reserve_mock_utils.h"
 
 using namespace Analysis::Domain;
-using namespace Domain::Environment;
+using namespace Analysis::Domain::Environment;
 using namespace Analysis::Utils;
+using namespace Analysis::Common;
 
 // Original Sample Timeline Format:aicore/ai_vector_core中的AICoreOriginalData
 // timestamp, task_cyc, coreid

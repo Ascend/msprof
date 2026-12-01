@@ -27,6 +27,7 @@ namespace Domain
 {
 using namespace Analysis::Domain::Environment;
 using namespace Analysis::Utils;
+using namespace Analysis::Common;
 namespace
 {
 using SummaryRow = std::tuple<double, double, double, double, double, double, double, double, double, double, double,

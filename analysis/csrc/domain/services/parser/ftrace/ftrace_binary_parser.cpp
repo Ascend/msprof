@@ -28,6 +28,7 @@
 #include <set>
 #include <utility>
 
+#include "analysis/csrc/infrastructure/utils/common_constant.h"
 #include "analysis/csrc/infrastructure/utils/utils.h"
 #include "nlohmann/json.hpp"
 
@@ -60,7 +61,6 @@ constexpr uint64_t RB_TIMESTAMP_HIGH_MASK = ~(RB_TIMESTAMP_WRAP - 1);
 constexpr size_t RB_TIME_RECORD_SIZE = 2 * sizeof(uint32_t);
 constexpr uint64_t RB_MISSED_EVENTS = 1ULL << 31;
 constexpr uint64_t RB_MISSED_STORED = 1ULL << 30;
-constexpr uint64_t NS_PER_US = 1000;
 constexpr uint64_t MAX_DB_TIMESTAMP = static_cast<uint64_t>(std::numeric_limits<int64_t>::max());
 
 constexpr size_t DEFAULT_PAGE_SIZE = 4096;
@@ -413,12 +413,12 @@ bool FtraceBinaryParser::ParseEpochAnchor(const std::string &anchorPath, uint64_
     int64_t collectionBegin = 0;
     if (!ReadInteger(root, "clockMonotonicRaw", monoRaw) ||
         !ReadInteger(root, "collectionTimeBegin", collectionBegin) || monoRaw <= 0 || collectionBegin <= 0 ||
-        static_cast<uint64_t>(collectionBegin) > MAX_DB_TIMESTAMP / NS_PER_US)
+        static_cast<uint64_t>(collectionBegin) > MAX_DB_TIMESTAMP / Analysis::Common::NS_TO_US)
     {
         return false;
     }
     // The host start_info stores collectionTimeBegin in microseconds, and the monotonic clock in ns.
-    const auto epochNs = static_cast<uint64_t>(collectionBegin) * NS_PER_US;
+    const auto epochNs = static_cast<uint64_t>(collectionBegin) * Analysis::Common::NS_TO_US;
     if (epochNs < static_cast<uint64_t>(monoRaw))
     {
         return false;

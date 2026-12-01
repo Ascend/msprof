@@ -31,6 +31,7 @@ namespace Domain
 using namespace Analysis::Domain::Environment;
 using namespace Analysis::Utils;
 using namespace analysis::dvvp::common::config;
+using namespace Analysis::Common;
 
 namespace
 {

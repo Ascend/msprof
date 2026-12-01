@@ -30,7 +30,9 @@
 using namespace Analysis::Application;
 using namespace Analysis::Utils;
 using namespace Analysis::Domain;
-using namespace Domain::Environment;
+using namespace Analysis::Domain::Environment;
+using namespace Analysis::Common;
+using namespace Analysis;
 
 const std::string METRIC_DIR = "./metric";
 const std::string METRIC_SUMMARY_DB = "metric_summary.db";

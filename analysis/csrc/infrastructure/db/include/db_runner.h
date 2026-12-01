@@ -28,7 +28,6 @@ namespace Analysis
 {
 namespace Infra
 {
-using namespace Analysis;
 // 该类用于定义数据库模块的对外接口
 // 主要包括以下特性：
 // 1. 提供统一的增删改查接口

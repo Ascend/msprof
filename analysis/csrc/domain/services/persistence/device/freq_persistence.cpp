@@ -27,7 +27,6 @@ namespace Analysis
 {
 namespace Domain
 {
-using namespace Analysis::Application;
 using namespace Utils;
 using ProcessedDataFormat = std::vector<std::tuple<uint64_t, uint32_t>>;
 ProcessedDataFormat GenerateFreqData(std::vector<HalFreqLpmData>& freqData)
@@ -41,6 +40,7 @@ ProcessedDataFormat GenerateFreqData(std::vector<HalFreqLpmData>& freqData)
 }
 
 using namespace Utils;
+using namespace Analysis::Common;
 
 uint32_t FreqPersistence::ProcessEntry(DataInventory& dataInventory, const Context& context)
 {

@@ -30,6 +30,8 @@ using namespace Analysis::Domain;
 using namespace Analysis::Infra;
 using namespace Analysis::Test;
 using namespace Analysis::Utils;
+using namespace Analysis::Common;
+using namespace Analysis;
 
 namespace {
 const int DEPTH = 0;

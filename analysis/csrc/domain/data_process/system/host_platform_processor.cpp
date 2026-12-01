@@ -24,6 +24,7 @@
 
 #include "analysis/csrc/domain/entities/viewer_data/system/include/host_platform_data.h"
 #include "analysis/csrc/infrastructure/db/include/database.h"
+#include "analysis/csrc/infrastructure/utils/common_constant.h"
 #include "analysis/csrc/infrastructure/utils/utils.h"
 
 namespace Analysis
@@ -32,8 +33,6 @@ namespace Domain
 {
 namespace
 {
-const std::string HOST_DIR = "host";
-const std::string SQLITE_DIR = "sqlite";
 using ThreadRow = std::tuple<int64_t, int64_t, std::string, int64_t, int64_t, int64_t, int64_t>;
 using ProcessRow = std::tuple<int64_t, int64_t, std::string, int64_t, int64_t>;
 using MetricDescRow = std::tuple<int64_t, std::string, std::string, std::string>;
@@ -158,7 +157,8 @@ bool HostPlatformProcessor::Process(Infra::DataInventory& dataInventory)
     std::vector<HostCoreProcessData> processes;
     std::vector<HostCoreMetricDescData> metricDescs;
     std::vector<HostCoreMetricData> metrics;
-    const std::string numaDbPath = Utils::File::PathJoin({profPath_, HOST_DIR, SQLITE_DIR, hostNuma.GetDBName()});
+    const std::string numaDbPath =
+        Utils::File::PathJoin({profPath_, Analysis::Common::HOST, Analysis::Common::SQLITE, hostNuma.GetDBName()});
     if (Utils::File::Exist(numaDbPath) && Utils::File::Check(numaDbPath))
     {
         Infra::DBRunner dbRunner(numaDbPath);
@@ -169,7 +169,8 @@ bool HostPlatformProcessor::Process(Infra::DataInventory& dataInventory)
         }
     }
 
-    const std::string coreDbPath = Utils::File::PathJoin({profPath_, HOST_DIR, SQLITE_DIR, hostCore.GetDBName()});
+    const std::string coreDbPath =
+        Utils::File::PathJoin({profPath_, Analysis::Common::HOST, Analysis::Common::SQLITE, hostCore.GetDBName()});
     if (Utils::File::Exist(coreDbPath) && Utils::File::Check(coreDbPath))
     {
         Infra::DBRunner dbRunner(coreDbPath);

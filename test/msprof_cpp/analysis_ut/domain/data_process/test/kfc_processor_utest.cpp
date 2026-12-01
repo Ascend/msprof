@@ -24,9 +24,10 @@
 #include "mockcpp/mockcpp.hpp"
 
 using namespace Analysis::Domain;
-using namespace Domain::Environment;
+using namespace Analysis::Domain::Environment;
 using namespace Analysis::Utils;
 using namespace Analysis::Application;
+using namespace Analysis;
 
 const std::string BASE_PATH = "./kfc_info";
 const std::string DEVICE_SUFFIX = "device_0";

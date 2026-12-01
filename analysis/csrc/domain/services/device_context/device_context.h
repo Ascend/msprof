@@ -253,7 +253,7 @@ class DeviceContext : public Infra::Context
    private:
     DeviceContextInfo deviceContextInfo;
     bool isInitialized_;  // 标记是否已初始化
-    DeviceContext() : isInitialized_(false) { deviceContextInfo.deviceInfo = {0, 0, 0, 0, 0, 0, 0, NA}; };
+    DeviceContext() : isInitialized_(false) { deviceContextInfo.deviceInfo = {0, 0, 0, 0, 0, 0, 0, Common::NA}; };
     ~DeviceContext() = default;
     bool GetInfoJson();
     bool GetSampleJson();

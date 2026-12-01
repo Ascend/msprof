@@ -29,6 +29,7 @@ namespace Analysis
 namespace Utils
 {
 using namespace Analysis::Domain::Environment;
+using namespace Analysis::Common;
 
 namespace
 {

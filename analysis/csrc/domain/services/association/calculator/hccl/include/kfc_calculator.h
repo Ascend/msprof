@@ -30,6 +30,7 @@
 #include "analysis/csrc/domain/entities/hccl/include/kfc_task.h"
 #include "analysis/csrc/domain/entities/viewer_data/ai_task/include/communication_info_data.h"
 #include "analysis/csrc/domain/services/association/calculator/hccl/include/hccl_calculator.h"
+#include "analysis/csrc/infrastructure/utils/common_constant.h"
 
 namespace Analysis
 {
@@ -58,9 +59,9 @@ struct DeviceKfcOp
     uint32_t iterId = 0;
     std::string opName;
     std::string groupName;
-    std::string opType = NA;
-    std::string dataType = NA;
-    std::string algType = NA;
+    std::string opType = Common::NA;
+    std::string dataType = Common::NA;
+    std::string algType = Common::NA;
 };
 
 // 对齐 TABLE_AICPU_MASTER_STREAM_HCCL_TASK：主流/LAST/FIRST aicpu 任务，用于修正 kernel 的 start/end

@@ -26,6 +26,8 @@
 using namespace Analysis::Application;
 using namespace Analysis::Utils;
 using namespace Analysis::Domain;
+using namespace Analysis::Common;
+using namespace Analysis;
 using ProcessedFormat = std::vector<SocBandwidthData>;
 namespace
 {

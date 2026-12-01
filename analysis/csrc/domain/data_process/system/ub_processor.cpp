@@ -24,6 +24,7 @@ namespace Analysis
 namespace Domain
 {
 using namespace Analysis::Domain::Environment;
+using namespace Analysis::Common;
 
 UbProcessor::UbProcessor(const std::string &profPath) : DataProcessor(profPath) {}
 

@@ -24,11 +24,12 @@
 #include "analysis/csrc/infrastructure/dfx/error_code.h"
 #include "analysis/csrc/infrastructure/resource/chip_id.h"
 
+using namespace Analysis::Common;
+
 namespace Analysis
 {
 namespace Domain
 {
-using namespace Analysis::Application;
 // model_id, index_id, stream_id, task_id, context_id, batch_id, start_time, duration, host_task_type,
 // device_task_type, connection_id, write_latency
 using ProcessedDataFormat = std::vector<std::tuple<uint64_t, int32_t, uint32_t, uint32_t, uint32_t, uint32_t, double,
