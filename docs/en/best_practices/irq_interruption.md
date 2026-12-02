@@ -24,9 +24,16 @@ Align and correlate the interrupt logs collected by ftrace with the service Prof
 Compare the interrupt load across CPU cores through data analysis. The results show that interrupt processing is not evenly distributed, with a single CPU core handling a large number of `sq_send_trigger_irq` and `cq_update_irq` interrupts. This core is continuously preempted by interrupt processing, causing frequent interruptions to service threads, discontinuous operator dispatch, and a large number of scheduling bubbles.
 4. **Cluster slow-rank and performance bottleneck identification**
 Use MindStudio Insight cluster data to analyze the execution status of each rank and confirm that the service node corresponding to the CPU with excessive interrupt load is the slow rank in the cluster. Continuous interrupt preemption on this node delays operator dispatch and causes task backlogs, while other normal ranks continue to wait for the node to complete synchronization, degrading overall cluster performance.
-5. **optimization**
+5. **Optimization**
 To address the core issues of uneven CPU interrupt load, excessive interrupt load on a single core, and frequent interruption of service threads, apply CPU affinity optimization. For details, see [CPU affinity script](../../../misc/host_analyzer/README_EN.md).
-Configure CPU affinity to isolate service processes from interrupt processing: bind core service threads, such as model operator dispatch and data transfer threads, to designated idle CPU cores, while configuring interrupt affinity for high-frequency hardware interrupts (`sq_send_trigger_irq` and `cq_update_irq`) to distribute interrupt processing across other CPU cores. This eliminates resource contention caused by a single CPU core simultaneously handling a large number of interrupts and core service tasks, prevents frequent interruption of service threads, and ensures continuous operator dispatch.
+Configure CPU affinity to isolate service processes from interrupt processing: bind core service threads, such as model operator dispatch and data transfer threads, to designated idle CPU cores, while configuring interrupt affinity for high-frequency hardware interrupts (`sq_send_trigger_irq` and `cq_update_irq`) to distribute interrupt processing across other CPU cores.
+
+The interrupt affinity configuration requires the following preconditions. Without them, only the service thread binding takes effect and the interrupt part does not:
+
+- Root privileges. `/proc/irq/<irq_id>/smp_affinity` is owned by root with mode 0644. A non-root write fails with a permission mismatch error and the configuration does not take effect.
+- The irqbalance service must be stopped, or the target interrupts must be excluded from irqbalance balancing (`irqbalance --banirq=<irq_id>`). irqbalance rewrites interrupt affinity periodically, so a manual configuration is overwritten unless the service is stopped or the interrupts are excluded, and the affinity script reports that interrupt binding cannot take effect. Excluding specific interrupts has a smaller impact than stopping the service globally.
+
+When these preconditions are met, the configuration above mitigates resource contention caused by a single CPU core simultaneously handling a large number of interrupts and core service tasks, reduces the cases in which service threads are interrupted by high-frequency interrupts, and ensures continuous operator dispatch. After the change, read `/proc/irq/<irq_id>/smp_affinity` to confirm that the interrupt affinity has been modified as expected.
 
 ## 4. Root Causes
 
@@ -50,7 +57,7 @@ Use ftrace to collect system-wide hard interrupt, soft interrupt, and CPU schedu
 3. Correlation with service data.
 Align Profiler operator dispatch data and cluster rank duration data with periods of high interrupt activity to determine whether high interrupt frequency is strongly correlated with service stalls and performance degradation, distinguishing normal interrupt overhead from abnormal overload bottlenecks.
 4. Precisely identify optimization directions.
-Identify CPU cores with excessive interrupt load and high-frequency abnormal interrupts, and determine whether there are issues such as uneven load distribution or unsuitable scheduling strategies. Then, perform targeted optimization of interrupt affinity, CPU affinity, and scheduling parameters.
+Identify CPU cores with excessive interrupt load and high-frequency abnormal interrupts, and determine whether there are issues such as uneven load distribution or unsuitable scheduling strategies. Then, perform targeted optimization of interrupt affinity, CPU affinity, and scheduling parameters. Adjusting interrupt affinity requires root privileges and a stopped irqbalance service; see step 5 in section 3 for details.
 
 ## 6. Suggestions for Tool Improvement
 
