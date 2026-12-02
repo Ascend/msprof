@@ -483,6 +483,55 @@ class TestPipelineCommandIntegration(unittest.TestCase):
         self.assertFalse(request.has_export_selection)
         self.assertEqual(request.export_format, "csv")
 
+    def test_full_cpp_export_writes_readme_for_native_deliverables(self):
+        for command_type, filename, contents, description in (
+            ("timeline", "msprof_20260101000000.json", "[]", "msprof.json:"),
+            ("summary", "op_summary_20260101000000.csv", "name\n", "op_summary.csv:"),
+        ):
+            with self.subTest(command_type=command_type), tempfile.TemporaryDirectory() as collection_path:
+                command = ExportCommand(command_type, Namespace(collection_path=collection_path))
+                path_table = {"collection_path": collection_path, "device": [os.path.join(collection_path, "device_0")]}
+                output_dir = Path(collection_path) / "mindstudio_profiler_output"
+                output_dir.mkdir()
+                deliverable = output_dir / filename
+                deliverable.write_text(contents, encoding="utf-8")
+                with (
+                    mock.patch.object(command, "_try_full_cpp_pipeline", return_value=True),
+                    mock.patch("msinterface.msprof_export.run_in_subprocess") as hybrid,
+                ):
+                    command._execute_prof_task(path_table)
+                hybrid.assert_not_called()
+                self.assertIn(description.encode("ascii"), (output_dir / "README.txt").read_bytes())
+                self.assertEqual(deliverable.read_text(encoding="utf-8"), contents)
+
+    def test_full_cpp_export_does_not_create_missing_output_dir(self):
+        with tempfile.TemporaryDirectory() as collection_path:
+            command = ExportCommand("summary", Namespace(collection_path=collection_path))
+            path_table = {"collection_path": collection_path, "device": [os.path.join(collection_path, "device_0")]}
+            with mock.patch.object(command, "_try_full_cpp_pipeline", return_value=True):
+                command._execute_prof_task(path_table)
+            self.assertFalse((Path(collection_path) / "mindstudio_profiler_output").exists())
+
+    def test_hybrid_timeline_writes_readme_after_native_trace_splitting(self):
+        with tempfile.TemporaryDirectory() as collection_path:
+            command = ExportCommand("timeline", Namespace(collection_path=collection_path))
+            path_table = {"collection_path": collection_path, "device": [os.path.join(collection_path, "device_0")]}
+            output_dir = Path(collection_path) / "mindstudio_profiler_output"
+            output_dir.mkdir()
+
+            def split_trace(_collection_path):
+                (output_dir / "msprof_slice_0_20260101000000.json").write_text("[]", encoding="utf-8")
+
+            with (
+                mock.patch.object(command, "_view_data"),
+                mock.patch.object(command, "_check_export_timeline_with_so", return_value=True),
+                mock.patch("msinterface.msprof_export.export_timeline") as native_export,
+                mock.patch.object(command, "_check_and_split_json_trace", side_effect=split_trace),
+            ):
+                command._start_view(path_table)
+            native_export.assert_called_once_with(collection_path, command.reports_path)
+            self.assertIn(b"msprof.json:", (output_dir / "README.txt").read_bytes())
+
     def test_export_discovery_routes_success_fallback_and_failure(self):
         for outcome in (True, False, ProfException(8)):
             with self.subTest(outcome=outcome):

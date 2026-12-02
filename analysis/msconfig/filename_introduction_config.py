@@ -24,22 +24,22 @@ class FilenameIntroductionConfig(MetaConfig):
             (
                 'msprof',
                 "Timeline report.\n"
-                "\t1 CPU Layer: Data at the application layer, including the time "
+                "\tCPU Layer: Data at the application layer, including the time "
                 "consumption information of upper-layer application operators. "
-                "The data needs to be collected only in msproftx or PyTorch scenarios.\n"
-                "\t2 CANN Layer: Data at the CANN layer, including the time consumption data of "
+                "This data is collected using msproftx or in other framework-based environments.\n"
+                "\tCANN Layer: Data at the CANN layer, including the time consumption data of "
                 "components (such as AscendCL and Runtime) and nodes (operators).\n"
-                "\t3 Ascend Hardware Layer: Bottom-layer NPU data, including the time consumption data and "
+                "\tAscend Hardware Layer: Bottom-layer NPU data, including the time consumption data and "
                 "iteration trace data of each task stream under Ascend Hardware, "
-                "Communication and Overlap Analysis communication data, and other system data.\n"
-                "\t4 Overlap Analysis Layer: In cluster or multi-device scenarios, computation and "
+                "Communication data, Overlap Analysis data, and other system data.\n"
+                "\tOverlap Analysis Layer: In cluster or multi-device scenarios, computation and "
                 "communication are sometimes parallel. You can check the pipeline overlapping time "
-                "(time when computation and communication are parallel) to determine "
-                "the computation and communication efficiencies.\n"
+                "(time when computation and communication are parallel) to evaluate "
+                "computation and communication efficiency.\n"
                 "\t\tCommunication Layer: Communication time.\n"
-                "\t\tCommunication(Not Overlaopped) Layer: Communication time that is not overlapped.\n"
+                "\t\tCommunication(Not Overlapped) Layer: Communication time that is not overlapped.\n"
                 "\t\tComputing: Computation time.\n"
-                "\t\tFree: Interval.\n",
+                "\t\tFree: Idle duration.\n",
             ),
             (
                 'step_trace',
@@ -118,34 +118,33 @@ class FilenameIntroductionConfig(MetaConfig):
             ('process_mem', "System memory usage on the host.\n"),
             (
                 'api_statistic',
-                "Time spent by AscendCL API, is used to collect statistics on the time spent "
-                "by API execution at the CANN layer.\n"
-                "\tLevel: Level of an API, including AscendCL, Runtime, Node, Model, and"
-                " Communication.\n",
+                "CANN API execution time and call counts, grouped by level and API name.\n"
+                "\tLevel: Level of an API, including AscendCL, Runtime, Node, Model, and Communication.\n"
+                "\tTime(us): Total call duration (μs).\n"
+                "\tCount: Number of calls.\n"
+                "\tAvg(us), Min(us), Max(us): Average, minimum, and maximum call duration (μs).\n"
+                "\tVariance: Variance of call duration (μs²).\n",
             ),
             (
                 'op_summary',
-                "AI Core, AI CPU, AI Vector and COMMUNICATION communication operator data,"
-                "is used to collect statistics on operator details and time consumptions.\n"
+                "Operator details and execution time for AI Core, AI Vector Core, AI CPU, and communication operators.\n"
                 "\tOp Name: Operator name.\n"
                 "\tOP Type: Operator type. \n"
                 "\tTask Type: Task type. \n"
                 "\tTask Start Time: Task start time (μs).\n"
-                "\tTask Duration: Task duration, including the scheduling time and the start time to "
-                "the latest end time of the first core. The unit is μs.\n"
-                "\tTask Wait Time: Interval between tasks (μs)."
-                "(= this task's start_time - last task's start_time - last task's duration_time)\n"
+                "\tTask Duration: Task duration (μs), including the time spent scheduling the task to the accelerator, "
+                "the execution time on the accelerator, and the completion response time.\n"
+                "\tTask Wait Time: Time between the preceding task's end and the current task's start (μs). "
+                "Zero if there is no preceding task or if the tasks overlap.\n"
                 "\tBlock Num: Number of running task blocks, which corresponds to the number of cores "
                 "during task running.\n"
                 "\tMix Block Num: Number of running task blocks in Mix scenarios, which corresponds to "
                 "the number of cores during task running.\n"
                 "\tContext ID: Context ID.\n"
-                "\taiv_time: Average task execution duration on AIV."
-                "The value is calculated based on total_cycles "
-                "and mix block num.\n"
-                "\taicore_time: Average task execution duration on AI Core."
-                "The value is calculated based on "
-                "total_cycles and block num. The unit is μs. The data is inaccurate in "
+                "\taiv_time: Theoretical task execution time on AI Vector Core (μs), calculated from "
+                "cycle counts and mix block num. It assumes that all blocks start together and run for the same time.\n"
+                "\taicore_time: Theoretical task execution time on AI Core (μs), calculated from "
+                "cycle counts and block num under the same assumption. The data is inaccurate in "
                 "the manual frequency modulation, dynamic frequency modulation "
                 "(the power consumption exceeds the default value), and "
                 "Atlas 300V/Atlas 300I Pro scenarios. You are not advised referring to it.\n"
@@ -154,12 +153,13 @@ class FilenameIntroductionConfig(MetaConfig):
             ),
             (
                 'op_statistic',
-                "AI Core and AI CPU operator calling times and time consumption.\n"
-                "The parameters of the msprof command line tool are used as examples. "
-                "The parameters of other collection modes are the same.Analyze the total calling time "
-                "and total number of calls of each type of operators, check whether there are "
-                "any operators with long total execution time, and analyze whether there is "
-                "any optimization space for these operators.\n",
+                "Call counts and execution time by operator type and core type.\n"
+                "\tOP Type: Operator type.\n"
+                "\tCore Type: Core type, such as AI_CORE, AI_VECTOR_CORE, or AI_CPU.\n"
+                "\tCount: Number of calls.\n"
+                "\tTotal Time(us): Total call duration (μs).\n"
+                "\tAvg Time(us), Min Time(us), Max Time(us): Average, minimum, and maximum call duration (μs).\n"
+                "\tRatio(%): Share of the total execution time in the corresponding device or model.\n",
             ),
             (
                 'step_trace',
@@ -199,11 +199,10 @@ class FilenameIntroductionConfig(MetaConfig):
             ('fusion_op', "Operator fusion summary.\n"),
             (
                 'task_time',
-                "Task Scheduler summary.\n"
-                "\tWaiting: Total wait time of a task (μs).\n"
-                "\tRunning: Total run time of a task (μs). An abnormally large value indicates that "
-                "the operator implementation needs to be improved.\n"
-                "\tPending: Total pending time of a task (μs).\n",
+                "Task timing summary.\n"
+                "\ttask_time(us): Task duration (μs), including scheduling, execution, and completion response.\n"
+                "\ttask_start(us): Task start time (μs).\n"
+                "\ttask_stop(us): Task end time (μs).\n",
             ),
             (
                 'l2_cache',

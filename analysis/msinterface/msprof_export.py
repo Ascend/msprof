@@ -743,6 +743,8 @@ class ExportCommand:
         if host_path:
             HostPlatformAnalysis({"result_dir": host_path}).ms_run()
         if self._try_full_cpp_pipeline(path_table):
+            if self.command_type in (MsProfCommonConstant.TIMELINE, MsProfCommonConstant.SUMMARY):
+                MsprofOutputSummary(path_table["collection_path"], self.export_format).write_readme()
             return
         run_in_subprocess(self._process_data, path_table)
 
@@ -870,6 +872,7 @@ class ExportCommand:
         if self._check_export_timeline_with_so(path_table) and ProfilingScene().is_all_export():
             export_timeline(path_table.get("collection_path"), self.reports_path)
             self._check_and_split_json_trace(path_table.get("collection_path"))
+            MsprofOutputSummary(path_table["collection_path"], self.export_format).write_readme()
             return
         # viewer summary
         if self._check_export_summary_with_so():
