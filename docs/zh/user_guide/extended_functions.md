@@ -512,7 +512,7 @@ msprof工具的查询功能获取到的信息如[表2](#zh-cn_topic_000000131270
 
 > [!NOTE]
 >
-> 该功能为msprof工具解析后输出调优建议的功能，已不再演进，更多分析性能数据并输出调优建议的功能请参见《[msprof-analyze](https://gitcode.com/Ascend/msprof-analyze/blob/master/docs/zh/quick_start/msprof-analyze_quick_start.md)》。
+> 该功能为msprof工具解析后输出调优建议的功能，已不再演进，更多分析性能数据并输出调优建议的功能请参见《[msprof-analyze](https://gitcode.com/Ascend/msprof-analyze/blob/26.3.0/docs/zh/quick_start/msprof-analyze_quick_start.md)》。
 
 **产品支持情况<a name="zh-cn_topic_0000002441319698_section5889102116569"></a>**
 
