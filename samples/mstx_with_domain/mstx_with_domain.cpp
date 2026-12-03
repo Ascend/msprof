@@ -1,12 +1,12 @@
 /* -------------------------------------------------------------------------
- * Copyright (c) 2025 Huawei Technologies Co., Ltd.
  * This file is part of the MindStudio project.
+ * Copyright (c) 2025 Huawei Technologies Co., Ltd.
  *
  * MindStudio is licensed under Mulan PSL v2.
  * You can use this software according to the terms and conditions of the Mulan PSL v2.
  * You may obtain a copy of Mulan PSL v2 at:
  *
- *    http://license.coscl.org.cn/MulanPSL2
+ *          http://license.coscl.org.cn/MulanPSL2
  *
  * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND,
  * EITHER EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT,
@@ -15,10 +15,10 @@
  * -------------------------------------------------------------------------*/
 
 // System header
-#include <vector>
-#include <thread>
 #include <cstring>
 #include <string>
+#include <thread>
+#include <vector>
 
 // Acl header
 #include "acl/acl.h"
@@ -28,7 +28,8 @@
 // MSTX header
 #include "mstx/ms_tools_ext.h"
 
-namespace {
+namespace
+{
 aclrtContext context;
 aclrtStream stream;
 mstxDomainHandle_t domainRange;
@@ -36,7 +37,8 @@ std::string g_domainRangeName = "DoAclAdd_Inner";
 int64_t GetShapeSize(const std::vector<int64_t>& shape)
 {
     int64_t shapeSize = 1;
-    for (auto i : shape) {
+    for (auto i : shape)
+    {
         shapeSize *= i;
     }
     return shapeSize;
@@ -51,7 +53,8 @@ int CreateAclTensor(const std::vector<T>& hostData, const std::vector<int64_t>& 
     ACL_CALL(aclrtMemcpy(*deviceAddr, size, hostData.data(), size, ACL_MEMCPY_HOST_TO_DEVICE));
 
     std::vector<int64_t> strides(shape.size(), 1);
-    for (int64_t i = shape.size() - 2; i >= 0; i--) {
+    for (int64_t i = shape.size() - 2; i >= 0; i--)
+    {
         strides[i] = shape[i + 1] * strides[i + 1];
     }
 
@@ -91,7 +94,8 @@ int DoAclAdd(aclrtContext context, aclrtStream stream)
     aclOpExecutor* executor;
     ACL_CALL(aclnnAddGetWorkspaceSize(self, other, alpha, out, &workspaceSize, &executor));
     void* workspaceAddr = nullptr;
-    if (workspaceSize > 0) {
+    if (workspaceSize > 0)
+    {
         ACL_CALL(aclrtMalloc(&workspaceAddr, workspaceSize, ACL_MEM_MALLOC_HUGE_FIRST));
     }
     ACL_CALL(aclnnAdd(workspaceAddr, workspaceSize, executor, stream));
@@ -104,7 +108,10 @@ int DoAclAdd(aclrtContext context, aclrtStream stream)
     std::vector<float> resultData(size, 0);
     ACL_CALL(aclrtMemcpy(resultData.data(), resultData.size() * sizeof(resultData[0]), outDeviceAddr,
                          size * sizeof(float), ACL_MEMCPY_DEVICE_TO_HOST));
-    for (int64_t i = 0; i < size; i++) { LOG_PRINT("result[%ld] is: %f\n", i, resultData[i]); }
+    for (int64_t i = 0; i < size; i++)
+    {
+        LOG_PRINT("result[%ld] is: %f\n", i, resultData[i]);
+    }
     aclDestroyTensor(self);
     aclDestroyTensor(other);
     aclDestroyScalar(alpha);
@@ -112,7 +119,8 @@ int DoAclAdd(aclrtContext context, aclrtStream stream)
     aclrtFree(selfDeviceAddr);
     aclrtFree(otherDeviceAddr);
     aclrtFree(outDeviceAddr);
-    if (workspaceSize > 0) {
+    if (workspaceSize > 0)
+    {
         aclrtFree(workspaceAddr);
     }
 
@@ -134,18 +142,12 @@ static void TestMstxWithDomain()
     mstxRangeEnd(id);
 }
 
-void MstxDomainInit()
-{
-    domainRange = mstxDomainCreateA(g_domainRangeName.c_str());
-}
+void MstxDomainInit() { domainRange = mstxDomainCreateA(g_domainRangeName.c_str()); }
 
-void MstxDomainDeInit()
-{
-    mstxDomainDestroy(domainRange);
-}
-}
+void MstxDomainDeInit() { mstxDomainDestroy(domainRange); }
+}  // namespace
 
-int main(int argc, const char **argv)
+int main(int argc, const char** argv)
 {
     int32_t deviceId = 6;
     Init(deviceId, &context, &stream);
