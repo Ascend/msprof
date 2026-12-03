@@ -23,6 +23,10 @@ TOP_DIR=${CUR_DIR}/..
 MSPROF_TEMP_DIR=${TOP_DIR}/build/msprof_tmp
 rm -rf ${MSPROF_TEMP_DIR}
 mkdir -p ${MSPROF_TEMP_DIR}
+BUILD_INFO_TIMESTAMP=$(date +%Y%m%d_%H%M%S_%N)
+MSPROF_BUILD_INFO_DIR=${TOP_DIR}/build/msprof_build_info_${BUILD_INFO_TIMESTAMP}
+mkdir -p "${MSPROF_BUILD_INFO_DIR}"
+MSPROF_BUILD_INFO_PATH=${MSPROF_BUILD_INFO_DIR}/build_info.json
 
 # makeself is tool for compiling run package
 MAKESELF_DIR=${TOP_DIR}/opensource/makeself
@@ -89,7 +93,12 @@ function validate_build_type() {
 function build_python_whl() {
   cd ${TOP_DIR}/build/analysis/build
   export WHL_VERSION=${WHL_VERSION}
-  python3  ${TOP_DIR}/build/setup.py bdist_wheel --python-tag=py3 --py-limited-api=cp37
+  if ! MSPROF_BUILD_INFO="${MSPROF_BUILD_INFO_PATH}" \
+      python3 ${TOP_DIR}/build/setup.py bdist_wheel --python-tag=py3 --py-limited-api=cp37; then
+    cd - > /dev/null
+    unset WHL_VERSION
+    return 1
+  fi
   cd - > /dev/null
   unset WHL_VERSION
 }
@@ -219,7 +228,7 @@ function get_package_name() {
 
 function generate_build_info() {
     python3 "${TOP_DIR}/scripts/generate_build_info.py" \
-        --output "${MSPROF_TEMP_DIR}/build_info.json" \
+        --output "${MSPROF_BUILD_INFO_PATH}" \
         --package-name "${MSPROF_RUN_NAME}" \
         --package-version "$(get_version)" \
         --build-type "${BUILD_TYPE}"
@@ -299,7 +308,6 @@ function check_file_exist() {
             ;;
     esac
 
-    check_package ${temp_dir}/build_info.json ${PKG_LIMIT_SIZE}
     check_package ${temp_dir}/${MAIN_SCRIPT} ${PKG_LIMIT_SIZE}
     check_package ${temp_dir}/${INSTALL_SCRIPT} ${PKG_LIMIT_SIZE}
     check_package ${temp_dir}/${UN_INSTALL_SCRIPT} ${PKG_LIMIT_SIZE}
@@ -333,7 +341,9 @@ function main() {
 	sed_param ${main_script}
     case "$BUILD_MODE" in
         "all" | "analysis")
-            build_python_whl
+            generate_build_info || { rm -rf "${MSPROF_BUILD_INFO_DIR}"; return 1; }
+            build_python_whl || { rm -rf "${MSPROF_BUILD_INFO_DIR}"; return 1; }
+            rm -rf "${MSPROF_BUILD_INFO_DIR}"
             ;;
         *)
             # 其他 BUILD_MODE 值的处理
@@ -348,6 +358,5 @@ function main() {
 
 parse_script_args $*
 validate_build_type
-generate_build_info
 update_version_info
 main ${MAIN_SCRIPT} ${FILTER_PARAM_SCRIPT}

@@ -16,11 +16,34 @@
 # See the Mulan PSL v2 for more details.
 # -------------------------------------------------------------------------
 import os
+import shutil
 from setuptools import setup
 from setuptools import find_packages
+from setuptools.command.build_py import build_py
+
+
+class BuildPyWithBuildInfo(build_py):
+    def run(self):
+        super().run()
+        build_info_path = os.environ.get("MSPROF_BUILD_INFO")
+        if not build_info_path:
+            return
+        if not os.path.isfile(build_info_path):
+            raise FileNotFoundError(f"Build info file does not exist: {build_info_path}")
+        target_path = os.path.join(self.build_lib, "build_info.json")
+        os.makedirs(os.path.dirname(target_path), exist_ok=True)
+        shutil.copy2(build_info_path, target_path)
+
+    def get_outputs(self, include_bytecode=1):
+        outputs = super().get_outputs(include_bytecode)
+        if os.environ.get("MSPROF_BUILD_INFO"):
+            outputs.append(os.path.join(self.build_lib, "build_info.json"))
+        return outputs
+
 
 try:
     from packaging.version import Version, InvalidVersion
+
     __version__ = os.environ.get("WHL_VERSION", "0.0.1")
     try:
         # Verify whether the version number complies with PEP 440
@@ -51,9 +74,7 @@ setup(
     package_dir={"": root_path},
     packages=find_packages(root_path),
     include_package_data=False,
-    package_data={
-        "": ["*.json"],
-        "analysis": ["lib64/*"]
-    },
-    python_requires=">=3.7"
+    package_data={"": ["*.json"], "analysis": ["lib64/*"]},
+    cmdclass={"build_py": BuildPyWithBuildInfo},
+    python_requires=">=3.7",
 )

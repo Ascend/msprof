@@ -15,6 +15,7 @@
 # See the Mulan PSL v2 for more details.
 # -------------------------------------------------------------------------
 import argparse
+import configparser
 import logging
 import os
 import shutil
@@ -40,7 +41,7 @@ class BuildManager:
 
     参数说明:
         - 参数: command    : 构建动作: 为空时为全构建, local 为跳过依赖下载, test 为运行单元测试。
-        - 参数: --version  : 构建版本号，不传时默认 1.0.0。
+        - 参数: --version  : 构建版本号，不传时读取 version.info，且不修改该文件。
         - 参数: --extra    : 额外构建选项，格式为 KEY=VALUE，可多次指定。
     """
 
@@ -55,7 +56,7 @@ class BuildManager:
             help='Build action: omit for full build, "local" to skip dependency download, "test" to run unit tests',
         )
         ap.add_argument(
-            '-v', '--version', type=str, default='1.0.0', help='Build version for run/exe/dmg packages (default: 1.0.0)'
+            '-v', '--version', type=str, help='Build version for run/exe/dmg packages (default: read version.info)'
         )
         ap.add_argument(
             '-e',
@@ -71,18 +72,39 @@ class BuildManager:
         logging.info("Running: %s", " ".join(cmd))
         subprocess.run(cmd, timeout=timeout_seconds, check=True, cwd=cwd, env=env)
 
-    def _archive_artifacts(self):
+    def _get_build_version(self):
+        if self.args.version is not None:
+            return self.args.version
+        config = configparser.ConfigParser()
+        with (self.project_root / 'version.info').open(encoding='utf-8') as version_file:
+            config.read_file(version_file)
+        version = config.get('PACKAGE', 'Version').strip()
+        if not version:
+            raise ValueError('Version in version.info must not be empty')
+        return version
+
+    def _get_artifact_snapshot(self):
+        sources = list((self.project_root / "output").glob("*.run")) + list(
+            (self.project_root / "build" / "analysis" / "dist").glob("*.whl")
+        )
+        snapshot = {}
+        for src in sources:
+            if src.is_file():
+                stat = src.stat()
+                snapshot[src] = (stat.st_mtime_ns, stat.st_ctime_ns, stat.st_size, stat.st_ino)
+        return snapshot
+
+    def _archive_artifacts(self, previous_artifacts):
         # build/build.sh 通过 create_run_package.sh 生成 .run 包至 output/，
         # 并在 BUILD_MODE=all/analysis 时额外产出 whl 至 build/analysis/dist/。
         artifacts_dir = self.project_root / "artifacts"
         artifacts_dir.mkdir(exist_ok=True)
 
-        sources = list((self.project_root / "output").glob("*.run")) + list(
-            (self.project_root / "build" / "analysis" / "dist").glob("*.whl")
-        )
+        current_artifacts = self._get_artifact_snapshot()
+        sources = [src for src, state in current_artifacts.items() if previous_artifacts.get(src) != state]
 
         if not sources:
-            logging.warning("No build artifacts found to copy to %s", artifacts_dir)
+            logging.warning("No new or updated build artifacts found to copy to %s", artifacts_dir)
             return
 
         for src in sources:
@@ -117,20 +139,22 @@ class BuildManager:
             # self._execute_command(["bash", "scripts/generate_coverage_cpp.sh"])
         else:
             # -------------------- 产品构建 --------------------
-            logging.info("--version: %s", self.args.version)
+            build_version = self._get_build_version()
+            logging.info("--version: %s", build_version)
             for opt in self.args.extra:
                 key, _, val = opt.partition('=')
                 logging.info("--extra: %s = %s", key, val)
 
+            previous_artifacts = self._get_artifact_snapshot()
             self._execute_command(
                 [
                     "bash",
                     "build/build.sh",
-                    f"--version={self.args.version}",
-                    f"--whl_version={self.args.version}",
+                    f"--version={self.args.version if self.args.version is not None else 'none'}",
+                    f"--whl_version={build_version}",
                 ]
             )
-            self._archive_artifacts()
+            self._archive_artifacts(previous_artifacts)
 
 
 if __name__ == "__main__":
