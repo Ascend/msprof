@@ -186,3 +186,46 @@ TEST_F(UbProcessorUTest, TestRunShouldReturnFalseWhenLoadUbDataReturnsEmpty)
     CreateUbData(File::PathJoin({PROF_PATH_A, DEVICE_SUFFIX, SQLITE_SUFFIX, DB_NAME}), OriUbFormat{});
     EXPECT_FALSE(processor.Run(dataInventory, PROCESSOR_NAME_UB));
 }
+
+TEST_F(UbProcessorUTest, TestRunShouldKeepColumnMappingOfUbData)
+{
+    auto processor = UbProcessor(PROF_PATH_A);
+    DataInventory dataInventory;
+    EXPECT_TRUE(processor.Run(dataInventory, PROCESSOR_NAME_UB));
+    auto res = dataInventory.GetPtr<ProcessedFormat>();
+    ASSERT_NE(nullptr, res);
+    ASSERT_EQ(DATA_A.size(), res->size());
+    // UBBwData 表列序为 device_id, port_id, time_stamp, udma_rx_bind, udma_tx_bind, rx_port_band_width,
+    // rx_packet_rate, rx_bytes, rx_packets, rx_errors, rx_dropped, tx_port_band_width, ...
+    // 故 DATA_A 的索引 3/4/5/11 依次对应 udma_rx_bind/udma_tx_bind/rx_port_band_width/tx_port_band_width
+    EXPECT_EQ(0, res->at(0).deviceId);
+    EXPECT_EQ(0, res->at(0).portId);
+    EXPECT_EQ(100u, res->at(0).udmaRxBind);
+    EXPECT_EQ(200u, res->at(0).udmaTxBind);
+    EXPECT_EQ(1000u, res->at(0).rxPortBandWidth);
+    EXPECT_EQ(2000u, res->at(0).txPortBandWidth);
+    EXPECT_EQ(0, res->at(1).deviceId);
+    EXPECT_EQ(1, res->at(1).portId);
+    EXPECT_EQ(150u, res->at(1).udmaRxBind);
+    EXPECT_EQ(250u, res->at(1).udmaTxBind);
+    EXPECT_EQ(1500u, res->at(1).rxPortBandWidth);
+    EXPECT_EQ(2500u, res->at(1).txPortBandWidth);
+}
+
+TEST_F(UbProcessorUTest, TestRunShouldConvertTimeStampToLocalTime)
+{
+    auto processor = UbProcessor(PROF_PATH_A);
+    DataInventory dataInventory;
+    EXPECT_TRUE(processor.Run(dataInventory, PROCESSOR_NAME_UB));
+    auto res = dataInventory.GetPtr<ProcessedFormat>();
+    ASSERT_NE(nullptr, res);
+    ASSERT_EQ(DATA_A.size(), res->size());
+    // timestamp = time_stamp(us) * MS_TO_US(1000) + hostMonotonic + (startTimeNs - baseTimeNs)
+    // 中间结果已达 1e18 量级，double 转换会引入百 ns 级误差，故绝对时间只校验量级，换算比例用行间差值断言
+    EXPECT_GT(res->at(0).timestamp, 1600000000000000000ULL);
+    // 两行 time_stamp 相差 20718730us，换算后应为 20718730000ns
+    constexpr double EXPECTED_DELTA_NS = 20718730000.0;
+    constexpr double TOLERANCE_NS = 4096.0;
+    EXPECT_LT(res->at(0).timestamp, res->at(1).timestamp);
+    EXPECT_NEAR(EXPECTED_DELTA_NS, static_cast<double>(res->at(1).timestamp - res->at(0).timestamp), TOLERANCE_NS);
+}

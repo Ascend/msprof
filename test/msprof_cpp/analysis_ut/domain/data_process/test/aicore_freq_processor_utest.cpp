@@ -218,3 +218,96 @@ TEST_F(AicoreFreqProcessorUTest, TestFormatDataShouldReturnFalseWhenFormatDataFa
     EXPECT_FALSE(processor2.Run(dataInventory, processorName));
     ResetReserveFailureForVector<ProcessedDataVecFormat>();
 }
+
+namespace
+{
+// 期望时间戳由 SetUp 中 info.json 的取值按 FormatData 的换算公式推导：
+//   T(syscnt) = hostMonotonic + (syscnt - devCntvct) * 1000 / hwts_frequency
+//               + (startTimeNs - startClockMonotonicRaw)
+// 代入 hostMonotonic=9691377161797070、devCntvct=484576969200418、hwts_frequency=50、
+// startCollectionTimeBegin=1715760307197379(us)、startClockMonotonicRaw=9691377159398230(ns)：
+//   T(syscnt) = 1715760307199777840 + (syscnt - 484576969200418) * 20
+const uint64_t AICORE_START_TIME_NS = 1715760307197379000ULL;  // startCollectionTimeBegin * 1000
+const uint64_t AICORE_END_TIME_NS = 1715760313397397000ULL;    // endCollectionTimeEnd * 1000
+// 精度说明：采样时间戳为 1e18 ns 量级，HPFloat 由 double 经 6 位小数转换后按 10^3 移位，
+// 再截断为 uint64，误差可达数百 ns，因此采样记录统一用 2048ns 容差；
+// 首尾两条记录的时间戳直接取自 timeRecord，无浮点换算，可精确比较。
+const double AICORE_TIME_TOLERANCE_NS = 2048.0;
+}  // namespace
+
+TEST_F(AicoreFreqProcessorUTest, TestRunShouldVerifyStartAndEndBoundaryRecords)
+{
+    // 既有用例会删除 freq.db，这里按需重建，避免新用例依赖用例执行顺序
+    if (!File::Exist(File::PathJoin({PROF, DEVICE_PREFIX + "0", SQLITE, "freq.db"})))
+    {
+        EXPECT_TRUE(CreateFreqDB(File::PathJoin({PROF, DEVICE_PREFIX + "0", SQLITE})));
+    }
+    auto processor = AicoreFreqProcessor(PROF);
+    auto dataInventory = DataInventory();
+    EXPECT_TRUE(processor.Run(dataInventory, PROCESSOR_NAME_AICORE_FREQ));
+
+    auto res = dataInventory.GetPtr<std::vector<LowPowerData>>();
+    ASSERT_NE(res, nullptr);
+    // FREQ_DATA 首条(syscnt 484500000000000)早于采集开始时间被过滤，剩余 5 条再补首尾 2 条
+    ASSERT_EQ(FREQ_DATA.size() + 1, res->size());
+
+    // 首条记录：时间戳为采集开始时间，频率继承开始前最后一条记录的 200MHz(而非默认 1650MHz)
+    EXPECT_EQ(AICORE_START_TIME_NS, res->front().timestamp);
+    EXPECT_DOUBLE_EQ(200.0, res->front().freq);
+    // 末条记录：时间戳为采集结束时间，频率取末条采样记录的 1650MHz
+    EXPECT_EQ(AICORE_END_TIME_NS, res->back().timestamp);
+    EXPECT_DOUBLE_EQ(1650.0, res->back().freq);
+    // 所有记录都归属 device_0
+    for (const auto& item : *res)
+    {
+        EXPECT_EQ(0, item.deviceId);
+    }
+    // 输出必须按 timestamp 严格升序
+    for (size_t i = 1; i < res->size(); ++i)
+    {
+        EXPECT_LT(res->at(i - 1).timestamp, res->at(i).timestamp) << "index: " << i;
+    }
+}
+
+TEST_F(AicoreFreqProcessorUTest, TestRunShouldVerifySampledFreqRecordsInAscendingOrder)
+{
+    if (!File::Exist(File::PathJoin({PROF, DEVICE_PREFIX + "0", SQLITE, "freq.db"})))
+    {
+        EXPECT_TRUE(CreateFreqDB(File::PathJoin({PROF, DEVICE_PREFIX + "0", SQLITE})));
+    }
+    auto processor = AicoreFreqProcessor(PROF);
+    auto dataInventory = DataInventory();
+    EXPECT_TRUE(processor.Run(dataInventory, PROCESSOR_NAME_AICORE_FREQ));
+
+    auto res = dataInventory.GetPtr<std::vector<LowPowerData>>();
+    ASSERT_NE(res, nullptr);
+    ASSERT_EQ(FREQ_DATA.size() + 1, res->size());
+
+    // 采样记录的时间戳按 T(syscnt) 公式推导，首尾为采集开始/结束时间（补充记录）
+    const std::vector<uint64_t> expectTimestamp = {
+        AICORE_START_TIME_NS,    // 开始记录，freq 继承起始前最后一条
+        1715760307199777840ULL,  // syscnt 484576969200418
+        1715760307283811400ULL,  // syscnt 484576973402096
+        1715760307284893420ULL,  // syscnt 484576973456197
+        1715760307286018780ULL,  // syscnt 484576973512465
+        1715760309163561000ULL,  // syscnt 484577067389576
+        AICORE_END_TIME_NS,      // 结束记录，freq 取末条采样
+    };
+    const std::vector<double> expectFreq = {200.0, 1650.0, 1650.0, 800.0, 1650.0, 1650.0, 1650.0};
+    ASSERT_EQ(expectTimestamp.size(), res->size());
+    ASSERT_EQ(expectFreq.size(), res->size());
+    for (size_t i = 0; i < expectTimestamp.size(); ++i)
+    {
+        if (i == 0 || i + 1 == expectTimestamp.size())
+        {
+            EXPECT_EQ(expectTimestamp[i], res->at(i).timestamp) << "index: " << i;
+        }
+        else
+        {
+            EXPECT_NEAR(static_cast<double>(expectTimestamp[i]), static_cast<double>(res->at(i).timestamp),
+                        AICORE_TIME_TOLERANCE_NS)
+                << "index: " << i;
+        }
+        EXPECT_DOUBLE_EQ(expectFreq[i], res->at(i).freq) << "index: " << i;
+    }
+}

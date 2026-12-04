@@ -116,7 +116,7 @@ class ComputeTaskInfoProcessorUTest : public testing::Test
     }
     static void TearDownTestCase() { EXPECT_TRUE(File::RemoveDir(COMPUTE_TASK_PATH, DEPTH)); }
     virtual void TearDown() { GlobalMockObject::verify(); }
-    static void CreateTaskInfo(const std::string& dbPath, GeInfoFormat data)
+    static void CreateTaskInfo(const std::string &dbPath, GeInfoFormat data)
     {
         std::shared_ptr<GEInfoDB> database;
         MAKE_SHARED0_RETURN_VOID(database, GEInfoDB);
@@ -128,7 +128,7 @@ class ComputeTaskInfoProcessorUTest : public testing::Test
     }
 };
 
-static void InitHashMap(DataInventory& dataInventory)
+static void InitHashMap(DataInventory &dataInventory)
 {
     HashMap hashMap;
     hashMap.emplace("111", "TEST");
@@ -199,4 +199,101 @@ TEST_F(ComputeTaskInfoProcessorUTest, TestProcessShouldReturnFalseWhenLoadDataFa
     DBInfo geInfoDB("ge_info.db", "TaskInfo");
     geInfoDB.dbRunner = nullptr;
     EXPECT_FALSE(processor.Process(dataInventory));
+}
+
+static const TaskInfoData *FindTaskInfoByOpName(const std::vector<TaskInfoData> &data, const std::string &opName)
+{
+    for (const auto &item : data)
+    {
+        if (item.opName == opName)
+        {
+            return &item;
+        }
+    }
+    return nullptr;
+}
+
+TEST_F(ComputeTaskInfoProcessorUTest, TestRunShouldEscapeQuotesInShapeFields)
+{
+    DataInventory dataInventory;
+    // 该 hashMap 的 key 与 DB 中的 hashid("N/A") 不匹配，用于隔离转义断言
+    InitHashMap(dataInventory);
+    auto processor = ComputeTaskInfoProcessor(PROF_PATH_A);
+    EXPECT_TRUE(processor.Run(dataInventory, PROCESSOR_NAME_COMPUTE_TASK_INFO));
+
+    auto res = dataInventory.GetPtr<std::vector<TaskInfoData>>();
+    ASSERT_NE(res, nullptr);
+    ASSERT_EQ(DATA_A.size(), res->size());
+
+    // escapeQuotes 规则：字段内每个 " 被替换为 """，因此 fixture 中带引号的 shapes 期望为三引号包裹
+    const std::string tripleQuote(3, '"');
+    const auto *matmul = FindTaskInfoByOpName(*res, "aclnnMm_MatMulCommon_MatMulV2");
+    ASSERT_NE(matmul, nullptr);
+    EXPECT_EQ(tripleQuote + "10000,10000;10000,10000" + tripleQuote, matmul->inputShapes);
+    EXPECT_EQ(tripleQuote + "1000,1000" + tripleQuote, matmul->outputShapes);
+    // fixture 中不带引号的字段保持原值，不被转义
+    EXPECT_EQ("FORMAT_ND;FORMAT_ND", matmul->inputFormats);
+    EXPECT_EQ("FLOAT16;FLOAT16", matmul->inputDataTypes);
+    EXPECT_EQ("FORMAT_ND", matmul->outputFormats);
+    EXPECT_EQ("FLOAT16", matmul->outputDataTypes);
+
+    const auto *transData = FindTaskInfoByOpName(*res, "trans_TransData_0");
+    ASSERT_NE(transData, nullptr);
+    EXPECT_EQ(tripleQuote + "3072,768" + tripleQuote, transData->inputShapes);
+    EXPECT_EQ(tripleQuote + "48,192,16,16" + tripleQuote, transData->outputShapes);
+    EXPECT_EQ("FORMAT_ND", transData->inputFormats);
+    EXPECT_EQ("FRACTAL_NZ", transData->outputFormats);
+}
+
+TEST_F(ComputeTaskInfoProcessorUTest, TestRunShouldFillHashIdWithoutOverwriteOpName)
+{
+    DataInventory dataInventory;
+    HashMap hashMap;
+    // DATA_A 两行数据的 hashid 列均为 "N/A"，构造命中场景
+    hashMap.emplace("N/A", "TEST_HASH_ID");
+    std::shared_ptr<HashMap> hashMapPtr;
+    MAKE_SHARED_RETURN_VOID(hashMapPtr, HashMap, std::move(hashMap));
+    ASSERT_TRUE(dataInventory.Inject(hashMapPtr));
+
+    auto processor = ComputeTaskInfoProcessor(PROF_PATH_A);
+    EXPECT_TRUE(processor.Run(dataInventory, PROCESSOR_NAME_COMPUTE_TASK_INFO));
+
+    auto res = dataInventory.GetPtr<std::vector<TaskInfoData>>();
+    ASSERT_NE(res, nullptr);
+    ASSERT_EQ(DATA_A.size(), res->size());
+
+    const auto *matmul = FindTaskInfoByOpName(*res, "aclnnMm_MatMulCommon_MatMulV2");
+    ASSERT_NE(matmul, nullptr);
+    // 命中 hashMap 时 hashId 被替换为映射值，且紧随其后的 data = info 只覆盖 shape 字段
+    EXPECT_EQ("TEST_HASH_ID", matmul->hashId);
+    EXPECT_EQ("aclnnMm_MatMulCommon_MatMulV2", matmul->opName);
+    EXPECT_EQ(4294967295U, matmul->modelId);
+    EXPECT_EQ(2U, matmul->streamId);
+    EXPECT_EQ(1U, matmul->taskId);
+    EXPECT_EQ(20U, matmul->blockNum);
+    EXPECT_EQ(40U, matmul->mixBlockNum);
+    EXPECT_EQ(0U, matmul->batchId);
+    EXPECT_EQ(0, matmul->deviceId);
+    EXPECT_EQ(0U, matmul->contextId);
+    EXPECT_EQ("MIX_AIC", matmul->taskType);
+    EXPECT_EQ("MatMulV2", matmul->opType);
+    EXPECT_EQ("NO", matmul->opFlag);
+    // op_state 为 "1" 时 SQL 中 case when 映射为 "dynamic"
+    EXPECT_EQ("dynamic", matmul->opState);
+    EXPECT_EQ("N/A", matmul->gridDim);
+    EXPECT_EQ("N/A", matmul->blockDim);
+
+    const auto *transData = FindTaskInfoByOpName(*res, "trans_TransData_0");
+    ASSERT_NE(transData, nullptr);
+    EXPECT_EQ("TEST_HASH_ID", transData->hashId);
+    EXPECT_EQ("trans_TransData_0", transData->opName);
+    EXPECT_EQ(4294967295U, transData->modelId);
+    EXPECT_EQ(2U, transData->taskId);
+    EXPECT_EQ(35U, transData->blockNum);
+    EXPECT_EQ(0U, transData->mixBlockNum);
+    EXPECT_EQ(0U, transData->batchId);
+    EXPECT_EQ(4294967295U, transData->contextId);
+    EXPECT_EQ("AI_CORE", transData->taskType);
+    EXPECT_EQ("TransData", transData->opType);
+    EXPECT_EQ("dynamic", transData->opState);
 }

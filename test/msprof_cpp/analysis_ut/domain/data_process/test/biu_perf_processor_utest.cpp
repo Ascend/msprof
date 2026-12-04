@@ -179,3 +179,45 @@ TEST_F(BiuPerfProcessorUTest, TestRunShouldReturnFalseWhenLoadBiuPerfDataReturns
     CreateBiuPerfData(File::PathJoin({PROF_PATH_A, DEVICE_SUFFIX, SQLITE_SUFFIX, DB_NAME}), OriBiuPerfFormat{});
     EXPECT_FALSE(processor.Run(dataInventory, PROCESSOR_NAME_NPU_MEM));
 }
+
+TEST_F(BiuPerfProcessorUTest, TestRunShouldKeepBiuPerfFieldsAndConvertDuration)
+{
+    auto processor = BiuPerfProcessor(PROF_PATH_A);
+    DataInventory dataInventory;
+    EXPECT_TRUE(processor.Run(dataInventory, PROCESSOR_NAME_NPU_MEM));
+    auto res = dataInventory.GetPtr<ProcessedFormat>();
+    ASSERT_NE(nullptr, res);
+    ASSERT_EQ(DATA_A.size(), res->size());
+    EXPECT_EQ(0, res->at(0).groupId);
+    EXPECT_EQ("AI_CORE", res->at(0).coreType);
+    EXPECT_EQ(1, res->at(0).blockId);
+    EXPECT_EQ("instruction_a", res->at(0).instruction);
+    EXPECT_EQ(0, res->at(0).checkpointInfo);
+    // duration = 计数 / hwts_frequency * 1000，450780 / 100MHz = 4507.8us，换算后为 4507800ns
+    EXPECT_EQ(4507800ULL, res->at(0).duration);
+    EXPECT_EQ(0, res->at(1).groupId);
+    EXPECT_EQ("VECTOR", res->at(1).coreType);
+    EXPECT_EQ(2, res->at(1).blockId);
+    EXPECT_EQ("instruction_b", res->at(1).instruction);
+    EXPECT_EQ(1, res->at(1).checkpointInfo);
+    // 250260 / 100MHz = 2502.6us，换算后为 2502600ns
+    EXPECT_EQ(2502600ULL, res->at(1).duration);
+}
+
+TEST_F(BiuPerfProcessorUTest, TestRunShouldConvertSyscntToLocalTime)
+{
+    auto processor = BiuPerfProcessor(PROF_PATH_A);
+    DataInventory dataInventory;
+    EXPECT_TRUE(processor.Run(dataInventory, PROCESSOR_NAME_NPU_MEM));
+    auto res = dataInventory.GetPtr<ProcessedFormat>();
+    ASSERT_NE(nullptr, res);
+    ASSERT_EQ(DATA_A.size(), res->size());
+    // timestamp = hostMonotonic + (timestamp - devCntvct) / hwts_frequency * 1000 + (startTimeNs - baseTimeNs)
+    // 中间结果达 1e18 量级，double 转换会引入亚微秒级误差，故绝对时间只校验量级，换算比例用行间差值断言
+    EXPECT_GT(res->at(0).timestamp, 1600000000000000000ULL);
+    // 两行 timestamp 相差 20718730 个计数，100MHz 下即 207187300ns
+    constexpr double EXPECTED_DELTA_NS = 207187300.0;
+    constexpr double TOLERANCE_NS = 4096.0;
+    EXPECT_LT(res->at(0).timestamp, res->at(1).timestamp);
+    EXPECT_NEAR(EXPECTED_DELTA_NS, static_cast<double>(res->at(1).timestamp - res->at(0).timestamp), TOLERANCE_NS);
+}

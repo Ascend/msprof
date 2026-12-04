@@ -81,7 +81,7 @@ class SysIOProcessorUTest : public testing::Test
         MOCKER_CPP(&Context::GetInfoByDeviceId).stubs().will(returnValue(record));
     }
 
-    static bool CreateSysIODB(const std::string& sqlitePath)
+    static bool CreateSysIODB(const std::string &sqlitePath)
     {
         EXPECT_TRUE(File::CreateDir(sqlitePath));
 
@@ -254,4 +254,95 @@ TEST_F(SysIOProcessorUTest, TestRunShouldReturnFalseWhenFormatDataFail)
     Analysis::Test::StubReserveFailureForVector<std::vector<SysIOReceiveSendData>>();
     EXPECT_FALSE(processor.Run(dataInventory, PROCESSOR_NAME_NIC_TIMELINE));
     Analysis::Test::ResetReserveFailureForVector<std::vector<SysIOReceiveSendData>>();
+}
+
+namespace
+{
+// ===== 由 fixture 常量推导的时间期望值 =====
+// fixture 的 info.json 记录：startCollectionTimeBegin=1701069323851824(us)、startClockMonotonicRaw=36470610791630(ns)、
+// hostMonotonic=devMonotonic=36471130547330(ns)，采样时间戳因此没有额外修正。
+const uint64_t SYS_IO_START_TIME_NS = 1701069323851824ULL * 1000ULL;  // 1701069323851824000
+const uint64_t SYS_IO_BASE_TIME_NS = 36470610791630ULL;
+// timeline 与 report 两条分支共用的本地时间偏移 = startTimeNs - baseTimeNs
+const uint64_t SYS_IO_TIME_OFFSET_NS = SYS_IO_START_TIME_NS - SYS_IO_BASE_TIME_NS;  // 1701032853241032370
+// 精度说明：时间值为 1e18 ns 量级，HPFloat 由 double 经 6 位小数转换后再按 10^3 移位，
+// 换算误差可达数百 ns，因此时间断言统一使用 2048ns 容差，只断言绝对值或差值。
+const double SYS_IO_TIME_TOLERANCE_NS = 2048.0;
+// report 分支专用记录：fixture 中的 duration=50839867980 换算后为 1.701032904e18，早于 startTimeNs
+// 会被 FilterDataByStartTime 过滤，这里改用落在采集窗口内的 duration，用于观测 duration -> timestamp 换算。
+// 取值按 NicReportData 表列顺序：device_id, duration, bandwidth, rxbandwidth, txbandwidth, rxpacket,
+// rxerrorrate, rxdroppedrate, txpacket, txerrorrate, txdroppedrate, funcid
+const double SYS_IO_REPORT_DURATION_NS = 36471129942580.0;
+const SysIOReportDataFormat SYS_IO_REPORT_DATA_IN_WINDOW = {
+    {2, "36471129942580.0", "8000", "12.5", "25.5", "1000", "0.25", "0.5", "2000", "1.5", "2.5", 3}};
+}  // namespace
+
+TEST_F(SysIOProcessorUTest, TestNicOriginalDataShouldMapTimestampAndScaleBandwidth)
+{
+    auto processor = NicProcessor(PROF_DIR);
+    DataInventory dataInventory;
+    ASSERT_TRUE(processor.Run(dataInventory, PROCESSOR_NAME_NIC));
+    auto nicData = dataInventory.GetPtr<std::vector<NicOriginalData>>();
+    ASSERT_NE(nicData, nullptr);
+    ASSERT_EQ(1U, nicData->size());
+    const auto &rows = nicData->front().sysIOOriginalData;
+    ASSERT_EQ(SYS_IO_DATA.size(), rows.size());
+    // 非 report 分支：本地时间 = 原始 timestamp + (startTimeNs - baseTimeNs)，逐行换算
+    const double firstTimestamp = std::get<2>(SYS_IO_DATA.front());
+    EXPECT_NEAR(static_cast<double>(SYS_IO_TIME_OFFSET_NS) + firstTimestamp,
+                static_cast<double>(rows.front().timestamp), SYS_IO_TIME_TOLERANCE_NS);
+    for (size_t i = 0; i < rows.size(); ++i)
+    {
+        // 相邻行的换算差值应与原始 timestamp 差值一致
+        const double expectedDelta = std::get<2>(SYS_IO_DATA[i]) - firstTimestamp;
+        const double actualDelta = static_cast<double>(rows[i].timestamp - rows.front().timestamp);
+        EXPECT_NEAR(expectedDelta, actualDelta, SYS_IO_TIME_TOLERANCE_NS);
+        // 非 report 分支的带宽按通信类 1000 进制换算：200000 MB/s * COMM_BYTES_PER_MB(10^6) = 2e11 B/s
+        EXPECT_EQ(200000ULL * COMM_BYTES_PER_MB, rows[i].bandwidth);
+        // funcid 由第 15 列映射得到，fixture 中该列为 0
+        EXPECT_EQ(0, rows[i].funcId);
+    }
+}
+
+TEST_F(SysIOProcessorUTest, TestNicReportDataShouldConvertDurationToLocalTimestamp)
+{
+    // 独立 PROF 目录：需要一条落在采集窗口内的 report 记录，避免污染既有 fixture
+    const std::string profDir = File::PathJoin({SYS_IO_DIR, "PROF_REPORT"});
+    ASSERT_TRUE(File::CreateDir(profDir));
+    const std::string devicePath = File::PathJoin({profDir, DEVICE_PREFIX + "0"});
+    ASSERT_TRUE(File::CreateDir(devicePath));
+    const std::string sqlitePath = File::PathJoin({devicePath, SQLITE});
+    ASSERT_TRUE(CreateSysIODB(sqlitePath));
+    NicDB nicDb;
+    DBRunner dbRunner(File::PathJoin({sqlitePath, nicDb.GetDBName()}));
+    ASSERT_TRUE(dbRunner.InsertData("NicReportData", SYS_IO_REPORT_DATA_IN_WINDOW));
+
+    auto processor = NicProcessor(profDir);
+    DataInventory dataInventory;
+    EXPECT_TRUE(processor.Run(dataInventory, PROCESSOR_NAME_NIC));
+    auto reportData = dataInventory.GetPtr<std::vector<NicReportData>>();
+    ASSERT_NE(reportData, nullptr);
+    ASSERT_EQ(1U, reportData->size());
+    const auto &rows = reportData->front().sysIOReportData;
+    ASSERT_EQ(1U, rows.size());
+    const auto &row = rows.front();
+    // report 分支：timestamp = duration + (startTimeNs - baseTimeNs) = 1701069324370974950
+    EXPECT_NEAR(SYS_IO_REPORT_DURATION_NS + static_cast<double>(SYS_IO_TIME_OFFSET_NS),
+                static_cast<double>(row.timestamp), SYS_IO_TIME_TOLERANCE_NS);
+    // report 分支的 bandwidth 保持 MB/s 原值，不做 10^6 换算（与非 report 分支的列映射差异）
+    EXPECT_EQ(8000ULL, row.bandwidth);
+    // report 表第 3/4 列是 rxbandwidth/txbandwidth，映射到利用率字段而不是速率字段
+    EXPECT_DOUBLE_EQ(12.5, row.rxBandwidthEfficiency);
+    EXPECT_DOUBLE_EQ(25.5, row.txBandwidthEfficiency);
+    // 第 5/9 列 rxpacket/txpacket 映射到每秒包速率字段
+    EXPECT_DOUBLE_EQ(1000.0, row.rxPacketRate);
+    EXPECT_DOUBLE_EQ(2000.0, row.txPacketRate);
+    EXPECT_DOUBLE_EQ(0.25, row.rxErrorRate);
+    EXPECT_DOUBLE_EQ(0.5, row.rxDroppedRate);
+    EXPECT_DOUBLE_EQ(1.5, row.txErrorRate);
+    EXPECT_DOUBLE_EQ(2.5, row.txDroppedRate);
+    // deviceId 来自设备目录名（device_0），不是 report 表里的列
+    EXPECT_EQ(0, row.deviceId);
+    EXPECT_EQ(3, row.funcId);
+    EXPECT_TRUE(File::RemoveDir(profDir, 0));
 }

@@ -192,3 +192,61 @@ TEST_F(ChipTrainsProcessorUTest, TestRunShouldReturnTrueWhenNoData)
     EXPECT_TRUE(processor1.Run(dataInventory1, PROCESSOR_NAME_CHIP_TRAINS));
     MOCKER_CPP(&OriPcieFormat::empty).reset();
 }
+
+TEST_F(ChipTrainsProcessorUTest, TestLoadDataShouldKeepColumnMappingOfPaLinkAndPcie)
+{
+    auto processor = ChipTransProcessor(PROF_PATH);
+    DBInfo paLinkInfo(DB_SUFFIX, PA_TABLE_NAME);
+    DBInfo pcieInfo(DB_SUFFIX, PCIE_TABLE_NAME);
+    std::string dbPath = File::PathJoin({PROF_PATH, DEVICE_SUFFIX, SQLITE, DB_SUFFIX});
+    ASSERT_TRUE(paLinkInfo.ConstructDBRunner(dbPath));
+    ASSERT_TRUE(pcieInfo.ConstructDBRunner(dbPath));
+    // SELECT pa_link_id, pa_link_traffic_monit_rx, pa_link_traffic_monit_tx, sys_time FROM PaLinkInfo
+    auto oriPaData = processor.LoadPaData(paLinkInfo);
+    ASSERT_EQ(DATA_PA.size(), oriPaData.size());
+    EXPECT_EQ(0u, std::get<0>(oriPaData[0]));
+    EXPECT_EQ("949187772416", std::get<1>(oriPaData[0]));
+    EXPECT_EQ("1374389534720", std::get<2>(oriPaData[0]));
+    EXPECT_EQ(80273335147180ULL, std::get<3>(oriPaData[0]));
+    EXPECT_EQ(6u, std::get<0>(oriPaData[6]));
+    EXPECT_EQ("25769803776", std::get<1>(oriPaData[6]));
+    EXPECT_EQ("81604378624", std::get<2>(oriPaData[6]));
+    // SELECT pcie_id, pcie_write_bandwidth, pcie_read_bandwidth, sys_time FROM PcieInfo
+    auto oriPcieData = processor.LoadPcieData(pcieInfo);
+    ASSERT_EQ(DATA_PCIE.size(), oriPcieData.size());
+    EXPECT_EQ(0u, std::get<0>(oriPcieData[0]));
+    EXPECT_EQ(932007903232ULL, std::get<1>(oriPcieData[0]));
+    EXPECT_EQ(1262720385024ULL, std::get<2>(oriPcieData[0]));
+    EXPECT_EQ(80273355627200ULL, std::get<3>(oriPcieData[0]));
+    EXPECT_EQ(3u, std::get<0>(oriPcieData[3]));
+    EXPECT_EQ(12884901888ULL, std::get<1>(oriPcieData[3]));
+    EXPECT_EQ(146028888064ULL, std::get<2>(oriPcieData[3]));
+}
+
+TEST_F(ChipTrainsProcessorUTest, TestFormatDataShouldConvertSysTimeWithLocalOffset)
+{
+    auto processor = ChipTransProcessor(PROF_PATH);
+    ChipTransProcessor::ChipTransData chipTransData;
+    chipTransData.oriPaData = DATA_PA;
+    chipTransData.oriPcieData = DATA_PCIE;
+    // sys_time 本身已是 ns，实现中不做单位换算，GetLocalTime 只叠加 (startTimeNs - baseTimeNs)
+    chipTransData.timeRecord = ProfTimeRecord(1701069323851824000ULL, 1701069338041681000ULL, 80270000000000ULL);
+    std::vector<PaLinkInfoData> paData;
+    std::vector<PcieInfoData> pcieData;
+    ASSERT_TRUE(processor.FormatData(paData, pcieData, chipTransData, 0));
+    ASSERT_EQ(DATA_PA.size(), paData.size());
+    ASSERT_EQ(DATA_PCIE.size(), pcieData.size());
+    // 本地偏移 = 1701069323851824000 - 80270000000000 = 1700989053851824000
+    // PaLinkInfo: 1700989053851824000 + 80273335147180 = 1701069327186971180
+    // PcieInfo:   1700989053851824000 + 80273355627200 = 1701069327207451200
+    EXPECT_EQ(1701069327186971180ULL, paData[0].timestamp);
+    EXPECT_EQ(1701069327207451200ULL, pcieData[0].timestamp);
+    EXPECT_EQ(0, paData[0].deviceId);
+    EXPECT_EQ(0u, paData[0].paLinkId);
+    EXPECT_EQ("949187772416", paData[0].paLinkTrafficMonitRx);
+    EXPECT_EQ("1374389534720", paData[0].paLinkTrafficMonitTx);
+    EXPECT_EQ(0u, pcieData[0].pcieId);
+    EXPECT_EQ(932007903232ULL, pcieData[0].pcieWriteBandwidth);
+    EXPECT_EQ(1262720385024ULL, pcieData[0].pcieReadBandwidth);
+    EXPECT_EQ(0, pcieData[0].deviceId);
+}

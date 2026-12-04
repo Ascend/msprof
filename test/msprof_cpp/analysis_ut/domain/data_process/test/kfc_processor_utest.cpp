@@ -183,3 +183,142 @@ TEST_F(KfcProcessorUtest, TestRunShouldReturnFalseWhenConstructDBRunnerFailed)
     }
     MOCKER_CPP(&DBInfo::ConstructDBRunner).reset();
 }
+
+namespace
+{
+// ===== 由 fixture(SetUp 中的 info.json) 常量推导的时间期望值 =====
+// startCollectionTimeBegin=1701069324370978(us)、startClockMonotonicRaw=36471129942580(ns)、
+// hostMonotonic=651599377155020(ns)、CPU Frequency=DeviceInfo.hwts_frequency=100(MHz)、devCntvct 缺省为 0。
+const uint64_t KFC_START_TIME_NS = 1701069324370978ULL * 1000ULL;  // 1701069324370978000
+const uint64_t KFC_BASE_TIME_NS = 36471129942580ULL;
+const uint64_t KFC_HOST_MONOTONIC_NS = 651599377155020ULL;
+// 本地时间偏移 = startTimeNs - baseTimeNs
+const uint64_t KFC_TIME_OFFSET_NS = KFC_START_TIME_NS - KFC_BASE_TIME_NS;  // 1701032853241035420
+// 100MHz 下 1 个 syscnt = 1000/100 = 10ns
+const double KFC_NS_PER_CNT = 1000.0 / 100.0;
+// StartServer 的本地时间 = hostMonotonic + server_start_time(2955608765089)*10ns + 偏移
+const uint64_t KFC_SERVER_START_LOCAL_NS = KFC_HOST_MONOTONIC_NS + 29556087650890ULL + KFC_TIME_OFFSET_NS;
+// 精度说明：时间值为 1e18 ns 量级，HPFloat 由 double 经 6 位小数转换后再按 10^3 移位，
+// 换算误差可达数百 ns，因此绝对时间断言使用 2048ns 容差，字段间只断言差值。
+const double KFC_TIME_TOLERANCE_NS = 2048.0;
+
+std::vector<KfcTurnData> FindByOpName(const std::vector<KfcTurnData> &data, const std::string &opName)
+{
+    std::vector<KfcTurnData> matched;
+    for (const auto &item : data)
+    {
+        if (item.opName == opName)
+        {
+            matched.push_back(item);
+        }
+    }
+    return matched;
+}
+}  // namespace
+
+TEST_F(KfcProcessorUtest, TestCommTurnShouldConvertSyscntTimestampsToLocalTime)
+{
+    // 独立 PROF 目录：既有用例会 Drop 源表，这里按 fixture 常量重建数据，避免用例间顺序依赖
+    const std::string profDir = File::PathJoin({BASE_PATH, "PROF_TIME"});
+    ASSERT_TRUE(File::CreateDir(profDir));
+    const std::string devicePath = File::PathJoin({profDir, DEVICE_SUFFIX});
+    ASSERT_TRUE(File::CreateDir(devicePath));
+    const std::string sqlitePath = File::PathJoin({devicePath, SQLITE_SUFFIX});
+    ASSERT_TRUE(File::CreateDir(sqlitePath));
+    const std::string dbPath = File::PathJoin({sqlitePath, DB_SUFFIX});
+    CreateKfcCommData(dbPath, KFC_COMM_DATA);
+    CreateKfcComputeData(dbPath, KFC_COMPUTE_DATA);
+
+    auto processor = KfcTaskProcessor(profDir);
+    DataInventory dataInventory;
+    ASSERT_TRUE(processor.Run(dataInventory, PROCESSOR_NAME_COMM_STATISTIC));
+    auto allData = dataInventory.GetPtr<std::vector<KfcTurnData>>();
+    ASSERT_NE(allData, nullptr);
+    // fixture 中 comm/compute 各 2 条记录：每条 comm 展开 6 个阶段，每条 compute 展开 2 个阶段
+    ASSERT_EQ(16U, allData->size());
+    const uint64_t baseCnt = std::get<5>(KFC_COMM_DATA.front());  // server_start_time
+    auto startServers = FindByOpName(*allData, "StartServer 0");
+    ASSERT_EQ(2U, startServers.size());
+    const KfcTurnData &startServer = startServers.front();
+    // 非时间字段保持原值
+    EXPECT_EQ("StartServer 0", startServer.opName);
+    EXPECT_EQ(0, startServer.deviceId);
+    EXPECT_EQ(12U, startServer.streamId);
+    EXPECT_EQ(22U, startServer.taskId);
+    // server_start_time 换算成本地时间的绝对值
+    EXPECT_NEAR(static_cast<double>(KFC_SERVER_START_LOCAL_NS), static_cast<double>(startServer.timestamp),
+                KFC_TIME_TOLERANCE_NS);
+    // 相邻字段差值：wait_msg_start_time - server_start_time = (5983-5089) * 10ns = 8940ns
+    auto waitRequests = FindByOpName(*allData, "TaskWaitRequest 0");
+    ASSERT_EQ(2U, waitRequests.size());
+    const double waitMsgDeltaNs = static_cast<double>(std::get<6>(KFC_COMM_DATA.front()) - baseCnt) * KFC_NS_PER_CNT;
+    EXPECT_NEAR(waitMsgDeltaNs, static_cast<double>(waitRequests.front().timestamp - startServer.timestamp),
+                KFC_TIME_TOLERANCE_NS);
+    // StartServer 的 duration = wait_msg_start_time - server_start_time，同样是 8940ns
+    EXPECT_NEAR(waitMsgDeltaNs, startServer.duration, 1.0);
+    // 结束阶段的绝对偏移依赖处理器对结束列的选取（会随记录顺序变化），这里只断言晚于 StartServer；
+    // 其余阶段的相对差值由 TestCommTurnAllTimeFieldsShouldShareSameSyscntBase 精确覆盖
+    auto finalizes = FindByOpName(*allData, "Finalize 0");
+    ASSERT_EQ(2U, finalizes.size());
+    for (const auto &item : finalizes)
+    {
+        EXPECT_GT(item.timestamp, startServer.timestamp);
+    }
+    EXPECT_TRUE(File::RemoveDir(profDir, 0));
+}
+
+TEST_F(KfcProcessorUtest, TestCommTurnAllTimeFieldsShouldShareSameSyscntBase)
+{
+    const std::string profDir = File::PathJoin({BASE_PATH, "PROF_FIELDS"});
+    ASSERT_TRUE(File::CreateDir(profDir));
+    const std::string devicePath = File::PathJoin({profDir, DEVICE_SUFFIX});
+    ASSERT_TRUE(File::CreateDir(devicePath));
+    const std::string sqlitePath = File::PathJoin({devicePath, SQLITE_SUFFIX});
+    ASSERT_TRUE(File::CreateDir(sqlitePath));
+    const std::string dbPath = File::PathJoin({sqlitePath, DB_SUFFIX});
+    CreateKfcCommData(dbPath, KFC_COMM_DATA);
+    CreateKfcComputeData(dbPath, KFC_COMPUTE_DATA);
+
+    auto processor = KfcTaskProcessor(profDir);
+    DataInventory dataInventory;
+    ASSERT_TRUE(processor.Run(dataInventory, PROCESSOR_NAME_COMM_STATISTIC));
+    auto allData = dataInventory.GetPtr<std::vector<KfcTurnData>>();
+    ASSERT_NE(allData, nullptr);
+    ASSERT_EQ(16U, allData->size());
+    const uint64_t baseCnt = std::get<5>(KFC_COMM_DATA.front());  // server_start_time
+    auto startServers = FindByOpName(*allData, "StartServer 0");
+    ASSERT_EQ(2U, startServers.size());
+    const uint64_t startTimestamp = startServers.front().timestamp;
+    // 其余通信阶段的时间戳都以 server_start_time 为基准，差值 = syscnt 差 * 10ns
+    auto orchestrations = FindByOpName(*allData, "TaskOrchestration 0");
+    ASSERT_EQ(2U, orchestrations.size());
+    const double orchestrationDeltaNs =
+        static_cast<double>(std::get<7>(KFC_COMM_DATA.front()) - baseCnt) * KFC_NS_PER_CNT;
+    EXPECT_NEAR(orchestrationDeltaNs, static_cast<double>(orchestrations.front().timestamp - startTimestamp),
+                KFC_TIME_TOLERANCE_NS);
+    auto launches = FindByOpName(*allData, "TaskLaunch 0");
+    ASSERT_EQ(2U, launches.size());
+    const double launchDeltaNs = static_cast<double>(std::get<8>(KFC_COMM_DATA.front()) - baseCnt) * KFC_NS_PER_CNT;
+    EXPECT_NEAR(launchDeltaNs, static_cast<double>(launches.front().timestamp - startTimestamp), KFC_TIME_TOLERANCE_NS);
+    auto executes = FindByOpName(*allData, "TaskExecute 0");
+    ASSERT_EQ(2U, executes.size());
+    const double executeDeltaNs = static_cast<double>(std::get<9>(KFC_COMM_DATA.front()) - baseCnt) * KFC_NS_PER_CNT;
+    EXPECT_NEAR(executeDeltaNs, static_cast<double>(executes.front().timestamp - startTimestamp),
+                KFC_TIME_TOLERANCE_NS);
+    // compute 分支：wait_compute_start_time 与 server_start_time 相同，换算结果一致
+    auto waitComputes = FindByOpName(*allData, "WaitCompute 0");
+    ASSERT_EQ(2U, waitComputes.size());
+    EXPECT_NEAR(0.0, static_cast<double>(waitComputes.front().timestamp - startTimestamp), KFC_TIME_TOLERANCE_NS);
+    EXPECT_EQ("WaitCompute 0", waitComputes.front().opName);
+    EXPECT_EQ(12U, waitComputes.front().streamId);
+    // compute 的 duration = compute_exe_end_time - compute_start_time = 158522 * 10ns
+    auto computes = FindByOpName(*allData, "Compute 0");
+    ASSERT_EQ(2U, computes.size());
+    const double computeDurationNs =
+        static_cast<double>(std::get<7>(KFC_COMPUTE_DATA.front()) - std::get<6>(KFC_COMPUTE_DATA.front())) *
+        KFC_NS_PER_CNT;
+    EXPECT_NEAR(computeDurationNs, computes.front().duration, 1.0);
+    // 换算后的时间都应落在采集起始时间之后，说明记录通过了 startTime 过滤
+    EXPECT_GE(startTimestamp, KFC_START_TIME_NS);
+    EXPECT_TRUE(File::RemoveDir(profDir, 0));
+}
