@@ -201,6 +201,12 @@ class TestClusterCommunicationParserFactory(unittest.TestCase):
                 {'all_reduce': {0: OpTaskBundle(op_name='all_reduce', tasks=[hccl_task])}}
             )
 
+    def test_check_rank_info_should_accept_rank_beyond_legacy_limit(self):
+        # MAX_RANK_NUMS(4096) 上限已移除，rank 数超过该值不应再被判为非法
+        parser_factory = ClusterCommunicationParserFactory(self.params)
+        parser_factory.rank_dir_dict = {5000: "rank_5000"}
+        self.assertIsNone(parser_factory._check_rank_info(5000, "rank_5000"))
+
 
 class TestCommunicationMatrixParserFactory(unittest.TestCase):
     params = {"collection_path": os.path.join(os.path.dirname(__file__), 'DT_ClusterTuningFacade'),

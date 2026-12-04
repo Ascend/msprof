@@ -44,10 +44,7 @@ class SocPmuPipelineUTest : public testing::Test
         ASSERT_TRUE(Utils::File::CreateDir(root + "/data"));
         ASSERT_TRUE(Utils::File::CreateDir(root + "/sqlite"));
     }
-    void TearDown() override
-    {
-        EXPECT_TRUE(Utils::File::RemoveDir(root, 0));
-    }
+    void TearDown() override { EXPECT_TRUE(Utils::File::RemoveDir(root, 0)); }
     DeviceContext Context(uint32_t chip)
     {
         DeviceContext ctx;
@@ -201,6 +198,57 @@ TEST_F(SocPmuPipelineUTest, EmptyInventoryDoesNotCreateDatabase)
     SocPmuPersistence persistence;
     EXPECT_EQ(ANALYSIS_OK, persistence.Run(inventory, Context(CHIP_V4_1_0)));
     EXPECT_FALSE(Utils::File::Exist(root + "/sqlite/soc_pmu.db"));
+}
+
+TEST_F(SocPmuPipelineUTest, MalformedSmmuConfigKeepsRawRowsButSkipsSummary)
+{
+    auto bytes = Record(true, 2, 0xf1234567);
+    ASSERT_TRUE(WriteBin(bytes, root + "/data", "socpmu.data.0.slice_0"));
+    auto ctx = Context(CHIP_V6_1_0);
+    // 缺少冒号的配置项被跳过，等价于没有配置 SMMU 事件
+    ctx.deviceContextInfo.sampleInfo.npuEventsStr = "SMMU";
+    Infra::DataInventory inventory;
+    SocPmuParser parser;
+    ASSERT_EQ(ANALYSIS_OK, parser.Run(inventory, ctx));
+    SocPmuPersistence persistence;
+    ASSERT_EQ(ANALYSIS_OK, persistence.Run(inventory, ctx));
+    Infra::DBRunner db(root + "/sqlite/soc_pmu.db");
+    EXPECT_TRUE(db.CheckTableExists("SocPmu"));
+    EXPECT_FALSE(db.CheckTableExists("SocPmuSummary"));
+}
+
+TEST_F(SocPmuPipelineUTest, UnknownSmmuEventKeepsRawRowsButSkipsSummary)
+{
+    auto bytes = Record(true, 2, 0xf1234567);
+    ASSERT_TRUE(WriteBin(bytes, root + "/data", "socpmu.data.0.slice_0"));
+    auto ctx = Context(CHIP_V6_1_0);
+    // 事件不在允许列表内，整段 SMMU 配置作废，但原始行仍要落库
+    ctx.deviceContextInfo.sampleInfo.npuEventsStr = "SMMU:0xff";
+    Infra::DataInventory inventory;
+    SocPmuParser parser;
+    ASSERT_EQ(ANALYSIS_OK, parser.Run(inventory, ctx));
+    SocPmuPersistence persistence;
+    ASSERT_EQ(ANALYSIS_OK, persistence.Run(inventory, ctx));
+    Infra::DBRunner db(root + "/sqlite/soc_pmu.db");
+    EXPECT_TRUE(db.CheckTableExists("SocPmu"));
+    EXPECT_FALSE(db.CheckTableExists("SocPmuSummary"));
+}
+
+TEST_F(SocPmuPipelineUTest, TooManySmmuEventsKeepRawRowsButSkipsSummary)
+{
+    auto bytes = Record(true, 2, 0xf1234567);
+    ASSERT_TRUE(WriteBin(bytes, root + "/data", "socpmu.data.0.slice_0"));
+    auto ctx = Context(CHIP_V6_1_0);
+    // 超过 SOC_PMU_EVENT_SLOT_COUNT(8) 个事件时配置作废
+    ctx.deviceContextInfo.sampleInfo.npuEventsStr = "SMMU:0x8a,0x8c,0x8d,0x2,0x2,0x2,0x2,0x2,0x2";
+    Infra::DataInventory inventory;
+    SocPmuParser parser;
+    ASSERT_EQ(ANALYSIS_OK, parser.Run(inventory, ctx));
+    SocPmuPersistence persistence;
+    ASSERT_EQ(ANALYSIS_OK, persistence.Run(inventory, ctx));
+    Infra::DBRunner db(root + "/sqlite/soc_pmu.db");
+    EXPECT_TRUE(db.CheckTableExists("SocPmu"));
+    EXPECT_FALSE(db.CheckTableExists("SocPmuSummary"));
 }
 }  // namespace Domain
 }  // namespace Analysis

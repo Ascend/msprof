@@ -512,3 +512,12 @@ class TestMsprofOutputSummary(unittest.TestCase):
         file_set.add("step_trace")
         self.assertEqual(MsprofOutputSummary(PROF_DIR, CSV_FORMAT)._get_readme_info(file_set, file_dict, ".json"),
                          "hello1.step_trace.json:qwer\n")
+
+    def test_update_msproftx_device_data_should_not_pass_max_size(self):
+        # FILE_MAX_SIZE(1GB) 已移除，读取 CSV 时不再向 FileOpen 传 max_size
+        summary = MsprofOutputSummary(PROF_DIR, CSV_FORMAT)
+        with mock.patch(NAMESPACE + '.FileOpen') as file_open, \
+                mock.patch.object(MsprofOutputSummary, 'read_file', return_value=[]):
+            file_open.return_value.__enter__.return_value.file_reader.readline.return_value = ""
+            summary._update_msproftx_device_data("msproftx_device.csv", "0")
+        file_open.assert_called_once_with("msproftx_device.csv", mode='r')

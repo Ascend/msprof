@@ -68,7 +68,7 @@ class LLcProcessorUTest : public testing::Test
         MOCKER_CPP(&Context::GetInfoByDeviceId).stubs().will(returnValue(record));
     }
 
-    static bool CreateLLCDB(const std::string& dbPath)
+    static bool CreateLLCDB(const std::string &dbPath)
     {
         std::shared_ptr<LLCDB> database;
         MAKE_SHARED0_RETURN_VALUE(database, LLCDB, false);
@@ -105,12 +105,9 @@ TEST_F(LLcProcessorUTest, SummaryAverageUsesOneVotePerLlcId)
     DBRunner runner(File::PathJoin({sqlitePath, DB_SUFFIX}));
     ASSERT_TRUE(runner.CreateTable(TABLE_NAME, database->GetTableCols(TABLE_NAME)));
     const LLcDataFormat rows = {
-        {0, 0, 1746926653520, 0.1234567, 10.1234},
-        {0, 0, 1746947297520, 0.1234567, 30.1234},
-        {0, 1, 1746965912520, 0.8, 100},
-        {0, 2, 1746970000000, 0.1234565, 60},
-        {1, 0, 1746984498520, 0.9, 1000},
-        {1, 2, 1747003061520, 0.5, 500},
+        {0, 0, 1746926653520, 0.1234567, 10.1234}, {0, 0, 1746947297520, 0.1234567, 30.1234},
+        {0, 1, 1746965912520, 0.8, 100},           {0, 2, 1746970000000, 0.1234565, 60},
+        {1, 0, 1746984498520, 0.9, 1000},          {1, 2, 1747003061520, 0.5, 500},
     };
     ASSERT_TRUE(runner.InsertData(TABLE_NAME, rows));
 
@@ -145,9 +142,9 @@ TEST_F(LLcProcessorUTest, ShouldPreserveLlcIdsAcrossUint8Boundary)
     DBRunner runner(File::PathJoin({sqlitePath, DB_SUFFIX}));
     ASSERT_TRUE(runner.CreateTable(TABLE_NAME, database->GetTableCols(TABLE_NAME)));
     ASSERT_TRUE(runner.InsertData(TABLE_NAME, LLcDataFormat{
-        {0, 255, 1746926653520, 0.2, 10},
-        {0, 256, 1746947297520, 0.4, 20},
-    }));
+                                                  {0, 255, 1746926653520, 0.2, 10},
+                                                  {0, 256, 1746947297520, 0.4, 20},
+                                              }));
 
     LLcProcessor processor(profPath);
     DataInventory inventory;
@@ -242,4 +239,73 @@ TEST_F(LLcProcessorUTest, TestFormatDataShouldReturnFalseWhenProcessDataFailed)
     Analysis::Test::StubReserveFailureForVector<std::vector<LLcData>>();
     EXPECT_FALSE(processor.Run(dataInventory, PROCESSOR_NAME_LLC));
     Analysis::Test::ResetReserveFailureForVector<std::vector<LLcData>>();
+}
+
+TEST_F(LLcProcessorUTest, TestRunShouldScaleSummaryHitRateByPercentagePerLlcId)
+{
+    auto processor = LLcProcessor(PROF_DIR);
+    DataInventory dataInventory;
+    ASSERT_TRUE(processor.Run(dataInventory, PROCESSOR_NAME_LLC));
+    auto res = dataInventory.GetPtr<std::vector<LLcSummaryData>>();
+    ASSERT_NE(res, nullptr);
+    // 第一行为全表均值，其后每个 l3tid 一行
+    ASSERT_EQ(res->size(), 2UL);
+
+    const auto &average = (*res)[0];
+    // 平均行由 isAverage 标识，llcId 不参与分组
+    EXPECT_TRUE(average.isAverage);
+    EXPECT_EQ(average.llcId, UINT32_MAX);
+    EXPECT_EQ(average.deviceId, 0);
+    EXPECT_EQ(average.mode, "read");
+    // 平均行的 hitRate 与分组行同为百分数，throughput 不做百分比换算
+    EXPECT_NEAR(average.hitRate, 19.8103, 1e-3);
+    EXPECT_NEAR(average.throughput, 9303.0627, 1e-3);
+
+    const auto &byLlcId = (*res)[1];
+    EXPECT_FALSE(byLlcId.isAverage);
+    EXPECT_EQ(byLlcId.llcId, 3);
+    EXPECT_EQ(byLlcId.deviceId, 0);
+    EXPECT_EQ(byLlcId.mode, "read");
+    // db 中 hitrate 为小数，summary 分组行乘以 PERCENTAGE(100) 后变成百分数
+    EXPECT_NEAR(byLlcId.hitRate, 19.8103, 1e-3);
+    EXPECT_NEAR(byLlcId.throughput, 9303.0627, 1e-3);
+}
+
+TEST_F(LLcProcessorUTest, TestRunShouldScaleDetailHitRateByPercentage)
+{
+    const auto profile = File::PathJoin({LLC_DIR, "PROF_detail"});
+    const auto device = File::PathJoin({profile, DEVICE_SUFFIX});
+    const auto sqliteDir = File::PathJoin({device, SQLITE});
+    ASSERT_TRUE(File::CreateDir(profile));
+    ASSERT_TRUE(File::CreateDir(device));
+    ASSERT_TRUE(File::CreateDir(sqliteDir));
+    // 明细行会被 FilterDataByStartTime 按采集开始时间过滤，这里使用与真实采集同量级的本地时间戳
+    const uint64_t baseTs = 1701069400000000000ULL;
+    const LLcDataFormat detailData = {{0, 3, static_cast<double>(baseTs), 0.25, 100.0},
+                                      {0, 3, static_cast<double>(baseTs + 1024), 0.5, 200.0}};
+    const auto dbPath = File::PathJoin({sqliteDir, DB_SUFFIX});
+    std::shared_ptr<LLCDB> database;
+    MAKE_SHARED0_RETURN_VOID(database, LLCDB);
+    std::shared_ptr<DBRunner> dbRunner;
+    MAKE_SHARED_RETURN_VOID(dbRunner, DBRunner, dbPath);
+    ASSERT_TRUE(dbRunner->CreateTable(TABLE_NAME, database->GetTableCols(TABLE_NAME)));
+    ASSERT_TRUE(dbRunner->InsertData(TABLE_NAME, detailData));
+
+    auto processor = LLcProcessor(profile);
+    DataInventory dataInventory;
+    ASSERT_TRUE(processor.Run(dataInventory, PROCESSOR_NAME_LLC));
+    auto res = dataInventory.GetPtr<std::vector<LLcData>>();
+    ASSERT_NE(res, nullptr);
+    ASSERT_EQ(res->size(), detailData.size());
+
+    EXPECT_EQ((*res)[0].llcID, 3);
+    EXPECT_EQ((*res)[0].deviceId, 0);
+    EXPECT_EQ((*res)[0].mode, "read");
+    EXPECT_NEAR((*res)[0].hitRate, 25.0, 1e-6);
+    EXPECT_NEAR((*res)[0].throughput, 100.0, 1e-6);
+    EXPECT_NEAR((*res)[1].hitRate, 50.0, 1e-6);
+    EXPECT_NEAR((*res)[1].throughput, 200.0, 1e-6);
+    // 明细时间戳应落在采集开始时间之后，否则会被过滤丢弃
+    EXPECT_GT((*res)[0].timestamp, 1701069323851824000ULL);
+    EXPECT_TRUE(File::RemoveDir(profile, 0));
 }

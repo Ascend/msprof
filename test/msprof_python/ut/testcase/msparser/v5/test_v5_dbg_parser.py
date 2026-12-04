@@ -240,6 +240,16 @@ class TestV5DbgParser(unittest.TestCase):
         check._get_shape(shape_data, res, 0, 8, "all")
         self.assertEqual(res.get("all_shape"), '')
 
+    def test_read_data_when_file_exceeds_legacy_limit_then_parse(self):
+        # 1GB 的 DBG_MAX_SIZE 限制已移除，超过该体积的文件仍应继续解析
+        check = V5DbgParser(self.file_list, CONFIG)
+        with mock.patch(NAMESPACE + '.os.path.getsize', return_value=2 * 1024 * 1024 * 1024), \
+                mock.patch(NAMESPACE + '.FileOpen'), \
+                mock.patch.object(V5DbgParser, '_check_magic_num', return_value=0), \
+                mock.patch.object(V5DbgParser, '_get_task_info') as get_task_info:
+            check._read_data('large.dbg', 0)
+        self.assertEqual(1, get_task_info.call_count)
+
 
 if __name__ == '__main__':
     unittest.main()

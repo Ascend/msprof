@@ -20,6 +20,7 @@
 #include <tuple>
 #include <vector>
 
+#include "analysis/csrc/application/database/db_constant.h"
 #include "analysis/csrc/domain/data_process/system/l2_cache_processor.h"
 #include "analysis/csrc/domain/services/environment/context.h"
 #include "analysis/csrc/infrastructure/db/include/database.h"
@@ -92,6 +93,66 @@ TEST_F(L2CacheProcessorUTest, V6MasksHitRateWithoutChangingVictimRate)
 TEST_F(L2CacheProcessorUTest, V1StarsChipAlsoMasksHitRate)
 {
     ASSERT_NO_FATAL_FAILURE(ExpectHitRate(Environment::Chip::CHIP_V1_1_1, "N/A", "N/A"));
+}
+
+TEST_F(L2CacheProcessorUTest, MissingTableSkipsWithoutSnapshot)
+{
+    // l2cache.db 或表不存在属于"该场景没有数据"，不是错误
+    MOCKER_CPP(&DataProcessor::CheckPathAndTable).stubs().will(returnValue(NOT_EXIST));
+    L2CacheProcessor processor(root);
+    Infra::DataInventory inventory;
+    EXPECT_TRUE(processor.Run(inventory, Application::PROCESSOR_NAME_L2_CACHE));
+    EXPECT_EQ(nullptr, inventory.GetPtr<std::vector<L2CacheSummaryData>>());
+    MOCKER_CPP(&DataProcessor::CheckPathAndTable).reset();
+}
+
+TEST_F(L2CacheProcessorUTest, FailedTableCheckReturnsFalse)
+{
+    MOCKER_CPP(&DataProcessor::CheckPathAndTable).stubs().will(returnValue(CHECK_FAILED));
+    L2CacheProcessor processor(root);
+    Infra::DataInventory inventory;
+    EXPECT_FALSE(processor.Run(inventory, Application::PROCESSOR_NAME_L2_CACHE));
+    MOCKER_CPP(&DataProcessor::CheckPathAndTable).reset();
+}
+
+TEST_F(L2CacheProcessorUTest, FailedConnectionReturnsFalse)
+{
+    MOCKER_CPP(&Infra::DBInfo::ConstructDBRunner).stubs().will(returnValue(false));
+    L2CacheProcessor processor(root);
+    Infra::DataInventory inventory;
+    EXPECT_FALSE(processor.Run(inventory, Application::PROCESSOR_NAME_L2_CACHE));
+    MOCKER_CPP(&Infra::DBInfo::ConstructDBRunner).reset();
+}
+
+TEST_F(L2CacheProcessorUTest, SaveFailureReturnsFalse)
+{
+    MOCKER_CPP(&DataProcessor::SaveToDataInventory<L2CacheSummaryData>).stubs().will(returnValue(false));
+    L2CacheProcessor processor(root);
+    Infra::DataInventory inventory;
+    EXPECT_FALSE(processor.Run(inventory, Application::PROCESSOR_NAME_L2_CACHE));
+    MOCKER_CPP(&DataProcessor::SaveToDataInventory<L2CacheSummaryData>).reset();
+}
+
+TEST_F(L2CacheProcessorUTest, EmptySummaryLeavesNoSnapshot)
+{
+    const std::string emptyRoot = "./l2_cache_processor_utest_empty";
+    ASSERT_TRUE(Utils::File::CreateDir(emptyRoot));
+    ASSERT_TRUE(Utils::File::CreateDir(emptyRoot + "/device_0"));
+    ASSERT_TRUE(Utils::File::CreateDir(emptyRoot + "/device_0/sqlite"));
+    {
+        Infra::DBRunner db(emptyRoot + "/device_0/sqlite/l2cache.db");
+        const Infra::TableColumns columns{{"stream_id", Infra::SQL_NUMERIC_TYPE},
+                                          {"task_id", Infra::SQL_NUMERIC_TYPE},
+                                          {"hit_rate", Infra::SQL_REAL_TYPE},
+                                          {"victim_rate", Infra::SQL_REAL_TYPE}};
+        ASSERT_TRUE(db.CreateTable("L2CacheSummary", columns));
+    }
+    // 空表不应产出快照，避免下游拿到没有行数据的 device
+    L2CacheProcessor processor(emptyRoot);
+    Infra::DataInventory inventory;
+    EXPECT_TRUE(processor.Run(inventory, Application::PROCESSOR_NAME_L2_CACHE));
+    EXPECT_EQ(nullptr, inventory.GetPtr<std::vector<L2CacheSummaryData>>());
+    EXPECT_TRUE(Utils::File::RemoveDir(emptyRoot, 0));
 }
 }  // namespace Domain
 }  // namespace Analysis

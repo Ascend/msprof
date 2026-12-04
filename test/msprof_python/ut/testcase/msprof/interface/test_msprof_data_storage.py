@@ -246,6 +246,10 @@ class TestMsprofDataStorage(unittest.TestCase):
             MsprofDataStorage.slice_msprof_json_for_so(trace_file, params)
         shutil.rmtree(tmp_dir)
 
+    def test_max_json_file_size_should_reuse_shared_constant(self):
+        # 原 20GB 的专用上限已改为复用通用读取上限
+        self.assertEqual(Constant.MAX_READ_FILE_BYTES, MsprofDataStorage.MAX_JSON_FILE_SIZE)
+
 
 if __name__ == '__main__':
     unittest.main()

@@ -340,3 +340,38 @@ TEST_F(HostUsageProcessorUTest, ShouldReturnFalseWhenRuntimeApiProcessReserveExc
     EXPECT_FALSE(processor.Run(dataInventory, PROCESSOR_NAME_OSRT_API));
     ResetReserveFailureForVector<std::vector<OSRuntimeApiData>>();
 }
+
+TEST_F(HostUsageProcessorUTest, ShouldScaleFreqAndOrderCpuNoNumerically)
+{
+    const auto profile = File::PathJoin({BASE_PATH, "PROF_cpu_freq"});
+    const auto hostDir = File::PathJoin({profile, HOST});
+    const auto sqliteDir = File::PathJoin({hostDir, SQLITE});
+    ASSERT_TRUE(File::CreateDir(profile));
+    ASSERT_TRUE(File::CreateDir(hostDir));
+    ASSERT_TRUE(File::CreateDir(sqliteDir));
+    const uint64_t baseTs = 1701069400000000000ULL;
+    // cpu_no 非数字的行应被跳过；数字行按数值而非字符串排序
+    const OriCpuFreq freqData = {{baseTs, "10", 2000000.0}, {baseTs, "2", 3000000.0}, {baseTs, "abc", 999.0}};
+    const auto dbPath = File::PathJoin({sqliteDir, "host_cpu_freq.db"});
+    std::shared_ptr<HostCpuFreq> database;
+    MAKE_SHARED0_RETURN_VOID(database, HostCpuFreq);
+    std::shared_ptr<DBRunner> dbRunner;
+    MAKE_SHARED_RETURN_VOID(dbRunner, DBRunner, dbPath);
+    ASSERT_TRUE(dbRunner->CreateTable("CpuFreq", database->GetTableCols("CpuFreq")));
+    ASSERT_TRUE(dbRunner->InsertData("CpuFreq", freqData));
+
+    auto processor = HostCpuFreqProcessor(profile);
+    DataInventory dataInventory;
+    ASSERT_TRUE(processor.Run(dataInventory, PROCESSOR_NAME_CPU_FREQ));
+    auto res = dataInventory.GetPtr<std::vector<CpuFreqData>>();
+    ASSERT_NE(res, nullptr);
+    ASSERT_EQ(res->size(), 2UL);
+    EXPECT_EQ((*res)[0].cpuNo, "2");
+    EXPECT_EQ((*res)[1].cpuNo, "10");
+    // freq 除以 FREQ_TO_MHz 后单位为 MHz
+    EXPECT_DOUBLE_EQ((*res)[0].freq, 3.0);
+    EXPECT_DOUBLE_EQ((*res)[1].freq, 2.0);
+    // 时间戳换算成本地时间后应晚于采集开始时间
+    EXPECT_GT((*res)[0].timestamp, 1701069324370978000ULL);
+    EXPECT_TRUE(File::RemoveDir(profile, 0));
+}

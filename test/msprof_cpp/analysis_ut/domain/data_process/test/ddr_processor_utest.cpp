@@ -15,6 +15,8 @@
  * See the Mulan PSL v2 for more details.
  * -------------------------------------------------------------------------
  */
+#include <cmath>
+
 #include "analysis/csrc/application/database/db_constant.h"
 #include "analysis/csrc/domain/data_process/system/ddr_processor.h"
 #include "analysis/csrc/domain/services/environment/context.h"
@@ -185,4 +187,44 @@ TEST_F(DDRProcessorUTest, TestRunShouldReturnFalseWhenConstructDBRunnerFailed)
         EXPECT_FALSE(processor.Run(dataInventory, PROCESSOR_NAME_DDR));
     }
     MOCKER_CPP(&DBInfo::ConstructDBRunner).reset();
+}
+
+TEST_F(DDRProcessorUTest, TestRunShouldConvertFluxToBytesAndKeepTimestampDelta)
+{
+    auto processor = DDRProcessor(PROF_PATH_A);
+    DataInventory dataInventory;
+    ASSERT_TRUE(processor.Run(dataInventory, PROCESSOR_NAME_DDR));
+    auto res = dataInventory.GetPtr<std::vector<DDRData>>();
+    ASSERT_NE(res, nullptr);
+    ASSERT_EQ(res->size(), DATA_A.size());
+
+    // db 中 flux 的单位是 MB，处理器乘 BYTE_SIZE 两次换算成字节
+    const double expectedRead0 = 528.971354166667 * 1024.0 * 1024.0;
+    const double expectedWrite0 = 122.0703125 * 1024.0 * 1024.0;
+    const double expectedRead1 = 94.6377196497702 * 1024.0 * 1024.0;
+    const double expectedWrite1 = 974.332568087648 * 1024.0 * 1024.0;
+    // 源表没有 ORDER BY，按 flux 值匹配而不依赖行序
+    bool foundFirst = false;
+    bool foundSecond = false;
+    for (const auto& data : *res)
+    {
+        EXPECT_EQ(data.deviceId, 0);
+        if (std::fabs(data.fluxRead - expectedRead0) < 1e-3)
+        {
+            EXPECT_DOUBLE_EQ(data.fluxWrite, expectedWrite0);
+            foundFirst = true;
+        }
+        else if (std::fabs(data.fluxRead - expectedRead1) < 1e-3)
+        {
+            EXPECT_DOUBLE_EQ(data.fluxWrite, expectedWrite1);
+            foundSecond = true;
+        }
+    }
+    EXPECT_TRUE(foundFirst);
+    EXPECT_TRUE(foundSecond);
+    // 两条采样共用同一个本地时间偏移，时间戳差应等于库中原始时间差
+    // 本地时间在 1e18 ns 量级上换算，double 精度只保证到百 ns 级，故留 256ns 容差
+    ASSERT_GE(res->size(), 2UL);
+    const double delta = std::fabs(static_cast<double>((*res)[0].timestamp) - static_cast<double>((*res)[1].timestamp));
+    EXPECT_NEAR(delta, 20665000.0, 256.0);
 }

@@ -72,7 +72,7 @@ class HcclStatisticProcessorUTest : public testing::Test
         GlobalMockObject::verify();
         EXPECT_TRUE(File::RemoveDir(BASE_PATH, 0));
     }
-    static void CreateHcclMetricData(const std::string& dbPath, OriHcclDataFormat data)
+    static void CreateHcclMetricData(const std::string &dbPath, OriHcclDataFormat data)
     {
         std::shared_ptr<HCCLSingleDeviceDB> database;
         MAKE_SHARED0_RETURN_VOID(database, HCCLSingleDeviceDB);
@@ -167,6 +167,92 @@ TEST_F(HcclStatisticProcessorUTest, TestRunShouldReturnFalseWhenGetDeviceIdByDev
         EXPECT_FALSE(processor.Run(dataInventory, PROCESSOR_NAME_COMM_STATISTIC));
     }
     MOCKER_CPP(&Utils::GetDeviceIdByDevicePath).reset();
+}
+
+TEST_F(HcclStatisticProcessorUTest, TestRunShouldConvertNanosecondFieldsToMicroseconds)
+{
+    auto processor = HcclStatisticProcessor(PROF_PATH_A);
+    DataInventory dataInventory;
+    ASSERT_TRUE(processor.Run(dataInventory, PROCESSOR_NAME_COMM_STATISTIC));
+    auto res = dataInventory.GetPtr<std::vector<HcclStatisticData>>();
+    ASSERT_NE(res, nullptr);
+    ASSERT_EQ(res->size(), HCCL_DATA.size());
+
+    // hccl_single_device.db 中的时间字段为 ns，处理器通过 SQL 的 "/1000.0 + round(3)" 换算成 us
+    size_t matched = 0;
+    for (const auto &data : *res)
+    {
+        EXPECT_EQ(data.deviceId, 0);
+        if (data.opType == "hcom_allReduce_")
+        {
+            EXPECT_EQ(data.count, "842");
+            EXPECT_NEAR(data.totalTime, 1227513.040, 1e-3);
+            EXPECT_NEAR(data.min, 13.420, 1e-3);
+            EXPECT_NEAR(data.avg, 1457.854, 1e-3);
+            EXPECT_NEAR(data.max, 483539.540, 1e-3);
+            ++matched;
+        }
+        else if (data.opType == "hcom_allGather_")
+        {
+            EXPECT_EQ(data.count, "15969");
+            EXPECT_NEAR(data.totalTime, 15251797.640, 1e-3);
+            EXPECT_NEAR(data.min, 29.880, 1e-3);
+            EXPECT_NEAR(data.avg, 955.088, 1e-3);
+            EXPECT_NEAR(data.max, 8417.640, 1e-3);
+            ++matched;
+        }
+        else if (data.opType == "hcom_broadcast_")
+        {
+            EXPECT_EQ(data.count, "801");
+            EXPECT_NEAR(data.totalTime, 109981.840, 1e-3);
+            EXPECT_NEAR(data.min, 52.120, 1e-3);
+            EXPECT_NEAR(data.avg, 137.306, 1e-3);
+            EXPECT_NEAR(data.max, 2484.120, 1e-3);
+            ++matched;
+        }
+        else if (data.opType == "hcom_reduceScatter_")
+        {
+            EXPECT_EQ(data.count, "13480");
+            EXPECT_NEAR(data.totalTime, 14584244.120, 1e-3);
+            EXPECT_NEAR(data.min, 1000.920, 1e-3);
+            EXPECT_NEAR(data.avg, 1081.917, 1e-3);
+            EXPECT_NEAR(data.max, 1763.860, 1e-3);
+            ++matched;
+        }
+    }
+    EXPECT_EQ(matched, HCCL_DATA.size());
+}
+
+TEST_F(HcclStatisticProcessorUTest, TestRunShouldComputeRatioAsPercentageAndSortByTotalTime)
+{
+    auto processor = HcclStatisticProcessor(PROF_PATH_A);
+    DataInventory dataInventory;
+    ASSERT_TRUE(processor.Run(dataInventory, PROCESSOR_NAME_COMM_STATISTIC));
+    auto res = dataInventory.GetPtr<std::vector<HcclStatisticData>>();
+    ASSERT_NE(res, nullptr);
+    ASSERT_EQ(res->size(), 4UL);
+
+    // 按 totalTime 降序：allGather > reduceScatter > allReduce > broadcast
+    EXPECT_EQ((*res)[0].opType, "hcom_allGather_");
+    EXPECT_EQ((*res)[1].opType, "hcom_reduceScatter_");
+    EXPECT_EQ((*res)[2].opType, "hcom_allReduce_");
+    EXPECT_EQ((*res)[3].opType, "hcom_broadcast_");
+    for (size_t i = 1; i < res->size(); ++i)
+    {
+        EXPECT_GE((*res)[i - 1].totalTime, (*res)[i].totalTime);
+    }
+
+    // ratio 为占比百分数（totalTime * 100 / 总和），保留 3 位小数
+    EXPECT_NEAR((*res)[0].ratio, 48.925, 1e-3);
+    EXPECT_NEAR((*res)[1].ratio, 46.784, 1e-3);
+    EXPECT_NEAR((*res)[2].ratio, 3.938, 1e-3);
+    EXPECT_NEAR((*res)[3].ratio, 0.353, 1e-3);
+    double ratioSum = 0.0;
+    for (const auto &data : *res)
+    {
+        ratioSum += data.ratio;
+    }
+    EXPECT_NEAR(ratioSum, 100.0, 0.005);
 }
 
 TEST_F(HcclStatisticProcessorUTest, TestRunShouldReturnFalseWhenSaveToDataInventoryFailed)

@@ -15,6 +15,7 @@
  * See the Mulan PSL v2 for more details.
  * -------------------------------------------------------------------------
  */
+#include "analysis/csrc/application/credential/id_pool.h"
 #include "analysis/csrc/application/database/db_constant.h"
 #include "analysis/csrc/domain/data_process/system/npu_op_mem_processor.h"
 #include "analysis/csrc/domain/services/environment/context.h"
@@ -39,6 +40,9 @@ using OriDataFormat = std::vector<std::tuple<std::string, std::string, int64_t, 
 const OriDataFormat DATA_A{
     {"7891295173964629722", "20074680643584", 196608, 7686603804672, 2973237, 262144, 623706112, 10000, 6, "NPU:1"},
     {"7891295173964629722", "20074680643584", -196608, 7686603809555, 2973237, 65536, 623706112, 10000, 6, "NPU:1"}};
+// 处理器 SELECT 只取 8 列（入库格式是 10 列），FormatData 的入参是该 8 列格式
+using FormatInputFormat =
+    std::vector<std::tuple<std::string, std::string, int64_t, double, uint32_t, uint64_t, uint64_t, std::string>>;
 }  // namespace
 
 class NpuOpMemProcessorUTest : public testing::Test
@@ -138,4 +142,43 @@ TEST_F(NpuOpMemProcessorUTest, TestGetDeviceIdShouldReturnUINT16_MAXWhenGetDevic
 {
     auto processor = NpuOpMemProcessor(PROF0);
     EXPECT_EQ(processor.GetDeviceId(""), UINT16_MAX);
+}
+
+TEST_F(NpuOpMemProcessorUTest, TestFormatDataShouldMarkReleaseAndConvertAddress)
+{
+    auto processor = NpuOpMemProcessor(PROF0);
+    Analysis::Utils::ProfTimeRecord timeRecord(0, 0, 0);
+    Analysis::Utils::SyscntConversionParams params(100.0, 0, 0);
+    GeHashMap hashMap = {{"7891295173964629722", "npu_op"}};
+    const FormatInputFormat oriData = {
+        {"7891295173964629722", "20074680643584", -196608, 1000, 2973237, 262144, 623706112, "NPU:1"}};
+
+    auto res = processor.FormatData(oriData, timeRecord, params, hashMap);
+    ASSERT_EQ(res.size(), 1UL);
+    // size 为负表示释放：取绝对值，type 标记为 release，算子名按 hash 替换
+    EXPECT_EQ(res[0].type, Analysis::Application::Credential::IdPool::GetInstance().GetUint64Id("release"));
+    EXPECT_EQ(res[0].size, 196608);
+    EXPECT_EQ(res[0].addr, 20074680643584ULL);
+    EXPECT_EQ(res[0].deviceId, 1);
+    EXPECT_EQ(res[0].threadId, 2973237U);
+    EXPECT_EQ(res[0].operatorName, "npu_op");
+}
+
+TEST_F(NpuOpMemProcessorUTest, TestFormatDataShouldKeepDefaultAddressAndMarkAllocate)
+{
+    auto processor = NpuOpMemProcessor(PROF0);
+    Analysis::Utils::ProfTimeRecord timeRecord(0, 0, 0);
+    Analysis::Utils::SyscntConversionParams params(100.0, 0, 0);
+    GeHashMap emptyHashMap;
+    const FormatInputFormat oriData = {
+        {"7891295173964629722", "not_a_number", 0, 1000, 2973237, 262144, 623706112, "device:3"}};
+
+    auto res = processor.FormatData(oriData, timeRecord, params, emptyHashMap);
+    ASSERT_EQ(res.size(), 1UL);
+    // size 非负（含 0）表示申请；addr 解析失败保留默认值 UINT64_MAX；未命中 hash 保留原算子名
+    EXPECT_EQ(res[0].type, Analysis::Application::Credential::IdPool::GetInstance().GetUint64Id("allocate"));
+    EXPECT_EQ(res[0].size, 0);
+    EXPECT_EQ(res[0].addr, UINT64_MAX);
+    EXPECT_EQ(res[0].deviceId, 3);
+    EXPECT_EQ(res[0].operatorName, "7891295173964629722");
 }

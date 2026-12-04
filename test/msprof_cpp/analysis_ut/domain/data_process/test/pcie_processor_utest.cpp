@@ -201,7 +201,8 @@ TEST_F(PCIeProcessorUTest, LatestSummaryKeepsSentinelRecordExcludedFromTimeline)
     auto dbPath = File::PathJoin({PROF, DEVICE_PREFIX + "0", SQLITE, db.dbName});
     ASSERT_TRUE(db.ConstructDBRunner(dbPath));
     // Give the invalid sample the newest timestamp without changing its metric values.
-    ASSERT_TRUE(db.dbRunner->UpdateData("UPDATE PcieOriginalData SET timestamp=999999 WHERE tx_p_bandwidth_min=1048575"));
+    ASSERT_TRUE(
+        db.dbRunner->UpdateData("UPDATE PcieOriginalData SET timestamp=999999 WHERE tx_p_bandwidth_min=1048575"));
     PCIeProcessor processor(PROF);
     std::vector<PCIeSummaryData> summary;
     EXPECT_TRUE(processor.ProcessSummaryData(0, db, summary));
@@ -255,13 +256,12 @@ TEST_F(PCIeProcessorUTest, TimelineBandwidthConversionPreservesLargeSamples)
     ASSERT_TRUE(db.ConstructDBRunner(dbPath));
     for (const uint32_t value : {4294U, 4295U, 4325U, 15754U, 32000U, UINT32_MAX})
     {
-        for (const std::string field : {"tx_p_bandwidth", "tx_np_bandwidth", "tx_cpl_bandwidth",
-                                        "rx_p_bandwidth", "rx_np_bandwidth", "rx_cpl_bandwidth"})
+        for (const std::string field : {"tx_p_bandwidth", "tx_np_bandwidth", "tx_cpl_bandwidth", "rx_p_bandwidth",
+                                        "rx_np_bandwidth", "rx_cpl_bandwidth"})
         {
-            ASSERT_TRUE(db.dbRunner->UpdateData("UPDATE PcieOriginalData SET " + field + "_min=" +
-                                                std::to_string(value) + ", " + field + "_max=" +
-                                                std::to_string(value) + ", " + field + "_avg=" +
-                                                std::to_string(value)));
+            ASSERT_TRUE(db.dbRunner->UpdateData(
+                "UPDATE PcieOriginalData SET " + field + "_min=" + std::to_string(value) + ", " + field +
+                "_max=" + std::to_string(value) + ", " + field + "_avg=" + std::to_string(value)));
         }
         PCIeProcessor processor(PROF);
         DataInventory inventory;
@@ -270,8 +270,8 @@ TEST_F(PCIeProcessorUTest, TimelineBandwidthConversionPreservesLargeSamples)
         ASSERT_NE(data, nullptr);
         ASSERT_FALSE(data->empty());
         const auto& item = data->front();
-        for (const auto* metric : {&item.txPost, &item.txNonpost, &item.txCpl, &item.rxPost,
-                                   &item.rxNonpost, &item.rxCpl})
+        for (const auto* metric :
+             {&item.txPost, &item.txNonpost, &item.txCpl, &item.rxPost, &item.rxNonpost, &item.rxCpl})
         {
             EXPECT_EQ(metric->min, static_cast<uint64_t>(value) * MICRO_SECOND);
             EXPECT_EQ(metric->max, static_cast<uint64_t>(value) * MICRO_SECOND);
@@ -296,8 +296,8 @@ TEST_F(PCIeProcessorUTest, MissingRequiredColumnFailsEvenWithUnchangedColumnCoun
     DBInfo db("pcie.db", "PcieOriginalData");
     auto dbPath = File::PathJoin({PROF, DEVICE_PREFIX + "0", SQLITE, db.dbName});
     ASSERT_TRUE(db.ConstructDBRunner(dbPath));
-    ASSERT_TRUE(db.dbRunner->UpdateData(
-        "ALTER TABLE PcieOriginalData RENAME COLUMN tx_p_bandwidth_avg TO unsupported_metric"));
+    ASSERT_TRUE(
+        db.dbRunner->UpdateData("ALTER TABLE PcieOriginalData RENAME COLUMN tx_p_bandwidth_avg TO unsupported_metric"));
     PCIeProcessor processor(PROF);
     PCIeDataFormat data;
     EXPECT_FALSE(processor.LoadData(dbPath, db, data));
@@ -305,4 +305,61 @@ TEST_F(PCIeProcessorUTest, MissingRequiredColumnFailsEvenWithUnchangedColumnCoun
     DataInventory inventory;
     EXPECT_FALSE(processor.Run(inventory, PROCESSOR_NAME_PCIE));
     EXPECT_EQ(inventory.GetPtr<std::vector<PCIeSummaryData>>(), nullptr);
+}
+
+TEST_F(PCIeProcessorUTest, TestFormatDataShouldScaleBandwidthToBytePerSecond)
+{
+    auto processor = PCIeProcessor(PROF);
+    LocaltimeContext context;
+    context.hostMonotonic = 100;
+    context.deviceMonotonic = 100;
+    context.timeRecord = ProfTimeRecord(0, 0, 0);
+    // device_id, timestamp, 之后依次是 tx_p/tx_np/tx_cpl/tx_np_latency/rx_p/rx_np/rx_cpl 各 min/max/avg
+    const PCIeDataFormat pcieData = {
+        {7, 1000, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21}};
+
+    std::vector<PCIeData> processedData;
+    ASSERT_TRUE(processor.FormatData(context, pcieData, processedData));
+    ASSERT_EQ(processedData.size(), 1UL);
+    const auto& data = processedData[0];
+    EXPECT_EQ(data.deviceId, 7);
+    EXPECT_EQ(data.timestamp, 1000UL);
+    // 带宽单位 B/us -> B/s，乘以 MICRO_SECOND
+    EXPECT_EQ(data.txPost.min, 1000000U);
+    EXPECT_EQ(data.txPost.max, 2000000U);
+    EXPECT_EQ(data.txPost.avg, 3000000U);
+    EXPECT_EQ(data.txNonpost.avg, 6000000U);
+    EXPECT_EQ(data.txCpl.avg, 9000000U);
+    EXPECT_EQ(data.rxPost.avg, 15000000U);
+    EXPECT_EQ(data.rxNonpost.avg, 18000000U);
+    EXPECT_EQ(data.rxCpl.avg, 21000000U);
+    // 时延本身即 ns，不参与换算
+    EXPECT_EQ(data.txNonpostLatency.min, 10U);
+    EXPECT_EQ(data.txNonpostLatency.max, 11U);
+    EXPECT_EQ(data.txNonpostLatency.avg, 12U);
+}
+
+TEST_F(PCIeProcessorUTest, TestRunShouldScaleFixtureBandwidthAndDropInvalidRow)
+{
+    auto processor = PCIeProcessor(PROF);
+    DataInventory dataInventory;
+    ASSERT_TRUE(processor.Run(dataInventory, PROCESSOR_NAME_PCIE));
+    auto res = dataInventory.GetPtr<std::vector<PCIeData>>();
+    ASSERT_NE(res, nullptr);
+    // WHERE tx_p_bandwidth_max >= tx_p_bandwidth_min 丢弃异常行后只剩 PCIE_DATA
+    ASSERT_EQ(res->size(), PCIE_DATA.size());
+    // 源表没有 ORDER BY，按字段定位首行而不依赖行序
+    const PCIeData* firstRow = nullptr;
+    for (const auto& data : *res)
+    {
+        EXPECT_EQ(data.txPost.min, 0U);
+        EXPECT_EQ(data.txPost.avg, 1236000000U);
+        if (data.txCpl.min != 0U)
+        {
+            firstRow = &data;
+        }
+    }
+    ASSERT_NE(firstRow, nullptr);
+    EXPECT_EQ(firstRow->txCpl.min, 1000000U);
+    // 时延不参与换算，其原值已在 TestFormatDataShouldScaleBandwidthToBytePerSecond 中覆盖
 }

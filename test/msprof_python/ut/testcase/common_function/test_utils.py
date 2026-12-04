@@ -14,6 +14,9 @@
 # MERCHANTABILITY OR FIT FOR A PARTICULAR PURPOSE.
 # See the Mulan PSL v2 for more details.
 # -------------------------------------------------------------------------
+import json
+import os
+import tempfile
 import unittest
 from unittest import mock
 
@@ -43,3 +46,21 @@ class TestUtils(unittest.TestCase):
 
     def test_generator_to_list_should_return_empty_list_when_input_None_throws_exception(self):
         self.assertEqual([], Utils.generator_to_list(None))
+
+    def test_get_json_data_should_read_file_beyond_legacy_limit(self):
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            info_json = os.path.join(tmp_dir, "info.json")
+            with open(info_json, "w", encoding="utf-8") as json_file:
+                json.dump({"startTime": 1}, json_file)
+            # 旧实现会在 get_json_data 内对 >1GB 的文件直接返回 []，现在只由 FileOpen 的通用上限判断
+            with mock.patch("common_func.utils.os.path.getsize",
+                            return_value=2 * 1024 * 1024 * 1024):
+                self.assertEqual({"startTime": 1}, Utils.get_json_data(info_json))
+
+    def test_get_json_data_should_not_pass_max_size_to_file_open(self):
+        with mock.patch("common_func.utils.os.path.exists", return_value=True), \
+                mock.patch("common_func.utils.os.path.isfile", return_value=True), \
+                mock.patch("common_func.utils.FileOpen") as file_open:
+            file_open.return_value.__enter__.return_value.file_reader.read.return_value = '{"a": 1}'
+            self.assertEqual({"a": 1}, Utils.get_json_data("info.json"))
+        file_open.assert_called_once_with("info.json", "r")
