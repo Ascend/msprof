@@ -45,6 +45,7 @@ const std::string AICPU_DP_NAME = "dp";
 const std::string AICPU_MI_NAME = "aicpu_mi";
 const std::string HBM_SUMMARY_NAME = "hbm";
 const std::string PCIE_SUMMARY_NAME = "pcie";
+const std::string DVPP_SUMMARY_NAME = "dvpp";
 const std::string UB_SUMMARY_NAME = "ub";
 const std::string LLC_READ_WRITE_SUMMARY_NAME = "llc_read_write";
 

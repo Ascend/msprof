@@ -46,6 +46,8 @@ int StrToU64(uint64_t &dest, const std::string &numStr);
 int StrToInt32(int32_t &dest, const std::string &numStr);
 int StrToInt64(int64_t &dest, const std::string &numStr);
 int StrToDouble(double &dest, const std::string &numStr);
+// Parses a text like "45.3%" into a ratio (0.453), the form used by timeline and db columns.
+int StrToPercentRatio(double &dest, const std::string &text);
 // 根据所给的device路径获取对应的deviceId {local_path}/PROF_xxx/device_{id} 返回id对应的数值
 // 对于传入的 {local_path}/PROF_xxx/host, 也返回host对应的id（64）
 uint16_t GetDeviceIdByDevicePath(const std::string &filePath);

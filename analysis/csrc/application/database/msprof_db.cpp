@@ -223,6 +223,12 @@ const TableColumns NETDEV_STATS = {
     {"roceRxCnpPkt", SQL_INTEGER_TYPE},   {"roceNewPktRty", SQL_INTEGER_TYPE},  {"nicTxByte", SQL_INTEGER_TYPE},
     {"nicTxBandwidth", SQL_NUMERIC_TYPE}, {"nicRxByte", SQL_INTEGER_TYPE},      {"nicRxBandwidth", SQL_NUMERIC_TYPE}};
 
+const TableColumns DVPP = {
+    {"device_id", SQL_INTEGER_TYPE},    {"timestamp", SQL_NUMERIC_TYPE},  {"dvppid", SQL_INTEGER_TYPE},
+    {"enginetype", SQL_INTEGER_TYPE},   {"engineid", SQL_INTEGER_TYPE},   {"proctime", SQL_REAL_TYPE},
+    {"lasttime", SQL_REAL_TYPE},        {"procframe", SQL_REAL_TYPE},     {"lastframe", SQL_REAL_TYPE},
+    {"procutilization", SQL_REAL_TYPE}, {"allutilization", SQL_REAL_TYPE}};
+
 const TableColumns ENUM_TABLE_COLS = {{"id", SQL_INTEGER_TYPE, true}, {"name", SQL_TEXT_TYPE}};
 // generic event enums keep the reference sqlite shape: id/name/label
 const TableColumns ENUM_TABLE_COLS_WITH_LABEL = {
@@ -387,6 +393,7 @@ MsprofDB::MsprofDB()
                       {TABLE_NAME_PCIE, PCIE},
                       {TABLE_NAME_HCCS, HCCS},
                       {TABLE_NAME_NETDEV_STATS, NETDEV_STATS},
+                      {TABLE_NAME_DVPP, DVPP},
                       {TABLE_NAME_ACC_PMU, ACC_PMU},
                       {TABLE_NAME_SOC, SOC_BANDWIDTH_LEVEL},
                       {TABLE_NAME_META_DATA, META_DATA_COLS},
@@ -425,7 +432,8 @@ MsprofDB::MsprofDB()
                       {TABLE_NAME_ENUM_HCCL_RDMA_TYPE, ENUM_TABLE_COLS},
                       {TABLE_NAME_MSTX_EVENT_TYPE, ENUM_TABLE_COLS},
                       {TABLE_NAME_ENUM_MEMCPY_OPERATION, ENUM_TABLE_COLS},
-                      {TABLE_NAME_ENUM_OVERLAP_ANALYSIS_TYPE, ENUM_TABLE_COLS}};
+                      {TABLE_NAME_ENUM_OVERLAP_ANALYSIS_TYPE, ENUM_TABLE_COLS},
+                      {TABLE_NAME_ENUM_DVPP_ENGINE_TYPE, ENUM_TABLE_COLS}};
 }
 
 }  // namespace Application

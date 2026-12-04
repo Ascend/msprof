@@ -9,6 +9,7 @@ aux_source_directory(${TOP_DIR}/analysis/csrc/infrastructure/process DEVICE_PERS
 aux_source_directory(${TOP_DIR}/analysis/csrc/infrastructure/db DEVICE_PERSISTENCE_SOURCE)
 aux_source_directory(${TOP_DIR}/analysis/csrc/domain/services/constant DEVICE_PERSISTENCE_SOURCE)
 aux_source_directory(${TOP_DIR}/analysis/csrc/domain/services/persistence/device DEVICE_PERSISTENCE_SOURCE)
+aux_source_directory(${TOP_DIR}/analysis/csrc/domain/services/environment DEVICE_PERSISTENCE_SOURCE)
 aux_source_directory(${TOP_DIR}/analysis/csrc/domain/services/association/calculator/metric DEVICE_PERSISTENCE_SOURCE)
 aux_source_directory(${TOP_DIR}/analysis/csrc/domain/services/association/calculator/ DEVICE_PERSISTENCE_SOURCE)
 aux_source_directory(${TOP_DIR}/analysis/csrc/domain/services/association/calculator/metric/metric_calculator_group

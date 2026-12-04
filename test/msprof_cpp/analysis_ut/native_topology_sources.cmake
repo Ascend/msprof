@@ -28,6 +28,7 @@ aux_source_directory(${TOP_DIR}/analysis/csrc/domain/services/parser/npu_mem SOU
 aux_source_directory(${TOP_DIR}/analysis/csrc/domain/services/parser/npu_module_mem SOURCES)
 aux_source_directory(${TOP_DIR}/analysis/csrc/domain/services/parser/ub SOURCES)
 aux_source_directory(${TOP_DIR}/analysis/csrc/domain/services/parser/qos SOURCES)
+aux_source_directory(${TOP_DIR}/analysis/csrc/domain/services/parser/dvpp SOURCES)
 aux_source_directory(${TOP_DIR}/analysis/csrc/domain/services/parser/host SOURCES)
 aux_source_directory(${TOP_DIR}/analysis/csrc/domain/services/parser/host/cann SOURCES)
 aux_source_directory(${TOP_DIR}/analysis/csrc/domain/services/parser/log SOURCES)

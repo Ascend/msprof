@@ -60,6 +60,7 @@ enum ProcessSortIndex
     LAYER_BLOCK_DETAIL,
     LAYER_FUSION_TASK,
     LAYER_CPU_FREQUENCY_SORT,
+    LAYER_DVPP,
     RESERVED
 };
 // 组件名称
@@ -100,6 +101,7 @@ const std::string PROCESS_DDR = "DDR";
 const std::string PROCESS_ACC_PMU = "Acc PMU";
 const std::string PROCESS_HCCS = "HCCS";
 const std::string PROCESS_NIC = "NIC";
+const std::string PROCESS_DVPP = "DVPP";
 const std::string PROCESS_ROCE = "RoCE";
 const std::string PROCESS_PCIE = "PCIe";
 const std::string PROCESS_HBM = "HBM";
@@ -146,6 +148,7 @@ const std::unordered_map<std::string, LayerInfo> LAYER_INFO{
     {PROCESS_NIC, {PROCESS_NIC, LABEL_NPU, LAYER_NIC}},
     {PROCESS_ROCE, {PROCESS_ROCE, LABEL_NPU, LAYER_ROCE}},
     {PROCESS_PCIE, {PROCESS_PCIE, LABEL_NPU, LAYER_PCIE}},
+    {PROCESS_DVPP, {PROCESS_DVPP, LABEL_NPU, LAYER_DVPP}},
     {PROCESS_HBM, {PROCESS_HBM, LABEL_NPU, LAYER_HBM}},
     {PROCESS_STARS_SOC, {PROCESS_STARS_SOC, LABEL_NPU, LAYER_STARS_SOC}},
     {PROCESS_STARS_CHIP_TRANS, {PROCESS_STARS_CHIP_TRANS, LABEL_NPU, LAYER_STARS_CHIP_TRANS}},

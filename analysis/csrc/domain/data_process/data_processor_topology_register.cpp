@@ -47,6 +47,7 @@
 #include "analysis/csrc/domain/data_process/system/block_detail_processor.h"
 #include "analysis/csrc/domain/data_process/system/chip_trans_processor.h"
 #include "analysis/csrc/domain/data_process/system/ddr_processor.h"
+#include "analysis/csrc/domain/data_process/system/dvpp_processor.h"
 #include "analysis/csrc/domain/data_process/system/ftrace_generic_event_processor.h"
 #include "analysis/csrc/domain/data_process/system/hbm_processor.h"
 #include "analysis/csrc/domain/data_process/system/hccs_processor.h"
@@ -68,6 +69,8 @@
 #include "analysis/csrc/domain/data_process/system/soc_pmu_processor.h"
 #include "analysis/csrc/domain/data_process/system/sys_io_processor.h"
 #include "analysis/csrc/domain/data_process/system/ub_processor.h"
+#include "analysis/csrc/domain/entities/hal/include/hal_dvpp_data.h"
+#include "analysis/csrc/domain/entities/viewer_data/system/include/dvpp_data.h"
 
 using namespace Analysis::Common;
 
@@ -162,6 +165,9 @@ REGISTER_PROCESSOR(NpuMemProcessor, PROCESSOR_NAME_NPU_MEM, true,
 
 REGISTER_PROCESSOR(PCIeProcessor, PROCESSOR_NAME_PCIE, true,
                    TOPO_DEPS(TOPO_NODE(DEVICE_PERSISTENCE, "PciePersistence")));
+REGISTER_PROCESSOR_WITH_DATA(DvppProcessor, PROCESSOR_NAME_DVPP, true,
+                             TOPO_DEPS(TOPO_NODE(DEVICE_PERSISTENCE, "DvppPersistence")), std::vector<DvppReportData>,
+                             std::vector<HalDvppData>);
 
 REGISTER_PROCESSOR(SioProcessor, PROCESSOR_NAME_SIO, true, TOPO_DEPS(TOPO_NODE(DEVICE_PERSISTENCE, "SioPersistence")));
 

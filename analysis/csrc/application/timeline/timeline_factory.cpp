@@ -28,6 +28,7 @@
 #include "analysis/csrc/application/timeline/ddr_assembler.h"
 #include "analysis/csrc/application/timeline/device_tx_assembler.h"
 #include "analysis/csrc/application/timeline/dpu_assembler.h"
+#include "analysis/csrc/application/timeline/dvpp_assembler.h"
 #include "analysis/csrc/application/timeline/fusion_task_assembler.h"
 #include "analysis/csrc/application/timeline/hbm_assembler.h"
 #include "analysis/csrc/application/timeline/hccl_assembler.h"
@@ -93,6 +94,8 @@ std::unordered_map<std::string, AssemblerCreator> TimelineFactory::assemblerTabl
      [](std::shared_ptr<JsonAssembler> &assembler) { MAKE_SHARED0_NO_OPERATION(assembler, OverlapAnalysisAssembler); }},
     {PROCESS_PCIE,
      [](std::shared_ptr<JsonAssembler> &assembler) { MAKE_SHARED0_NO_OPERATION(assembler, PCIeAssembler); }},
+    {PROCESS_DVPP,
+     [](std::shared_ptr<JsonAssembler> &assembler) { MAKE_SHARED0_NO_OPERATION(assembler, DvppAssembler); }},
     {PROCESS_SIO,
      [](std::shared_ptr<JsonAssembler> &assembler) { MAKE_SHARED0_NO_OPERATION(assembler, SioAssembler); }},
     {PROCESS_STARS_SOC,

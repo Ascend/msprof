@@ -35,6 +35,7 @@
 #include "analysis/csrc/application/include/finish_done_writer.h"
 #include "analysis/csrc/application/include/report_map.h"
 #include "analysis/csrc/domain/data_process/data_processor.h"
+#include "analysis/csrc/domain/entities/hal/include/hal_dvpp_data.h"
 #include "analysis/csrc/domain/entities/viewer_data/ai_task/include/api_data.h"
 #include "analysis/csrc/domain/entities/viewer_data/ai_task/include/ascend_task_data.h"
 #include "analysis/csrc/domain/entities/viewer_data/ai_task/include/ccu_mission_data.h"
@@ -47,6 +48,7 @@
 #include "analysis/csrc/domain/entities/viewer_data/ai_task/include/unified_pmu_data.h"
 #include "analysis/csrc/domain/entities/viewer_data/system/include/acc_pmu_data.h"
 #include "analysis/csrc/domain/entities/viewer_data/system/include/ddr_data.h"
+#include "analysis/csrc/domain/entities/viewer_data/system/include/dvpp_data.h"
 #include "analysis/csrc/domain/entities/viewer_data/system/include/ftrace_generic_event_data.h"
 #include "analysis/csrc/domain/entities/viewer_data/system/include/hbm_data.h"
 #include "analysis/csrc/domain/entities/viewer_data/system/include/hccs_data.h"
@@ -767,6 +769,42 @@ bool SavePCIeData(DataInventory& dataInventory, DBInfo& msprofDB, const std::str
     return SaveData(res, TABLE_NAME_PCIE, msprofDB);
 }
 
+bool SaveDvppData(DataInventory& dataInventory, DBInfo& msprofDB, const std::string& profPath)
+{
+    // device_id, timestamp, dvppid, enginetype, engineid, proctime, lasttime, procframe, lastframe,
+    // procutilization, allutilization
+    using DvppDataFormat = std::vector<
+        std::tuple<uint16_t, double, uint16_t, uint16_t, uint16_t, double, double, double, double, double, double>>;
+    (void)profPath;
+    auto dvppData = dataInventory.GetPtr<std::vector<HalDvppData>>();
+    if (dvppData == nullptr)
+    {
+        WARN("DVPP data not exist.");
+        return true;
+    }
+    DvppDataFormat res;
+    if (!Reserve(res, dvppData->size()))
+    {
+        ERROR("Reserve for DVPP data failed.");
+        return false;
+    }
+    for (const auto& item : *dvppData)
+    {
+        uint16_t dvppId = 0;
+        uint16_t engineType = 0;
+        uint16_t engineId = 0;
+        (void)Utils::StrToU16(dvppId, item.dvppId);
+        (void)Utils::StrToU16(engineType, item.engineType);
+        (void)Utils::StrToU16(engineId, item.engineId);
+        double procUtilization = 0.0;
+        double allUtilization = 0.0;
+        (void)StrToPercentRatio(procUtilization, item.procUtilization);
+        (void)StrToPercentRatio(allUtilization, item.allUtilization);
+        res.emplace_back(static_cast<uint16_t>(item.deviceId), item.timestamp, dvppId, engineType, engineId,
+                         item.procTime, item.lastTime, item.procFrame, item.lastFrame, procUtilization, allUtilization);
+    }
+    return SaveData(res, TABLE_NAME_DVPP, msprofDB);
+}
 bool SaveSessionTimeInfoData(DataInventory& dataInventory, DBInfo& msprofDB, const std::string& profPath)
 {
     // startTime, endTime
@@ -1983,6 +2021,7 @@ const std::unordered_map<std::string, DBSaveDataFunc> DATA_SAVER = {
     {PROCESSOR_NAME_NPU_OP_MEM, SaveNpuOpMemData},
     {PROCESSOR_NAME_NPU_MODULE_MEM, SaveNpuModuleMemData},
     {PROCESSOR_NAME_PCIE, SavePCIeData},
+    {PROCESSOR_NAME_DVPP, SaveDvppData},
     {PROCESSOR_NAME_SESSION_TIME_INFO, SaveSessionTimeInfoData},
     {PROCESSOR_NAME_SOC, SaveSocData},
     {PROCESSOR_NAME_NIC, SaveNicData},

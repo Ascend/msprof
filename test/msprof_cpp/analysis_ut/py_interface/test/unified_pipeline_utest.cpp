@@ -2013,8 +2013,8 @@ TEST(UnifiedDeviceRegistrationUTest, CentralConfigurationUsesNativeTopoDefinitio
         EXPECT_NE(std::find(dependencies.begin(), dependencies.end(), TOPO_NODE(DEVICE_PROCESSING, "Device.Init")),
                   dependencies.end());
     }
-    EXPECT_EQ(businessNodes, 57U);
-    EXPECT_EQ(persistenceNodes, 25U);
+    EXPECT_EQ(businessNodes, 59U);
+    EXPECT_EQ(persistenceNodes, 26U);
     const auto* parser = TopoNodeRegistry::Find(TOPO_NODE(DEVICE_PROCESSING, "TsTrackParser"));
     ASSERT_NE(parser, nullptr);
     EXPECT_NE(std::find(parser->processDependencies.begin(), parser->processDependencies.end(),

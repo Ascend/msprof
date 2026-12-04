@@ -27,6 +27,7 @@
 #include "analysis/csrc/domain/entities/hal/include/ascend_obj.h"
 #include "analysis/csrc/domain/entities/hal/include/device_task.h"
 #include "analysis/csrc/domain/entities/hal/include/hal.h"
+#include "analysis/csrc/domain/entities/hal/include/hal_dvpp_data.h"
 #include "analysis/csrc/domain/entities/hal/include/hal_freq.h"
 #include "analysis/csrc/domain/entities/hal/include/hal_hbm.h"
 #include "analysis/csrc/domain/entities/hal/include/hal_l2_cache.h"
@@ -55,6 +56,7 @@
 #include "analysis/csrc/domain/services/modeling/step_trace/include/step_trace_process.h"
 #include "analysis/csrc/domain/services/parser/aicpu/include/aicpu_parser.h"
 #include "analysis/csrc/domain/services/parser/ccu_parser.h"
+#include "analysis/csrc/domain/services/parser/dvpp/include/dvpp_parser.h"
 #include "analysis/csrc/domain/services/parser/freq/include/freq_parser.h"
 #include "analysis/csrc/domain/services/parser/freq/include/lpm_info_parser.h"
 #include "analysis/csrc/domain/services/parser/hbm/include/hbm_parser.h"
@@ -77,6 +79,7 @@
 #include "analysis/csrc/domain/services/persistence/device/ccu_persistence.h"
 #include "analysis/csrc/domain/services/persistence/device/chip_trans_persistence.h"
 #include "analysis/csrc/domain/services/persistence/device/device_hccl_persistence.h"
+#include "analysis/csrc/domain/services/persistence/device/dvpp_persistence.h"
 #include "analysis/csrc/domain/services/persistence/device/freq_persistence.h"
 #include "analysis/csrc/domain/services/persistence/device/hbm_persistence.h"
 #include "analysis/csrc/domain/services/persistence/device/inter_soc_persistence.h"
@@ -383,6 +386,12 @@ REGISTER_TOPO_NODE_DEFINITION(DeviceDefinition<NetDevStatsPersistence>(
     TOPO_DEPS(TOPO_NODE(DEVICE_PROCESSING, "NetDevStatsParser")), {CHIP_V4_1_0}));
 REGISTER_TOPO_NODE_DEPENDENT_DATA(TOPO_NODE(DEVICE_PERSISTENCE, "NetDevStatsPersistence"),
                                   std::vector<HalNetDevStatsData>);
+REGISTER_TOPO_NODE_DEFINITION(DeviceDefinition<DvppParser>(TOPO_NODE(DEVICE_PROCESSING, "DvppParser"), true, {},
+                                                           {CHIP_V4_1_0, CHIP_V6_1_0}));
+REGISTER_TOPO_NODE_DEFINITION(DeviceDefinition<DvppPersistence>(TOPO_NODE(DEVICE_PERSISTENCE, "DvppPersistence"), true,
+                                                                TOPO_DEPS(TOPO_NODE(DEVICE_PROCESSING, "DvppParser")),
+                                                                {CHIP_V4_1_0, CHIP_V6_1_0}));
+REGISTER_TOPO_NODE_DEPENDENT_DATA(TOPO_NODE(DEVICE_PERSISTENCE, "DvppPersistence"), std::vector<HalDvppData>);
 
 REGISTER_TOPO_NODE_DEFINITION(DeviceDefinition<LlcPersistence>(TOPO_NODE(DEVICE_PERSISTENCE, "LlcPersistence"), true,
                                                                TOPO_DEPS(TOPO_NODE(DEVICE_PROCESSING, "LlcParser")),

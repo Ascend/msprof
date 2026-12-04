@@ -969,6 +969,34 @@ NetDevStatsDB::NetDevStatsDB()
     tableColNames_["NetDevStatsOriginalData"] = NetDevStats;
 }
 
+const TableColumns DvppOriginalData = {
+    {"device_id", SQL_TEXT_TYPE}, {"replayid", SQL_TEXT_TYPE},   {"timestamp", SQL_NUMERIC_TYPE},
+    {"dvppid", SQL_TEXT_TYPE},    {"enginetype", SQL_TEXT_TYPE}, {"engineid", SQL_TEXT_TYPE},
+    {"alltime", SQL_REAL_TYPE},   {"allframe", SQL_REAL_TYPE},   {"allutilization", SQL_TEXT_TYPE},
+    {"proctime", SQL_REAL_TYPE},  {"procframe", SQL_REAL_TYPE},  {"procutilization", SQL_TEXT_TYPE},
+    {"lasttime", SQL_REAL_TYPE},  {"lastframe", SQL_REAL_TYPE},
+};
+
+const TableColumns DvppReportData = {
+    {"dvppid", SQL_TEXT_TYPE},         {"device_id", SQL_TEXT_TYPE}, {"enginetype", SQL_TEXT_TYPE},
+    {"engineid", SQL_TEXT_TYPE},       {"alltime", SQL_TEXT_TYPE},   {"allframe", SQL_TEXT_TYPE},
+    {"allutilization", SQL_TEXT_TYPE},
+};
+
+const TableColumns DvppTreeData = {
+    {"device_id", SQL_INTEGER_TYPE},
+    {"engineType", SQL_INTEGER_TYPE},
+    {"engineId", SQL_INTEGER_TYPE},
+};
+
+DvppDB::DvppDB()
+{
+    dbName_ = "peripheral.db";
+    tableColNames_["DvppOriginalData"] = DvppOriginalData;
+    tableColNames_["DvppReportData"] = DvppReportData;
+    tableColNames_["DvppTreeData"] = DvppTreeData;
+}
+
 FreqDB::FreqDB()
 {
     dbName_ = "freq.db";

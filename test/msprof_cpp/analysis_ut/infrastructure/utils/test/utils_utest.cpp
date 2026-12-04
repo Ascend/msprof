@@ -216,6 +216,34 @@ TEST_F(UtilsUTest, TestStrToDoubleShouldReturnERRORWhenStrIsEmpty)
     EXPECT_EQ(StrToDouble(dest, ""), ANALYSIS_ERROR);
 }
 
+TEST_F(UtilsUTest, TestStrToPercentRatioShouldReturnRatioWhenTextHasPercent)
+{
+    double dest = 0.0;
+    EXPECT_EQ(StrToPercentRatio(dest, "45.3%"), ANALYSIS_OK);
+    EXPECT_NEAR(dest, 0.453, 1e-9);
+}
+
+TEST_F(UtilsUTest, TestStrToPercentRatioShouldTrimSpaceAndPercent)
+{
+    double dest = 0.0;
+    EXPECT_EQ(StrToPercentRatio(dest, "  50% "), ANALYSIS_OK);
+    EXPECT_DOUBLE_EQ(dest, 0.5);
+}
+
+TEST_F(UtilsUTest, TestStrToPercentRatioShouldReturnZeroWhenTextIsEmpty)
+{
+    double dest = 1.0;
+    EXPECT_EQ(StrToPercentRatio(dest, ""), ANALYSIS_OK);
+    EXPECT_DOUBLE_EQ(dest, 0.0);
+}
+
+TEST_F(UtilsUTest, TestStrToPercentRatioShouldReturnERRORWhenTextIsNotNumber)
+{
+    double dest = 1.0;
+    EXPECT_EQ(StrToPercentRatio(dest, "%"), ANALYSIS_ERROR);
+    EXPECT_DOUBLE_EQ(dest, 0.0);
+}
+
 TEST_F(UtilsUTest, TestGetDeviceIdByDevicePathShouldReturnHostIdWhenPathIsHostOrNoDevice)
 {
     uint16_t hostId = HOST_ID;

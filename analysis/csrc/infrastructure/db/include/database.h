@@ -241,6 +241,12 @@ class NetDevStatsDB : public Database
     NetDevStatsDB();
 };
 
+class DvppDB : public Database
+{
+   public:
+    DvppDB();
+};
+
 class FreqDB : public Database
 {
    public:

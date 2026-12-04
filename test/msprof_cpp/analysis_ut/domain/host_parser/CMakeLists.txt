@@ -3,6 +3,9 @@ aux_source_directory(${TOP_DIR}/analysis/csrc/domain/services/adapter PARSER_SOU
 aux_source_directory(${TOP_DIR}/analysis/csrc/domain/services/environment PARSER_SOURCES)
 aux_source_directory(${TOP_DIR}/analysis/csrc/domain/services/parser/host PARSER_SOURCES)
 aux_source_directory(${TOP_DIR}/analysis/csrc/domain/services/parser/host/cann PARSER_SOURCES)
+list(APPEND PARSER_SOURCES
+    ${TOP_DIR}/analysis/csrc/domain/services/parser/parser_item/dvpp_parser_item.cpp
+    ${TOP_DIR}/analysis/csrc/domain/services/parser/parser_item_factory.cpp)
 aux_source_directory(${TOP_DIR}/analysis/csrc/infrastructure/dfx PARSER_SOURCES)
 aux_source_directory(${TOP_DIR}/analysis/csrc/infrastructure/utils PARSER_SOURCES)
 aux_source_directory(${TOP_DIR}/analysis/csrc/infrastructure/db PARSER_SOURCES)

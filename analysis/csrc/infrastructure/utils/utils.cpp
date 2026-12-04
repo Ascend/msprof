@@ -160,6 +160,24 @@ int StrToDouble(double &dest, const std::string &numStr)
     return StrToNumImpl(__func__, dest, numStr, [](const std::string &s, size_t *pos) { return std::stod(s, pos); });
 }
 
+int StrToPercentRatio(double &dest, const std::string &text)
+{
+    dest = 0.0;
+    if (text.empty())
+    {
+        return ANALYSIS_OK;
+    }
+    // Strip the percent sign and the surrounding blanks, the raw text may carry both.
+    const std::string numeric = Trim(Rstrip(text, "% \t\r\n"));
+    if (numeric.empty() || StrToDouble(dest, numeric) != ANALYSIS_OK)
+    {
+        dest = 0.0;
+        return ANALYSIS_ERROR;
+    }
+    dest /= static_cast<double>(PERCENTAGE);
+    return ANALYSIS_OK;
+}
+
 uint16_t GetDeviceIdByDevicePath(const std::string &filePath)
 {
     auto tempStr = filePath;

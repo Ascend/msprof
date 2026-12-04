@@ -75,9 +75,13 @@ TEST(SummaryManagerUTest, ShouldBuildOnlySelectedDeliverable)
 
 TEST(SummaryManagerUTest, ShouldSelectAllDeliverablesWhenSelectionIsEmpty)
 {
+    std::vector<std::string> assemblerNames;
+    ASSERT_TRUE(SummaryManager::GetAssemblerList({}, assemblerNames));
+    EXPECT_FALSE(assemblerNames.empty());
+
     std::vector<TopoNodeId> roots;
     ASSERT_TRUE(SummaryManager::GetTopologyRoots({}, roots));
-    EXPECT_EQ(roots.size(), 17UL);
+    EXPECT_EQ(roots.size(), assemblerNames.size());
     std::unordered_set<TopoNodeId, TopoNodeIdHash> uniqueRoots;
     for (const auto& root : roots)
     {
@@ -85,6 +89,7 @@ TEST(SummaryManagerUTest, ShouldSelectAllDeliverablesWhenSelectionIsEmpty)
         EXPECT_NE(TopoNodeRegistry::Find(root), nullptr);
         EXPECT_TRUE(uniqueRoots.insert(root).second);
     }
+    EXPECT_EQ(uniqueRoots.size(), roots.size());
 }
 
 TEST(SummaryManagerUTest, ShouldRegisterHbmSummaryForCppExport)

@@ -210,6 +210,9 @@ const std::string TABLE_NAME_HOST_MEM_USAGE = "HOST_MEM_USAGE";
 const std::string PROCESSOR_NAME_DISK_USAGE = "DISK_USAGE";
 const std::string TABLE_NAME_HOST_DISK_USAGE = "HOST_DISK_USAGE";
 
+const std::string PROCESSOR_NAME_DVPP = "DVPP";
+const std::string TABLE_NAME_DVPP = "DVPP";
+const std::string TABLE_NAME_ENUM_DVPP_ENGINE_TYPE = "ENUM_DVPP_ENGINE_TYPE";
 const std::string PROCESSOR_NAME_NETWORK_USAGE = "NETWORK_USAGE";
 const std::string TABLE_NAME_HOST_NETWORK_USAGE = "HOST_NETWORK_USAGE";
 
@@ -424,6 +427,19 @@ const std::unordered_map<std::string, uint16_t> MEMCPY_OPERATION_TABLE{
 // overlap analysis 类型
 const std::unordered_map<std::string, uint16_t> OVERLAP_TYPE_TABLE{
     {"COMPUTE", 0}, {"COMMUNICATION", 1}, {"COMM_NOT_OVERLAP_COMP", 2}, {"FREE", 3}, {"RESERVE", UINT16_MAX}};
+
+// dvpp engine type
+const std::unordered_map<std::string, uint16_t> DVPP_ENGINE_TYPE_TABLE = {
+    {"VDEC", 0},
+    {"JPEGD", 1},
+    {"PNGD", 2},
+    {"JPEGE", 3},
+    {"VPC", 4},
+    {"VENC", 5},
+    {"SCD", 6},
+    {"N/A", UINT16_MAX - 1},
+    {"INVALID_TYPE", UINT16_MAX},
+};
 
 const std::unordered_map<std::string, std::unordered_map<std::string, uint16_t>> ENUM_TABLE = {
     {TABLE_NAME_ENUM_API_TYPE, API_LEVEL_TABLE},
