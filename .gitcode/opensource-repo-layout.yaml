@@ -1,0 +1,66 @@
+project: Ascend/msprof
+version: "1.0"
+
+directories:
+  # 业务源码：Python 解析/导出、C++ 解析与关联，以及 misc 下的辅助分析工具
+  - path: "./analysis/"
+    type: source
+  - path: "./misc/"
+    type: source
+
+  # 测试代码
+  - path: "./test/"
+    type: test
+
+  # 文档
+  - path: "./docs/"
+    type: docs
+
+  # 辅助脚本与 AI 开发资产
+  - path: "./scripts/"
+    type: scripts
+  - path: "./.agents/"
+    type: scripts
+
+  # 示例代码
+  - path: "./samples/"
+    type: examples
+
+  # 构建、检查与仓库配置
+  - path: "./build/"
+    type: build
+  - path: "./cmake/"
+    type: build
+  - path: "./pre-commit/"
+    type: build
+  - path: "./.devcontainer/"
+    type: build
+  - path: "./.gitcode/"
+    type: build
+  - path: "./.vscode/"
+    type: build
+
+files:
+  # 许可证（Mulan PSL v2，含版权声明模板附录）
+  - path: "./LICENSE"
+    type: license
+
+  # 说明与版本元数据
+  - path: "./README.md"
+    type: readme
+  - path: "./README_EN.md"
+    type: readme
+  - path: "./version.info"
+    type: build-manifest
+
+  # 合规与仓库配置
+  - path: "./.gitignore"
+    type: compliance-config
+  - path: "./.pre-commit-config.yaml"
+    type: compliance-config
+  - path: "./.gitcode/opensource-repo-layout.yaml"
+    type: compliance-config
+
+  # 构建工程
+  - path: "./CMakeLists.txt"
+    type: build-manifest

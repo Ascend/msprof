@@ -14,7 +14,7 @@
  * MERCHANTABILITY OR FIT FOR A PARTICULAR PURPOSE.
  * See the Mulan PSL v2 for more details.
  * -------------------------------------------------------------------------
- */ \
+ */
 #include "analysis/csrc/infrastructure/process/include/process_control.h"
 #include "analysis/csrc/infrastructure/process/include/topo_callback_process.h"
 #include "device_context.h"

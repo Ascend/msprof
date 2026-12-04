@@ -1,12 +1,12 @@
 /* -------------------------------------------------------------------------
- * Copyright (c) 2025 Huawei Technologies Co., Ltd.
  * This file is part of the MindStudio project.
+ * Copyright (c) 2025 Huawei Technologies Co.,Ltd.
  *
  * MindStudio is licensed under Mulan PSL v2.
  * You can use this software according to the terms and conditions of the Mulan PSL v2.
  * You may obtain a copy of Mulan PSL v2 at:
  *
- *    http://license.coscl.org.cn/MulanPSL2
+ *          http://license.coscl.org.cn/MulanPSL2
  *
  * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND,
  * EITHER EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT,
@@ -19,21 +19,24 @@
 
 #include <stdint.h>
 
-namespace Analysis {
-namespace Domain {
-class TimeDuration {
-public:
-    TimeDuration(uint64_t start, uint64_t end) : start(start), end(end)
-    {}
+namespace Analysis
+{
+namespace Domain
+{
+class TimeDuration
+{
+   public:
+    TimeDuration(uint64_t start, uint64_t end) : start(start), end(end) {}
 
     bool operator<(const TimeDuration &other) const
     {
         return start < other.start || (start == other.start && end < other.end);
     }
-public:
+
+   public:
     uint64_t start{};
     uint64_t end{};
 };
-}
-}
-#endif // ANALYSIS_DOMAIN_TIME_DURATION_H
+}  // namespace Domain
+}  // namespace Analysis
+#endif  // ANALYSIS_DOMAIN_TIME_DURATION_H

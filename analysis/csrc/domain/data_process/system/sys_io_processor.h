@@ -1,12 +1,12 @@
 /* -------------------------------------------------------------------------
- * Copyright (c) 2025 Huawei Technologies Co., Ltd.
  * This file is part of the MindStudio project.
+ * Copyright (c) 2025 Huawei Technologies Co.,Ltd.
  *
  * MindStudio is licensed under Mulan PSL v2.
  * You can use this software according to the terms and conditions of the Mulan PSL v2.
  * You may obtain a copy of Mulan PSL v2 at:
  *
- *    http://license.coscl.org.cn/MulanPSL2
+ *          http://license.coscl.org.cn/MulanPSL2
  *
  * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND,
  * EITHER EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT,
@@ -20,39 +20,43 @@
 #include "analysis/csrc/domain/entities/viewer_data/system/include/sys_io_data.h"
 #include "analysis/csrc/infrastructure/utils/time_utils.h"
 
-namespace Analysis {
-namespace Domain {
+namespace Analysis
+{
+namespace Domain
+{
 using namespace Analysis::Utils;
 // timestamp, bandwidth, rxpacket, rxbyte, rxpackets, rxbytes, rxerrors, rxdropped,
 // txpacket, txbyte, txpackets, txbytes, txerrors, txdropped, funcid
-using OriSysIOData = std::vector<std::tuple<double, uint32_t, double, double, uint32_t,
-    uint32_t, uint32_t, uint32_t, double, double, uint32_t, uint32_t, uint32_t, uint32_t, uint16_t>>;
+using OriSysIOData = std::vector<std::tuple<double, uint32_t, double, double, uint32_t, uint32_t, uint32_t, uint32_t,
+                                            double, double, uint32_t, uint32_t, uint32_t, uint32_t, uint16_t>>;
 
-using OriSysIOReportData = std::vector<std::tuple<double, uint64_t, double, double, double,
-    double, double, double, double, double, uint16_t>>;
+using OriSysIOReportData =
+    std::vector<std::tuple<double, uint64_t, double, double, double, double, double, double, double, double, uint16_t>>;
 
 // timestamp, rx_bandwidth_efficiency, rx_packets, rx_error_rate, rx_dropped_rate
 // tx_bandwidth_efficiency, tx_packets, tx_error_rate, tx_dropped_rate, func_id
-using OriSysIOReceiveSendData = std::vector<std::tuple<double, double, double, double, double,
-    double, double, double, double, uint16_t>>;
+using OriSysIOReceiveSendData =
+    std::vector<std::tuple<double, double, double, double, double, double, double, double, double, uint16_t>>;
 
 // 该类用于定义处理SYS IO的相关数据：当前仅包括 NIC和RoCE
-class SysIOProcessor : public DataProcessor {
-public:
+class SysIOProcessor : public DataProcessor
+{
+   public:
     SysIOProcessor() = default;
     explicit SysIOProcessor(const std::string &profPath, const std::string &processorName);
 
-private:
-    bool Process(DataInventory& dataInventory) override;
-    bool ProcessSingleDevice(const std::string &devicePath,
-        std::vector<SysIOOriginalData> &timelineData, std::vector<SysIOReportData> &summaryData);
+   private:
+    bool Process(DataInventory &dataInventory) override;
+    bool ProcessSingleDevice(const std::string &devicePath, std::vector<SysIOOriginalData> &timelineData,
+                             std::vector<SysIOReportData> &summaryData);
     bool ProcessTimelineData(const DBInfo &sysIODB, LocaltimeContext &localtimeContext,
                              std::vector<SysIOOriginalData> &timelineData);
     bool ProcessSummaryData(const DBInfo &sysIODB, const LocaltimeContext &localtimeContext,
                             std::vector<SysIOReportData> &summaryData);
     bool SaveData(std::vector<SysIOOriginalData> &timelineData, std::vector<SysIOReportData> &summaryData,
-                  DataInventory& dataInventory);
-private:
+                  DataInventory &dataInventory);
+
+   private:
     std::string processorName_;
 };
 
@@ -60,50 +64,55 @@ private:
 // 后续若有差异，则分别在各自processor中做子类自己的处理
 
 // 处理NIC数据
-class NicProcessor : public SysIOProcessor {
-public:
+class NicProcessor : public SysIOProcessor
+{
+   public:
     NicProcessor() = default;
     NicProcessor(const std::string &profPath);
 };
 
 // 处理RoCE数据
-class RoCEProcessor : public SysIOProcessor {
-public:
+class RoCEProcessor : public SysIOProcessor
+{
+   public:
     RoCEProcessor() = default;
     RoCEProcessor(const std::string &profPath);
 };
 
 // 该类用于定义处理SYS IO的相关数据：当前仅包括 NIC和RoCE,与上面不同的是，该类处理的是rocereceivesend_table.db
-class SysIOTimelineProcessor : public DataProcessor {
-public:
+class SysIOTimelineProcessor : public DataProcessor
+{
+   public:
     SysIOTimelineProcessor() = default;
     explicit SysIOTimelineProcessor(const std::string &profPath, const std::string &processorName);
 
-private:
-    bool Process(DataInventory& dataInventory) override;
+   private:
+    bool Process(DataInventory &dataInventory) override;
     bool ProcessSingleDevice(const std::string &devicePath, std::vector<SysIOReceiveSendData> &allProcessedData);
     OriSysIOReceiveSendData LoadData(const DBInfo &sysIOReceiveSendDB);
     std::vector<SysIOReceiveSendData> FormatData(const OriSysIOReceiveSendData &oriData,
                                                  const LocaltimeContext &localtimeContext);
 
-private:
+   private:
     std::string processorName_;
 };
 
 // 处理NIC timeline数据
-class NicTimelineProcessor : public SysIOTimelineProcessor {
-public:
+class NicTimelineProcessor : public SysIOTimelineProcessor
+{
+   public:
     NicTimelineProcessor() = default;
     NicTimelineProcessor(const std::string &profPath);
 };
 
 // 处理RoCE timeline数据
-class RoCETimelineProcessor : public SysIOTimelineProcessor {
-public:
+class RoCETimelineProcessor : public SysIOTimelineProcessor
+{
+   public:
     RoCETimelineProcessor() = default;
     RoCETimelineProcessor(const std::string &profPath);
 };
-} // Domain
-} // Analysis
+}  // namespace Domain
+}  // namespace Analysis
 
-#endif // ANALYSIS_DOMAIN_SYS_IO_PROCESSOR_H
+#endif  // ANALYSIS_DOMAIN_SYS_IO_PROCESSOR_H

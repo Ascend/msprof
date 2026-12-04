@@ -1,12 +1,12 @@
 /* -------------------------------------------------------------------------
- * Copyright (c) 2025 Huawei Technologies Co., Ltd.
  * This file is part of the MindStudio project.
+ * Copyright (c) 2025 Huawei Technologies Co.,Ltd.
  *
  * MindStudio is licensed under Mulan PSL v2.
  * You can use this software according to the terms and conditions of the Mulan PSL v2.
  * You may obtain a copy of Mulan PSL v2 at:
  *
- *    http://license.coscl.org.cn/MulanPSL2
+ *          http://license.coscl.org.cn/MulanPSL2
  *
  * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND,
  * EITHER EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT,
@@ -17,23 +17,27 @@
 #ifndef ANALYSIS_UTILS_THREAD_POOL_H
 #define ANALYSIS_UTILS_THREAD_POOL_H
 
-#include <thread>
-#include <mutex>
-#include <functional>
-#include <condition_variable>
-#include <deque>
-#include <vector>
 #include <stdint.h>
 
-namespace Analysis {
-namespace Utils {
+#include <condition_variable>
+#include <deque>
+#include <functional>
+#include <mutex>
+#include <thread>
+#include <vector>
+
+namespace Analysis
+{
+namespace Utils
+{
 
 // 线程池中Task类型定义
 using Task = std::function<void()>;
 
 // 线程池
-class ThreadPool {
-public:
+class ThreadPool
+{
+   public:
     explicit ThreadPool(uint32_t threadsNum = 1);
     // 禁止生成拷贝构造函数
     ThreadPool(const ThreadPool &) = delete;
@@ -59,13 +63,13 @@ public:
     // 获取线程数量
     uint32_t GetThreadsNum();
 
-private:
+   private:
     // 每个线程默认执行的循环函数
     void Loop();
     // 从任务队列中获取一个任务，成功返回true
     bool FetchTask(Task &task);
 
-private:
+   private:
     std::mutex mutex_;
     std::condition_variable hasTaskToDo_;
     std::condition_variable waitTaskDone_;
@@ -75,6 +79,6 @@ private:
     bool running_ = false;
 };
 
-} // namespace Utils
-} // namespace Analysis
-#endif // ANALYSIS_UTILS_THREAD_POOL_H
+}  // namespace Utils
+}  // namespace Analysis
+#endif  // ANALYSIS_UTILS_THREAD_POOL_H

@@ -1,12 +1,12 @@
 /* -------------------------------------------------------------------------
- * Copyright (c) 2025 Huawei Technologies Co., Ltd.
  * This file is part of the MindStudio project.
+ * Copyright (c) 2025 Huawei Technologies Co.,Ltd.
  *
  * MindStudio is licensed under Mulan PSL v2.
  * You can use this software according to the terms and conditions of the Mulan PSL v2.
  * You may obtain a copy of Mulan PSL v2 at:
  *
- *    http://license.coscl.org.cn/MulanPSL2
+ *          http://license.coscl.org.cn/MulanPSL2
  *
  * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND,
  * EITHER EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT,
@@ -19,22 +19,27 @@
 
 #include <cstdint>
 #include <map>
-#include "analysis/csrc/application/summary/summary_assembler.h"
-#include "analysis/csrc/infrastructure/data_inventory/include/data_inventory.h"
-#include "analysis/csrc/domain/entities/viewer_data/ai_task/include/api_data.h"
 
-namespace Analysis {
-namespace Application {
+#include "analysis/csrc/application/summary/summary_assembler.h"
+#include "analysis/csrc/domain/entities/viewer_data/ai_task/include/api_data.h"
+#include "analysis/csrc/infrastructure/data_inventory/include/data_inventory.h"
+
+namespace Analysis
+{
+namespace Application
+{
 using namespace Analysis::Infra;
 using namespace Analysis::Domain;
-class ApiStatisticAssembler : public SummaryAssembler {
-public:
+class ApiStatisticAssembler : public SummaryAssembler
+{
+   public:
     ApiStatisticAssembler() = default;
     ApiStatisticAssembler(const std::string &name, const std::string &profPath);
-private:
+
+   private:
     uint8_t AssembleData(DataInventory &dataInventory);
     void GenerateApiStatistic(std::vector<ApiData> &apiData);
 };
-}
-}
-#endif // ANALYSIS_APPLICATION_API_STATISTIC_ASSEMBLE_H
+}  // namespace Application
+}  // namespace Analysis
+#endif  // ANALYSIS_APPLICATION_API_STATISTIC_ASSEMBLE_H

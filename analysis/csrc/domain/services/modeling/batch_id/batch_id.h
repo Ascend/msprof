@@ -1,12 +1,12 @@
 /* -------------------------------------------------------------------------
- * Copyright (c) 2025 Huawei Technologies Co., Ltd.
  * This file is part of the MindStudio project.
+ * Copyright (c) 2025 Huawei Technologies Co.,Ltd.
  *
  * MindStudio is licensed under Mulan PSL v2.
  * You can use this software according to the terms and conditions of the Mulan PSL v2.
  * You may obtain a copy of Mulan PSL v2 at:
  *
- *    http://license.coscl.org.cn/MulanPSL2
+ *          http://license.coscl.org.cn/MulanPSL2
  *
  * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND,
  * EITHER EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT,
@@ -17,11 +17,14 @@
 #define ANALYSIS_DOMAIN_SERVICES_MODELING_BATCH_ID_H
 
 #include <cstdint>
+
 #include "analysis/csrc/domain/entities/hal/include/hal.h"
 
-namespace Analysis {
+namespace Analysis
+{
 
-namespace Domain {
+namespace Domain
+{
 /*!
  * 数据建模计算和补齐Batch Id，二分法
  * @param task : 任务数组，存放任务指针
@@ -31,8 +34,8 @@ namespace Domain {
  **/
 void ModelingComputeBatchIdBinary(HalUniData **task, uint32_t taskNum, HalUniData **flip, uint16_t flipNum);
 
-}
+}  // namespace Domain
 
-}
+}  // namespace Analysis
 
 #endif /* BATCH_ID_H */

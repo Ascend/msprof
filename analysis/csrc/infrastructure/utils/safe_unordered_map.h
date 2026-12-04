@@ -1,12 +1,12 @@
 /* -------------------------------------------------------------------------
- * Copyright (c) 2025 Huawei Technologies Co., Ltd.
  * This file is part of the MindStudio project.
+ * Copyright (c) 2025 Huawei Technologies Co.,Ltd.
  *
  * MindStudio is licensed under Mulan PSL v2.
  * You can use this software according to the terms and conditions of the Mulan PSL v2.
  * You may obtain a copy of Mulan PSL v2 at:
  *
- *    http://license.coscl.org.cn/MulanPSL2
+ *          http://license.coscl.org.cn/MulanPSL2
  *
  * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND,
  * EITHER EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT,
@@ -14,37 +14,35 @@
  * See the Mulan PSL v2 for more details.
  * -------------------------------------------------------------------------*/
 
-
 #ifndef ANALYSIS_UTILS_SAFE_UNORDERED_MAP_H
 #define ANALYSIS_UTILS_SAFE_UNORDERED_MAP_H
 
-#include <unordered_map>
 #include <functional>
 #include <mutex>
+#include <unordered_map>
 
-namespace Analysis {
-namespace Utils {
+namespace Analysis
+{
+namespace Utils
+{
 
-template<typename K, typename V>
-class SafeUnorderedMap {
-public:
+template <typename K, typename V>
+class SafeUnorderedMap
+{
+   public:
     using Iterator = typename std::unordered_map<K, V>::iterator;
 
-    SafeUnorderedMap()
-    {}
+    SafeUnorderedMap() {}
 
-    ~SafeUnorderedMap()
-    {}
+    ~SafeUnorderedMap() {}
 
-    SafeUnorderedMap(const SafeUnorderedMap &rhs)
-    {
-        safeMap_ = rhs.safeMap_;
-    }
+    SafeUnorderedMap(const SafeUnorderedMap &rhs) { safeMap_ = rhs.safeMap_; }
 
     // 实现赋值运算符
     SafeUnorderedMap &operator=(const SafeUnorderedMap &rhs)
     {
-        if (&rhs != this) {
+        if (&rhs != this)
+        {
             safeMap_ = rhs.safeMap_;
         }
         return *this;
@@ -92,7 +90,8 @@ public:
     {
         std::lock_guard<std::mutex> lock(mutex_);
         auto it = safeMap_.find(key);
-        if (it != safeMap_.end()) {
+        if (it != safeMap_.end())
+        {
             value = it->second;
             return true;
         }
@@ -104,7 +103,8 @@ public:
     {
         std::lock_guard<std::mutex> lock(mutex_);
         auto it = safeMap_.find(key);
-        if (it != safeMap_.end()) {
+        if (it != safeMap_.end())
+        {
             return true;
         }
         return false;
@@ -115,7 +115,8 @@ public:
     {
         std::lock_guard<std::mutex> lock(mutex_);
         auto it = safeMap_.find(key);
-        if (it != safeMap_.end()) {
+        if (it != safeMap_.end())
+        {
             return true;
         }
         safeMap_.insert(std::pair<K, V>(key, V{}));
@@ -141,10 +142,10 @@ public:
         return safeMap_.end();
     }
 
-private:
+   private:
     std::unordered_map<K, V> safeMap_;
     std::mutex mutex_;
 };
-}
-}
-#endif // ANALYSIS_UTILS_SAFE_UNORDERED_MAP_H
+}  // namespace Utils
+}  // namespace Analysis
+#endif  // ANALYSIS_UTILS_SAFE_UNORDERED_MAP_H

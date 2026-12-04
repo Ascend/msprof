@@ -1,12 +1,12 @@
 /* -------------------------------------------------------------------------
- * Copyright (c) 2025 Huawei Technologies Co., Ltd.
  * This file is part of the MindStudio project.
+ * Copyright (c) 2025 Huawei Technologies Co.,Ltd.
  *
  * MindStudio is licensed under Mulan PSL v2.
  * You can use this software according to the terms and conditions of the Mulan PSL v2.
  * You may obtain a copy of Mulan PSL v2 at:
  *
- *    http://license.coscl.org.cn/MulanPSL2
+ *          http://license.coscl.org.cn/MulanPSL2
  *
  * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND,
  * EITHER EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT,
@@ -18,33 +18,39 @@
 
 #include "analysis/csrc/infrastructure/context/include/context.h"
 
-namespace Analysis {
+namespace Analysis
+{
 
-namespace Infra {
+namespace Infra
+{
 
-struct DeviceInfo {
+struct DeviceInfo
+{
     uint32_t chipID;
 };
 
-struct DfxInfo {
+struct DfxInfo
+{
     std::string stopAt;
 };
 
-struct DeviceContextInfo {
+struct DeviceContextInfo
+{
     DeviceInfo deviceInfo;
     DfxInfo dfxInfo;
 };
 
-class DeviceContext : public Context {
-public:
+class DeviceContext : public Context
+{
+   public:
     DeviceContextInfo deviceContextInfo;
     uint32_t GetChipID() const override { return deviceContextInfo.deviceInfo.chipID; }
 
     const std::string& GetDfxStopAtName() const override { return deviceContextInfo.dfxInfo.stopAt; }
 };
 
-}
+}  // namespace Infra
 
-}
+}  // namespace Analysis
 
 #endif

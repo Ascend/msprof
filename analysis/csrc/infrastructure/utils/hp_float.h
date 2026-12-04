@@ -1,12 +1,12 @@
 /* -------------------------------------------------------------------------
- * Copyright (c) 2025 Huawei Technologies Co., Ltd.
  * This file is part of the MindStudio project.
+ * Copyright (c) 2025 Huawei Technologies Co.,Ltd.
  *
  * MindStudio is licensed under Mulan PSL v2.
  * You can use this software according to the terms and conditions of the Mulan PSL v2.
  * You may obtain a copy of Mulan PSL v2 at:
  *
- *    http://license.coscl.org.cn/MulanPSL2
+ *          http://license.coscl.org.cn/MulanPSL2
  *
  * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND,
  * EITHER EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT,
@@ -17,11 +17,14 @@
 #ifndef ANALYSIS_UTILS_HP_FLOAT_H
 #define ANALYSIS_UTILS_HP_FLOAT_H
 
+#include <stdint.h>
+
 #include <string>
 #include <vector>
-#include <stdint.h>
-namespace Analysis {
-namespace Utils {
+namespace Analysis
+{
+namespace Utils
+{
 /*
 ==============HPFloat:高精度浮点类型===================
 1.类设计
@@ -65,10 +68,11 @@ a = 123.235  这里实际存储数值123.24(四舍五入舍去，小数点末尾
 a = 123233   这里实际存储数值123230(与c++ double类型丢失非小数行为一致，四舍五入精度前一位，之后数字归零
 a = 123235   这里实际存储数值123240(与c++ double类型丢失非小数行为一致，四舍五入精度前一位，之后数字归零
 */
-class HPFloat {
-public:
+class HPFloat
+{
+   public:
     HPFloat();
-    template<typename T>
+    template <typename T>
     HPFloat(T value);
     HPFloat(const HPFloat &value);
     HPFloat &operator=(const HPFloat &num);
@@ -80,7 +84,7 @@ public:
     HPFloat &operator=(unsigned int num);
     HPFloat &operator=(const std::string &num);
     HPFloat &operator=(const char *num);
-    template<typename T>
+    template <typename T>
     HPFloat &operator=(const T &op);
     // 由于重载运算符方法内部需要访问参数的私有变量，例如num_，所以需要使用友元函数
     // 绝对值运算使用小写字母是因为要重载abs函数
@@ -107,7 +111,7 @@ public:
     void SetPrecision(long long length);
     void SetPrecision(double length) = delete;
     void SetPrecision(float length) = delete;
-    template<typename T>
+    template <typename T>
     void SetPrecision(T length);
     // 数据位数(有效位数+未占用位，不包含小数点）
     int32_t Len() const;
@@ -119,7 +123,8 @@ public:
     uint64_t Uint64();
     // 量化，指定保留n位小数，不足n位不处理, 默认保留3位小数
     void Quantize(int32_t n = 3);
-private:
+
+   private:
     // 清空数据，保留精度
     void Clear();
     // 设置动态长度变量，即num_中实际使用位数
@@ -146,7 +151,8 @@ private:
     void DigSub(signed char op, int32_t d);
     // 化简字符串用于构造函数
     bool SimplifyStr(std::string &str);
-private:
+
+   private:
     // 默认精度
     int32_t defaultPrecision_{30};
     // 允许最小精度
@@ -163,23 +169,24 @@ private:
     int32_t dynamicLen_{0};
 };
 
-template<typename T>
+template <typename T>
 HPFloat::HPFloat(T value)
 {
-    for (int32_t i = 0; i < defaultPrecision_; i++) {
+    for (int32_t i = 0; i < defaultPrecision_; i++)
+    {
         num_.emplace_back(0);
     }
     *this = value;
 }
 
-template<typename T>
+template <typename T>
 HPFloat &HPFloat::operator=(const T &op)
 {
     *this = std::to_string(op);
     return *this;
 }
 
-template<typename T>
+template <typename T>
 void Utils::HPFloat::SetPrecision(T length)
 {
     SetPrecision(static_cast<int32_t>(length));
@@ -187,7 +194,7 @@ void Utils::HPFloat::SetPrecision(T length)
 
 const HPFloat ZERO(0);
 
-}
-}
+}  // namespace Utils
+}  // namespace Analysis
 
-#endif // ANALYSIS_UTILS_HP_FLOAT_H
+#endif  // ANALYSIS_UTILS_HP_FLOAT_H
