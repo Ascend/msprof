@@ -106,7 +106,9 @@ REGISTER_PROCESSOR(KfcTaskProcessor, PROCESSOR_NAME_KFC_TASK, true,
                    TOPO_DEPS(TOPO_NODE(DEVICE_PERSISTENCE, "AicpuPersistence")));
 
 REGISTER_PROCESSOR(MsprofTxDeviceProcessor, PROCESSOR_NAME_DEVICE_TX, true,
-                   TOPO_DEPS(TOPO_NODE(DEVICE_PERSISTENCE, "TsTrackPersistence")));
+                   TOPO_DEPS(TOPO_NODE(DEVICE_PERSISTENCE, "TsTrackPersistence"),
+                             TOPO_NODE(DEVICE_PERSISTENCE, "StepTracePersistence"),
+                             TOPO_NODE(DEVICE_PERSISTENCE, "AicpuPersistence")));
 
 REGISTER_PROCESSOR(MsprofTxHostProcessor, PROCESSOR_NAME_MSTX, true, TOPO_DEPS());
 
