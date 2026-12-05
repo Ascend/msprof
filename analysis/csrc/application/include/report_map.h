@@ -76,6 +76,8 @@ const std::vector<std::pair<std::string, std::string>> SUMMARY_JSON_NODE_KEYS{
     {"op_statistic", PROCESSOR_NAME_OP_STATISTIC},
     {"npu_memory", PROCESSOR_NAME_NPU_MEM},
     {"npu_module_memory", PROCESSOR_NAME_NPU_MODULE_MEM},
+    {"operator_memory", PROCESSOR_NAME_NPU_OP_MEM_SUMMARY},
+    {"memory_record", PROCESSOR_NAME_NPU_OP_MEM_REC_SUMMARY},
     {"api_statistic", PROCESSOR_NAME_API},
     {"fusion_op", PROCESSOR_NAME_FUSION_OP},
     {"task_time", PROCESSOR_TASK_TIME_SUMMARY},

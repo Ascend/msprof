@@ -61,6 +61,8 @@
 #include "analysis/csrc/domain/data_process/system/npu_mem_processor.h"
 #include "analysis/csrc/domain/data_process/system/npu_module_mem_processor.h"
 #include "analysis/csrc/domain/data_process/system/npu_op_mem_processor.h"
+#include "analysis/csrc/domain/data_process/system/npu_op_mem_rec_summary_processor.h"
+#include "analysis/csrc/domain/data_process/system/npu_op_mem_summary_processor.h"
 #include "analysis/csrc/domain/data_process/system/page_fault_processor.h"
 #include "analysis/csrc/domain/data_process/system/pcie_processor.h"
 #include "analysis/csrc/domain/data_process/system/qos_processor.h"
@@ -206,6 +208,10 @@ REGISTER_PROCESSOR(HostPmuCounterProcessor, PROCESSOR_NAME_HOST_PMU_COUNTER, tru
 
 REGISTER_PROCESSOR_WITH_DATA(NpuOpMemProcessor, PROCESSOR_NAME_NPU_OP_MEM, true,
                              TOPO_DEPS(TOPO_NODE(DATA_PROCESSING, PROCESSOR_NAME_HASH)), GeHashMap);
+
+REGISTER_PROCESSOR(NpuOpMemSummaryProcessor, PROCESSOR_NAME_NPU_OP_MEM_SUMMARY, true, TOPO_DEPS());
+
+REGISTER_PROCESSOR(NpuOpMemRecSummaryProcessor, PROCESSOR_NAME_NPU_OP_MEM_REC_SUMMARY, true, TOPO_DEPS());
 
 REGISTER_PROCESSOR(NpuModuleMemProcessor, PROCESSOR_NAME_NPU_MODULE_MEM, true,
                    TOPO_DEPS(TOPO_NODE(DEVICE_PERSISTENCE, "NpuModuleMemPersistence")));

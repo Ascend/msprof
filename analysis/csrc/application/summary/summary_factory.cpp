@@ -30,6 +30,8 @@
 #include "analysis/csrc/application/summary/llc_summary_assembler.h"
 #include "analysis/csrc/application/summary/npu_memory_assembler.h"
 #include "analysis/csrc/application/summary/npu_module_mem_assembler.h"
+#include "analysis/csrc/application/summary/npu_op_mem_rec_summary_assembler.h"
+#include "analysis/csrc/application/summary/npu_op_mem_summary_assembler.h"
 #include "analysis/csrc/application/summary/op_statistic_assembler.h"
 #include "analysis/csrc/application/summary/op_summary_assembler.h"
 #include "analysis/csrc/application/summary/page_fault_assembler.h"
@@ -51,6 +53,14 @@ std::unordered_map<std::string, AssemblerCreator> SummaryFactory::assemblerTable
      { MAKE_SHARED0_NO_OPERATION(assembler, NpuMemoryAssembler, PROCESSOR_NAME_NPU_MEM, profPath); }},
     {PROCESSOR_NAME_NPU_MODULE_MEM, [](const std::string& profPath, std::shared_ptr<SummaryAssembler>& assembler)
      { MAKE_SHARED0_NO_OPERATION(assembler, NpuModuleMemAssembler, PROCESSOR_NAME_NPU_MODULE_MEM, profPath); }},
+    {PROCESSOR_NAME_NPU_OP_MEM_SUMMARY, [](const std::string& profPath, std::shared_ptr<SummaryAssembler>& assembler)
+     { MAKE_SHARED0_NO_OPERATION(assembler, NpuOpMemSummaryAssembler, PROCESSOR_NAME_NPU_OP_MEM_SUMMARY, profPath); }},
+    {PROCESSOR_NAME_NPU_OP_MEM_REC_SUMMARY,
+     [](const std::string& profPath, std::shared_ptr<SummaryAssembler>& assembler)
+     {
+         MAKE_SHARED0_NO_OPERATION(assembler, NpuOpMemRecSummaryAssembler, PROCESSOR_NAME_NPU_OP_MEM_REC_SUMMARY,
+                                   profPath);
+     }},
     {PROCESSOR_NAME_API, [](const std::string& profPath, std::shared_ptr<SummaryAssembler>& assembler)
      { MAKE_SHARED0_NO_OPERATION(assembler, ApiStatisticAssembler, PROCESSOR_NAME_API, profPath); }},
     {PROCESSOR_NAME_FUSION_OP, [](const std::string& profPath, std::shared_ptr<SummaryAssembler>& assembler)

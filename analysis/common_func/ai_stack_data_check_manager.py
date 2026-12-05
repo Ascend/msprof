@@ -364,6 +364,8 @@ class AiStackDataCheckManager(DataCheckManager):
         """
         The data path contain npu op mem data or not
         """
+        if cls.check_export_with_so():
+            return False
         return AiStackDataCheckManager._check_output(result_dir, device_id) and DBManager.check_tables_in_db(
             PathManager.get_db_path(result_dir, DBNameConstant.DB_MEMORY_OP), DBNameConstant.TABLE_NPU_OP_MEM
         )
@@ -373,6 +375,8 @@ class AiStackDataCheckManager(DataCheckManager):
         """
         The data path contain memory record data or not
         """
+        if cls.check_export_with_so():
+            return False
         return AiStackDataCheckManager._check_output(result_dir, device_id) and DBManager.check_tables_in_db(
             PathManager.get_db_path(result_dir, DBNameConstant.DB_MEMORY_OP), DBNameConstant.TABLE_NPU_OP_MEM_REC
         )

@@ -21,6 +21,8 @@
 #include "analysis/csrc/application/database/db_constant.h"
 #include "analysis/csrc/application/summary/summary_manager.h"
 #include "analysis/csrc/domain/data_process/system/l2_cache_processor.h"
+#include "analysis/csrc/domain/data_process/system/npu_op_mem_rec_summary_processor.h"
+#include "analysis/csrc/domain/data_process/system/npu_op_mem_summary_processor.h"
 #include "analysis/csrc/domain/data_process/system/soc_pmu_processor.h"
 #include "analysis/csrc/domain/entities/hal/include/ascend_obj.h"
 #include "analysis/csrc/domain/entities/viewer_data/ai_task/include/aicpu_summary_data.h"
@@ -76,6 +78,10 @@ REGISTER_SIMPLE_SUMMARY_NODE(PROCESSOR_NAME_OP_STATISTIC, std::vector<OpStatisti
 REGISTER_SIMPLE_SUMMARY_NODE(PROCESSOR_NAME_NPU_MEM, std::vector<NpuMemData>, PROCESSOR_NAME_NPU_MEM);
 REGISTER_SIMPLE_SUMMARY_NODE(PROCESSOR_NAME_NPU_MODULE_MEM, std::vector<NpuModuleMemData>,
                              PROCESSOR_NAME_NPU_MODULE_MEM);
+REGISTER_SIMPLE_SUMMARY_NODE(PROCESSOR_NAME_NPU_OP_MEM_SUMMARY, std::vector<NpuOpMemSummaryData>,
+                             PROCESSOR_NAME_NPU_OP_MEM_SUMMARY);
+REGISTER_SIMPLE_SUMMARY_NODE(PROCESSOR_NAME_NPU_OP_MEM_REC_SUMMARY, std::vector<NpuOpMemRecSummaryData>,
+                             PROCESSOR_NAME_NPU_OP_MEM_REC_SUMMARY);
 REGISTER_SIMPLE_SUMMARY_NODE(PROCESSOR_NAME_API, std::vector<ApiData>, PROCESSOR_NAME_API);
 REGISTER_SIMPLE_SUMMARY_NODE(PROCESSOR_NAME_STEP_TRACE, std::vector<TrainTraceData>, PROCESSOR_NAME_STEP_TRACE);
 REGISTER_SIMPLE_SUMMARY_NODE(PROCESSOR_NAME_PAGE_FAULT, std::vector<PageFaultData>, PROCESSOR_NAME_PAGE_FAULT);

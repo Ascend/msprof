@@ -1,0 +1,125 @@
+/*
+ * -------------------------------------------------------------------------
+ * This file is part of the MindStudio project.
+ * Copyright (c) 2026 Huawei Technologies Co.,Ltd.
+ *
+ * MindStudio is licensed under Mulan PSL v2.
+ * You can use this software according to the terms and conditions of the Mulan PSL v2.
+ * You may obtain a copy of Mulan PSL v2 at:
+ *
+ *          http://license.coscl.org.cn/MulanPSL2
+ *
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND,
+ * EITHER EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT,
+ * MERCHANTABILITY OR FIT FOR A PARTICULAR PURPOSE.
+ * See the Mulan PSL v2 for more details.
+ * -------------------------------------------------------------------------*/
+
+#include "analysis/csrc/domain/data_process/system/npu_op_mem_summary_processor.h"
+
+#include "analysis/csrc/domain/services/environment/context.h"
+#include "analysis/csrc/infrastructure/dfx/error_code.h"
+
+namespace Analysis
+{
+namespace Domain
+{
+using namespace Analysis::Domain::Environment;
+using namespace Analysis::Utils;
+using namespace Analysis::Common;
+
+NpuOpMemSummaryProcessor::NpuOpMemSummaryProcessor(const std::string &profPath) : DataProcessor(profPath) {}
+
+NpuOpMemSummaryProcessor::OriDataFormat NpuOpMemSummaryProcessor::LoadData(const DBInfo &npuOpMemDB)
+{
+    OriDataFormat oriData;
+    std::string sql{
+        "SELECT name, size, allocation_time, duration, allocation_total_allocated, "
+        "allocation_total_reserved, release_total_allocated, release_total_reserved, device_type FROM " +
+        npuOpMemDB.tableName};
+    if (!npuOpMemDB.dbRunner->QueryData(sql, oriData))
+    {
+        ERROR("Failed to obtain data from the % table.", npuOpMemDB.tableName);
+    }
+    return oriData;
+}
+
+std::vector<NpuOpMemSummaryData> NpuOpMemSummaryProcessor::FormatData(const OriDataFormat &oriData,
+                                                                      const Utils::ProfTimeRecord &timeRecord,
+                                                                      const Utils::SyscntConversionParams &params,
+                                                                      uint16_t deviceId) const
+{
+    std::vector<NpuOpMemSummaryData> formatData;
+    if (!Reserve(formatData, oriData.size()))
+    {
+        ERROR("Reserve for NpuOpMem summary data failed, profPath is %.", profPath_);
+        return formatData;
+    }
+    for (auto &row : oriData)
+    {
+        NpuOpMemSummaryData data;
+        double allocationTime = 0.0;
+        double duration = 0.0;
+        std::tie(data.name, data.size, allocationTime, duration, data.allocationTotalAllocated,
+                 data.allocationTotalReserved, data.releaseTotalAllocated, data.releaseTotalReserved, data.deviceType) =
+            row;
+        data.deviceId = deviceId;
+        HPFloat allocationTimestamp{GetTimeFromSyscnt(static_cast<uint64_t>(allocationTime), params)};
+        data.allocationTime = GetLocalTime(allocationTimestamp, timeRecord).Uint64();
+        data.duration = GetDurTimeFromSyscnt(static_cast<uint64_t>(duration), params).Uint64();
+        formatData.push_back(std::move(data));
+    }
+    return formatData;
+}
+
+bool NpuOpMemSummaryProcessor::Process(DataInventory &dataInventory)
+{
+    Utils::ProfTimeRecord timeRecord;
+    Utils::SyscntConversionParams params;
+    DBInfo npuOpMemDB("task_memory.db", "NpuOpMem");
+    std::string dbPath = Utils::File::PathJoin({profPath_, HOST, SQLITE, npuOpMemDB.dbName});
+    if (!npuOpMemDB.ConstructDBRunner(dbPath) || npuOpMemDB.dbRunner == nullptr)
+    {
+        ERROR("Create % connection failed.", dbPath);
+        return false;
+    }
+    // 并不是所有场景都有算子内存数据，缺失时跳过导出。
+    auto status = CheckPathAndTable(dbPath, npuOpMemDB, false);
+    if (status != CHECK_SUCCESS)
+    {
+        return status == NOT_EXIST;
+    }
+    if (!Context::GetInstance().GetSyscntConversionParams(params, HOST_ID, profPath_))
+    {
+        ERROR("GetSyscntConversionParams failed, profPath is %.", profPath_);
+        return false;
+    }
+    if (!Context::GetInstance().GetProfTimeRecordInfo(timeRecord, profPath_))
+    {
+        ERROR("Failed to obtain the time in start_info and end_info.");
+        return false;
+    }
+    auto oriData = LoadData(npuOpMemDB);
+    if (oriData.empty())
+    {
+        WARN("No NpuOpMem data in %.", dbPath);
+        return true;
+    }
+    const uint16_t deviceId = Utils::GetDeviceIdByDevicePath(profPath_);
+    std::vector<NpuOpMemSummaryData> processedData = FormatData(oriData, timeRecord, params, deviceId);
+    if (processedData.empty())
+    {
+        ERROR("Format NpuOpMem summary data failed, profPath is %.", profPath_);
+        return false;
+    }
+    if (!SaveToDataInventory<NpuOpMemSummaryData>(std::move(processedData), dataInventory,
+                                                  PROCESSOR_NAME_NPU_OP_MEM_SUMMARY))
+    {
+        ERROR("Save NpuOpMem summary data to DataInventory failed, profPath is %.", profPath_);
+        return false;
+    }
+    return true;
+}
+
+}  // namespace Domain
+}  // namespace Analysis

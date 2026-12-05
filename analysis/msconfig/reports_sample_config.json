@@ -37,6 +37,8 @@
     "op_statistic": true,
     "npu_memory": true,
     "npu_module_memory": true,
+    "operator_memory": true,
+    "memory_record": true,
     "api_statistic": true,
     "fusion_op": true,
     "task_time": true,

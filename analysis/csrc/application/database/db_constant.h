@@ -115,6 +115,8 @@ const std::string TABLE_NAME_NPU_MODULE_MEM = "NPU_MODULE_MEM";
 
 const std::string PROCESSOR_NAME_NPU_OP_MEM = "NPU_OP_MEM";
 const std::string TABLE_NAME_NPU_OP_MEM = "NPU_OP_MEM";
+const std::string PROCESSOR_NAME_NPU_OP_MEM_SUMMARY = "NPU_OP_MEM_SUMMARY";
+const std::string PROCESSOR_NAME_NPU_OP_MEM_REC_SUMMARY = "NPU_OP_MEM_REC_SUMMARY";
 
 const std::string PROCESSOR_NAME_ENUM = "ENUM";
 const std::string TABLE_NAME_ENUM_API_TYPE = "ENUM_API_TYPE";
