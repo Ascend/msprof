@@ -108,8 +108,7 @@ void MergeStartAndEnd(std::map<MergeTaskKeyData, std::vector<HalLogData*>>& logS
 }
 }  // namespace
 
-void LogModeling::SplitLogGroups(std::vector<HalLogData>& logData,
-                                 std::shared_ptr<std::vector<HalTrackData>>& flipTrack)
+void LogModeling::SplitLogGroups(std::vector<HalLogData>& logData, const std::vector<HalTrackData>* flipTrack)
 {
     Utils::TimeLogger t{"LogModeling::SplitLogGroups "};
     std::sort(logData.begin(), logData.end(),
@@ -139,7 +138,7 @@ void LogModeling::SplitLogGroups(std::vector<HalLogData>& logData,
             }
         }
     }
-    if (flipTrack)
+    if (flipTrack != nullptr)
     {
         auto flipGroup = GetFlipData(*flipTrack);
         flipData_.swap(flipGroup);
@@ -178,7 +177,7 @@ void LogModeling::OutputLogCounts(const std::vector<HalLogData>& logData) const
 void LogModeling::AddToDeviceTask(
     std::unordered_map<uint32_t, std::vector<HalLogData*>>& startTask,
     std::unordered_map<uint32_t, std::vector<HalLogData*>>& endTask,
-    std::unordered_map<uint32_t, std::vector<HalTrackData*>>& flipGroups,
+    std::unordered_map<uint32_t, std::vector<const HalTrackData*>>& flipGroups,
     std::map<TaskId, std::vector<DeviceTask>>& deviceTaskMap,
     std::function<void(Domain::DeviceTask&, const HalLogData&, const HalLogData&)> mergeFunc)
 {
@@ -192,11 +191,11 @@ void LogModeling::AddToDeviceTask(
         {
             std::sort(streamNode.second.begin(), streamNode.second.end(),
                       [](HalLogData* lhs, HalLogData* rhs) { return lhs->hd.timestamp < rhs->hd.timestamp; });
-            std::sort(it->second.begin(), it->second.end(),
-                      [](HalTrackData* lhs, HalTrackData* rhs) { return lhs->hd.timestamp < rhs->hd.timestamp; });
-            ModelingComputeBatchIdBinary(Utils::ReinterpretConvert<HalUniData**>(streamNode.second.data()),
-                                         streamNode.second.size(),
-                                         Utils::ReinterpretConvert<HalUniData**>(it->second.data()), it->second.size());
+            std::sort(it->second.begin(), it->second.end(), [](const HalTrackData* lhs, const HalTrackData* rhs)
+                      { return lhs->hd.timestamp < rhs->hd.timestamp; });
+            ModelingComputeBatchIdBinary(
+                Utils::ReinterpretConvert<HalUniData**>(streamNode.second.data()), streamNode.second.size(),
+                Utils::ReinterpretConvert<const HalUniData**>(it->second.data()), it->second.size());
         }
 
         uint32_t streamId = streamNode.first;
@@ -227,17 +226,18 @@ void LogModeling::AddToDeviceTask(
 
 uint32_t LogModeling::ProcessEntry(Infra::DataInventory& dataInventory, const Infra::Context& context)
 {
-    auto logData = dataInventory.GetPtr<std::vector<HalLogData>>();
-    auto flipTrack = dataInventory.GetPtr<std::vector<HalTrackData>>();
-    auto deviceTaskMap = dataInventory.GetPtr<std::map<TaskId, std::vector<DeviceTask>>>();
-    if (!logData || !deviceTaskMap)
+    auto logData = dataInventory.GetCopy<std::vector<HalLogData>>();
+    auto deviceTaskMap = dataInventory.GetCopy<std::map<TaskId, std::vector<DeviceTask>>>();
+    if (logData == nullptr || deviceTaskMap == nullptr)
     {
         ERROR("data null:logData:%, deviceTaskMap:%", logData != nullptr, deviceTaskMap != nullptr);
         return Analysis::ANALYSIS_ERROR;
     }
 
     // 为了后面补BatchId，按stream和开始结束的维度给log分组
-    SplitLogGroups(*logData, flipTrack);
+    // flip 仅用于查批次边界（ModelingComputeBatchIdBinary 只写 task 侧 batchId），不需要修改
+    auto flipTrack = dataInventory.GetPtr<std::vector<HalTrackData>>();
+    SplitLogGroups(*logData, flipTrack.get());
     OutputLogCounts(*logData);
 
     size_t deviceTaskNum = GetDeviceTaskNodeSize(*deviceTaskMap);
@@ -264,6 +264,11 @@ uint32_t LogModeling::ProcessEntry(Infra::DataInventory& dataInventory, const In
                     });
     size_t fftsMatchedCount = GetDeviceTaskNodeSize(*deviceTaskMap) - acsqMatchedCount - deviceTaskNum;
     INFO("FFTS matched count:%", fftsMatchedCount);
+    if (!dataInventory.Replace(std::move(logData)) || !dataInventory.Replace(std::move(deviceTaskMap)))
+    {
+        ERROR("Write back log data or deviceTask map failed.");
+        return Analysis::ANALYSIS_ERROR;
+    }
     return Analysis::ANALYSIS_OK;
 }
 

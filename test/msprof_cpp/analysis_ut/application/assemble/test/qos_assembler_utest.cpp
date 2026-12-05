@@ -79,7 +79,7 @@ static void InjectQosData(DataInventory &dataInventory, const std::vector<QosDat
 {
     std::shared_ptr<std::vector<QosData>> dataS;
     MAKE_SHARED_NO_OPERATION(dataS, std::vector<QosData>, qosData);
-    dataInventory.Inject(dataS);
+    dataInventory.Inject(std::move(dataS));
 }
 
 static std::vector<QosData> GenerateQosData()

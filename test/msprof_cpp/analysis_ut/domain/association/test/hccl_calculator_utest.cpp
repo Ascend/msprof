@@ -172,17 +172,17 @@ protected:
         auto hcclOp = GenerateHcclOpData();
         std::shared_ptr<std::vector<HcclOp>> opData;
         MAKE_SHARED0_NO_OPERATION(opData, std::vector<HcclOp>, std::move(hcclOp));
-        dataInventory_.Inject(opData);
+        dataInventory_.Inject(std::move(opData));
 
         auto hcclTask = GenerateHcclTaskData();
         std::shared_ptr<std::vector<HcclTask>> hcclTaskData;
         MAKE_SHARED0_NO_OPERATION(hcclTaskData, std::vector<HcclTask>, std::move(hcclTask));
-        dataInventory_.Inject(hcclTaskData);
+        dataInventory_.Inject(std::move(hcclTaskData));
 
         auto ascendTask = GenerateAscendTaskData();
         std::shared_ptr<std::vector<TopDownTask>> ascendTaskData;
         MAKE_SHARED0_NO_OPERATION(ascendTaskData, std::vector<TopDownTask>, std::move(ascendTask));
-        dataInventory_.Inject(ascendTaskData);
+        dataInventory_.Inject(std::move(ascendTaskData));
     }
 
     void TearDown() override
@@ -333,7 +333,7 @@ TEST_F(HcclCalculatorUTest, TestProcessEntryShouldReturnErrorWhenOnlyEmptyAscend
     dataInventory_.RemoveRestData({});
     std::shared_ptr<std::vector<TopDownTask>> ascendTaskData;
     MAKE_SHARED0_NO_OPERATION(ascendTaskData, std::vector<TopDownTask>);
-    dataInventory_.Inject(ascendTaskData);
+    dataInventory_.Inject(std::move(ascendTaskData));
     HcclCalculator calculator;
     DeviceContext context;
     ASSERT_EQ(Analysis::ANALYSIS_ERROR, calculator.Run(dataInventory_, context));

@@ -47,7 +47,7 @@ ChipTransAssembler::ChipTransAssembler()
 {
 }
 
-void GeneratePaLinkInfoTrace(std::vector<PaLinkInfoData> &paLinkInfoData,
+void GeneratePaLinkInfoTrace(const std::vector<PaLinkInfoData> &paLinkInfoData,
                              const std::unordered_map<uint16_t, uint32_t> &pidMap, JsonEventSink &res)
 {
     std::shared_ptr<CounterEvent> event;
@@ -74,7 +74,7 @@ void GeneratePaLinkInfoTrace(std::vector<PaLinkInfoData> &paLinkInfoData,
     }
 }
 
-void GeneratePcieInfoTrace(std::vector<PcieInfoData> &pcieInfoData,
+void GeneratePcieInfoTrace(const std::vector<PcieInfoData> &pcieInfoData,
                            const std::unordered_map<uint16_t, uint32_t> &pidMap, JsonEventSink &res)
 {
     std::shared_ptr<CounterEvent> event;

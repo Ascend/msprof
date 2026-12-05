@@ -18,6 +18,7 @@
 #define MSPROF_ANALYSIS_PMU_INFO_H
 
 #include <cstdint>
+#include <memory>
 #include <vector>
 
 #include "analysis/csrc/domain/entities/hal/include/hal.h"
@@ -34,6 +35,8 @@ struct PmuBaseInfo
     // 关联的 context PMU 时间，由 context 侧 syscnt 换算后的 wall-clock 时间（ns）
     uint64_t timestamp = 0;
     virtual ~PmuBaseInfo() = default;
+    // 多态深拷贝：供 DeviceTask 的拷贝构造/赋值使用
+    virtual std::unique_ptr<PmuBaseInfo> Clone() const = 0;
 };
 
 struct PmuInfoSingleAccelerator : public PmuBaseInfo
@@ -41,6 +44,11 @@ struct PmuInfoSingleAccelerator : public PmuBaseInfo
     double totalTime = 0;
     uint64_t totalCycles = 0;
     std::vector<double> pmuResult;
+
+    std::unique_ptr<PmuBaseInfo> Clone() const override
+    {
+        return std::unique_ptr<PmuBaseInfo>(new PmuInfoSingleAccelerator(*this));
+    }
 };
 
 struct PmuInfoMixAccelerator : public PmuBaseInfo
@@ -53,6 +61,11 @@ struct PmuInfoMixAccelerator : public PmuBaseInfo
     uint64_t aivTotalCycles = 0;
     std::vector<double> aicPmuResult;
     std::vector<double> aivPmuResult;
+
+    std::unique_ptr<PmuBaseInfo> Clone() const override
+    {
+        return std::unique_ptr<PmuBaseInfo>(new PmuInfoMixAccelerator(*this));
+    }
 };
 }  // namespace Domain
 }  // namespace Analysis

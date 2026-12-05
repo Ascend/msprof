@@ -173,7 +173,7 @@ TEST_F(DPUAssemblerUTest, ShouldReturnTrueWhenDPUTrackDataAssembleSuccess)
     std::shared_ptr<std::vector<DPUData>> dataS;
     auto data = GenerateDPUTrackData();
     MAKE_SHARED_NO_OPERATION(dataS, std::vector<DPUData>, data);
-    dataInventory_.Inject(dataS);
+    dataInventory_.Inject(std::move(dataS));
     MOCKER_CPP(&Context::GetPidFromInfoJson).stubs().will(returnValue(1000));
     EXPECT_TRUE(assembler.Run(dataInventory_, PROF_PATH));
     auto files = File::GetOriginData(RESULT_PATH, {"msprof"}, {});
@@ -200,7 +200,7 @@ TEST_F(DPUAssemblerUTest, ShouldReturnTrueWhenDPUHcclTrackDataAssembleSuccess)
     std::shared_ptr<std::vector<DPUData>> dataS;
     auto data = GenerateDPUHcclTrackData();
     MAKE_SHARED_NO_OPERATION(dataS, std::vector<DPUData>, data);
-    dataInventory_.Inject(dataS);
+    dataInventory_.Inject(std::move(dataS));
     MOCKER_CPP(&Context::GetPidFromInfoJson).stubs().will(returnValue(1000));
     EXPECT_TRUE(assembler.Run(dataInventory_, PROF_PATH));
     auto files = File::GetOriginData(RESULT_PATH, {"msprof"}, {});
@@ -232,7 +232,7 @@ TEST_F(DPUAssemblerUTest, ShouldReturnTrueWhenMixedDPUDataAssembleSuccess)
     std::shared_ptr<std::vector<DPUData>> dataS;
     auto data = GenerateMixedDPUData();
     MAKE_SHARED_NO_OPERATION(dataS, std::vector<DPUData>, data);
-    dataInventory_.Inject(dataS);
+    dataInventory_.Inject(std::move(dataS));
     MOCKER_CPP(&Context::GetPidFromInfoJson).stubs().will(returnValue(1000));
     EXPECT_TRUE(assembler.Run(dataInventory_, PROF_PATH));
     auto files = File::GetOriginData(RESULT_PATH, {"msprof"}, {});
@@ -254,7 +254,7 @@ TEST_F(DPUAssemblerUTest, ShouldReturnFalseWhenDataAssembleFail)
     std::shared_ptr<std::vector<DPUData>> dataS;
     auto data = GenerateDPUTrackData();
     MAKE_SHARED_NO_OPERATION(dataS, std::vector<DPUData>, data);
-    dataInventory_.Inject(dataS);
+    dataInventory_.Inject(std::move(dataS));
     MOCKER_CPP(&Context::GetPidFromInfoJson).stubs().will(returnValue(1000));
     MOCKER_CPP(&JsonEventSink::empty).stubs().will(returnValue(true));
     EXPECT_FALSE(assembler.Run(dataInventory_, PROF_PATH));
@@ -303,7 +303,7 @@ TEST_F(DPUAssemblerUTest, ShouldReturnTrueWhenMultipleDevicesAndStreams)
     data.push_back(data3);
 
     MAKE_SHARED_NO_OPERATION(dataS, std::vector<DPUData>, data);
-    dataInventory_.Inject(dataS);
+    dataInventory_.Inject(std::move(dataS));
     MOCKER_CPP(&Context::GetPidFromInfoJson).stubs().will(returnValue(1000));
     EXPECT_TRUE(assembler.Run(dataInventory_, PROF_PATH));
     auto files = File::GetOriginData(RESULT_PATH, {"msprof"}, {});

@@ -424,12 +424,12 @@ TEST_F(ConcurrentAssemblerUTest, ShouldKeepDeliverableContentWhenAssemblersRunTo
     ASSERT_NE(pageFaultData, nullptr);
     ASSERT_NE(apiData, nullptr);
     ASSERT_NE(moduleData, nullptr);
-    inventory.Inject(npuData);
-    inventory.Inject(ddrData);
-    inventory.Inject(llcData);
-    inventory.Inject(pageFaultData);
-    inventory.Inject(apiData);
-    inventory.Inject(moduleData);
+    inventory.Inject(std::move(npuData));
+    inventory.Inject(std::move(ddrData));
+    inventory.Inject(std::move(llcData));
+    inventory.Inject(std::move(pageFaultData));
+    inventory.Inject(std::move(apiData));
+    inventory.Inject(std::move(moduleData));
 
     const std::string dbPath = DBAssembler::MakeDBPath(DB_DIR);
 

@@ -57,7 +57,8 @@ NpuOpMemProcessor::OriDataFormat NpuOpMemProcessor::LoadData(const DBInfo &npuOp
 
 std::vector<NpuOpMemData> NpuOpMemProcessor::FormatData(const OriDataFormat &oriData,
                                                         const Utils::ProfTimeRecord &timeRecord,
-                                                        Utils::SyscntConversionParams &params, GeHashMap &hashMap) const
+                                                        Utils::SyscntConversionParams &params,
+                                                        const GeHashMap &hashMap) const
 {
     std::vector<NpuOpMemData> formatData;
     if (!Reserve(formatData, oriData.size()))

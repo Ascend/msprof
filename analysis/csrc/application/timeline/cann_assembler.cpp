@@ -50,11 +50,11 @@ const std::unordered_map<uint16_t, std::string> LEVEL_MAP{{MSPROF_REPORT_ACL_LEV
 
 CannAssembler::CannAssembler() : JsonAssembler(PROCESS_API, {{MSPROF_JSON_FILE, FileCategory::MSPROF}}) {}
 
-void GenerateMetaData(std::vector<ApiData> &apiData, uint32_t pid, JsonEventSink &res)
+void GenerateMetaData(const std::vector<ApiData> &apiData, uint32_t pid, JsonEventSink &res)
 {
     std::set<uint32_t> tidSet;
     std::transform(apiData.begin(), apiData.end(), std::inserter(tidSet, tidSet.end()),
-                   [](ApiData &data) { return data.threadId; });
+                   [](const ApiData &data) { return data.threadId; });
     std::shared_ptr<MetaDataNameEvent> processName;
     MAKE_SHARED_RETURN_VOID(processName, MetaDataNameEvent, pid, DEFAULT_TID, META_DATA_PROCESS_NAME, CANN_ASSEMBLER);
     std::shared_ptr<MetaDataLabelEvent> processLabel;
@@ -90,7 +90,7 @@ std::string GetLevel(uint16_t level)
     return "";
 }
 
-std::string GetTraceName(uint16_t level, std::string &name)
+std::string GetTraceName(uint16_t level, const std::string &name)
 {
     auto it = LEVEL_MAP.find(level);
     if (it != LEVEL_MAP.end())
@@ -119,12 +119,12 @@ std::unordered_set<uint64_t> GetMemcpyAsyncConnectionIds(DataInventory &dataInve
     return connectionIds;
 }
 
-void GenerateApiTrace(std::vector<ApiData> &apiData, JsonEventSink &res, uint32_t pid)
+void GenerateApiTrace(const std::vector<ApiData> &apiData, JsonEventSink &res, uint32_t pid)
 {
     std::string levelStr;
     std::string traceName;
     double dur;
-    for (auto &data : apiData)
+    for (const auto &data : apiData)
     {
         levelStr = GetLevel(data.level);
         traceName = GetTraceName(data.level, data.apiName);
@@ -137,12 +137,12 @@ void GenerateApiTrace(std::vector<ApiData> &apiData, JsonEventSink &res, uint32_
     }
 }
 
-void GenerateConnectionTrace(std::vector<ApiData> &apiData, uint32_t pid, JsonEventSink &res,
+void GenerateConnectionTrace(const std::vector<ApiData> &apiData, uint32_t pid, JsonEventSink &res,
                              std::unordered_set<uint64_t> memcpyAsyncConnectionIds)
 {
     std::string connId;
     std::string name;
-    for (auto &data : apiData)
+    for (const auto &data : apiData)
     {
         // acl层整图下发接口单独归为 GRAPH 类连线，其余仍用默认类别
         FlowCategory category = data.id == ACLMDL_RI_EXECUTE_ASYNC ? FlowCategory::GRAPH : FlowCategory::DEFAULT;

@@ -134,7 +134,7 @@ static void InitHashMap(DataInventory &dataInventory)
     hashMap.emplace("111", "TEST");
     std::shared_ptr<std::unordered_map<std::string, std::string>> res;
     MAKE_SHARED_RETURN_VOID(res, HashMap, std::move(hashMap));
-    dataInventory.Inject(res);
+    dataInventory.Inject(std::move(res));
 }
 
 TEST_F(ComputeTaskInfoProcessorUTest, TestRunShouldReturnTrueWhenProcessorRunSuccess)
@@ -253,7 +253,7 @@ TEST_F(ComputeTaskInfoProcessorUTest, TestRunShouldFillHashIdWithoutOverwriteOpN
     hashMap.emplace("N/A", "TEST_HASH_ID");
     std::shared_ptr<HashMap> hashMapPtr;
     MAKE_SHARED_RETURN_VOID(hashMapPtr, HashMap, std::move(hashMap));
-    ASSERT_TRUE(dataInventory.Inject(hashMapPtr));
+    ASSERT_TRUE(dataInventory.Inject(std::move(hashMapPtr)));
 
     auto processor = ComputeTaskInfoProcessor(PROF_PATH_A);
     EXPECT_TRUE(processor.Run(dataInventory, PROCESSOR_NAME_COMPUTE_TASK_INFO));

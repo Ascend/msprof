@@ -260,7 +260,7 @@ uint32_t StepTraceProcess::ProcessEntry(Infra::DataInventory& dataInventory, con
     SaveStepTraceTask();
     std::shared_ptr<StepTraceTaskMap> data;
     MAKE_SHARED_RETURN_VALUE(data, StepTraceTaskMap, ANALYSIS_ERROR, std::move(stepTraceTasks_));
-    dataInventory.Inject(data);
+    dataInventory.Inject(std::move(data));
     return Analysis::ANALYSIS_OK;
 }
 

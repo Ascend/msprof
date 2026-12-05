@@ -249,11 +249,11 @@ TEST_F(AscendHardwareAssemblerUTest, ShouldReturnTrueWhenDataAssembleSuccess)
     MAKE_SHARED_NO_OPERATION(kfcDatas, std::vector<KfcTurnData>, kfcData);
     MAKE_SHARED_NO_OPERATION(apiS, std::vector<ApiData>, api);
     MAKE_SHARED_NO_OPERATION(memcpyS, std::vector<MemcpyInfoData>, memcpyInfoData);
-    dataInventory_.Inject(taskS);
-    dataInventory_.Inject(infoS);
-    dataInventory_.Inject(kfcDatas);
-    dataInventory_.Inject(apiS);
-    dataInventory_.Inject(memcpyS);
+    dataInventory_.Inject(std::move(taskS));
+    dataInventory_.Inject(std::move(infoS));
+    dataInventory_.Inject(std::move(kfcDatas));
+    dataInventory_.Inject(std::move(apiS));
+    dataInventory_.Inject(std::move(memcpyS));
     MOCKER_CPP(&Context::GetPidFromInfoJson).stubs().will(returnValue(10086));  // pid 10086
     EXPECT_TRUE(assembler.Run(dataInventory_, PROF_PATH));
     auto files = File::GetOriginData(RESULT_PATH, {"msprof"}, {});
@@ -327,9 +327,9 @@ TEST_F(AscendHardwareAssemblerUTest, ShouldReturnFalseWhenDataAssembleFail)
     MAKE_SHARED_NO_OPERATION(taskS, std::vector<AscendTaskData>, task);
     MAKE_SHARED_NO_OPERATION(infoS, std::vector<TaskInfoData>, info);
     MAKE_SHARED_NO_OPERATION(kfcDatas, std::vector<KfcTurnData>, kfcData);
-    dataInventory_.Inject(taskS);
-    dataInventory_.Inject(infoS);
-    dataInventory_.Inject(kfcDatas);
+    dataInventory_.Inject(std::move(taskS));
+    dataInventory_.Inject(std::move(infoS));
+    dataInventory_.Inject(std::move(kfcDatas));
     MOCKER_CPP(&Context::GetPidFromInfoJson).stubs().will(returnValue(10087));  // pid 10087
     MOCKER_CPP(&JsonEventSink::empty).stubs().will(returnValue(true));
     EXPECT_FALSE(assembler.Run(dataInventory_, PROF_PATH));
@@ -348,9 +348,9 @@ TEST_F(AscendHardwareAssemblerUTest, ShouldReturnTrueWhenDataAssembleWithoutApi)
     MAKE_SHARED_NO_OPERATION(taskS, std::vector<AscendTaskData>, task);
     MAKE_SHARED_NO_OPERATION(infoS, std::vector<TaskInfoData>, info);
     MAKE_SHARED_NO_OPERATION(kfcDatas, std::vector<KfcTurnData>, kfcData);
-    dataInventory_.Inject(taskS);
-    dataInventory_.Inject(infoS);
-    dataInventory_.Inject(kfcDatas);
+    dataInventory_.Inject(std::move(taskS));
+    dataInventory_.Inject(std::move(infoS));
+    dataInventory_.Inject(std::move(kfcDatas));
     MOCKER_CPP(&Context::GetPidFromInfoJson).stubs().will(returnValue(10086));  // pid 10086
     EXPECT_TRUE(assembler.Run(dataInventory_, PROF_PATH));
     auto files = File::GetOriginData(RESULT_PATH, {"msprof"}, {});
@@ -425,12 +425,12 @@ TEST_F(AscendHardwareAssemblerUTest, ShouldReturnTrueWhenDataAssembleWithLogicSt
     MAKE_SHARED_NO_OPERATION(apiS, std::vector<ApiData>, api);
     MAKE_SHARED_NO_OPERATION(memcpyS, std::vector<MemcpyInfoData>, memcpyInfoData);
     MAKE_SHARED_NO_OPERATION(logicStreamS, LogicStreamFormat, logicStream);
-    dataInventory_.Inject(taskS);
-    dataInventory_.Inject(infoS);
-    dataInventory_.Inject(kfcDatas);
-    dataInventory_.Inject(apiS);
-    dataInventory_.Inject(memcpyS);
-    dataInventory_.Inject(logicStreamS);
+    dataInventory_.Inject(std::move(taskS));
+    dataInventory_.Inject(std::move(infoS));
+    dataInventory_.Inject(std::move(kfcDatas));
+    dataInventory_.Inject(std::move(apiS));
+    dataInventory_.Inject(std::move(memcpyS));
+    dataInventory_.Inject(std::move(logicStreamS));
     MOCKER_CPP(&Context::GetPidFromInfoJson).stubs().will(returnValue(10086));  // pid 10086
     EXPECT_TRUE(assembler.Run(dataInventory_, PROF_PATH));
     auto files = File::GetOriginData(RESULT_PATH, {"msprof"}, {});
@@ -501,8 +501,8 @@ TEST_F(AscendHardwareAssemblerUTest, ShouldReturnTrueWhenDataAssembleWithSimtTas
     auto info = GenerateSimtTaskInfoData();
     MAKE_SHARED_NO_OPERATION(taskS, std::vector<AscendTaskData>, task);
     MAKE_SHARED_NO_OPERATION(infoS, std::vector<TaskInfoData>, info);
-    dataInventory_.Inject(taskS);
-    dataInventory_.Inject(infoS);
+    dataInventory_.Inject(std::move(taskS));
+    dataInventory_.Inject(std::move(infoS));
     MOCKER_CPP(&Context::GetPidFromInfoJson).stubs().will(returnValue(10086));  // pid 10086
     EXPECT_TRUE(assembler.Run(dataInventory_, PROF_PATH));
     auto files = File::GetOriginData(RESULT_PATH, {"msprof"}, {});
@@ -552,7 +552,7 @@ TEST_F(AscendHardwareAssemblerUTest, ShouldGenerateModelExecuteFlowWhenTaskTypeI
     std::shared_ptr<std::vector<AscendTaskData>> taskS;
     auto task = GenerateModelExecuteTaskData();
     MAKE_SHARED_NO_OPERATION(taskS, std::vector<AscendTaskData>, task);
-    dataInventory_.Inject(taskS);
+    dataInventory_.Inject(std::move(taskS));
     MOCKER_CPP(&Context::GetPidFromInfoJson).stubs().will(returnValue(10086));  // pid 10086
     EXPECT_TRUE(assembler.Run(dataInventory_, PROF_PATH));
     auto files = File::GetOriginData(RESULT_PATH, {"msprof"}, {});
@@ -580,7 +580,7 @@ TEST_F(AscendHardwareAssemblerUTest, ShouldNotGenerateModelExecuteFlowWhenConnec
     auto task = GenerateModelExecuteTaskData();
     task.front().connectionId = UINT64_MAX;  // 结构体默认值，表示无 connection id
     MAKE_SHARED_NO_OPERATION(taskS, std::vector<AscendTaskData>, task);
-    dataInventory_.Inject(taskS);
+    dataInventory_.Inject(std::move(taskS));
     MOCKER_CPP(&Context::GetPidFromInfoJson).stubs().will(returnValue(10086));
     EXPECT_TRUE(assembler.Run(dataInventory_, PROF_PATH));
     auto files = File::GetOriginData(RESULT_PATH, {"msprof"}, {});
@@ -628,7 +628,7 @@ TEST_F(AscendHardwareAssemblerUTest, ShouldMatchPmuStagesByDeviceAndTaskIdentity
     other.coreType = 1;
     other.fakeEndTime = tasks.front().timestamp + 1000;
     blocks.push_back(other);
-    dataInventory_.Inject(taskData);
+    dataInventory_.Inject(std::move(taskData));
     dataInventory_.Inject(std::make_shared<std::vector<BlockDetailData>>(blocks));
     MOCKER_CPP(&Context::GetPidFromInfoJson).stubs().will(returnValue(10086));
     AscendHardwareAssembler assembler;

@@ -96,7 +96,7 @@ uint32_t L2CacheParser::ParseData(Infra::DataInventory &dataInventory, const Inf
     }
     std::shared_ptr<std::vector<HalL2CacheRaw>> data;
     MAKE_SHARED_RETURN_VALUE(data, std::vector<HalL2CacheRaw>, ANALYSIS_ERROR, std::move(parsedData));
-    return dataInventory.Inject(data) ? ANALYSIS_OK : ANALYSIS_ERROR;
+    return dataInventory.Inject(std::move(data)) ? ANALYSIS_OK : ANALYSIS_ERROR;
 }
 
 // REGISTER_PROCESS_SEQUENCE(L2CacheParser, true);

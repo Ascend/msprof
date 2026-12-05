@@ -105,7 +105,7 @@ TEST_F(OverlapAnalysisAssemblerUTest, RunShouldDumpOverlapAnalysisDataFromDataIn
     DataInventory dataInventory;
     std::shared_ptr<std::vector<OverlapAnalysisData>> overlapData;
     MAKE_SHARED0_NO_OPERATION(overlapData, std::vector<OverlapAnalysisData>, GenerateOverlapData());
-    ASSERT_TRUE(dataInventory.Inject<std::vector<OverlapAnalysisData>>(overlapData));
+    ASSERT_TRUE(dataInventory.Inject<std::vector<OverlapAnalysisData>>(std::move(overlapData)));
 
     MOCKER_CPP(&Context::GetPidFromInfoJson).stubs().will(returnValue(10087));  // formatted pid: device0 10330080
 
@@ -135,7 +135,7 @@ TEST_F(OverlapAnalysisAssemblerUTest, RunShouldNotDumpFileWhenOverlapDataIsEmpty
     DataInventory dataInventory;
     std::shared_ptr<std::vector<OverlapAnalysisData>> overlapData;
     MAKE_SHARED0_NO_OPERATION(overlapData, std::vector<OverlapAnalysisData>);
-    ASSERT_TRUE(dataInventory.Inject<std::vector<OverlapAnalysisData>>(overlapData));
+    ASSERT_TRUE(dataInventory.Inject<std::vector<OverlapAnalysisData>>(std::move(overlapData)));
 
     OverlapAnalysisAssembler assembler;
     EXPECT_TRUE(assembler.Run(dataInventory, PROF_PATH));

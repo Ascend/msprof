@@ -39,7 +39,7 @@ protected:
         EXPECT_TRUE(File::CreateDir(DEVICE_PATH));
         EXPECT_TRUE(File::CreateDir(File::PathJoin({DEVICE_PATH, "sqlite"})));
         auto data = std::make_shared<std::vector<HalFreqLpmData>>();
-        dataInventory_.Inject(data);
+        dataInventory_.Inject(std::move(data));
     }
 
     void TearDown()
@@ -68,9 +68,10 @@ TEST_F(FreqPersistenceUTest, ShouldSaveFreqDataSuccess)
     FreqPersistence persistence;
     DeviceContext context;
     context.deviceContextInfo.deviceFilePath = DEVICE_PATH;
-    auto freqDataS = dataInventory_.GetPtr<std::vector<HalFreqLpmData>>();
+    auto freqDataS = dataInventory_.GetCopy<std::vector<HalFreqLpmData>>();
     auto freqData = CreateFreqData(1000, 1800);
     freqDataS->swap(freqData);
+    dataInventory_.Replace(std::move(freqDataS));
     ASSERT_EQ(ANALYSIS_OK, persistence.Run(dataInventory_, context));
 }
 

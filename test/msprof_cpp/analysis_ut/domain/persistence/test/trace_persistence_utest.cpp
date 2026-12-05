@@ -129,7 +129,7 @@ TEST_F(TracePersistenceUtest, ShouldSaveTraceDBSuccess)
     data->emplace_back(CreateHalTrackData(2, 20005, 47));     // 2, 20005, 47
     data->emplace_back(CreateHalTrackData(2, 60000, 67));     // 2, 60000, 67
     data->emplace_back(CreateHalTrackData(2, 60001, 68));     // 2, 60001, 68
-    dataInventory_.Inject(data);
+    dataInventory_.Inject(std::move(data));
     DeviceContext context;
     context.deviceContextInfo.deviceFilePath = DEVICE_PATH;
 
@@ -156,7 +156,7 @@ TEST_F(TracePersistenceUtest, ShouldSaveTraceDBSuccessWhenDataIsAged)
     data->emplace_back(CreateHalTrackData(2, 10002, 49, 9));   // 2, 10002, 49, 9
     data->emplace_back(CreateHalTrackData(2, 10003, 58, 10));  // 2, 10003, 58, 10
     data->emplace_back(CreateHalTrackData(2, 60001, 68));      // 2, 60001, 68
-    dataInventory_.Inject(data);
+    dataInventory_.Inject(std::move(data));
     DeviceContext context;
     context.deviceContextInfo.deviceFilePath = DEVICE_PATH;
 
@@ -184,13 +184,13 @@ TEST_F(TracePersistenceUtest, ShouldPersistPythonCompatibleTraceSemantics)
     task.getNextTable[1].starts = {3, 7};
     task.getNextTable[1].ends = {6, 10};
     (*stepTasks)[5].push_back(task);
-    ASSERT_TRUE(dataInventory_.Inject(stepTasks));
+    ASSERT_TRUE(dataInventory_.Inject(std::move(stepTasks)));
 
     auto halData = std::make_shared<std::vector<HalTrackData>>();
     HalTrackData nonStepData{};
     nonStepData.type = TS_TASK_FLIP;
     halData->push_back(nonStepData);
-    ASSERT_TRUE(dataInventory_.Inject(halData));
+    ASSERT_TRUE(dataInventory_.Inject(std::move(halData)));
 
     DeviceContext context;
     context.deviceContextInfo.deviceFilePath = DEVICE_PATH;
@@ -241,13 +241,13 @@ TEST_F(TracePersistenceUtest, ShouldCreateEmptyPythonCompatibleTraceTables)
     task.stepTrace.start = 1;
     task.stepTrace.end = 20;
     (*stepTasks)[5].push_back(task);
-    ASSERT_TRUE(dataInventory_.Inject(stepTasks));
+    ASSERT_TRUE(dataInventory_.Inject(std::move(stepTasks)));
 
     auto halData = std::make_shared<std::vector<HalTrackData>>();
     HalTrackData nonStepData{};
     nonStepData.type = TS_TASK_FLIP;
     halData->push_back(nonStepData);
-    ASSERT_TRUE(dataInventory_.Inject(halData));
+    ASSERT_TRUE(dataInventory_.Inject(std::move(halData)));
 
     DeviceContext context;
     context.deviceContextInfo.deviceFilePath = DEVICE_PATH;

@@ -64,8 +64,8 @@ bool ComputeTaskInfoProcessor::Process(DataInventory &dataInventory)
     return true;
 }
 
-std::vector<TaskInfoData> ComputeTaskInfoProcessor::LoadData(const DBInfo &taskInfoDB, const std::string &dbPath,
-                                                             std::unordered_map<std::string, std::string> &hashMap)
+std::vector<TaskInfoData> ComputeTaskInfoProcessor::LoadData(
+    const DBInfo &taskInfoDB, const std::string &dbPath, const std::unordered_map<std::string, std::string> &hashMap)
 {
     std::vector<TaskInfoFormat> oriData;
     std::vector<TaskInfoData> res;
@@ -107,7 +107,7 @@ std::vector<TaskInfoData> ComputeTaskInfoProcessor::LoadData(const DBInfo &taskI
                  data.contextId, data.opState, data.gridDim, data.blockDim) = node;
         if (hashMap.find(hashId) != hashMap.end())
         {
-            data.hashId = hashMap[hashId];
+            data.hashId = hashMap.at(hashId);
         }
         data = info;
         res.push_back(data);

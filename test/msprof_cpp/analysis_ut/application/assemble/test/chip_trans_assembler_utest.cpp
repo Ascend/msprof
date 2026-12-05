@@ -170,11 +170,11 @@ TEST_F(ChipTransAssemblerUTest, ShouldReturnTrueWhenDataAssembleSuccess)
     std::shared_ptr<std::vector<PaLinkInfoData>> dataS;
     auto data = GeneratePaLinkInfoData();
     MAKE_SHARED_NO_OPERATION(dataS, std::vector<PaLinkInfoData>, data);
-    dataInventory_.Inject(dataS);
+    dataInventory_.Inject(std::move(dataS));
     std::shared_ptr<std::vector<PcieInfoData>> dataS1;
     auto data1 = GeneratePcieInfoData();
     MAKE_SHARED_NO_OPERATION(dataS1, std::vector<PcieInfoData>, data1);
-    dataInventory_.Inject(dataS1);
+    dataInventory_.Inject(std::move(dataS1));
     MOCKER_CPP(&Context::GetPidFromInfoJson).stubs().will(returnValue(2328086));  // pid 2328086
     EXPECT_TRUE(assembler.Run(dataInventory_, PROF_PATH));
     auto files = File::GetOriginData(RESULT_PATH, {"msprof"}, {});
@@ -191,7 +191,7 @@ TEST_F(ChipTransAssemblerUTest, ShouldReturnFalseWhenDataAssembleFail)
     std::shared_ptr<std::vector<PaLinkInfoData>> dataS;
     auto data = GeneratePaLinkInfoData();
     MAKE_SHARED_NO_OPERATION(dataS, std::vector<PaLinkInfoData>, data);
-    dataInventory_.Inject(dataS);
+    dataInventory_.Inject(std::move(dataS));
     MOCKER_CPP(&Context::GetPidFromInfoJson).stubs().will(returnValue(2328086));  // pid 2328086
     MOCKER_CPP(&JsonEventSink::empty).stubs().will(returnValue(true));
     EXPECT_FALSE(assembler.Run(dataInventory_, PROF_PATH));

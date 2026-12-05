@@ -85,7 +85,7 @@ struct HalTrackData
     HalTrackData() {};
 };
 
-std::unordered_map<uint32_t, std::vector<HalTrackData*>> GetFlipData(std::vector<HalTrackData>& trackData);
+std::unordered_map<uint32_t, std::vector<const HalTrackData*>> GetFlipData(const std::vector<HalTrackData>& trackData);
 
 /**
  * 引用类型跟踪数据，获取指针存于数组中
@@ -93,8 +93,8 @@ std::unordered_map<uint32_t, std::vector<HalTrackData*>> GetFlipData(std::vector
  * @param type 类型
  * @return 返回指定类型的数据的指针数组
  */
-std::vector<HalTrackData> GetTrackDataByType(std::vector<HalTrackData>& trackData, HalTrackType type);
-StepTraceDataVectorFormat GenerateStepTime(std::vector<HalTrackData>& trackDatas);
+std::vector<HalTrackData> GetTrackDataByType(const std::vector<HalTrackData>& trackData, HalTrackType type);
+StepTraceDataVectorFormat GenerateStepTime(const std::vector<HalTrackData>& trackDatas);
 
 }  // namespace Domain
 }  // namespace Analysis

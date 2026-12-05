@@ -78,7 +78,7 @@ uint32_t HbmParser::ParseData(Infra::DataInventory &dataInventory, const Infra::
     }
     std::shared_ptr<std::vector<HalHbmData>> data;
     MAKE_SHARED_RETURN_VALUE(data, std::vector<HalHbmData>, ANALYSIS_ERROR, std::move(parsedData));
-    return dataInventory.Inject(data) ? ANALYSIS_OK : ANALYSIS_ERROR;
+    return dataInventory.Inject(std::move(data)) ? ANALYSIS_OK : ANALYSIS_ERROR;
 }
 
 }  // namespace Domain

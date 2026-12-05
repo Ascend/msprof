@@ -347,7 +347,7 @@ uint32_t L2CacheTaskCalculator::ProcessEntry(Infra::DataInventory &inventory, co
     }
     std::shared_ptr<std::vector<L2CacheSummaryRow>> data;
     MAKE_SHARED_RETURN_VALUE(data, std::vector<L2CacheSummaryRow>, ANALYSIS_ERROR, std::move(summary));
-    return inventory.Inject(data) ? ANALYSIS_OK : ANALYSIS_ERROR;
+    return inventory.Inject(std::move(data)) ? ANALYSIS_OK : ANALYSIS_ERROR;
 }
 
 }  // namespace Domain

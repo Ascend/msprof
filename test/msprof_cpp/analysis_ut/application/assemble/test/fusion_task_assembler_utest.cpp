@@ -109,7 +109,7 @@ TEST_F(FusionTaskAssemblerUTest, ShouldReturnTrueWhenDataAssembleSuccess)
     std::shared_ptr<std::vector<FusionTaskTimelineData>> dataS;
     auto data = GenerateFusionTaskData();
     MAKE_SHARED_NO_OPERATION(dataS, std::vector<FusionTaskTimelineData>, data);
-    dataInventory_.Inject(dataS);
+    dataInventory_.Inject(std::move(dataS));
     MOCKER_CPP(&Context::GetPidFromInfoJson).stubs().will(returnValue(10008));
     EXPECT_TRUE(assembler.Run(dataInventory_, PROF_PATH));
     auto files = File::GetOriginData(RESULT_PATH, {"msprof"}, {});
@@ -139,7 +139,7 @@ TEST_F(FusionTaskAssemblerUTest, ShouldGenerateCcuArgsWithDieId)
     ccuOnly.push_back(ccu);
 
     MAKE_SHARED_NO_OPERATION(dataS, std::vector<FusionTaskTimelineData>, ccuOnly);
-    dataInventory_.Inject(dataS);
+    dataInventory_.Inject(std::move(dataS));
     MOCKER_CPP(&Context::GetPidFromInfoJson).stubs().will(returnValue(10008));
     EXPECT_TRUE(assembler.Run(dataInventory_, PROF_PATH));
     auto files = File::GetOriginData(RESULT_PATH, {"msprof"}, {});

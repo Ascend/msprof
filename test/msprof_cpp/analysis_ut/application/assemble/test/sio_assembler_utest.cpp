@@ -130,7 +130,7 @@ TEST_F(SioAssemblerUTest, ShouldReturnTrueWhenDataAssembleSuccess)
     std::shared_ptr<std::vector<SioData>> dataS;
     auto data = GenerateSioData();
     MAKE_SHARED_NO_OPERATION(dataS, std::vector<SioData>, data);
-    dataInventory_.Inject(dataS);
+    dataInventory_.Inject(std::move(dataS));
     MOCKER_CPP(&Context::GetPidFromInfoJson).stubs().will(returnValue(2328086));  // pid 2328086
     MOCKER_CPP(&Context::GetPlatformVersion).stubs().will(returnValue(static_cast<unsigned short>(0)));
     EXPECT_TRUE(assembler.Run(dataInventory_, PROF_PATH));
@@ -177,7 +177,7 @@ TEST_F(SioAssemblerUTest, ShouldReturnFalseWhenDataAssembleFail)
     std::shared_ptr<std::vector<SioData>> dataS;
     auto data = GenerateSioData();
     MAKE_SHARED_NO_OPERATION(dataS, std::vector<SioData>, data);
-    dataInventory_.Inject(dataS);
+    dataInventory_.Inject(std::move(dataS));
     MOCKER_CPP(&Context::GetPidFromInfoJson).stubs().will(returnValue(2328086));  // pid 2328086
     MOCKER_CPP(&JsonEventSink::empty).stubs().will(returnValue(true));
     EXPECT_FALSE(assembler.Run(dataInventory_, PROF_PATH));

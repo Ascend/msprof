@@ -68,7 +68,7 @@ ApiStatisticAssembler::ApiStatisticAssembler(const std::string &name, const std:
     headers_ = {"Device_id", "Level", "API Name", "Time(us)", "Count", "Avg(us)", "Min(us)", "Max(us)", "Variance"};
 }
 
-void ApiStatisticAssembler::GenerateApiStatistic(std::vector<ApiData> &apiData)
+void ApiStatisticAssembler::GenerateApiStatistic(const std::vector<ApiData> &apiData)
 {
     std::map<DataKey, std::vector<double>> apiDurationMap;
     // 将具有相同的level和apiName的duration放在一起

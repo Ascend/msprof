@@ -234,7 +234,7 @@ uint32_t LlcParser::ParseData(Infra::DataInventory &dataInventory, const Infra::
 
     std::shared_ptr<std::vector<HalLlcData>> data;
     MAKE_SHARED_RETURN_VALUE(data, std::vector<HalLlcData>, ANALYSIS_ERROR, std::move(records));
-    dataInventory.Inject(data);
+    dataInventory.Inject(std::move(data));
     return ANALYSIS_OK;
 }
 

@@ -28,7 +28,7 @@ using namespace Analysis::Utils;
 
 LowPowerAssembler::LowPowerAssembler() : JsonAssembler(PROCESS_LOW_POWER, {{MSPROF_JSON_FILE, FileCategory::MSPROF}}) {}
 
-std::unordered_map<uint16_t, uint32_t> LowPowerAssembler::GenerateFreqTrace(std::vector<LowPowerData> &freqData,
+std::unordered_map<uint16_t, uint32_t> LowPowerAssembler::GenerateFreqTrace(const std::vector<LowPowerData> &freqData,
                                                                             uint32_t sortIndex,
                                                                             const std::string &profPath)
 {

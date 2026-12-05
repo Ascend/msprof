@@ -52,8 +52,8 @@ class OpSummaryAssembler : public SummaryAssembler
     };
 
     uint8_t AssembleData(DataInventory &dataInventory);
-    void GenerateOpBody(const AssociatedTaskCollection &associatedTasks, std::shared_ptr<MetricSummary> &pmu,
-                        std::vector<SortedOpRow> &rows);
+    void GenerateOpBody(const AssociatedTaskCollection &associatedTasks,
+                        const std::shared_ptr<const MetricSummary> &pmu, std::vector<SortedOpRow> &rows);
     void GenerateHcclBody(const std::vector<CommunicationOpData> &opData, std::vector<SortedOpRow> &rows);
     std::vector<std::string> GenerateOneTaskRow(const TaskInfoData &computeTask, const AscendTaskData &task);
     void EmitOpSummary(std::vector<SortedOpRow> &rows, const AssociatedTaskCollection *associatedTasks,

@@ -92,7 +92,7 @@ uint32_t ReadHostStreamExpandInfo(DataInventory& dataInventory, const DeviceCont
     std::shared_ptr<StreamExpandSpec> data;
     MAKE_SHARED_RETURN_VALUE(data, StreamExpandSpec, ANALYSIS_ERROR,
                              std::move(StreamExpandSpec{std::move(streamExpandSpec)}));
-    dataInventory.Inject(data);
+    dataInventory.Inject(std::move(data));
     return ANALYSIS_OK;
 }
 }  // namespace

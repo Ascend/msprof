@@ -79,7 +79,7 @@ void InjectVector(DataInventory &dataInventory, const std::vector<T> &data)
 {
     std::shared_ptr<std::vector<T>> holder;
     MAKE_SHARED_NO_OPERATION(holder, std::vector<T>, data);
-    dataInventory.Inject(holder);
+    dataInventory.Inject(std::move(holder));
 }
 
 std::vector<AicpuSummaryData> GenerateAicpuData()

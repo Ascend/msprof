@@ -100,8 +100,8 @@ uint32_t ReadHostGEInfo(DataInventory& dataInventory, const DeviceContext& devic
         return ANALYSIS_ERROR;
     }
     int noExistCNt = 0;
-    auto deviceTaskMap = dataInventory.GetPtr<std::map<TaskId, std::vector<DeviceTask>>>();
-    if (!deviceTaskMap)
+    auto deviceTaskMap = dataInventory.GetCopy<std::map<TaskId, std::vector<DeviceTask>>>();
+    if (deviceTaskMap == nullptr)
     {
         return ANALYSIS_ERROR;
     }
@@ -150,6 +150,11 @@ uint32_t ReadHostGEInfo(DataInventory& dataInventory, const DeviceContext& devic
         }
     }
     INFO("Read host GE info % not in table.", noExistCNt);
+    if (!dataInventory.Replace(std::move(deviceTaskMap)))
+    {
+        ERROR("Write back deviceTaskMap failed.");
+        return ANALYSIS_ERROR;
+    }
     return ANALYSIS_OK;
 }
 
@@ -259,10 +264,10 @@ uint32_t ReadHostRuntime(DataInventory& dataInventory, const DeviceContext& devi
             streamIdInfo->streamIdMap.emplace(task.first.taskId, task.first.streamId);
         }
     }
-    dataInventory.Inject(streamIdInfo);
+    dataInventory.Inject(std::move(streamIdInfo));
     std::shared_ptr<TaskId2HostTask> data;
     MAKE_SHARED_RETURN_VALUE(data, TaskId2HostTask, ANALYSIS_ERROR, std::move(hostRuntime));
-    dataInventory.Inject(data);
+    dataInventory.Inject(std::move(data));
     return ANALYSIS_OK;
 }
 
@@ -284,7 +289,7 @@ uint32_t ReadHcclOp(DataInventory& dataInventory, const DeviceContext& deviceCon
     if (!CheckPathAndTableExists(hostDbDirectory, hostHcclDBRunner, HCCL_OP_TABLE))
     {
         MAKE_SHARED_RETURN_VALUE(data, std::vector<HcclOp>, ANALYSIS_ERROR, std::move(ans));
-        dataInventory.Inject(data);
+        dataInventory.Inject(std::move(data));
         return ANALYSIS_OK;
     }
     HcclOpOriDataFormat result(0);
@@ -309,7 +314,7 @@ uint32_t ReadHcclOp(DataInventory& dataInventory, const DeviceContext& deviceCon
         ans.emplace_back(std::move(hcclOp));
     }
     MAKE_SHARED_RETURN_VALUE(data, std::vector<HcclOp>, ANALYSIS_ERROR, std::move(ans));
-    dataInventory.Inject(data);
+    dataInventory.Inject(std::move(data));
     return ANALYSIS_OK;
 }
 
@@ -331,7 +336,7 @@ uint32_t ReadHcclTask(DataInventory& dataInventory, const DeviceContext& deviceC
     if (!CheckPathAndTableExists(hostDbDirectory, hostHcclDBRunner, HCCL_TASK_TABLE))
     {
         MAKE_SHARED_RETURN_VALUE(data, std::vector<HcclTask>, ANALYSIS_ERROR, std::move(ans));
-        dataInventory.Inject(data);
+        dataInventory.Inject(std::move(data));
         return ANALYSIS_OK;
     }
     HcclTaskOriDataFormat result(0);
@@ -360,7 +365,7 @@ uint32_t ReadHcclTask(DataInventory& dataInventory, const DeviceContext& deviceC
         ans.emplace_back(std::move(hcclTask));
     }
     MAKE_SHARED_RETURN_VALUE(data, std::vector<HcclTask>, ANALYSIS_ERROR, std::move(ans));
-    dataInventory.Inject(data);
+    dataInventory.Inject(std::move(data));
     return ANALYSIS_OK;
 }
 
@@ -378,7 +383,7 @@ uint32_t ReadHash(DataInventory& dataInventory, const DeviceContext& deviceConte
     if (!CheckPathAndTableExists(hostDbDirectory, hostHashDBRunner, GE_HASH_INFO_TABLE))
     {
         MAKE_SHARED_RETURN_VALUE(res, GeHashMap, ANALYSIS_ERROR, std::move(hashMap));
-        dataInventory.Inject(res);
+        dataInventory.Inject(std::move(res));
         return ANALYSIS_OK;
     }
     GeHashFormat hashData;
@@ -392,7 +397,7 @@ uint32_t ReadHash(DataInventory& dataInventory, const DeviceContext& deviceConte
         hashMap[std::get<0>(item)] = std::get<1>(item);
     }
     MAKE_SHARED_RETURN_VALUE(res, GeHashMap, ANALYSIS_ERROR, std::move(hashMap));
-    dataInventory.Inject(res);
+    dataInventory.Inject(std::move(res));
     return ANALYSIS_OK;
 }
 
@@ -409,7 +414,7 @@ uint32_t ReadAicpuKernelOps(DataInventory& dataInventory, const DeviceContext& d
     if (!CheckPathAndTableExists(hostDbDirectory, hostGeInfoDBRunner, TASK_INFO_TABLE))
     {
         MAKE_SHARED_RETURN_VALUE(data, AicpuOpNameMap, ANALYSIS_ERROR, std::move(opNameByTask));
-        dataInventory.Inject(data);
+        dataInventory.Inject(std::move(data));
         return ANALYSIS_OK;
     }
     std::string sql{"SELECT stream_id, batch_id, task_id, context_id, op_name FROM TaskInfo WHERE device_id = " +
@@ -428,7 +433,7 @@ uint32_t ReadAicpuKernelOps(DataInventory& dataInventory, const DeviceContext& d
         opNameByTask.emplace(TaskId(streamId, batchId, taskId, contextId), opName);
     }
     MAKE_SHARED_RETURN_VALUE(data, AicpuOpNameMap, ANALYSIS_ERROR, std::move(opNameByTask));
-    dataInventory.Inject(data);
+    dataInventory.Inject(std::move(data));
     return ANALYSIS_OK;
 }
 
@@ -443,7 +448,7 @@ uint32_t ReadMc2CommInfo(DataInventory& dataInventory, const DeviceContext& devi
     if (!CheckPathAndTableExists(hostDbDirectory, mc2CommInfoDBRunner, MC2_COMM_INFO_TABLE))
     {
         MAKE_SHARED_RETURN_VALUE(data, std::vector<Mc2CommInfo>, ANALYSIS_ERROR, std::move(commInfo));
-        dataInventory.Inject(data);
+        dataInventory.Inject(std::move(data));
         return ANALYSIS_OK;
     }
     std::string sql{"SELECT group_name, rank_size, aicpu_kfc_stream_id, comm_stream_ids FROM Mc2CommInfo"};
@@ -475,7 +480,7 @@ uint32_t ReadMc2CommInfo(DataInventory& dataInventory, const DeviceContext& devi
         commInfo.emplace_back(std::move(info));
     }
     MAKE_SHARED_RETURN_VALUE(data, std::vector<Mc2CommInfo>, ANALYSIS_ERROR, std::move(commInfo));
-    dataInventory.Inject(data);
+    dataInventory.Inject(std::move(data));
     return ANALYSIS_OK;
 }
 

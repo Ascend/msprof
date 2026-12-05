@@ -118,7 +118,7 @@ uint32_t StarsSocProfileParser::ParseData(DataInventory& dataInventory, const In
 
     std::shared_ptr<HalSocProfileData> data;
     MAKE_SHARED_RETURN_VALUE(data, HalSocProfileData, ANALYSIS_ERROR, std::move(halUniData_));
-    if (!dataInventory.Inject(data))
+    if (!dataInventory.Inject(std::move(data)))
     {
         ERROR("Inject StarsSocProfile data into DataInventory failed");
         return ANALYSIS_ERROR;

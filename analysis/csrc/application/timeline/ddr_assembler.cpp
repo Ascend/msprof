@@ -40,7 +40,7 @@ const std::string WRITE_SERIES = "Write(MB/s)";
 
 DDRAssembler::DDRAssembler() : JsonAssembler(PROCESS_DDR, {{MSPROF_JSON_FILE, FileCategory::MSPROF}}) {}
 
-void GenerateDDRTrace(std::vector<DDRData> &ddrData, const std::unordered_map<uint16_t, uint32_t> &pidMap,
+void GenerateDDRTrace(const std::vector<DDRData> &ddrData, const std::unordered_map<uint16_t, uint32_t> &pidMap,
                       JsonEventSink &res)
 {
     std::shared_ptr<CounterEvent> event;

@@ -33,7 +33,7 @@ namespace Analysis
 namespace Domain
 {
 
-StepTraceDataVectorFormat GenerateStepTraceData(std::map<uint32_t, std::vector<StepTraceTasks>>& stepTraceTask)
+StepTraceDataVectorFormat GenerateStepTraceData(const std::map<uint32_t, std::vector<StepTraceTasks>>& stepTraceTask)
 {
     StepTraceDataVectorFormat processedData;
     for (auto& it : stepTraceTask)

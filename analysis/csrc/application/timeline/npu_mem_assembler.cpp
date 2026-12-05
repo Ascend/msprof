@@ -44,8 +44,8 @@ const std::unordered_map<std::string, CounterName> CounterNameMap{{"0", {"APP/HB
 
 NpuMemAssembler::NpuMemAssembler() : JsonAssembler(PROCESS_NPU_MEM, {{MSPROF_JSON_FILE, FileCategory::MSPROF}}) {}
 
-void GenerateNpuMemTrace(std::vector<NpuMemData> &npuMemData, const std::unordered_map<uint16_t, uint32_t> &pidMap,
-                         JsonEventSink &res)
+void GenerateNpuMemTrace(const std::vector<NpuMemData> &npuMemData,
+                         const std::unordered_map<uint16_t, uint32_t> &pidMap, JsonEventSink &res)
 {
     std::shared_ptr<CounterEvent> event;
     std::string time;

@@ -94,7 +94,7 @@ int ModelingCalibrateBatchId(HalUniData **task, uint32_t taskNum, int cursor, ui
     return cursor;
 }
 
-void ModelingComputeBatchIdBinary(HalUniData **task, uint32_t taskNum, HalUniData **flip, uint16_t flipNum)
+void ModelingComputeBatchIdBinary(HalUniData **task, uint32_t taskNum, const HalUniData *const *flip, uint16_t flipNum)
 {
     if (task == nullptr || taskNum == 0 || flip == nullptr || flipNum == 0)
     {

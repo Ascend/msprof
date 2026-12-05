@@ -79,13 +79,13 @@ class L2CacheTaskCalculatorUTest : public testing::Test
     {
         auto rows = std::make_shared<std::vector<HalL2CacheRaw>>();
         rows->emplace_back(row);
-        ASSERT_TRUE(inventory.Inject(rows));
+        ASSERT_TRUE(inventory.Inject(std::move(rows)));
     }
 
     void InjectRaws(Infra::DataInventory &inventory, const std::vector<HalL2CacheRaw> &rows)
     {
         auto data = std::make_shared<std::vector<HalL2CacheRaw>>(rows);
-        ASSERT_TRUE(inventory.Inject(data));
+        ASSERT_TRUE(inventory.Inject(std::move(data)));
     }
 };
 }  // namespace

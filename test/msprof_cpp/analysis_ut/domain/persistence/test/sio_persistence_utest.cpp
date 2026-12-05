@@ -81,7 +81,7 @@ TEST_F(SioPersistenceUTest, ShouldSaveSioDataFromSocProfile)
         item.sio.bandwidth[i] = 100 + i;
     }
     source->items.push_back(item);
-    ASSERT_TRUE(dataInventory_.Inject(source));
+    ASSERT_TRUE(dataInventory_.Inject(std::move(source)));
 
     SioPersistence persistence;
     ASSERT_EQ(ANALYSIS_OK, persistence.Run(dataInventory_, context_));
@@ -105,7 +105,7 @@ TEST_F(SioPersistenceUTest, ShouldSaveSioDataFromSocProfile)
 TEST_F(SioPersistenceUTest, ShouldNotCreateDatabaseForEmptyData)
 {
     auto source = std::make_shared<HalSocProfileData>();
-    ASSERT_TRUE(dataInventory_.Inject(source));
+    ASSERT_TRUE(dataInventory_.Inject(std::move(source)));
 
     SioPersistence persistence;
     ASSERT_EQ(ANALYSIS_OK, persistence.Run(dataInventory_, context_));
@@ -116,7 +116,7 @@ TEST_F(SioPersistenceUTest, ShouldNotCreateDatabaseWhenNoSioDataRemainsAfterFilt
 {
     auto source = std::make_shared<HalSocProfileData>();
     source->items.emplace_back();
-    ASSERT_TRUE(dataInventory_.Inject(source));
+    ASSERT_TRUE(dataInventory_.Inject(std::move(source)));
 
     SioPersistence persistence;
     ASSERT_EQ(ANALYSIS_OK, persistence.Run(dataInventory_, context_));

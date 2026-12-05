@@ -43,7 +43,7 @@ protected:
         EXPECT_TRUE(File::CreateDir(DEVICE_PATH));
         EXPECT_TRUE(File::CreateDir(File::PathJoin({DEVICE_PATH, "sqlite"})));
         auto data = std::make_shared<std::map<TaskId, std::vector<DeviceTask>>>();
-        dataInventory_.Inject(data);
+        dataInventory_.Inject(std::move(data));
     }
 
     void TearDown()
@@ -95,9 +95,10 @@ TEST_F(MetricSummaryPersistenceUTest, ShouldSavePmuDataSuccess)
     context.deviceContextInfo.deviceInfo.chipID = CHIP_V4_1_0;
     context.deviceContextInfo.sampleInfo.aiCoreMetrics = AicMetricsEventsType::AIC_PIPE_UTILIZATION_EXCT;
     context.deviceContextInfo.sampleInfo.aivMetrics = AivMetricsEventsType::AIV_PIPE_UTILIZATION;
-    auto deviceTaskS = dataInventory_.GetPtr<std::map<TaskId, std::vector<DeviceTask>>>();
+    auto deviceTaskS = dataInventory_.GetCopy<std::map<TaskId, std::vector<DeviceTask>>>();
     auto deviceTask = GenerateDeviceTask();
     deviceTaskS->swap(deviceTask);
+    dataInventory_.Replace(std::move(deviceTaskS));
     ASSERT_EQ(ANALYSIS_OK, persistence.Run(dataInventory_, context));
 }
 
@@ -107,9 +108,10 @@ TEST_F(MetricSummaryPersistenceUTest, ShouldReturnNoPMUWhenNoMetric)
     DeviceContext context;
     context.deviceContextInfo.deviceFilePath = DEVICE_PATH;
     context.deviceContextInfo.deviceInfo.chipID = CHIP_V4_1_0;
-    auto deviceTaskS = dataInventory_.GetPtr<std::map<TaskId, std::vector<DeviceTask>>>();
+    auto deviceTaskS = dataInventory_.GetCopy<std::map<TaskId, std::vector<DeviceTask>>>();
     auto deviceTask = GenerateDeviceTask();
     deviceTaskS->swap(deviceTask);
+    dataInventory_.Replace(std::move(deviceTaskS));
     ASSERT_EQ(ANALYSIS_OK, persistence.Run(dataInventory_, context));
 }
 
@@ -132,9 +134,10 @@ TEST_F(MetricSummaryPersistenceUTest, ShouldReturnOkWhenDynamic)
     context.deviceContextInfo.sampleInfo.aiCoreMetrics = AicMetricsEventsType::AIC_PIPE_UTILIZATION_EXCT;
     context.deviceContextInfo.sampleInfo.aivMetrics = AivMetricsEventsType::AIV_PIPE_UTILIZATION;
     context.deviceContextInfo.sampleInfo.dynamic = true;
-    auto deviceTaskS = dataInventory_.GetPtr<std::map<TaskId, std::vector<DeviceTask>>>();
+    auto deviceTaskS = dataInventory_.GetCopy<std::map<TaskId, std::vector<DeviceTask>>>();
     auto deviceTask = GenerateDeviceTask();
     deviceTaskS->swap(deviceTask);
+    dataInventory_.Replace(std::move(deviceTaskS));
     ASSERT_EQ(ANALYSIS_OK, persistence.Run(dataInventory_, context));
     std::string sql = "SELECT COUNT(*) FROM MetricSummary";
     std::string dbPath = File::PathJoin({DEVICE_PATH, "sqlite", "metric_summary.db"});
@@ -209,9 +212,10 @@ TEST_F(MetricSummaryPersistenceUTest, ShouldSaveV6BlockPmuDataSuccess)
     context.deviceContextInfo.sampleInfo.aiCoreMetrics = AicMetricsEventsType::AIC_ARITHMETIC_UTILIZATION;
     context.deviceContextInfo.sampleInfo.aivMetrics = AivMetricsEventsType::AIV_ARITHMETIC_UTILIZATION;
 
-    auto deviceTaskS = dataInventory_.GetPtr<std::map<TaskId, std::vector<DeviceTask>>>();
+    auto deviceTaskS = dataInventory_.GetCopy<std::map<TaskId, std::vector<DeviceTask>>>();
     auto deviceTask = GenerateV6DeviceTask();
     deviceTaskS->swap(deviceTask);
+    dataInventory_.Replace(std::move(deviceTaskS));
     // streamId替换由上游PmuAssociation完成（见PmuAssociationUTest），此处数据为替换后状态
     dataInventory_.Inject(std::make_shared<std::vector<HalPmuData>>(GenerateV6BlockPmuData()));
 
@@ -254,9 +258,10 @@ TEST_F(MetricSummaryPersistenceUTest, ShouldReturnErrorWhenV6BlockPmuDataNull)
     context.deviceContextInfo.sampleInfo.aiCoreMetrics = AicMetricsEventsType::AIC_ARITHMETIC_UTILIZATION;
     context.deviceContextInfo.sampleInfo.aivMetrics = AivMetricsEventsType::AIV_ARITHMETIC_UTILIZATION;
 
-    auto deviceTaskS = dataInventory_.GetPtr<std::map<TaskId, std::vector<DeviceTask>>>();
+    auto deviceTaskS = dataInventory_.GetCopy<std::map<TaskId, std::vector<DeviceTask>>>();
     auto deviceTask = GenerateV6DeviceTask();
     deviceTaskS->swap(deviceTask);
+    dataInventory_.Replace(std::move(deviceTaskS));
     // 未注入 HalPmuData，SaveV6BlockPmuData 应返回失败
     ASSERT_EQ(ANALYSIS_ERROR, persistence.Run(dataInventory_, context));
 }

@@ -37,9 +37,9 @@ protected:
     void SetUp() override
     {
         auto data = std::make_shared<std::vector<HalPmuData>>();
-        dataInventory_.Inject(data);
+        dataInventory_.Inject(std::move(data));
         auto flip = std::make_shared<std::vector<HalTrackData>>(std::vector<HalTrackData>{});
-        dataInventory_.Inject(flip);
+        dataInventory_.Inject(std::move(flip));
     }
 
     void TearDown() override
@@ -94,8 +94,9 @@ TEST_F(PmuModelingUTest, ShouldSupplyDefaultBatchIdWithoutFlipData)
     PmuModeling pmuModeling;
     DeviceContext context;
     auto pmuData = GenerateHalPmuData();
-    auto pmuDataS = dataInventory_.GetPtr<std::vector<HalPmuData>>();
+    auto pmuDataS = dataInventory_.GetCopy<std::vector<HalPmuData>>();
     pmuDataS->swap(pmuData);
+    dataInventory_.Replace(std::move(pmuDataS));
     ASSERT_EQ(Analysis::ANALYSIS_OK, pmuModeling.Run(dataInventory_, context));
 
     auto result = dataInventory_.GetPtr<std::vector<HalPmuData>>();
@@ -109,12 +110,14 @@ TEST_F(PmuModelingUTest, ShouldSupplyDefaultBatchIdWithoutFlipData)
 TEST_F(PmuModelingUTest, ShouldSupplyCorrectBatchIdWithFlipData)
 {
     auto pmuData = GenerateHalPmuData();
-    auto originPmuData = dataInventory_.GetPtr<std::vector<HalPmuData>>();
+    auto originPmuData = dataInventory_.GetCopy<std::vector<HalPmuData>>();
     originPmuData->swap(pmuData);
+    dataInventory_.Replace(std::move(originPmuData));
 
     auto flip = GenerateFlipData();
-    auto originFlip = dataInventory_.GetPtr<std::vector<HalTrackData>>();
+    auto originFlip = dataInventory_.GetCopy<std::vector<HalTrackData>>();
     originFlip->swap(flip);
+    dataInventory_.Replace(std::move(originFlip));
 
     PmuModeling pmuModeling;
     DeviceContext context;

@@ -46,6 +46,30 @@ bool DataInventory::InputToData(std::type_index idx, uint16_t deviceId, BaseType
     return true;
 }
 
+bool DataInventory::ReplaceRaw(std::type_index idx, uint16_t deviceId, BaseTypePtr ptr)
+{
+    if (ptr == nullptr)
+    {
+        ERROR("invalid ptr, type name: %", idx.name());
+        return false;
+    }
+
+    std::lock_guard<std::mutex> lg(mutex_);
+    const auto key = std::make_pair(idx, deviceId);
+    auto it = data_.find(key);
+    if (it == data_.end())
+    {
+        // 首次写入：与 Inject 语义一致，仅登记
+        data_.emplace(key, ptr);
+        INFO("insert data type: %, deviceId: %", idx.name(), static_cast<uint32_t>(deviceId));
+        return true;
+    }
+    // 覆盖已有对象属于「精修写回」，会替换下游正在使用的共享数据，必须留痕以便追溯
+    INFO("replace data type: %, deviceId: %", idx.name(), static_cast<uint32_t>(deviceId));
+    it->second = ptr;
+    return true;
+}
+
 std::set<std::type_index> DataInventory::RemoveRestData(const std::set<std::type_index>& keepingDataType)
 {
     std::set<std::type_index> removedTypes;

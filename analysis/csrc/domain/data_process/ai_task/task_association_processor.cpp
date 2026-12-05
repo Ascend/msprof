@@ -111,7 +111,7 @@ bool TaskAssociationProcessor::Process(DataInventory &dataInventory)
         return false;
     }
     INFO("Task association matched % records.", sharedData->records.size());
-    if (!dataInventory.Inject(sharedData))
+    if (!dataInventory.Inject(std::move(sharedData)))
     {
         ERROR("Save data failed, %.", PROCESSOR_NAME_TASK_ASSOCIATION);
         return false;

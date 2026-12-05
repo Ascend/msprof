@@ -25,6 +25,7 @@
 #include <vector>
 
 #include "analysis/csrc/domain/entities/hal/include/device_task.h"
+#include "analysis/csrc/domain/entities/hal/include/hal_freq.h"
 #include "analysis/csrc/domain/entities/hal/include/hal_pmu.h"
 #include "analysis/csrc/domain/entities/metric/include/metric.h"
 #include "analysis/csrc/domain/services/device_context/device_context.h"
@@ -159,6 +160,12 @@ class MetricCalculator
                                                           HalPmuData &pmuData) = 0;
     static std::unordered_map<uint32_t, uint64_t> GetValueMappingOffset(CalculationElements &params,
                                                                         HalPmuData &pmuData);
+    // 取 sysCnt 不超过 pmu.pmu.timeList[1] 的最后一个频率值。
+    // 频率表在同一设备内是常量，本实例只在首次调用时构建一次有序副本，避免逐任务重复拷贝与排序。
+    uint64_t GetFreq(const std::vector<HalFreqLpmData> &freqData, uint64_t freq, HalPmuData &pmu);
+    std::vector<HalFreqLpmData> sortedFreqData_;
+    bool freqCacheReady_ = false;
+    bool freqHasZero_ = false;
 };
 }  // namespace Domain
 }  // namespace Analysis

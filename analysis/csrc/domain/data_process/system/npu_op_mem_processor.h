@@ -39,7 +39,7 @@ class NpuOpMemProcessor : public DataProcessor
     bool Process(DataInventory& dataInventory) override;
     static OriDataFormat LoadData(const DBInfo& npuOpMemDB);
     std::vector<NpuOpMemData> FormatData(const OriDataFormat& oriData, const Utils::ProfTimeRecord& timeRecord,
-                                         Utils::SyscntConversionParams& params, GeHashMap& hashMap) const;
+                                         Utils::SyscntConversionParams& params, const GeHashMap& hashMap) const;
     static uint16_t GetDeviceId(const std::string& deviceType);
 
    private:

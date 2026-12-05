@@ -39,6 +39,44 @@ struct DeviceTask
     uint32_t mixBlockNum = 0;
     AcceleratorType acceleratorType = INVALID;
     std::unique_ptr<PmuBaseInfo> pmuInfo = nullptr;
+
+    DeviceTask() = default;
+    ~DeviceTask() = default;
+    DeviceTask(DeviceTask &&other) = default;
+    DeviceTask &operator=(DeviceTask &&other) = default;
+
+    // 深拷贝：pmuInfo 通过多态 Clone 复制，使 DeviceTask 可拷贝，
+    // 从而需要修改时可以先取副本再改
+    DeviceTask(const DeviceTask &other)
+        : logType(other.logType),
+          taskType(other.taskType),
+          taskStart(other.taskStart),
+          taskEnd(other.taskEnd),
+          sysEndLogTime(other.sysEndLogTime),
+          blockNum(other.blockNum),
+          mixBlockNum(other.mixBlockNum),
+          acceleratorType(other.acceleratorType),
+          pmuInfo(other.pmuInfo == nullptr ? nullptr : other.pmuInfo->Clone())
+    {
+    }
+
+    DeviceTask &operator=(const DeviceTask &other)
+    {
+        if (this == &other)
+        {
+            return *this;
+        }
+        logType = other.logType;
+        taskType = other.taskType;
+        taskStart = other.taskStart;
+        taskEnd = other.taskEnd;
+        sysEndLogTime = other.sysEndLogTime;
+        blockNum = other.blockNum;
+        mixBlockNum = other.mixBlockNum;
+        acceleratorType = other.acceleratorType;
+        pmuInfo = other.pmuInfo == nullptr ? nullptr : other.pmuInfo->Clone();
+        return *this;
+    }
 };
 }  // namespace Domain
 }  // namespace Analysis

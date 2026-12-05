@@ -34,10 +34,10 @@ const uint16_t STEP_END_TAG = 60001;
 const uint16_t PAIR = 2;
 }  // namespace
 
-std::unordered_map<uint32_t, std::vector<HalTrackData*>> GetFlipData(std::vector<HalTrackData>& trackData)
+std::unordered_map<uint32_t, std::vector<const HalTrackData*>> GetFlipData(const std::vector<HalTrackData>& trackData)
 {
-    std::unordered_map<uint32_t, std::vector<HalTrackData*>> trackDataMap;
-    for (auto& data : trackData)
+    std::unordered_map<uint32_t, std::vector<const HalTrackData*>> trackDataMap;
+    for (const auto& data : trackData)
     {
         if (data.type == TS_TASK_FLIP)
         {
@@ -47,10 +47,10 @@ std::unordered_map<uint32_t, std::vector<HalTrackData*>> GetFlipData(std::vector
     return trackDataMap;
 }
 
-std::vector<HalTrackData> GetTrackDataByType(std::vector<HalTrackData>& trackData, HalTrackType type)
+std::vector<HalTrackData> GetTrackDataByType(const std::vector<HalTrackData>& trackData, HalTrackType type)
 {
     std::vector<HalTrackData> trackDataRefer;
-    for (auto& data : trackData)
+    for (const auto& data : trackData)
     {
         if (data.type == type)
         {
@@ -60,13 +60,14 @@ std::vector<HalTrackData> GetTrackDataByType(std::vector<HalTrackData>& trackDat
     return trackDataRefer;
 }
 
-StepTraceDataVectorFormat GenerateStepTime(std::vector<HalTrackData>& halTraceTasks)
+StepTraceDataVectorFormat GenerateStepTime(const std::vector<HalTrackData>& halTraceTasks)
 {
     StepTraceDataVectorFormat processedData;
     std::map<uint32_t, std::vector<HalTrackData>> stepTime;
     // 与 Python 侧 select DISTINCT index_id, model_id, timestamp, tag_id, stream_id 对齐，
     // 避免单次输入中的重复打点使同一 indexId 的记录数不等于 2 而整条 Step 被丢弃
     std::set<std::tuple<uint64_t, uint64_t, uint64_t, uint16_t, uint32_t>> uniqueStepTag;
+    // 按 timestamp 排序只影响本次计算，复制到局部再排。
     std::vector<HalTrackData> halTraceTasksBackup = halTraceTasks;
     std::sort(halTraceTasksBackup.begin(), halTraceTasksBackup.end(), [](const HalTrackData& t1, const HalTrackData& t2)
               { return t1.stepTrace.timestamp < t2.stepTrace.timestamp; });

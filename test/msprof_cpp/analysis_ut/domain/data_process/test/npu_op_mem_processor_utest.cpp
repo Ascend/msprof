@@ -90,7 +90,7 @@ TEST_F(NpuOpMemProcessorUTest, TestRunShouldReturnTrueWhenProcessorRunSuccess)
     GeHashMap geHashMap = {{"7891295173964629722", "npu"}};
     std::shared_ptr<GeHashMap> geHashMapPtr;
     MAKE_SHARED0_NO_OPERATION(geHashMapPtr, GeHashMap, std::move(geHashMap));
-    dataInventory.Inject(geHashMapPtr);
+    dataInventory.Inject(std::move(geHashMapPtr));
     EXPECT_TRUE(processor.Run(dataInventory, PROCESSOR_NAME_NPU_OP_MEM));
 }
 

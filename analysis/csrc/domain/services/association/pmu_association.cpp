@@ -385,9 +385,9 @@ uint32_t PmuAssociation::ProcessEntry(Infra::DataInventory& dataInventory, const
     auto& deviceContext = dynamic_cast<const DeviceContext&>(context);
     SampleInfo sampleInfo;
     deviceContext.Getter(sampleInfo);
-    auto deviceTask = dataInventory.GetPtr<std::map<TaskId, std::vector<DeviceTask>>>();
-    auto pmuData = dataInventory.GetPtr<std::vector<HalPmuData>>();
-    if (deviceTask->empty() || !pmuData || pmuData->empty())
+    auto deviceTask = dataInventory.GetCopy<std::map<TaskId, std::vector<DeviceTask>>>();
+    auto pmuData = dataInventory.GetCopy<std::vector<HalPmuData>>();
+    if (deviceTask == nullptr || deviceTask->empty() || pmuData == nullptr || pmuData->empty())
     {
         WARN("There is no deviceTask or PMUData, don't need to associate!");
         return ANALYSIS_OK;
@@ -453,6 +453,11 @@ uint32_t PmuAssociation::ProcessEntry(Infra::DataInventory& dataInventory, const
         INFO("The acceleratorType of PMU is MIX");
     }
     AssociationByPmuType(*deviceTask, dataInventory, deviceContext);
+    if (!dataInventory.Replace(std::move(deviceTask)) || !dataInventory.Replace(std::move(pmuData)))
+    {
+        ERROR("Write back deviceTask or PMU data failed.");
+        return ANALYSIS_ERROR;
+    }
     return ANALYSIS_OK;
 }
 

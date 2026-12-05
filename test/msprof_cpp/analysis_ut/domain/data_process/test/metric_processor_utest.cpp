@@ -588,7 +588,7 @@ const WarmupOnlyFormat ALL_WARMUP_DATA = {
 
 namespace
 {
-size_t CountMetricRows(const std::shared_ptr<MetricSummary> &metricSummary)
+size_t CountMetricRows(const std::shared_ptr<const MetricSummary> &metricSummary)
 {
     size_t rowCount = 0;
     for (const auto &item : metricSummary->data)

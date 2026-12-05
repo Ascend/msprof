@@ -170,9 +170,9 @@ TEST_F(StepTraceAssemblerUTest, ShouldReturnTrueWhenDataAssembleSuccess)
     MAKE_SHARED_NO_OPERATION(trainS, std::vector<TrainTraceData>, train);
     MAKE_SHARED_NO_OPERATION(nextS, std::vector<GetNextData>, next);
     MAKE_SHARED_NO_OPERATION(reduceS, std::vector<AllReduceData>, reduce);
-    dataInventory_.Inject(trainS);
-    dataInventory_.Inject(nextS);
-    dataInventory_.Inject(reduceS);
+    dataInventory_.Inject(std::move(trainS));
+    dataInventory_.Inject(std::move(nextS));
+    dataInventory_.Inject(std::move(reduceS));
     MOCKER_CPP(&Context::GetPidFromInfoJson).stubs().will(returnValue(10008));  // pid 10008
     EXPECT_TRUE(assembler.Run(dataInventory_, PROF_PATH));
     auto files = File::GetOriginData(RESULT_PATH, {"msprof"}, {});
@@ -195,9 +195,9 @@ TEST_F(StepTraceAssemblerUTest, ShouldReturnFalseWhenDataAssembleFail)
     MAKE_SHARED_NO_OPERATION(trainS, std::vector<TrainTraceData>, train);
     MAKE_SHARED_NO_OPERATION(nextS, std::vector<GetNextData>, next);
     MAKE_SHARED_NO_OPERATION(reduceS, std::vector<AllReduceData>, reduce);
-    dataInventory_.Inject(trainS);
-    dataInventory_.Inject(nextS);
-    dataInventory_.Inject(reduceS);
+    dataInventory_.Inject(std::move(trainS));
+    dataInventory_.Inject(std::move(nextS));
+    dataInventory_.Inject(std::move(reduceS));
     MOCKER_CPP(&Context::GetPidFromInfoJson).stubs().will(returnValue(10008));  // pid 10008
     MOCKER_CPP(&JsonEventSink::empty).stubs().will(returnValue(true));
     EXPECT_FALSE(assembler.Run(dataInventory_, PROF_PATH));

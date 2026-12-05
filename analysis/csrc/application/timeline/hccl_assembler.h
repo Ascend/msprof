@@ -135,7 +135,7 @@ class HcclAssembler : public JsonAssembler
     void GenerateTMetaDataEvent(std::vector<HcclGroup> &group, int32_t &index, uint32_t formatPid);
     int32_t GetTid(const std::string groupName, const uint16_t deviceId, const HcclType &type);
     std::unordered_map<uint16_t, std::unordered_map<std::string, std::vector<HcclGroup>>> InitHcclGroup(
-        std::shared_ptr<std::vector<CommunicationTaskData>> &hcclData);
+        const std::shared_ptr<const std::vector<CommunicationTaskData>> &hcclData);
 
     template <typename T>
     void GenerateCommTaskTrace(const std::vector<T> &task, const std::string &profPath,

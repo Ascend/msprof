@@ -40,11 +40,11 @@ protected:
     void SetUp()
     {
         auto data = std::make_shared<std::map<TaskId, std::vector<HostTask>>>();
-        dataInventory_.Inject(data);
+        dataInventory_.Inject(std::move(data));
         auto deviceTask = std::make_shared<std::map<TaskId, std::vector<DeviceTask>>>();
-        dataInventory_.Inject(deviceTask);
+        dataInventory_.Inject(std::move(deviceTask));
         auto streamInfo = std::make_shared<HostStreamInfo>();
-        dataInventory_.Inject(streamInfo);
+        dataInventory_.Inject(std::move(streamInfo));
     }
 
     void TearDown()
@@ -100,12 +100,14 @@ TEST_F(AscendTaskAssociationUTest, ShouldGenerateAscendTaskWhenProcessRun)
 {
     AscendTaskAssociation association;
     DeviceContext context;
-    auto hostDataS = dataInventory_.GetPtr<std::map<TaskId, std::vector<HostTask>>>();
-    auto deviceDataS = dataInventory_.GetPtr<std::map<TaskId, std::vector<DeviceTask>>>();
+    auto hostDataS = dataInventory_.GetCopy<std::map<TaskId, std::vector<HostTask>>>();
+    auto deviceDataS = dataInventory_.GetCopy<std::map<TaskId, std::vector<DeviceTask>>>();
     auto hostData = GeneratorHostTask();
     auto deviceData = GenerateDeviceTask();
     deviceDataS->swap(deviceData);
+    dataInventory_.Replace(std::move(deviceDataS));
     hostDataS->swap(hostData);
+    dataInventory_.Replace(std::move(hostDataS));
     ASSERT_EQ(ANALYSIS_OK, association.Run(dataInventory_, context));
     auto result = dataInventory_.GetPtr<std::vector<TopDownTask>>();
     ASSERT_EQ(3ul, result->size());
@@ -132,9 +134,9 @@ TEST_F(AscendTaskAssociationUTest, ShouldSelectDeviceSqeTypesByChip)
         }
         auto streamInfo = std::make_shared<HostStreamInfo>();
         streamInfo->streamIdMap.emplace(1, 1);
-        ASSERT_TRUE(inventory.Inject(hostTasks));
-        ASSERT_TRUE(inventory.Inject(deviceTasks));
-        ASSERT_TRUE(inventory.Inject(streamInfo));
+        ASSERT_TRUE(inventory.Inject(std::move(hostTasks)));
+        ASSERT_TRUE(inventory.Inject(std::move(deviceTasks)));
+        ASSERT_TRUE(inventory.Inject(std::move(streamInfo)));
         DeviceContext context;
         context.deviceContextInfo.deviceInfo.chipID = chip;
         AscendTaskAssociation association;
@@ -155,9 +157,10 @@ TEST_F(AscendTaskAssociationUTest, ShouldReturnErrorWhenDeviceTaskIsEmpty)
     AscendTaskAssociation association;
     DeviceContext context;
     uint64_t diff = 100;
-    auto hostDataS = dataInventory_.GetPtr<std::map<TaskId, std::vector<HostTask>>>();
+    auto hostDataS = dataInventory_.GetCopy<std::map<TaskId, std::vector<HostTask>>>();
     auto hostData = GeneratorHostTask();
     hostDataS->swap(hostData);
+    dataInventory_.Replace(std::move(hostDataS));
     context.deviceContextInfo.hostStartLog.cntVctDiff = diff;
     ASSERT_EQ(ANALYSIS_ERROR, association.Run(dataInventory_, context));
 }
@@ -175,10 +178,12 @@ TEST_F(AscendTaskAssociationUTest, ShouldReturnNoDataWhenDeviceTaskAndHostTaskAr
 TEST_F(AscendTaskAssociationUTest, ShouldInjectEmptyResultWhenNoAscendTaskCanBeGenerated)
 {
     const TaskId taskId{1, 1, 1, 1};
-    auto hostTasks = dataInventory_.GetPtr<std::map<TaskId, std::vector<HostTask>>>();
-    auto deviceTasks = dataInventory_.GetPtr<std::map<TaskId, std::vector<DeviceTask>>>();
+    auto hostTasks = dataInventory_.GetCopy<std::map<TaskId, std::vector<HostTask>>>();
+    auto deviceTasks = dataInventory_.GetCopy<std::map<TaskId, std::vector<DeviceTask>>>();
     hostTasks->emplace(taskId, std::vector<HostTask>(2));
+    dataInventory_.Replace(std::move(hostTasks));
     deviceTasks->emplace(taskId, std::vector<DeviceTask>(2));
+    dataInventory_.Replace(std::move(deviceTasks));
     AscendTaskAssociation association;
     DeviceContext context;
     // Nothing pairs up, so the association hands an empty list to its consumers instead of failing the chain.
@@ -192,16 +197,18 @@ TEST_F(AscendTaskAssociationUTest, TestProcessEntryReturnUnsetStreamIdWhenDevice
 {
     AscendTaskAssociation association;
     DeviceContext context;
-    auto hostDataS = dataInventory_.GetPtr<std::map<TaskId, std::vector<HostTask>>>();
-    auto deviceDataS = dataInventory_.GetPtr<std::map<TaskId, std::vector<DeviceTask>>>();
+    auto hostDataS = dataInventory_.GetCopy<std::map<TaskId, std::vector<HostTask>>>();
+    auto deviceDataS = dataInventory_.GetCopy<std::map<TaskId, std::vector<DeviceTask>>>();
     auto hostData = GeneratorHostTask();
     auto deviceData = GenerateDeviceTask();
     deviceDataS->swap(deviceData);
+    dataInventory_.Replace(std::move(deviceDataS));
     hostDataS->swap(hostData);
+    dataInventory_.Replace(std::move(hostDataS));
     context.deviceContextInfo.deviceInfo.chipID = 15;
     association.ProcessEntry(dataInventory_, context);
-    auto result = dataInventory_.GetPtr<std::vector<TopDownTask>>();
-    ASSERT_EQ(deviceDataS->begin()->first.streamId, TEST_ID);
+    auto deviceDataResult = dataInventory_.GetPtr<std::map<TaskId, std::vector<DeviceTask>>>();
+    ASSERT_EQ(deviceDataResult->begin()->first.streamId, TEST_ID);
 }
 
 TEST_F(AscendTaskAssociationUTest, TestProcessEntrySetStreamIdSuccessWhenStreamIdInfoEmpty)
@@ -209,15 +216,17 @@ TEST_F(AscendTaskAssociationUTest, TestProcessEntrySetStreamIdSuccessWhenStreamI
     AscendTaskAssociation association;
     DeviceContext context;
     auto hostDataS = dataInventory_.GetPtr<std::map<TaskId, std::vector<HostTask>>>();
-    auto deviceDataS = dataInventory_.GetPtr<std::map<TaskId, std::vector<DeviceTask>>>();
+    auto deviceDataS = dataInventory_.GetCopy<std::map<TaskId, std::vector<DeviceTask>>>();
     TaskId taskId = {(uint16_t)1, (uint16_t)1, (uint16_t)1, 1};
     deviceDataS->emplace(taskId, std::vector<DeviceTask>());
-    auto streamIdMap = dataInventory_.GetPtr<HostStreamInfo>();
+    dataInventory_.Replace(std::move(deviceDataS));
+    auto streamIdMap = dataInventory_.GetCopy<HostStreamInfo>();
     streamIdMap->streamIdMap.emplace(TEST_ID, 100);
+    dataInventory_.Replace(std::move(streamIdMap));
     context.deviceContextInfo.deviceInfo.chipID = 15;
     association.ProcessEntry(dataInventory_, context);
-    auto result = dataInventory_.GetPtr<std::vector<TopDownTask>>();
-    ASSERT_EQ(deviceDataS->begin()->first.streamId, 100);
+    auto deviceDataResult = dataInventory_.GetPtr<std::map<TaskId, std::vector<DeviceTask>>>();
+    ASSERT_EQ(deviceDataResult->begin()->first.streamId, 100);
 }
 TEST_F(AscendTaskAssociationUTest, ShouldUseKfcStreamIdForDeviceOnlyOutputAcrossChips)
 {
@@ -234,10 +243,10 @@ TEST_F(AscendTaskAssociationUTest, ShouldUseKfcStreamIdForDeviceOnlyOutputAcross
                 DataInventory inventory;
                 auto deviceTasks = std::make_shared<std::map<TaskId, std::vector<DeviceTask>>>();
                 (*deviceTasks)[TaskId{originalStreamId, 0, 123, INVALID_CONTEXT_ID}].emplace_back();
-                ASSERT_TRUE(inventory.Inject(deviceTasks));
+                ASSERT_TRUE(inventory.Inject(std::move(deviceTasks)));
                 ASSERT_TRUE(inventory.Inject(
                     std::make_shared<std::map<TaskId, std::vector<HostTask>>>(GeneratorHostTask())));
-                ASSERT_TRUE(inventory.Inject(std::make_shared<HostStreamInfo>()));
+                auto hostStreamInfo = std::make_shared<HostStreamInfo>();
                 uint32_t expectedStreamId = originalStreamId;
                 if (kfcCase != 0) {
                     auto kfcStreams = std::make_shared<DeviceStreamInfo>();
@@ -250,20 +259,24 @@ TEST_F(AscendTaskAssociationUTest, ShouldUseKfcStreamIdForDeviceOnlyOutputAcross
                         }
                         kfcStreams->streamIdMap.emplace(123, kfcStreamId);
                     }
-                    ASSERT_TRUE(inventory.Inject(kfcStreams));
+                    ASSERT_TRUE(inventory.Inject(std::move(kfcStreams)));
                 }
                 if (kfcCase == 5) {
-                    inventory.GetPtr<HostStreamInfo>()->streamIdMap.emplace(123, 11);
+                    hostStreamInfo->streamIdMap.emplace(123, 11);
                     if (chip == CHIP_V6_1_0) {
                         expectedStreamId = 11;
                     }
                 }
+                // 注入转移所有权：必须先填充 hostStreamInfo，再注入，之后不得再访问
+                ASSERT_TRUE(inventory.Inject(std::move(hostStreamInfo)));
                 DeviceContext context;
                 context.deviceContextInfo.deviceInfo.chipID = chip;
                 AscendTaskAssociation association;
                 ASSERT_EQ(ANALYSIS_OK, association.Run(inventory, context));
+                const auto deviceTasksView = inventory.GetPtr<std::map<TaskId, std::vector<DeviceTask>>>();
+                ASSERT_NE(nullptr, deviceTasksView);
                 EXPECT_EQ(chip == CHIP_V6_1_0 && kfcCase == 5 ? 11U : originalStreamId,
-                          deviceTasks->begin()->first.streamId);
+                          deviceTasksView->begin()->first.streamId);
                 const auto result = inventory.GetPtr<std::vector<TopDownTask>>();
                 ASSERT_NE(nullptr, result);
                 size_t found = 0;

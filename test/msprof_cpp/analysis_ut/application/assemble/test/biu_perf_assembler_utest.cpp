@@ -98,7 +98,7 @@ TEST_F(BiuPerfAssemblerUTest, ShouldReturnTrueWhenDataAssembleSuccess)
     std::shared_ptr<std::vector<BiuPerfData>> biuPerfS;
     auto biuPerfData = GenerateBiuPerfData();
     MAKE_SHARED_NO_OPERATION(biuPerfS, std::vector<BiuPerfData>, biuPerfData);
-    dataInventory_.Inject(biuPerfS);
+    dataInventory_.Inject(std::move(biuPerfS));
     MOCKER_CPP(&Context::GetPidFromInfoJson).stubs().will(returnValue(2328086));
     EXPECT_TRUE(assembler.Run(dataInventory_, PROF_PATH));
     auto files = File::GetOriginData(RESULT_PATH, {"msprof"}, {});
@@ -127,7 +127,7 @@ TEST_F(BiuPerfAssemblerUTest, ShouldReturnFalseWhenDataAssembleFail)
     std::shared_ptr<std::vector<BiuPerfData>> biuPerfS;
     auto biuPerfData = GenerateBiuPerfData();
     MAKE_SHARED_NO_OPERATION(biuPerfS, std::vector<BiuPerfData>, biuPerfData);
-    dataInventory_.Inject(biuPerfS);
+    dataInventory_.Inject(std::move(biuPerfS));
     MOCKER_CPP(&Context::GetPidFromInfoJson).stubs().will(returnValue(2328086));
     MOCKER_CPP(&JsonEventSink::empty).stubs().will(returnValue(true));
     EXPECT_FALSE(assembler.Run(dataInventory_, PROF_PATH));
@@ -141,7 +141,7 @@ TEST_F(BiuPerfAssemblerUTest, ShouldReturnTrueWhenPidMapIsEmpty)
     MAKE_SHARED_NO_OPERATION(biuPerfS, std::vector<BiuPerfData>, biuPerfData);
     std::vector<std::string> deviceList = {};
     MOCKER_CPP(&File::GetFilesWithPrefix).stubs().will(returnValue(deviceList));
-    dataInventory_.Inject(biuPerfS);
+    dataInventory_.Inject(std::move(biuPerfS));
     EXPECT_TRUE(assembler.Run(dataInventory_, PROF_PATH));
     MOCKER_CPP(&File::GetFilesWithPrefix).reset();
 }

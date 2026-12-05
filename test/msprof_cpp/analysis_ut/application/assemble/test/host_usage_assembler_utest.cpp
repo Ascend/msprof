@@ -81,7 +81,7 @@ static void GenerateHostUsageData(DataInventory &dataInventory)
     cpuData.cpuNo = "1";                      // cpuNo 1
     cpuRes.push_back(cpuData);
     MAKE_SHARED_NO_OPERATION(cpuResS, std::vector<CpuUsageData>, cpuRes);
-    dataInventory.Inject(cpuResS);
+    dataInventory.Inject(std::move(cpuResS));
 
     std::shared_ptr<std::vector<MemUsageData>> memResS;
     std::vector<MemUsageData> memRes;
@@ -90,7 +90,7 @@ static void GenerateHostUsageData(DataInventory &dataInventory)
     memData.usage = 26;                       // usage 26
     memRes.push_back(memData);
     MAKE_SHARED_NO_OPERATION(memResS, std::vector<MemUsageData>, memRes);
-    dataInventory.Inject(memResS);
+    dataInventory.Inject(std::move(memResS));
 
     std::shared_ptr<std::vector<DiskUsageData>> diskResS;
     std::vector<DiskUsageData> diskRes;
@@ -99,7 +99,7 @@ static void GenerateHostUsageData(DataInventory &dataInventory)
     diskData.usage = 25;                       // usage 25
     diskRes.push_back(diskData);
     MAKE_SHARED_NO_OPERATION(diskResS, std::vector<DiskUsageData>, diskRes);
-    dataInventory.Inject(diskResS);
+    dataInventory.Inject(std::move(diskResS));
 
     std::shared_ptr<std::vector<NetWorkUsageData>> networkResS;
     std::vector<NetWorkUsageData> networkRes;
@@ -108,7 +108,7 @@ static void GenerateHostUsageData(DataInventory &dataInventory)
     networkData.usage = 20;                       // usage 20
     networkRes.push_back(networkData);
     MAKE_SHARED_NO_OPERATION(networkResS, std::vector<NetWorkUsageData>, networkRes);
-    dataInventory.Inject(networkResS);
+    dataInventory.Inject(std::move(networkResS));
 
     std::shared_ptr<std::vector<OSRuntimeApiData>> runtimeApiResS;
     std::vector<OSRuntimeApiData> runtimeApiRes;
@@ -120,7 +120,7 @@ static void GenerateHostUsageData(DataInventory &dataInventory)
     runtimeApiData.endTime = 1719621074669040430;    // end 1719621074669040430
     runtimeApiRes.push_back(runtimeApiData);
     MAKE_SHARED_NO_OPERATION(runtimeApiResS, std::vector<OSRuntimeApiData>, runtimeApiRes);
-    dataInventory.Inject(runtimeApiResS);
+    dataInventory.Inject(std::move(runtimeApiResS));
 }
 
 static void GenerateEmptyCpuUsageData(DataInventory &dataInventory)
@@ -128,7 +128,7 @@ static void GenerateEmptyCpuUsageData(DataInventory &dataInventory)
     std::shared_ptr<std::vector<CpuUsageData>> cpuResS;
     std::vector<CpuUsageData> cpuRes;
     MAKE_SHARED_NO_OPERATION(cpuResS, std::vector<CpuUsageData>, cpuRes);
-    dataInventory.Inject(cpuResS);
+    dataInventory.Inject(std::move(cpuResS));
 }
 
 static void GenerateMultipleCpuUsageData(DataInventory &dataInventory)
@@ -148,7 +148,7 @@ static void GenerateMultipleCpuUsageData(DataInventory &dataInventory)
     cpuRes.push_back(cpuData2);
 
     MAKE_SHARED_NO_OPERATION(cpuResS, std::vector<CpuUsageData>, cpuRes);
-    dataInventory.Inject(cpuResS);
+    dataInventory.Inject(std::move(cpuResS));
 }
 
 static void GenerateRuntimeApiDataWithDuplicateTid(DataInventory &dataInventory)
@@ -178,7 +178,7 @@ static void GenerateRuntimeApiDataWithDuplicateTid(DataInventory &dataInventory)
     runtimeApiRes.push_back(runtimeApiData3);
 
     MAKE_SHARED_NO_OPERATION(runtimeApiResS, std::vector<OSRuntimeApiData>, runtimeApiRes);
-    dataInventory.Inject(runtimeApiResS);
+    dataInventory.Inject(std::move(runtimeApiResS));
 }
 
 TEST_F(HostUsageAssemblerUTest, ShouldReturnTrueWhenDataNotExists)

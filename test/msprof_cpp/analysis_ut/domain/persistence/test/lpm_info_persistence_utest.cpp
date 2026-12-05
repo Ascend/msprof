@@ -65,7 +65,7 @@ TEST_F(LpmInfoPersistenceUTest, ShouldSaveFreqAndVoltageData)
     data->freqData.emplace_back(120, 1800);
     data->aicVoltageData.emplace_back(100, 725);
     data->busVoltageData.emplace_back(100, 850);
-    ASSERT_TRUE(dataInventory_.Inject(data));
+    ASSERT_TRUE(dataInventory_.Inject(std::move(data)));
 
     LpmInfoPersistence persistence;
     ASSERT_EQ(ANALYSIS_OK, persistence.Run(dataInventory_, context_));
@@ -97,11 +97,11 @@ TEST_F(LpmInfoPersistenceUTest, ShouldAppendLpmFrequencyToExistingFrequencyData)
     originalFreqData.sysCnt = 90;
     originalFreqData.freq = 1600;
     freqData->push_back(originalFreqData);
-    ASSERT_TRUE(dataInventory_.Inject(freqData));
+    ASSERT_TRUE(dataInventory_.Inject(std::move(freqData)));
     auto lpmInfoData = std::make_shared<HalLpmInfoData>();
     lpmInfoData->freqData.emplace_back(100, 1850);
     lpmInfoData->freqData.emplace_back(120, 1800);
-    ASSERT_TRUE(dataInventory_.Inject(lpmInfoData));
+    ASSERT_TRUE(dataInventory_.Inject(std::move(lpmInfoData)));
 
     FreqPersistence freqPersistence;
     LpmInfoPersistence lpmInfoPersistence;
@@ -123,7 +123,7 @@ TEST_F(LpmInfoPersistenceUTest, ShouldAppendLpmFrequencyToExistingFrequencyData)
 TEST_F(LpmInfoPersistenceUTest, ShouldNotCreateDatabaseWhenDataIsEmpty)
 {
     auto data = std::make_shared<HalLpmInfoData>();
-    ASSERT_TRUE(dataInventory_.Inject(data));
+    ASSERT_TRUE(dataInventory_.Inject(std::move(data)));
 
     LpmInfoPersistence persistence;
     ASSERT_EQ(ANALYSIS_OK, persistence.Run(dataInventory_, context_));
@@ -135,7 +135,7 @@ TEST_F(LpmInfoPersistenceUTest, ShouldCreateOnlyFreqDbWhenVoltageIsEmpty)
 {
     auto data = std::make_shared<HalLpmInfoData>();
     data->freqData.emplace_back(100, 1850);
-    ASSERT_TRUE(dataInventory_.Inject(data));
+    ASSERT_TRUE(dataInventory_.Inject(std::move(data)));
 
     LpmInfoPersistence persistence;
     ASSERT_EQ(ANALYSIS_OK, persistence.Run(dataInventory_, context_));
@@ -147,7 +147,7 @@ TEST_F(LpmInfoPersistenceUTest, ShouldCreateOnlyVoltageDbWhenFreqIsEmpty)
 {
     auto data = std::make_shared<HalLpmInfoData>();
     data->aicVoltageData.emplace_back(100, 725);
-    ASSERT_TRUE(dataInventory_.Inject(data));
+    ASSERT_TRUE(dataInventory_.Inject(std::move(data)));
 
     LpmInfoPersistence persistence;
     ASSERT_EQ(ANALYSIS_OK, persistence.Run(dataInventory_, context_));

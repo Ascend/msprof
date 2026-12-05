@@ -149,9 +149,9 @@ TEST_F(BlockDetailAssemblerUTest, ShouldReturnTrueWhenDataAssembleSuccess)
     MAKE_SHARED_NO_OPERATION(taskS, std::vector<AscendTaskData>, task);
     MAKE_SHARED_NO_OPERATION(infoS, std::vector<TaskInfoData>, info);
     MAKE_SHARED_NO_OPERATION(blockDataS, std::vector<BlockDetailData>, blockData);
-    dataInventory_.Inject(taskS);
-    dataInventory_.Inject(infoS);
-    dataInventory_.Inject(blockDataS);
+    dataInventory_.Inject(std::move(taskS));
+    dataInventory_.Inject(std::move(infoS));
+    dataInventory_.Inject(std::move(blockDataS));
     MOCKER_CPP(&Context::GetPidFromInfoJson).stubs().will(returnValue(2328086));  // pid 2328086
     EXPECT_TRUE(assembler.Run(dataInventory_, PROF_PATH));
     auto files = File::GetOriginData(RESULT_PATH, {"msprof"}, {});
@@ -192,8 +192,8 @@ TEST_F(BlockDetailAssemblerUTest, ShouldReturnFalseWhenDataAssembleFail)
     auto blockData = GenerateBlockDetailData();
     MAKE_SHARED_NO_OPERATION(infoS, std::vector<TaskInfoData>, info);
     MAKE_SHARED_NO_OPERATION(blockDataS, std::vector<BlockDetailData>, blockData);
-    dataInventory_.Inject(infoS);
-    dataInventory_.Inject(blockDataS);
+    dataInventory_.Inject(std::move(infoS));
+    dataInventory_.Inject(std::move(blockDataS));
     MOCKER_CPP(&Context::GetPidFromInfoJson).stubs().will(returnValue(10087));  // pid 10087
     MOCKER_CPP(&JsonEventSink::empty).stubs().will(returnValue(true));
     EXPECT_FALSE(assembler.Run(dataInventory_, PROF_PATH));
@@ -214,8 +214,8 @@ TEST_F(BlockDetailAssemblerUTest, ShouldReturnTrueWhenDataAssembleWithoutTaskInf
     auto blockData = GenerateBlockDetailData();
     MAKE_SHARED_NO_OPERATION(taskS, std::vector<AscendTaskData>, task);
     MAKE_SHARED_NO_OPERATION(blockDataS, std::vector<BlockDetailData>, blockData);
-    dataInventory_.Inject(taskS);
-    dataInventory_.Inject(blockDataS);
+    dataInventory_.Inject(std::move(taskS));
+    dataInventory_.Inject(std::move(blockDataS));
     MOCKER_CPP(&Context::GetPidFromInfoJson).stubs().will(returnValue(2328086));  // pid 2328086
     EXPECT_TRUE(assembler.Run(dataInventory_, PROF_PATH));
     auto files = File::GetOriginData(RESULT_PATH, {"msprof"}, {});
@@ -287,9 +287,9 @@ TEST_F(BlockDetailAssemblerUTest, ShouldReturnTrueWhenDataAssembleWithBlockDetai
     MAKE_SHARED_NO_OPERATION(taskS, std::vector<AscendTaskData>, task);
     MAKE_SHARED_NO_OPERATION(infoS, std::vector<TaskInfoData>, info);
     MAKE_SHARED_NO_OPERATION(blockDataS, std::vector<BlockDetailData>, blockData);
-    dataInventory_.Inject(taskS);
-    dataInventory_.Inject(infoS);
-    dataInventory_.Inject(blockDataS);
+    dataInventory_.Inject(std::move(taskS));
+    dataInventory_.Inject(std::move(infoS));
+    dataInventory_.Inject(std::move(blockDataS));
     MOCKER_CPP(&Context::GetPidFromInfoJson).stubs().will(returnValue(2328086));
     EXPECT_TRUE(assembler.Run(dataInventory_, PROF_PATH));
     auto files = File::GetOriginData(RESULT_PATH, {"msprof"}, {});

@@ -114,9 +114,9 @@ TEST_F(FusionOpAssemblerUTest, ShouldReturnTrueWhenFusionOpExist)
     MAKE_SHARED_NO_OPERATION(modelNameTaskS, std::vector<ModelName>, modelNameTask);
     hashTaskS = std::make_shared<std::unordered_map<std::string, std::string>>(hashTask);
 
-    dataInventory.Inject(taskS);
-    dataInventory.Inject(modelNameTaskS);
-    dataInventory.Inject(hashTaskS);
+    dataInventory.Inject(std::move(taskS));
+    dataInventory.Inject(std::move(modelNameTaskS));
+    dataInventory.Inject(std::move(hashTaskS));
 
     FusionOpAssembler assembler(PROCESSOR_NAME_FUSION_OP, PROF_PATH);
     EXPECT_TRUE(assembler.Run(dataInventory));

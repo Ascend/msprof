@@ -57,7 +57,7 @@ bool InjectV6PcieData(Analysis::Infra::DataInventory& dataInventory)
     data.pcieWriteBandwidth = 4;
     data.timestamp = 1000;
     pcieV6Data->emplace_back(data);
-    return dataInventory.Inject(pcieV6Data);
+    return dataInventory.Inject(std::move(pcieV6Data));
 }
 }  // namespace
 
@@ -128,7 +128,7 @@ TEST_F(ChipTransV6AssemblerUTest, ShouldReturnTrueWhenDataAssembleSuccess)
     std::shared_ptr<std::vector<PcieInfoV6Data>> dataS;
     auto data = GeneratePcieInfoV6Data();
     MAKE_SHARED_NO_OPERATION(dataS, std::vector<PcieInfoV6Data>, data);
-    dataInventory_.Inject(dataS);
+    dataInventory_.Inject(std::move(dataS));
 
     MOCKER_CPP(&EnvContext::GetPidFromInfoJson).stubs().will(returnValue(2328086));
     EXPECT_TRUE(assembler.Run(dataInventory_, PROF_PATH));
@@ -220,7 +220,7 @@ TEST_F(ChipTransV6AssemblerUTest, ShouldReturnFalseWhenNoDeviceDirectoryExists)
     std::shared_ptr<std::vector<PcieInfoV6Data>> dataS;
     auto data = GeneratePcieInfoV6Data();
     MAKE_SHARED_NO_OPERATION(dataS, std::vector<PcieInfoV6Data>, data);
-    dataInventory_.Inject(dataS);
+    dataInventory_.Inject(std::move(dataS));
 
     EXPECT_FALSE(assembler.Run(dataInventory_, PROF_PATH));
     auto files = File::GetOriginData(RESULT_PATH, {"msprof"}, {});

@@ -152,7 +152,7 @@ class LoadHostDataUtest : public testing::Test
     void SetUp() override
     {
         auto ptr = std::make_shared<std::map<TaskId, std::vector<DeviceTask>>>();
-        dataInventory_.Inject(ptr);
+        dataInventory_.Inject(std::move(ptr));
         EXPECT_TRUE(File::CreateDir(HOST_PATH));
         EXPECT_TRUE(File::CreateDir(File::PathJoin({HOST_PATH, "sqlite"})));
     }
@@ -213,33 +213,37 @@ class LoadHostDataUtest : public testing::Test
 TEST_F(LoadHostDataUtest, InjectDataReturnSuccess)
 {
     auto ptr = std::make_shared<std::map<TaskId, std::vector<DeviceTask>>>();
-    dataInventory_.Inject(ptr);
+    dataInventory_.Inject(std::move(ptr));
     CreateHostData();
     std::vector<uint32_t> expectBlockNum{32, 32};
     auto deviceTask = GenerateDeviceTask();
-    auto deviceTaskS = dataInventory_.GetPtr<std::map<TaskId, std::vector<Domain::DeviceTask>>>();
+    auto deviceTaskS = dataInventory_.GetCopy<std::map<TaskId, std::vector<Domain::DeviceTask>>>();
     deviceTaskS->swap(deviceTask);
+    dataInventory_.Replace(std::move(deviceTaskS));
     DeviceContext deviceContext;
     deviceContext.deviceContextInfo.deviceFilePath = HOST_PATH;
     LoadHostData loadHostData;
     ASSERT_EQ(ANALYSIS_OK, loadHostData.Run(dataInventory_, deviceContext));
-    ASSERT_EQ(deviceTaskS->at({1, 1, 1, 1})[0].blockNum, expectBlockNum[0]);
-    ASSERT_EQ(deviceTaskS->at({1, 1, 2, 1})[0].blockNum, expectBlockNum[1]);
+    // LoadHostData 以克隆写回新对象，断言需从清单重新取只读视图
+    auto deviceTaskResult = dataInventory_.GetPtr<std::map<TaskId, std::vector<Domain::DeviceTask>>>();
+    ASSERT_EQ(deviceTaskResult->at({1, 1, 1, 1})[0].blockNum, expectBlockNum[0]);
+    ASSERT_EQ(deviceTaskResult->at({1, 1, 2, 1})[0].blockNum, expectBlockNum[1]);
 }
 
 TEST_F(LoadHostDataUtest, InjectDataReturnSuccessForChipV6)
 {
     auto ptr = std::make_shared<std::map<TaskId, std::vector<DeviceTask>>>();
-    dataInventory_.Inject(ptr);
+    dataInventory_.Inject(std::move(ptr));
     CreateHostData();
     ASSERT_TRUE(DBRunner(GEDB_PATH).UpdateData("UPDATE TaskInfo SET device_id = 1, mix_block_num = 16"));
-    auto deviceTaskS = dataInventory_.GetPtr<std::map<TaskId, std::vector<Domain::DeviceTask>>>();
+    auto deviceTaskS = dataInventory_.GetCopy<std::map<TaskId, std::vector<Domain::DeviceTask>>>();
     // chipV6 只按 taskId 匹配：同一 taskId 在不同 streamId 下的节点、同一节点的多个 task 都要被写入
     (*deviceTaskS)[{1, 1, 1, 1, 1}].emplace_back();
     auto& sameTaskIdVec = (*deviceTaskS)[{2, 1, 2, 1, 1}];
     sameTaskIdVec.emplace_back();
     sameTaskIdVec.emplace_back();
     (*deviceTaskS)[{1, 1, 2, 1, 1}].emplace_back();
+    dataInventory_.Replace(std::move(deviceTaskS));
 
     DeviceContext deviceContext;
     deviceContext.deviceContextInfo.deviceInfo.deviceId = 1;
@@ -248,10 +252,11 @@ TEST_F(LoadHostDataUtest, InjectDataReturnSuccessForChipV6)
     LoadHostData loadHostData;
     ASSERT_EQ(ANALYSIS_OK, loadHostData.Run(dataInventory_, deviceContext));
 
-    ASSERT_EQ(1u, deviceTaskS->at({1, 1, 1, 1, 1}).size());
-    ASSERT_EQ(2u, deviceTaskS->at({2, 1, 2, 1, 1}).size());
-    ASSERT_EQ(1u, deviceTaskS->at({1, 1, 2, 1, 1}).size());
-    for (const auto& entry : *deviceTaskS)
+    auto deviceTaskResult = dataInventory_.GetPtr<std::map<TaskId, std::vector<Domain::DeviceTask>>>();
+    ASSERT_EQ(1u, deviceTaskResult->at({1, 1, 1, 1, 1}).size());
+    ASSERT_EQ(2u, deviceTaskResult->at({2, 1, 2, 1, 1}).size());
+    ASSERT_EQ(1u, deviceTaskResult->at({1, 1, 2, 1, 1}).size());
+    for (const auto& entry : *deviceTaskResult)
     {
         for (const auto& task : entry.second)
         {
@@ -264,11 +269,12 @@ TEST_F(LoadHostDataUtest, InjectDataReturnSuccessForChipV6)
 TEST_F(LoadHostDataUtest, ReturnOKWhenTaskInfoNotMatchDeviceTaskForChipV6)
 {
     auto ptr = std::make_shared<std::map<TaskId, std::vector<DeviceTask>>>();
-    dataInventory_.Inject(ptr);
+    dataInventory_.Inject(std::move(ptr));
     CreateHostData();
-    auto deviceTaskS = dataInventory_.GetPtr<std::map<TaskId, std::vector<Domain::DeviceTask>>>();
+    auto deviceTaskS = dataInventory_.GetCopy<std::map<TaskId, std::vector<Domain::DeviceTask>>>();
     // map 中的 taskId 与 TaskInfo 无交集，应正常返回且不改写 blockNum
     (*deviceTaskS)[{1, 1, 999, 1}].emplace_back();
+    dataInventory_.Replace(std::move(deviceTaskS));
 
     DeviceContext deviceContext;
     deviceContext.deviceContextInfo.deviceInfo.chipID = CHIP_V6_1_0;
@@ -276,9 +282,10 @@ TEST_F(LoadHostDataUtest, ReturnOKWhenTaskInfoNotMatchDeviceTaskForChipV6)
     LoadHostData loadHostData;
     ASSERT_EQ(ANALYSIS_OK, loadHostData.Run(dataInventory_, deviceContext));
 
-    ASSERT_EQ(1u, deviceTaskS->at({1, 1, 999, 1}).size());
-    EXPECT_EQ(0u, deviceTaskS->at({1, 1, 999, 1})[0].blockNum);
-    EXPECT_EQ(0u, deviceTaskS->at({1, 1, 999, 1})[0].mixBlockNum);
+    auto deviceTaskResult = dataInventory_.GetPtr<std::map<TaskId, std::vector<Domain::DeviceTask>>>();
+    ASSERT_EQ(1u, deviceTaskResult->at({1, 1, 999, 1}).size());
+    EXPECT_EQ(0u, deviceTaskResult->at({1, 1, 999, 1})[0].blockNum);
+    EXPECT_EQ(0u, deviceTaskResult->at({1, 1, 999, 1})[0].mixBlockNum);
 }
 
 TEST_F(LoadHostDataUtest, ReturnOKWhenWithOutDeviceTask)
@@ -297,7 +304,7 @@ TEST_F(LoadHostDataUtest, ReturnOKWhenTaskInfo)
     std::string geInfoDbName = "TaskInfo";
     CreateDB(geInfoDb, geInfoDbName, GEDB_PATH, DATA_A);
     auto ptr = std::make_shared<std::map<TaskId, std::vector<DeviceTask>>>();
-    dataInventory_.Inject(ptr);
+    dataInventory_.Inject(std::move(ptr));
 
     auto deviceTaskS = dataInventory_.GetPtr<std::map<TaskId, std::vector<Domain::DeviceTask>>>();
     DeviceContext deviceContext;
@@ -327,7 +334,7 @@ TEST_F(LoadHostDataUtest, ReturnOKWhenWithoutHostTask)
     std::string runtimeDbName = "HostTask";
     CreateDB(runtimeDb, runtimeDbName, RUNDB_PATH, DATA_B);
     auto ptr = std::make_shared<std::map<TaskId, std::vector<DeviceTask>>>();
-    dataInventory_.Inject(ptr);
+    dataInventory_.Inject(std::move(ptr));
 
     auto deviceTaskS = dataInventory_.GetPtr<std::map<TaskId, std::vector<Domain::DeviceTask>>>();
     DeviceContext deviceContext;

@@ -92,7 +92,7 @@ protected:
         ASSERT_TRUE(Utils::File::RemoveDir(LLC_ROOT, 0));
     }
 
-    std::shared_ptr<std::vector<HalLlcData>> RunParser()
+    std::shared_ptr<const std::vector<HalLlcData>> RunParser()
     {
         LlcParser parser;
         EXPECT_EQ(static_cast<uint32_t>(ANALYSIS_OK), parser.Run(dataInventory_, context_));

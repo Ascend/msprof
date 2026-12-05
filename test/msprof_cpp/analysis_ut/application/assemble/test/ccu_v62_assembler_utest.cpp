@@ -155,7 +155,7 @@ class CCUAssemblerUTest : public testing::Test
         auto v61 = MakeV61Data();
         std::shared_ptr<std::vector<CCUMissionTimelineData>> sp;
         MAKE_SHARED_NO_OPERATION(sp, std::vector<CCUMissionTimelineData>, v61);
-        dataInventory_.Inject(sp);
+        dataInventory_.Inject(std::move(sp));
     }
 
     void InjectV62Data()
@@ -163,7 +163,7 @@ class CCUAssemblerUTest : public testing::Test
         auto v62 = MakeV62Data();
         std::shared_ptr<std::vector<CCUV62TimelineData>> sp;
         MAKE_SHARED_NO_OPERATION(sp, std::vector<CCUV62TimelineData>, v62);
-        dataInventory_.Inject(sp);
+        dataInventory_.Inject(std::move(sp));
     }
 
     std::string ReadOutput()

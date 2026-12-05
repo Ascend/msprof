@@ -38,11 +38,11 @@ class PmuModeling : public Infra::Process
         return lData->hd.timestamp < rData->hd.timestamp;
     }
     void GenerateBatchId();
-    void GroupDataByStream(std::vector<HalPmuData>& pmuData, std::vector<HalTrackData>& flipTrack);
+    void GroupDataByStream(std::vector<HalPmuData>& pmuData, const std::vector<HalTrackData>* flipTrack);
 
    private:
     std::unordered_map<uint32_t, std::vector<HalPmuData*>> pmu_;
-    std::unordered_map<uint32_t, std::vector<HalTrackData*>> flipGroup_;
+    std::unordered_map<uint32_t, std::vector<const HalTrackData*>> flipGroup_;
 };
 }  // namespace Domain
 }  // namespace Analysis

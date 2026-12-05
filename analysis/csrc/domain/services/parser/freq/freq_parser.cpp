@@ -133,7 +133,7 @@ uint32_t FreqParser::ParseData(DataInventory &dataInventory, const Infra::Contex
     INFO("Freq.data parser is completed, begin to save data into dataInventory!");
     std::shared_ptr<std::vector<HalFreqLpmData>> data;
     MAKE_SHARED_RETURN_VALUE(data, std::vector<HalFreqLpmData>, ANALYSIS_ERROR, std::move(lpmDataS));
-    dataInventory.Inject(data);
+    dataInventory.Inject(std::move(data));
     return stat;
 }
 

@@ -42,18 +42,18 @@ class OverlapAnalysisProcessor : public DataProcessor
 
    private:
     bool Process(DataInventory &dataInventory) override;
-    void RecordCompAndCommTaskTime(const std::shared_ptr<std::vector<AscendTaskData>> &ascendTasks,
-                                   const std::shared_ptr<std::vector<TaskInfoData>> &compTasks,
-                                   const std::shared_ptr<std::vector<CommunicationOpData>> &commOps,
-                                   const std::shared_ptr<std::vector<MC2CommInfoData>> &mc2CommInfos);
+    void RecordCompAndCommTaskTime(const std::shared_ptr<const std::vector<AscendTaskData>> &ascendTasks,
+                                   const std::shared_ptr<const std::vector<TaskInfoData>> &compTasks,
+                                   const std::shared_ptr<const std::vector<CommunicationOpData>> &commOps,
+                                   const std::shared_ptr<const std::vector<MC2CommInfoData>> &mc2CommInfos);
     static void SepCompTaskAndKFCCommSections(std::map<TaskId, std::vector<TimeDuration>> &allTaskPool,
-                                              const std::shared_ptr<std::vector<TaskInfoData>> &compTasks,
-                                              const std::shared_ptr<std::vector<MC2CommInfoData>> &mc2CommInfos,
+                                              const std::shared_ptr<const std::vector<TaskInfoData>> &compTasks,
+                                              const std::shared_ptr<const std::vector<MC2CommInfoData>> &mc2CommInfos,
                                               std::unordered_map<uint16_t, std::vector<TimeDuration>> &compSections);
     template <typename T>
     void GetCommTaskSections(std::unordered_map<uint16_t, std::vector<TimeDuration>> &commOpSections,
-                             const std::shared_ptr<std::vector<T>> &commOps);
-    void UpdateTaskTimeExtremes(const std::shared_ptr<std::vector<AscendTaskData>> &ascendTasks);
+                             const std::shared_ptr<const std::vector<T>> &commOps);
+    void UpdateTaskTimeExtremes(const std::shared_ptr<const std::vector<AscendTaskData>> &ascendTasks);
     void UpdateTimeExtremesBySections(uint16_t deviceId, const std::vector<TimeDuration> &sections);
     std::vector<OverlapAnalysisData> BuildOverlapAnalysisData();
     static void AppendEvents(uint16_t deviceId, const std::vector<TimeDuration> &sections, OverlapAnalysisType type,

@@ -43,7 +43,7 @@ uint32_t DeviceTaskProcess::ProcessEntry(DataInventory& dataInventory, const Inf
     // 而且本流程在多 device 下是并发执行的，共享对象还会引入数据竞争。
     std::shared_ptr<std::map<TaskId, std::vector<DeviceTask>>> data;
     MAKE_SHARED_RETURN_VALUE(data, DeviceTaskSummary, Analysis::ANALYSIS_ERROR, DeviceTaskSummary{});
-    if (dataInventory.Inject(data))
+    if (dataInventory.Inject(std::move(data)))
     {
         return Analysis::ANALYSIS_OK;
     }

@@ -58,7 +58,7 @@ protected:
     void SetUp() override
     {
         auto halTrackData = std::make_shared<std::vector<HalTrackData>>();
-        EXPECT_TRUE(dataInventory_.Inject(halTrackData));
+        EXPECT_TRUE(dataInventory_.Inject(std::move(halTrackData)));
         EXPECT_TRUE(File::CreateDir(DEVICE_PATH));
         EXPECT_TRUE(File::CreateDir(File::PathJoin({DEVICE_PATH, "sqlite"})));
     }
@@ -151,7 +151,7 @@ protected:
 
 TEST_F(TsTrackPersistenceUtest, ShouldPreserveV6StepTraceTaskIdInDatabase)
 {
-    auto data = dataInventory_.GetPtr<std::vector<HalTrackData>>();
+    auto data = dataInventory_.GetCopy<std::vector<HalTrackData>>();
     ASSERT_NE(nullptr, data);
     HalTrackData record{};
     record.type = HalTrackType::STEP_TRACE;
@@ -162,6 +162,7 @@ TEST_F(TsTrackPersistenceUtest, ShouldPreserveV6StepTraceTaskIdInDatabase)
     record.stepTrace.modelId = 8;
     record.stepTrace.tagId = 100;
     data->push_back(record);
+    dataInventory_.Replace(std::move(data));
 
     DeviceContext context;
     context.deviceContextInfo.deviceFilePath = DEVICE_PATH;
@@ -184,8 +185,9 @@ TEST_F(TsTrackPersistenceUtest, ShouldPreserveV6StepTraceTaskIdInDatabase)
 TEST_F(TsTrackPersistenceUtest, ReturnSuccessWhenOnlyTaskType)
 {
     auto halTaskType = CreateHalTaskType();
-    auto halTrackData = dataInventory_.GetPtr<std::vector<HalTrackData>>();
+    auto halTrackData = dataInventory_.GetCopy<std::vector<HalTrackData>>();
     halTrackData->swap(halTaskType);
+    dataInventory_.Replace(std::move(halTrackData));
 
     TsTrackPersistence tsTrackPersistence;
     DeviceContext deviceContext;
@@ -203,8 +205,9 @@ TEST_F(TsTrackPersistenceUtest, ReturnSuccessWhenOnlyTaskType)
 TEST_F(TsTrackPersistenceUtest, ReturnSuccessWhenOnlyBlockNum)
 {
     auto halBlockNum = CreateHalBlockNum();
-    auto halTrackData = dataInventory_.GetPtr<std::vector<HalTrackData>>();
+    auto halTrackData = dataInventory_.GetCopy<std::vector<HalTrackData>>();
     halTrackData->swap(halBlockNum);
+    dataInventory_.Replace(std::move(halTrackData));
 
     TsTrackPersistence tsTrackPersistence;
     DeviceContext deviceContext;
@@ -222,8 +225,9 @@ TEST_F(TsTrackPersistenceUtest, ReturnSuccessWhenOnlyBlockNum)
 TEST_F(TsTrackPersistenceUtest, ReturnSuccessAndConvertedTimestampWhenOnlyTaskFlip)
 {
     auto taskFlip = CreateHalTaskFlip();
-    auto halTrackData = dataInventory_.GetPtr<std::vector<HalTrackData>>();
+    auto halTrackData = dataInventory_.GetCopy<std::vector<HalTrackData>>();
     halTrackData->swap(taskFlip);
+    dataInventory_.Replace(std::move(halTrackData));
 
     TsTrackPersistence tsTrackPersistence;
     DeviceContext deviceContext;
@@ -256,8 +260,9 @@ TEST_F(TsTrackPersistenceUtest, ReturnSuccessWhenMultiTypeData)
     halTaskType.insert(halTaskType.begin(), halStepTrace.begin(), halStepTrace.end());
     halTaskType.insert(halTaskType.begin(), halBlockNum.begin(), halBlockNum.end());
     halTaskType.insert(halTaskType.begin(), halTaskFlip.begin(), halTaskFlip.end());
-    auto halTrackData = dataInventory_.GetPtr<std::vector<HalTrackData>>();
+    auto halTrackData = dataInventory_.GetCopy<std::vector<HalTrackData>>();
     halTrackData->swap(halTaskType);
+    dataInventory_.Replace(std::move(halTrackData));
 
     TsTrackPersistence tsTrackPersistence;
     DeviceContext deviceContext;

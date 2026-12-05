@@ -71,7 +71,7 @@ static void InjectNicData(DataInventory &dataInventory, const std::vector<SysIOR
     std::vector<NicReceiveSendData> nicDataVec{nicData};
     std::shared_ptr<std::vector<NicReceiveSendData>> dataS;
     MAKE_SHARED_NO_OPERATION(dataS, std::vector<NicReceiveSendData>, nicDataVec);
-    dataInventory.Inject(dataS);
+    dataInventory.Inject(std::move(dataS));
 }
 
 static std::vector<NicReceiveSendData> GenerateNicReceiveSendData()
@@ -148,7 +148,7 @@ TEST_F(SysIOAssemblerUTest, NicAssemblerShouldReturnTrueWhenDataAssembleSuccess)
     std::shared_ptr<std::vector<NicReceiveSendData>> dataS;
     auto data = GenerateNicReceiveSendData();
     MAKE_SHARED_NO_OPERATION(dataS, std::vector<NicReceiveSendData>, data);
-    dataInventory_.Inject(dataS);
+    dataInventory_.Inject(std::move(dataS));
     MOCKER_CPP(&Context::GetPidFromInfoJson).stubs().will(returnValue(2328086));  // pid 2328086
     EXPECT_TRUE(assembler.Run(dataInventory_, PROF_PATH));
     auto files = File::GetOriginData(RESULT_PATH, {"msprof"}, {});
@@ -180,7 +180,7 @@ TEST_F(SysIOAssemblerUTest, ShouldReturnFalseWhenDataAssembleFail)
     std::shared_ptr<std::vector<NicReceiveSendData>> dataS;
     auto data = GenerateNicReceiveSendData();
     MAKE_SHARED_NO_OPERATION(dataS, std::vector<NicReceiveSendData>, data);
-    dataInventory_.Inject(dataS);
+    dataInventory_.Inject(std::move(dataS));
     MOCKER_CPP(&Context::GetPidFromInfoJson).stubs().will(returnValue(2328086));  // pid 2328086
     MOCKER_CPP(&JsonEventSink::empty).stubs().will(returnValue(true));
     EXPECT_FALSE(assembler.Run(dataInventory_, PROF_PATH));
@@ -192,7 +192,7 @@ TEST_F(SysIOAssemblerUTest, RoCEAssemblerShouldReturnTrueWhenDataAssembleSuccess
     std::shared_ptr<std::vector<RoceReceiveSendData>> dataS;
     auto data = GenerateRoceReceiveSendData();
     MAKE_SHARED_NO_OPERATION(dataS, std::vector<RoceReceiveSendData>, data);
-    dataInventory_.Inject(dataS);
+    dataInventory_.Inject(std::move(dataS));
     MOCKER_CPP(&Context::GetPidFromInfoJson).stubs().will(returnValue(2328086));  // pid 2328086
     EXPECT_TRUE(assembler.Run(dataInventory_, PROF_PATH));
     auto files = File::GetOriginData(RESULT_PATH, {MSPROF_JSON_FILE}, {});

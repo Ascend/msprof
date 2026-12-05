@@ -111,7 +111,7 @@ uint32_t TsTrackParser::ParseData(DataInventory &dataInventory, const Infra::Con
     }
     std::shared_ptr<std::vector<HalTrackData>> data;
     MAKE_SHARED_RETURN_VALUE(data, std::vector<HalTrackData>, ANALYSIS_ERROR, std::move(halUniData_));
-    dataInventory.Inject(data);
+    dataInventory.Inject(std::move(data));
     return stat;
 }
 

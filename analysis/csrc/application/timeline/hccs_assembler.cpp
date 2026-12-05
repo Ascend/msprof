@@ -40,7 +40,7 @@ const std::string TX_SERIES = "Tx(MB/s)";
 
 HCCSAssembler::HCCSAssembler() : JsonAssembler(PROCESS_HCCS, {{MSPROF_JSON_FILE, FileCategory::MSPROF}}) {}
 
-void GenerateHccsTrace(std::vector<HccsData> &hccsData, const std::unordered_map<uint16_t, uint32_t> &pidMap,
+void GenerateHccsTrace(const std::vector<HccsData> &hccsData, const std::unordered_map<uint16_t, uint32_t> &pidMap,
                        JsonEventSink &res)
 {
     std::shared_ptr<CounterEvent> event;

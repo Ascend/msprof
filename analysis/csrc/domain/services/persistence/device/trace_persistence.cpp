@@ -87,7 +87,7 @@ void ProcessSingleAllReduce(const StepTraceTasks &stepTraceTask, AllReduceData &
     }
 }
 
-AllReduceData GenerateAllReduce(std::map<uint32_t, std::vector<StepTraceTasks>> &stepTraceTask, uint32_t deviceId)
+AllReduceData GenerateAllReduce(const std::map<uint32_t, std::vector<StepTraceTasks>> &stepTraceTask, uint32_t deviceId)
 {
     AllReduceData processedData;
     for (auto &it : stepTraceTask)
@@ -131,7 +131,7 @@ void ProcessSingleGetNext(const StepTraceTasks &stepTraceTask, GetNextFormat &pr
     }
 }
 
-GetNextFormat GenerateGetNext(std::map<uint32_t, std::vector<StepTraceTasks>> &stepTraceTask)
+GetNextFormat GenerateGetNext(const std::map<uint32_t, std::vector<StepTraceTasks>> &stepTraceTask)
 {
     GetNextFormat processedData;
     for (auto &it : stepTraceTask)
@@ -207,7 +207,7 @@ TrainingTraceFormat UpdateDataAugBound(TrainingTraceFormat &processedData)
     return processedData;
 }
 
-TrainingTraceFormat GenerateTrainingTraceFromHalTrace(std::vector<HalTrackData> &halTraceTasks,
+TrainingTraceFormat GenerateTrainingTraceFromHalTrace(const std::vector<HalTrackData> &halTraceTasks,
                                                       TrainingTraceFormat &processedData, uint32_t deviceId)
 {
     auto stepTimes = GenerateStepTime(halTraceTasks);
@@ -226,8 +226,9 @@ TrainingTraceFormat GenerateTrainingTraceFromHalTrace(std::vector<HalTrackData> 
     return processedData;
 }
 
-TrainingTraceFormat GenerateTrainingTraceFromStepTrace(std::map<uint32_t, std::vector<StepTraceTasks>> &stepTraceTask,
-                                                       TrainingTraceFormat &processedData, uint32_t deviceId)
+TrainingTraceFormat GenerateTrainingTraceFromStepTrace(
+    const std::map<uint32_t, std::vector<StepTraceTasks>> &stepTraceTask, TrainingTraceFormat &processedData,
+    uint32_t deviceId)
 {
     for (auto &it : stepTraceTask)
     {

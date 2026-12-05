@@ -56,7 +56,8 @@ class DataProcessor
                                std::function<bool(const Tp&, uint64_t)> condition = nullptr);
 
     template <typename Tp>
-    bool SaveToDataInventory(std::vector<Tp>&& data, DataInventory& dataInventory, const std::string& processorName);
+    bool SaveToDataInventory(std::vector<Tp>&& data, DataInventory& dataInventory, const std::string& processorName,
+                             uint16_t deviceId = Common::INVALID_DEVICE_ID);
 
    protected:
     std::string profPath_;
@@ -80,7 +81,7 @@ void DataProcessor::FilterDataByStartTime(std::vector<Tp>& datas, uint64_t start
 
 template <typename Tp>
 bool DataProcessor::SaveToDataInventory(std::vector<Tp>&& data, DataInventory& dataInventory,
-                                        const std::string& processorName)
+                                        const std::string& processorName, uint16_t deviceId)
 {
     INFO("Save % data into dataInventory", processorName);
     if (data.empty())
@@ -90,7 +91,12 @@ bool DataProcessor::SaveToDataInventory(std::vector<Tp>&& data, DataInventory& d
     }
     std::shared_ptr<std::vector<Tp>> oneSharedData;
     MAKE_SHARED_RETURN_VALUE(oneSharedData, std::vector<Tp>, false, std::move(data));
-    dataInventory.Inject(oneSharedData);
+    // 单实例后所有节点共享一个 map，重复注入会静默丢失数据，必须检查返回值
+    if (!dataInventory.Inject(std::move(oneSharedData), deviceId))
+    {
+        ERROR("% inject failed, type occupied, deviceId: %", processorName, static_cast<uint32_t>(deviceId));
+        return false;
+    }
     return true;
 }
 }  // namespace Domain

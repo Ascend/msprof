@@ -90,7 +90,7 @@ TEST_F(PcieSummaryAssemblerUTest, BatchBoundaryPreservesAllRowsAndOrder)
         data->at(i).deviceId = static_cast<uint16_t>(i);
     }
     DataInventory inventory;
-    inventory.Inject(data);
+    inventory.Inject(std::move(data));
     PcieSummaryAssembler assembler(PROCESSOR_NAME_PCIE, path);
     ASSERT_TRUE(assembler.Run(inventory));
     const auto files = File::GetOriginData(File::PathJoin({path, Analysis::Common::OUTPUT_PATH}), {"pcie"}, {});

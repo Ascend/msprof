@@ -81,7 +81,7 @@ TEST_F(LowPowerPersistenceUTest, ShouldSavePythonCompatibleLowPowerTableWithNano
         item.lowPower.sampleData[i] = static_cast<uint16_t>(10 + i);
     }
     source->items.push_back(item);
-    ASSERT_TRUE(dataInventory_.Inject(source));
+    ASSERT_TRUE(dataInventory_.Inject(std::move(source)));
 
     LowPowerPersistence persistence;
     ASSERT_EQ(ANALYSIS_OK, persistence.Run(dataInventory_, context_));
@@ -116,7 +116,7 @@ TEST_F(LowPowerPersistenceUTest, ShouldCombineData0SoftHighAndLowSamplesOnChipV6
         item.lowPower.sampleData[i] = static_cast<uint16_t>(10 + i);
     }
     source->items.push_back(item);
-    ASSERT_TRUE(dataInventory_.Inject(source));
+    ASSERT_TRUE(dataInventory_.Inject(std::move(source)));
 
     LowPowerPersistence persistence;
     ASSERT_EQ(ANALYSIS_OK, persistence.Run(dataInventory_, context_));
@@ -137,7 +137,7 @@ TEST_F(LowPowerPersistenceUTest, ShouldSaveDefaultDieIdAsNegativeOne)
     item.type = SOC_PROFILE_LOW_POWER;
     item.lowPower.sysCnt = LOW_POWER_SYSCNT;
     source->items.push_back(item);
-    ASSERT_TRUE(dataInventory_.Inject(source));
+    ASSERT_TRUE(dataInventory_.Inject(std::move(source)));
 
     LowPowerPersistence persistence;
     ASSERT_EQ(ANALYSIS_OK, persistence.Run(dataInventory_, context_));
@@ -152,7 +152,7 @@ TEST_F(LowPowerPersistenceUTest, ShouldSaveDefaultDieIdAsNegativeOne)
 TEST_F(LowPowerPersistenceUTest, ShouldNotCreateDatabaseForEmptyData)
 {
     auto source = std::make_shared<HalSocProfileData>();
-    ASSERT_TRUE(dataInventory_.Inject(source));
+    ASSERT_TRUE(dataInventory_.Inject(std::move(source)));
 
     LowPowerPersistence persistence;
     ASSERT_EQ(ANALYSIS_OK, persistence.Run(dataInventory_, context_));
@@ -163,7 +163,7 @@ TEST_F(LowPowerPersistenceUTest, ShouldNotCreateDatabaseWhenNoLowPowerDataRemain
 {
     auto source = std::make_shared<HalSocProfileData>();
     source->items.emplace_back();
-    ASSERT_TRUE(dataInventory_.Inject(source));
+    ASSERT_TRUE(dataInventory_.Inject(std::move(source)));
 
     LowPowerPersistence persistence;
     ASSERT_EQ(ANALYSIS_OK, persistence.Run(dataInventory_, context_));
@@ -178,7 +178,7 @@ TEST_F(LowPowerPersistenceUTest, ShouldReturnErrorWhenSavingLowPowerDataFails)
     item.type = SOC_PROFILE_LOW_POWER;
     item.lowPower.sysCnt = LOW_POWER_SYSCNT;
     source->items.push_back(item);
-    ASSERT_TRUE(dataInventory_.Inject(source));
+    ASSERT_TRUE(dataInventory_.Inject(std::move(source)));
 
     MOCKER_CPP(&DBRunner::CreateTable).stubs().will(returnValue(false));
     LowPowerPersistence persistence;

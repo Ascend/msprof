@@ -110,7 +110,7 @@ bool MetricSummaryPersistence::BindAndExecuteInsert(std::unordered_map<PmuHeader
 
 bool MetricSummaryPersistence::ConstructData(std::unordered_map<PmuHeaderType, std::vector<uint64_t>>& ids,
                                              std::unordered_map<PmuHeaderType, std::vector<double>>& result,
-                                             DeviceTask& task, int aicLength, int aivLength)
+                                             const DeviceTask& task, int aicLength, int aivLength)
 {
     std::vector<double> aicPmuResult(aicLength, 0.0);
     std::vector<double> aivPmuResult(aivLength, 0.0);
@@ -205,7 +205,7 @@ TableColumns MetricSummaryPersistence::GetTableColumn(const DeviceContext& conte
     return res;
 }
 
-uint32_t MetricSummaryPersistence::GenerateAndSavePmuData(std::map<TaskId, std::vector<DeviceTask>>& deviceTask,
+uint32_t MetricSummaryPersistence::GenerateAndSavePmuData(const std::map<TaskId, std::vector<DeviceTask>>& deviceTask,
                                                           std::string& dbPath)
 {
     bool isNone = true;
@@ -275,7 +275,7 @@ void MetricSummaryPersistence::CreateConnection(const std::string& dbPath)
     }
 }
 
-uint32_t MetricSummaryPersistence::SaveDataToDb(std::map<TaskId, std::vector<DeviceTask>>& deviceTask,
+uint32_t MetricSummaryPersistence::SaveDataToDb(const std::map<TaskId, std::vector<DeviceTask>>& deviceTask,
                                                 std::string& dbPath, DBInfo& dbInfo)
 {
     CreateConnection(dbPath);

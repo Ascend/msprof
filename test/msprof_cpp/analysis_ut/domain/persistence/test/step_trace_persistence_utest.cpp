@@ -123,7 +123,7 @@ TEST_F(StepTracePersistenceUtest, ShouldSaveStepTraceDBSuccess)
     data->emplace_back(CreateHalTrackData(2, 20005, 47)); // 2, 20005, 47
     data->emplace_back(CreateHalTrackData(2, 60000, 67)); // 2, 60000, 67
     data->emplace_back(CreateHalTrackData(2, 60001, 68)); // 2, 60001, 68
-    dataInventory_.Inject(data);
+    dataInventory_.Inject(std::move(data));
     DeviceContext context;
     context.deviceContextInfo.deviceFilePath = DEVICE_PATH;
 
@@ -149,7 +149,7 @@ TEST_F(StepTracePersistenceUtest, ShouldSaveStepTraceDBSuccessWhenDataIsAged)
     data->emplace_back(CreateHalTrackData(2, 10002, 49, 9)); // 2, 10002, 49, 9
     data->emplace_back(CreateHalTrackData(2, 10003, 58, 10)); // 2, 10003, 58, 10
     data->emplace_back(CreateHalTrackData(2, 60001, 68)); // 2, 60001, 68
-    dataInventory_.Inject(data);
+    dataInventory_.Inject(std::move(data));
     DeviceContext context;
     context.deviceContextInfo.deviceFilePath = DEVICE_PATH;
 
@@ -164,7 +164,7 @@ TEST_F(StepTracePersistenceUtest, ShouldRunSuccessWhenStepDataIsEmpty)
 {
     DataInventory dataInventory_;
     auto data = std::make_shared<std::vector<HalTrackData>>();
-    dataInventory_.Inject(data);
+    dataInventory_.Inject(std::move(data));
     DeviceContext context;
     context.deviceContextInfo.deviceFilePath = DEVICE_PATH;
 
@@ -188,7 +188,7 @@ TEST_F(StepTracePersistenceUtest, ShouldAssignGlobalIterationIdByStepEnd)
     earlier.stepTrace.start = 5;
     earlier.stepTrace.end = 20;
     (*stepTasks)[2].push_back(earlier);
-    ASSERT_TRUE(dataInventory_.Inject(stepTasks));
+    ASSERT_TRUE(dataInventory_.Inject(std::move(stepTasks)));
     ASSERT_TRUE(dataInventory_.Inject(std::make_shared<std::vector<HalTrackData>>()));
 
     DeviceContext context;

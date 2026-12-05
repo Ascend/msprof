@@ -156,7 +156,7 @@ uint32_t LpmInfoParser::ParseData(DataInventory& dataInventory, const Infra::Con
     }
     std::shared_ptr<HalLpmInfoData> data;
     MAKE_SHARED_RETURN_VALUE(data, HalLpmInfoData, ANALYSIS_ERROR, std::move(result));
-    if (!dataInventory.Inject(data))
+    if (!dataInventory.Inject(std::move(data)))
     {
         ERROR("Inject LpmInfo data into DataInventory failed");
         return ANALYSIS_ERROR;

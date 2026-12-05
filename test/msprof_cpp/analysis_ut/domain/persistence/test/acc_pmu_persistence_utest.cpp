@@ -52,7 +52,7 @@ protected:
         EXPECT_TRUE(File::CreateDir(DEVICE_PATH));
         EXPECT_TRUE(File::CreateDir(File::PathJoin({DEVICE_PATH, "sqlite"})));
         auto data = std::make_shared<std::vector<HalLogData>>();
-        dataInventory_.Inject(data);
+        dataInventory_.Inject(std::move(data));
         context_.deviceContextInfo.deviceFilePath = DEVICE_PATH;
         context_.deviceContextInfo.deviceInfo.hwtsFrequency = HWTS_FREQUENCY_MHZ;
     }
@@ -85,9 +85,10 @@ static std::vector<HalLogData> CreateAccPmuData(int accId, int timestamp, int os
 
 TEST_F(AccPmuPersistenceUTest, ShouldSaveAccPmuDataSuccess)
 {
-    auto accPmuS = dataInventory_.GetPtr<std::vector<HalLogData>>();
+    auto accPmuS = dataInventory_.GetCopy<std::vector<HalLogData>>();
     auto accPmu = CreateAccPmuData(1, 10000, 5000);
     accPmuS->swap(accPmu);
+    dataInventory_.Replace(std::move(accPmuS));
 
     AccPmuPersistence persistence;
     ASSERT_EQ(ANALYSIS_OK, persistence.Run(dataInventory_, context_));
@@ -107,7 +108,7 @@ TEST_F(AccPmuPersistenceUTest, ShouldSaveAccPmuDataFromSocProfile)
 {
     auto source = std::make_shared<HalSocProfileData>();
     source->items = CreateAccPmuData(2, 20000, 6000);
-    ASSERT_TRUE(dataInventory_.Inject(source));
+    ASSERT_TRUE(dataInventory_.Inject(std::move(source)));
 
     AccPmuPersistence persistence;
     ASSERT_EQ(ANALYSIS_OK, persistence.Run(dataInventory_, context_));
@@ -125,13 +126,14 @@ TEST_F(AccPmuPersistenceUTest, ShouldSaveAccPmuDataFromSocProfile)
 
 TEST_F(AccPmuPersistenceUTest, ShouldSaveAccPmuDataFromBothSources)
 {
-    auto accPmuS = dataInventory_.GetPtr<std::vector<HalLogData>>();
+    auto accPmuS = dataInventory_.GetCopy<std::vector<HalLogData>>();
     auto taskLog = CreateAccPmuData(1, 10000, 5000);
     accPmuS->swap(taskLog);
+    dataInventory_.Replace(std::move(accPmuS));
 
     auto source = std::make_shared<HalSocProfileData>();
     source->items = CreateAccPmuData(2, 20000, 6000);
-    ASSERT_TRUE(dataInventory_.Inject(source));
+    ASSERT_TRUE(dataInventory_.Inject(std::move(source)));
 
     AccPmuPersistence persistence;
     ASSERT_EQ(ANALYSIS_OK, persistence.Run(dataInventory_, context_));

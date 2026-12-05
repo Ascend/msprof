@@ -66,7 +66,7 @@ static void InjectTxData(DataInventory &dataInventory, const std::vector<MsprofT
 {
     std::shared_ptr<std::vector<MsprofTxHostData>> txDataS;
     MAKE_SHARED_NO_OPERATION(txDataS, std::vector<MsprofTxHostData>, txData);
-    dataInventory.Inject(txDataS);
+    dataInventory.Inject(std::move(txDataS));
 }
 
 static std::string ReadTraceContent(const std::string &prefix)

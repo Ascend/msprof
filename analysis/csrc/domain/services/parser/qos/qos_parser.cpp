@@ -87,7 +87,7 @@ uint32_t QosParserBase::ParseData(Infra::DataInventory &dataInventory, const Inf
     }
     std::shared_ptr<std::vector<HalQosBwData>> data;
     MAKE_SHARED_RETURN_VALUE(data, std::vector<HalQosBwData>, ANALYSIS_ERROR, std::move(parsedData));
-    dataInventory.Inject(data);
+    dataInventory.Inject(std::move(data));
     return ANALYSIS_OK;
 }
 

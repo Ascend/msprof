@@ -41,7 +41,7 @@ protected:
         };
         std::shared_ptr<std::vector<HalTrackData>> data;
         MAKE_SHARED0_NO_OPERATION(data, std::vector<HalTrackData>, std::move(vec));
-        dataInventory_.Inject(data);
+        dataInventory_.Inject(std::move(data));
     }
 
     void TearDown() override
@@ -61,7 +61,7 @@ protected:
 
 TEST_F(HalTrackUTest, ShouldReturnFlipData)
 {
-    auto data = dataInventory_.GetPtr<std::vector<HalTrackData>>();
+    auto data = dataInventory_.GetCopy<std::vector<HalTrackData>>();
     auto result = GetFlipData(*data);
     ASSERT_EQ(1ul, result.size());
     ASSERT_EQ(HalTrackType::TS_TASK_FLIP, result[DEFAULT_STREAM_ID][0]->type);
@@ -69,7 +69,7 @@ TEST_F(HalTrackUTest, ShouldReturnFlipData)
 
 TEST_F(HalTrackUTest, ShouldReturnFlipBeanWhenInputTaskFlipBean)
 {
-    auto data = dataInventory_.GetPtr<std::vector<HalTrackData>>();
+    auto data = dataInventory_.GetCopy<std::vector<HalTrackData>>();
     auto result = GetTrackDataByType(*data, HalTrackType::TS_TASK_FLIP);
     ASSERT_EQ(3ul, result.size());
     ASSERT_EQ(HalTrackType::TS_TASK_FLIP, result[0].type);

@@ -206,25 +206,32 @@ void SetBlockNum(DeviceTask& task, CalculationElements& allParams, HalPmuData& p
     }
 }
 
-uint64_t GetFreq(std::vector<HalFreqLpmData>& freqData, uint64_t freq, HalPmuData& pmu)
+uint64_t MetricCalculator::GetFreq(const std::vector<HalFreqLpmData>& freqData, uint64_t freq, HalPmuData& pmu)
 {
-    std::sort(freqData.begin(), freqData.end(),
-              [](HalFreqLpmData& lData, HalFreqLpmData& rData) { return lData.sysCnt < rData.sysCnt; });
-    bool hasZeroFreq =
-        std::any_of(freqData.begin(), freqData.end(), [](HalFreqLpmData& data) { return data.freq == 0; });
-    if (hasZeroFreq)
+    // 频率表在同一设备内是常量：首次调用构建有序副本，后续调用直接复用，避免逐任务重复拷贝与排序
+    if (!freqCacheReady_)
+    {
+        sortedFreqData_.assign(freqData.begin(), freqData.end());
+        std::sort(sortedFreqData_.begin(), sortedFreqData_.end(),
+                  [](const HalFreqLpmData& lData, const HalFreqLpmData& rData) { return lData.sysCnt < rData.sysCnt; });
+        freqHasZero_ = std::any_of(sortedFreqData_.begin(), sortedFreqData_.end(),
+                                   [](const HalFreqLpmData& data) { return data.freq == 0; });
+        freqCacheReady_ = true;
+    }
+    // 频率表中存在 0 频点时整体沿用传入的频率，与原有逻辑一致
+    if (freqHasZero_)
     {
         return freq;
     }
-    auto res = freq;
-    for (auto& data : freqData)
+    // 取 sysCnt <= timeList[1] 的最后一条；等价于原实现中排序后的线性扫描
+    auto it = std::upper_bound(sortedFreqData_.begin(), sortedFreqData_.end(), pmu.pmu.timeList[1],
+                               [](uint64_t value, const HalFreqLpmData& data) { return value < data.sysCnt; });
+    if (it == sortedFreqData_.begin())
     {
-        if (pmu.pmu.timeList[1] < data.sysCnt)
-        {
-            break;
-        }
-        res = data.freq * FREQ_TO_Hz;
+        return freq;
     }
+    --it;
+    const auto res = it->freq * FREQ_TO_Hz;
     return res != 0 ? res : freq;
 }
 

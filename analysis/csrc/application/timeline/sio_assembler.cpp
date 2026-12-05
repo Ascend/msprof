@@ -37,7 +37,7 @@ const std::vector<std::string> COUNTERS{"req_rx", "rsp_rx", "snp_rx", "dat_rx", 
 
 SioAssembler::SioAssembler() : JsonAssembler(PROCESS_SIO, {{MSPROF_JSON_FILE, FileCategory::MSPROF}}) {}
 
-void GenerateSioTrace(std::vector<SioData> &sioData, const std::unordered_map<uint16_t, uint32_t> &pidMap,
+void GenerateSioTrace(const std::vector<SioData> &sioData, const std::unordered_map<uint16_t, uint32_t> &pidMap,
                       JsonEventSink &res, const std::string &profPath)
 {
     std::shared_ptr<CounterEvent> event;

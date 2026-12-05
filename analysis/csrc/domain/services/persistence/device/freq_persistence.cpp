@@ -29,7 +29,7 @@ namespace Domain
 {
 using namespace Utils;
 using ProcessedDataFormat = std::vector<std::tuple<uint64_t, uint32_t>>;
-ProcessedDataFormat GenerateFreqData(std::vector<HalFreqLpmData>& freqData)
+ProcessedDataFormat GenerateFreqData(const std::vector<HalFreqLpmData>& freqData)
 {
     ProcessedDataFormat processedData;
     for (auto& data : freqData)

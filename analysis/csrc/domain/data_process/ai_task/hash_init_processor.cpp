@@ -62,7 +62,7 @@ bool HashInitProcessor::ProcessLogicStream(DataInventory &dataInventory)
     }
     std::shared_ptr<StreamMap> res;
     MAKE_SHARED_RETURN_VALUE(res, StreamMap, false, std::move(streamMap));
-    dataInventory.Inject(res);
+    dataInventory.Inject(std::move(res));
     return true;
 }
 
@@ -83,7 +83,7 @@ bool HashInitProcessor::ProcessHashMap(DataInventory &dataInventory)
     if (flag != CHECK_SUCCESS)
     {
         MAKE_SHARED_RETURN_VALUE(res, GeHashMap, false, std::move(hashMap));
-        dataInventory.Inject(res);
+        dataInventory.Inject(std::move(res));
         return flag != CHECK_FAILED;
     }
     std::string sql = "SELECT hash_key, hash_value FROM " + hashDB.tableName;
@@ -97,7 +97,7 @@ bool HashInitProcessor::ProcessHashMap(DataInventory &dataInventory)
         hashMap[std::get<0>(item)] = std::get<1>(item);
     }
     MAKE_SHARED_RETURN_VALUE(res, GeHashMap, false, std::move(hashMap));
-    dataInventory.Inject(res);
+    dataInventory.Inject(std::move(res));
     return true;
 }
 

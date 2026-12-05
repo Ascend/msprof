@@ -90,7 +90,7 @@ TEST_F(PageFaultAssemblerUTest, ShouldReturnTrueWhenPageFaultAssembleSuccess)
     std::shared_ptr<std::vector<PageFaultData>> pageFaultDataS;
     auto pageFaultData = GeneratePageFaultData();
     MAKE_SHARED_NO_OPERATION(pageFaultDataS, std::vector<PageFaultData>, pageFaultData);
-    dataInventory.Inject(pageFaultDataS);
+    dataInventory.Inject(std::move(pageFaultDataS));
 
     PageFaultAssembler assembler(PROCESSOR_NAME_PAGE_FAULT, PROF_PATH);
     EXPECT_TRUE(assembler.Run(dataInventory));
@@ -112,7 +112,7 @@ TEST_F(PageFaultAssemblerUTest, ShouldReturnFalseWhenPageFaultDataEmpty)
     std::shared_ptr<std::vector<PageFaultData>> pageFaultDataS;
     std::vector<PageFaultData> pageFaultData;
     MAKE_SHARED_NO_OPERATION(pageFaultDataS, std::vector<PageFaultData>, pageFaultData);
-    dataInventory.Inject(pageFaultDataS);
+    dataInventory.Inject(std::move(pageFaultDataS));
 
     PageFaultAssembler assembler(PROCESSOR_NAME_PAGE_FAULT, PROF_PATH);
     EXPECT_FALSE(assembler.Run(dataInventory));

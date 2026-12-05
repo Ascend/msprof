@@ -147,7 +147,7 @@ uint32_t NpuMemParser::ParseData(Infra::DataInventory &dataInventory, const Infr
     }
     std::shared_ptr<std::vector<HalNpuMemData>> data;
     MAKE_SHARED_RETURN_VALUE(data, std::vector<HalNpuMemData>, ANALYSIS_ERROR, std::move(parsedData));
-    dataInventory.Inject(data);
+    dataInventory.Inject(std::move(data));
     return ANALYSIS_OK;
 }
 

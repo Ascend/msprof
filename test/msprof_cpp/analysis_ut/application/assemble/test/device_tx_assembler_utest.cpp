@@ -129,8 +129,8 @@ TEST_F(DeviceTxAssemblerUTest, ShouldReturnTrueWhenDataAssembleSuccess)
     auto tx = GenerateDeviceTxData();
     MAKE_SHARED_NO_OPERATION(txS, std::vector<MsprofTxDeviceData>, tx);
     MAKE_SHARED_NO_OPERATION(txDataS, std::vector<MsprofTxHostData>, txData);
-    dataInventory_.Inject(txDataS);
-    dataInventory_.Inject(txS);
+    dataInventory_.Inject(std::move(txDataS));
+    dataInventory_.Inject(std::move(txS));
     EXPECT_TRUE(assembler.Run(dataInventory_, PROF_PATH));
     auto files = File::GetOriginData(RESULT_PATH, {"msprof"}, {});
     EXPECT_EQ(2ul, files.size());
@@ -157,7 +157,7 @@ TEST_F(DeviceTxAssemblerUTest, ShouldReturnFalseWhenDataAssembleFail)
     std::shared_ptr<std::vector<MsprofTxDeviceData>> txS;
     auto tx = GenerateDeviceTxData();
     MAKE_SHARED_NO_OPERATION(txS, std::vector<MsprofTxDeviceData>, tx);
-    dataInventory_.Inject(txS);
+    dataInventory_.Inject(std::move(txS));
     MOCKER_CPP(&JsonEventSink::empty).stubs().will(returnValue(true));
     EXPECT_FALSE(assembler.Run(dataInventory_, PROF_PATH));
 }
@@ -171,8 +171,8 @@ TEST_F(DeviceTxAssemblerUTest, ShouldUseHostMessageWhenConnectionIdMatchesHostTx
     auto tx = GenerateDeviceTxData();
     MAKE_SHARED_NO_OPERATION(txS, std::vector<MsprofTxDeviceData>, tx);
     MAKE_SHARED_NO_OPERATION(txDataS, std::vector<MsprofTxHostData>, txData);
-    dataInventory_.Inject(txDataS);
-    dataInventory_.Inject(txS);
+    dataInventory_.Inject(std::move(txDataS));
+    dataInventory_.Inject(std::move(txS));
 
     EXPECT_TRUE(assembler.Run(dataInventory_, PROF_PATH));
 
@@ -202,7 +202,7 @@ TEST_F(DeviceTxAssemblerUTest, ShouldGenerateThreadMetadataForEachStream)
     std::shared_ptr<std::vector<MsprofTxDeviceData>> txS;
     auto tx = GenerateMultipleDeviceTxData();
     MAKE_SHARED_NO_OPERATION(txS, std::vector<MsprofTxDeviceData>, tx);
-    dataInventory_.Inject(txS);
+    dataInventory_.Inject(std::move(txS));
 
     EXPECT_TRUE(assembler.Run(dataInventory_, PROF_PATH));
 
@@ -236,7 +236,7 @@ TEST_F(DeviceTxAssemblerUTest, ShouldReturnFalseWhenDeviceTxVectorIsEmpty)
     std::shared_ptr<std::vector<MsprofTxDeviceData>> txS;
     std::vector<MsprofTxDeviceData> tx;
     MAKE_SHARED_NO_OPERATION(txS, std::vector<MsprofTxDeviceData>, tx);
-    dataInventory_.Inject(txS);
+    dataInventory_.Inject(std::move(txS));
 
     EXPECT_FALSE(assembler.Run(dataInventory_, PROF_PATH));
 }

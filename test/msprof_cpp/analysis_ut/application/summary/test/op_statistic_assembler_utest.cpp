@@ -101,7 +101,7 @@ TEST_F(OpStatisticAssemblerUTest, ShouldReturnTrueWhenOpStatisticExist)
     auto opStatisticData = GenerateOpStatisticData();
     MAKE_SHARED_NO_OPERATION(opStatisticDataS, std::vector<OpStatisticData>, opStatisticData);
 
-    dataInventory.Inject(opStatisticDataS);
+    dataInventory.Inject(std::move(opStatisticDataS));
 
     OpStatisticAssembler assembler(PROCESSOR_NAME_OP_STATISTIC, PROF_PATH);
     EXPECT_TRUE(assembler.Run(dataInventory));
@@ -134,7 +134,7 @@ TEST_F(OpStatisticAssemblerUTest, ShouldKeepInventoryOrderWhenSorting)
     }
     std::shared_ptr<std::vector<OpStatisticData>> opStatisticDataS;
     MAKE_SHARED_NO_OPERATION(opStatisticDataS, std::vector<OpStatisticData>, opStatisticData);
-    dataInventory.Inject(opStatisticDataS);
+    dataInventory.Inject(std::move(opStatisticDataS));
 
     OpStatisticAssembler assembler(PROCESSOR_NAME_OP_STATISTIC, PROF_PATH);
     EXPECT_TRUE(assembler.Run(dataInventory));
@@ -151,11 +151,13 @@ TEST_F(OpStatisticAssemblerUTest, ShouldKeepInventoryOrderWhenSorting)
     std::string expectRowTwo{"0,ArgMaxV2,AI_VECTOR_CORE,3202,771407100,35960,240914.147,706500,6.513"};
     EXPECT_EQ(expectRowTwo, res[2]);
 
-    // 2) 数据中心里的数据顺序未被改动
-    ASSERT_EQ(inputOrder.size(), opStatisticDataS->size());
+    // 2) 数据中心里的数据顺序未被改动（注入已转移所有权，从清单重新取只读视图）
+    const auto opStatisticDataView = dataInventory.GetPtr<std::vector<OpStatisticData>>();
+    ASSERT_NE(nullptr, opStatisticDataView);
+    ASSERT_EQ(inputOrder.size(), opStatisticDataView->size());
     for (size_t i = 0; i < inputOrder.size(); ++i)
     {
-        EXPECT_EQ(inputOrder[i], opStatisticDataS->at(i).opType) << "inventory order changed at index " << i;
+        EXPECT_EQ(inputOrder[i], opStatisticDataView->at(i).opType) << "inventory order changed at index " << i;
     }
 }
 
@@ -167,7 +169,7 @@ TEST_F(OpStatisticAssemblerUTest, ShouldReturnFalseWhenDataExistAndResEmpty)
     std::shared_ptr<std::vector<OpStatisticData>> opStatisticDataS;
     auto opStatisticData = GenerateOpStatisticData();
     MAKE_SHARED_NO_OPERATION(opStatisticDataS, std::vector<OpStatisticData>, opStatisticData);
-    dataInventory.Inject(opStatisticDataS);
+    dataInventory.Inject(std::move(opStatisticDataS));
 
     MOCKER_CPP(&ResDataFormat::empty).stubs().will(returnValue(true));
     EXPECT_FALSE(assembler.Run(dataInventory));

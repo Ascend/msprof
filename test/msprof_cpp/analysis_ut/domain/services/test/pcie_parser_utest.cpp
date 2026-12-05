@@ -147,7 +147,7 @@ protected:
         ASSERT_TRUE(Utils::File::RemoveDir(PCIE_ROOT, 0));
     }
 
-    std::shared_ptr<std::vector<HalPcieData>> RunParser()
+    std::shared_ptr<const std::vector<HalPcieData>> RunParser()
     {
         PcieParser parser;
         EXPECT_EQ(static_cast<uint32_t>(ANALYSIS_OK), parser.Run(dataInventory_, context_));

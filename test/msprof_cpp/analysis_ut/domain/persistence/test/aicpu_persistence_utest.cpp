@@ -330,7 +330,7 @@ TEST_F(AicpuPersistenceProcessEntryUtest, ShouldReturnErrorWhenAicpuDataIsNull)
 TEST_F(AicpuPersistenceProcessEntryUtest, ShouldReturnErrorWhenDeviceStreamInfoIsNull)
 {
     auto aicpuData = std::make_shared<std::vector<AicpuData>>();
-    dataInventory_.Inject(aicpuData);
+    dataInventory_.Inject(std::move(aicpuData));
     // deviceStreamInfo 缺失
 
     auto ret = persistence_->ProcessEntry(dataInventory_, deviceContext_);
@@ -341,8 +341,8 @@ TEST_F(AicpuPersistenceProcessEntryUtest, ShouldReturnErrorWhenHostStreamInfoIsN
 {
     auto aicpuData = std::make_shared<std::vector<AicpuData>>();
     auto deviceStreamInfo = std::make_shared<DeviceStreamInfo>();
-    dataInventory_.Inject(aicpuData);
-    dataInventory_.Inject(deviceStreamInfo);
+    dataInventory_.Inject(std::move(aicpuData));
+    dataInventory_.Inject(std::move(deviceStreamInfo));
     // hostStreamInfo 缺失
 
     auto ret = persistence_->ProcessEntry(dataInventory_, deviceContext_);
@@ -354,9 +354,9 @@ TEST_F(AicpuPersistenceProcessEntryUtest, ShouldReturnErrorWhenGeHashMapIsNull)
     auto aicpuData = std::make_shared<std::vector<AicpuData>>();
     auto deviceStreamInfo = std::make_shared<DeviceStreamInfo>();
     auto hostStreamInfo = std::make_shared<HostStreamInfo>();
-    dataInventory_.Inject(aicpuData);
-    dataInventory_.Inject(deviceStreamInfo);
-    dataInventory_.Inject(hostStreamInfo);
+    dataInventory_.Inject(std::move(aicpuData));
+    dataInventory_.Inject(std::move(deviceStreamInfo));
+    dataInventory_.Inject(std::move(hostStreamInfo));
     // geHashMap 缺失
 
     auto ret = persistence_->ProcessEntry(dataInventory_, deviceContext_);

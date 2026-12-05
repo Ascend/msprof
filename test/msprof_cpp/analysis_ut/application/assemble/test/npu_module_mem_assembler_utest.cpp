@@ -115,7 +115,7 @@ TEST_F(NpuModuleMemAssemblerUTest, ShouldReturnTrueSuccessful)
     std::vector<NpuModuleMemData> data = GenerateTaskData();
     std::shared_ptr<std::vector<NpuModuleMemData>> dataS;
     MAKE_SHARED_NO_OPERATION(dataS, std::vector<NpuModuleMemData>, data);
-    dataInventory.Inject(dataS);
+    dataInventory.Inject(std::move(dataS));
     EXPECT_TRUE(assembler.Run(dataInventory));
     auto files = File::GetOriginData(RESULT_PATH, {NPU_MODULE_MEMORY_NAME}, {});
     EXPECT_EQ(1ul, files.size());
@@ -150,7 +150,7 @@ TEST_F(NpuModuleMemAssemblerUTest, ShouldKeepInventoryOrderWhenSorting)
     }
     std::shared_ptr<std::vector<NpuModuleMemData>> dataS;
     MAKE_SHARED_NO_OPERATION(dataS, std::vector<NpuModuleMemData>, data);
-    dataInventory.Inject(dataS);
+    dataInventory.Inject(std::move(dataS));
 
     NpuModuleMemAssembler assembler(PROCESSOR_NAME_NPU_MODULE_MEM, PROF_PATH);
     EXPECT_TRUE(assembler.Run(dataInventory));
@@ -168,11 +168,13 @@ TEST_F(NpuModuleMemAssemblerUTest, ShouldKeepInventoryOrderWhenSorting)
     EXPECT_EQ("PYPTO", GetCsvField(res[3], COMPONENT_INDEX));
     EXPECT_EQ("UNKNOWN", GetCsvField(res[4], COMPONENT_INDEX));
 
-    // 2) 数据中心里的数据顺序未被改动
-    ASSERT_EQ(inputOrder.size(), dataS->size());
+    // 2) 数据中心里的数据顺序未被改动（注入已转移所有权，从清单重新取只读视图）
+    const auto dataView = dataInventory.GetPtr<std::vector<NpuModuleMemData>>();
+    ASSERT_NE(nullptr, dataView);
+    ASSERT_EQ(inputOrder.size(), dataView->size());
     for (size_t i = 0; i < inputOrder.size(); ++i)
     {
-        EXPECT_EQ(inputOrder[i], dataS->at(i).moduleId) << "inventory order changed at index " << i;
+        EXPECT_EQ(inputOrder[i], dataView->at(i).moduleId) << "inventory order changed at index " << i;
     }
 }
 
@@ -198,7 +200,7 @@ TEST_F(NpuModuleMemAssemblerUTest, ShouldReturnFalseWhenDataEmpty)
     std::vector<NpuModuleMemData> emptyData;
     std::shared_ptr<std::vector<NpuModuleMemData>> dataS;
     MAKE_SHARED_NO_OPERATION(dataS, std::vector<NpuModuleMemData>, emptyData);
-    dataInventory.Inject(dataS);
+    dataInventory.Inject(std::move(dataS));
     EXPECT_FALSE(assembler.Run(dataInventory));
     auto files = File::GetOriginData(RESULT_PATH, {NPU_MEMORY_NAME}, {});
     EXPECT_EQ(0ul, files.size());

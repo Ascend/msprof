@@ -35,7 +35,7 @@ namespace Domain
 using ProcessedDataFormat = std::vector<std::tuple<uint64_t, int32_t, uint32_t, uint32_t, uint32_t, uint32_t, double,
                                                    double, std::string, std::string, int64_t, double>>;
 
-ProcessedDataFormat GenerateAscendTaskData(std::vector<TopDownTask>& ascendTask, bool dynamicFlag)
+ProcessedDataFormat GenerateAscendTaskData(const std::vector<TopDownTask>& ascendTask, bool dynamicFlag)
 {
     ProcessedDataFormat processedData;
     for (auto& task : ascendTask)

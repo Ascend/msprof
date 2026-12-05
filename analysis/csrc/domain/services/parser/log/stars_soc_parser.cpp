@@ -121,7 +121,7 @@ uint32_t StarsSocParser::ParseData(DataInventory &dataInventory, const Infra::Co
     }
     std::shared_ptr<std::vector<HalLogData>> data;
     MAKE_SHARED_RETURN_VALUE(data, std::vector<HalLogData>, ANALYSIS_ERROR, std::move(halUniData_));
-    dataInventory.Inject(data);
+    dataInventory.Inject(std::move(data));
     return stat;
 }
 

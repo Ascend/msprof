@@ -137,7 +137,7 @@ int32_t HcclAssembler::GetTid(const std::string groupName, const uint16_t device
 }
 
 std::unordered_map<uint16_t, std::unordered_map<std::string, std::vector<HcclGroup>>> HcclAssembler::InitHcclGroup(
-    std::shared_ptr<std::vector<CommunicationTaskData>> &hcclData)
+    const std::shared_ptr<const std::vector<CommunicationTaskData>> &hcclData)
 {
     std::unordered_map<uint16_t, std::unordered_map<std::string, std::vector<HcclGroup>>> groupTable;
     // 内层用 std::map 而非 unordered_map：按 HcclType 升序（HCCL=0 < MC2=1）遍历，

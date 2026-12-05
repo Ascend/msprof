@@ -255,12 +255,10 @@ TEST_F(CommunicationInfoProcessorUTest, TestRunShouldReturnTrueWhenProcessorRunS
     std::vector<CommunicationTaskData> taskRes;
     std::vector<CommunicationOpData> opRes;
     GeHashMap geHashMap = {{"key1", "value1"}};
-    std::shared_ptr<GeHashMap> geHashMapPtr;
-    MAKE_SHARED0_NO_OPERATION(geHashMapPtr, GeHashMap, std::move(geHashMap));
     for (auto path : PROF_PATHS) {
         auto processor = CommunicationInfoProcessor(path);
         auto dataInventory = DataInventory();
-        dataInventory.Inject(geHashMapPtr);
+        dataInventory.Inject(std::make_shared<GeHashMap>(GeHashMap{{"key1", "value1"}}));
         EXPECT_TRUE(processor.Run(dataInventory, processorName));
         taskResult = *dataInventory.GetPtr<std::vector<CommunicationTaskData>>();
         taskRes.insert(taskRes.end(), taskResult.begin(), taskResult.end());
@@ -287,7 +285,7 @@ TEST_F(CommunicationInfoProcessorUTest, TestRunShouldReadKfcSourceFromData)
     MAKE_SHARED0_NO_OPERATION(geHashMapPtr, GeHashMap, std::move(geHashMap));
     auto processor = CommunicationInfoProcessor(PROF_PATH_A);
     auto dataInventory = DataInventory();
-    dataInventory.Inject(geHashMapPtr);
+    dataInventory.Inject(std::move(geHashMapPtr));
     EXPECT_TRUE(processor.Run(dataInventory, processorName));
 
     auto taskResPtr = dataInventory.GetPtr<std::vector<CommunicationTaskData>>();
@@ -334,12 +332,10 @@ TEST_F(CommunicationInfoProcessorUTest, TestRunShouldReturnTrueWhenSourceTableNo
     dbRunner->DropTable(TASK_TABLE_NAME);
     std::string processorName = "COMMUNICATION_TASK_INFO";
     GeHashMap geHashMap = {{"key1", "value1"}};
-    std::shared_ptr<GeHashMap> geHashMapPtr;
-    MAKE_SHARED0_NO_OPERATION(geHashMapPtr, GeHashMap, std::move(geHashMap));
     for (auto path : PROF_PATHS) {
         auto processor = CommunicationInfoProcessor(path);
         auto dataInventory = DataInventory();
-        dataInventory.Inject(geHashMapPtr);
+        dataInventory.Inject(std::make_shared<GeHashMap>(GeHashMap{{"key1", "value1"}}));
         EXPECT_TRUE(processor.Run(dataInventory, processorName));
     }
 }
@@ -370,12 +366,10 @@ TEST_F(CommunicationInfoProcessorUTest, TestRunShouldReturnTrueWhenTableEmpty)
 
     std::string processorName = "COMMUNICATION_TASK_INFO";
     GeHashMap geHashMap = {{"key1", "value1"}};
-    std::shared_ptr<GeHashMap> geHashMapPtr;
-    MAKE_SHARED0_NO_OPERATION(geHashMapPtr, GeHashMap, std::move(geHashMap));
     for (auto path : PROF_PATHS) {
         auto processor = CommunicationInfoProcessor(path);
         auto dataInventory = DataInventory();
-        dataInventory.Inject(geHashMapPtr);
+        dataInventory.Inject(std::make_shared<GeHashMap>(GeHashMap{{"key1", "value1"}}));
         EXPECT_TRUE(processor.Run(dataInventory, processorName));
         EXPECT_TRUE(dataInventory.GetPtr<std::vector<CommunicationTaskData>>() == nullptr);
         EXPECT_TRUE(dataInventory.GetPtr<std::vector<CommunicationOpData>>() == nullptr);
@@ -436,7 +430,7 @@ TEST_F(CommunicationInfoProcessorUTest, TestRunShouldReturnTrueWhenNoDb)
     MAKE_SHARED0_NO_OPERATION(geHashMapPtr, GeHashMap, std::move(geHashMap));
     auto processor = CommunicationInfoProcessor({File::PathJoin({COMMUNICATION_TASK_PATH, "test"})});
     auto dataInventory = DataInventory();
-    dataInventory.Inject(geHashMapPtr);
+    dataInventory.Inject(std::move(geHashMapPtr));
     std::string processorName = "COMMUNICATION_TASK_INFO";
     EXPECT_TRUE(processor.Run(dataInventory, processorName));
     MOCKER_CPP(&Utils::File::GetFilesWithPrefix).reset();
@@ -451,7 +445,7 @@ TEST_F(CommunicationInfoProcessorUTest, TestShouldReturnFalseWhenHashMapIsNullpt
     std::shared_ptr<GeHashMap> geHashMapPtr;
     auto processor = CommunicationInfoProcessor({File::PathJoin({COMMUNICATION_TASK_PATH, "test"})});
     auto dataInventory = DataInventory();
-    dataInventory.Inject(geHashMapPtr);
+    dataInventory.Inject(std::move(geHashMapPtr));
     std::string processorName = "COMMUNICATION_TASK_INFO";
     EXPECT_FALSE(processor.Run(dataInventory, processorName));
     MOCKER_CPP(&Utils::File::GetFilesWithPrefix).reset();
@@ -469,7 +463,7 @@ TEST_F(CommunicationInfoProcessorUTest, TestRunShouldReturnTrueWhenSaveCommunica
     MAKE_SHARED0_NO_OPERATION(geHashMapPtr, GeHashMap, std::move(geHashMap));
     auto processor = CommunicationInfoProcessor(PROF_PATH_A);
     auto dataInventory = DataInventory();
-    dataInventory.Inject(geHashMapPtr);
+    dataInventory.Inject(std::move(geHashMapPtr));
     MOCKER_CPP(&DataProcessor::SaveToDataInventory<CommunicationTaskData>)
     .stubs()
     .will(returnValue(false));
@@ -489,7 +483,7 @@ TEST_F(CommunicationInfoProcessorUTest, TestRunShouldReturnTrueWhenSaveCommunica
     MAKE_SHARED0_NO_OPERATION(geHashMapPtr, GeHashMap, std::move(geHashMap));
     auto processor = CommunicationInfoProcessor(PROF_PATH_A);
     auto dataInventory = DataInventory();
-    dataInventory.Inject(geHashMapPtr);
+    dataInventory.Inject(std::move(geHashMapPtr));
     MOCKER_CPP(&DataProcessor::SaveToDataInventory<CommunicationOpData>)
     .stubs()
     .will(returnValue(false));
@@ -519,14 +513,11 @@ TEST_F(CommunicationInfoProcessorUTest, TestRunShouldExportTaskDataWhenOpTableNo
     DropTableFromDb(dbPathB, OP_TABLE_NAME);
 
     std::string processorName = "COMMUNICATION_TASK_INFO";
-    GeHashMap geHashMap = {{"key1", "value1"}};
-    std::shared_ptr<GeHashMap> geHashMapPtr;
-    MAKE_SHARED0_NO_OPERATION(geHashMapPtr, GeHashMap, std::move(geHashMap));
     std::vector<CommunicationTaskData> taskRes;
     for (auto path : PROF_PATHS) {
         auto processor = CommunicationInfoProcessor(path);
         auto dataInventory = DataInventory();
-        dataInventory.Inject(geHashMapPtr);
+        dataInventory.Inject(std::make_shared<GeHashMap>(GeHashMap{{"key1", "value1"}}));
         EXPECT_TRUE(processor.Run(dataInventory, processorName));
         auto opResPtr = dataInventory.GetPtr<std::vector<CommunicationOpData>>();
         EXPECT_TRUE(opResPtr == nullptr);  // op 表全缺失，不应注入 op 数据
@@ -549,14 +540,11 @@ TEST_F(CommunicationInfoProcessorUTest, TestRunShouldExportOpDataWhenTaskTableNo
     DropTableFromDb(dbPathB, TASK_TABLE_NAME);
 
     std::string processorName = "COMMUNICATION_TASK_INFO";
-    GeHashMap geHashMap = {{"key1", "value1"}};
-    std::shared_ptr<GeHashMap> geHashMapPtr;
-    MAKE_SHARED0_NO_OPERATION(geHashMapPtr, GeHashMap, std::move(geHashMap));
     std::vector<CommunicationOpData> opRes;
     for (auto path : PROF_PATHS) {
         auto processor = CommunicationInfoProcessor(path);
         auto dataInventory = DataInventory();
-        dataInventory.Inject(geHashMapPtr);
+        dataInventory.Inject(std::make_shared<GeHashMap>(GeHashMap{{"key1", "value1"}}));
         EXPECT_TRUE(processor.Run(dataInventory, processorName));
         auto taskResPtr = dataInventory.GetPtr<std::vector<CommunicationTaskData>>();
         EXPECT_TRUE(taskResPtr == nullptr);  // task 表全缺失，不应注入 task 数据
@@ -577,15 +565,12 @@ TEST_F(CommunicationInfoProcessorUTest, TestRunShouldProcessHcclWhenKfcTableMiss
     DropTableFromDb(dbPathA, KFC_OP_TABLE_NAME);
 
     std::string processorName = "COMMUNICATION_TASK_INFO";
-    GeHashMap geHashMap = {{"key1", "value1"}};
-    std::shared_ptr<GeHashMap> geHashMapPtr;
-    MAKE_SHARED0_NO_OPERATION(geHashMapPtr, GeHashMap, std::move(geHashMap));
     std::vector<CommunicationTaskData> taskRes;
     std::vector<CommunicationOpData> opRes;
     for (auto path : PROF_PATHS) {
         auto processor = CommunicationInfoProcessor(path);
         auto dataInventory = DataInventory();
-        dataInventory.Inject(geHashMapPtr);
+        dataInventory.Inject(std::make_shared<GeHashMap>(GeHashMap{{"key1", "value1"}}));
         EXPECT_TRUE(processor.Run(dataInventory, processorName));
         auto taskResPtr = dataInventory.GetPtr<std::vector<CommunicationTaskData>>();
         if (taskResPtr != nullptr) {

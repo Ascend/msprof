@@ -175,7 +175,7 @@ TEST_F(LowPowerAssemblerUTest, ShouldReturnTrueWhenDataAssembleSuccess)
     std::shared_ptr<std::vector<LowPowerData>> dataS;
     auto data = GenerateFreqData();
     MAKE_SHARED_NO_OPERATION(dataS, std::vector<LowPowerData>, data);
-    dataInventory_.Inject(dataS);
+    dataInventory_.Inject(std::move(dataS));
     MOCKER_CPP(&Context::GetPidFromInfoJson).stubs().will(returnValue(2328086));  // pid 2328086
     EXPECT_TRUE(assembler.Run(dataInventory_, PROF_PATH));
     auto files = File::GetOriginData(RESULT_PATH, {"msprof"}, {});
@@ -203,7 +203,7 @@ TEST_F(LowPowerAssemblerUTest, ShouldReturnFalseWhenDataAssembleFail)
     std::shared_ptr<std::vector<LowPowerData>> dataS;
     auto data = GenerateFreqData();
     MAKE_SHARED_NO_OPERATION(dataS, std::vector<LowPowerData>, data);
-    dataInventory_.Inject(dataS);
+    dataInventory_.Inject(std::move(dataS));
     MOCKER_CPP(&Context::GetPidFromInfoJson).stubs().will(returnValue(2328086));  // pid 2328086
     MOCKER_CPP(&JsonEventSink::empty).stubs().will(returnValue(true));
     EXPECT_FALSE(assembler.Run(dataInventory_, PROF_PATH));
@@ -215,7 +215,7 @@ TEST_F(LowPowerAssemblerUTest, ShouldIgnoreUnsupportedDieAndKeepSupportedDies)
     std::shared_ptr<std::vector<LowPowerData>> dataS;
     auto data = GenerateFreqDataWithDifferentDies();
     MAKE_SHARED_NO_OPERATION(dataS, std::vector<LowPowerData>, data);
-    dataInventory_.Inject(dataS);
+    dataInventory_.Inject(std::move(dataS));
     MOCKER_CPP(&Context::GetPidFromInfoJson).stubs().will(returnValue(2328086));
 
     EXPECT_TRUE(assembler.Run(dataInventory_, PROF_PATH));
@@ -259,7 +259,7 @@ TEST_F(LowPowerAssemblerUTest, ShouldReturnFalseWhenAllDiesAreUnsupported)
     std::shared_ptr<std::vector<LowPowerData>> dataS;
     auto data = GenerateFreqDataWithUnsupportedDie();
     MAKE_SHARED_NO_OPERATION(dataS, std::vector<LowPowerData>, data);
-    dataInventory_.Inject(dataS);
+    dataInventory_.Inject(std::move(dataS));
     MOCKER_CPP(&Context::GetPidFromInfoJson).stubs().will(returnValue(2328086));
 
     EXPECT_FALSE(assembler.Run(dataInventory_, PROF_PATH));
@@ -271,7 +271,7 @@ TEST_F(LowPowerAssemblerUTest, ShouldReuseSameProcessMetadataWhenSupportedDiesBe
     std::shared_ptr<std::vector<LowPowerData>> dataS;
     auto data = GenerateFreqDataWithSupportedDiesOnSameDevice();
     MAKE_SHARED_NO_OPERATION(dataS, std::vector<LowPowerData>, data);
-    dataInventory_.Inject(dataS);
+    dataInventory_.Inject(std::move(dataS));
     MOCKER_CPP(&Context::GetPidFromInfoJson).stubs().will(returnValue(2328086));
 
     EXPECT_TRUE(assembler.Run(dataInventory_, PROF_PATH));

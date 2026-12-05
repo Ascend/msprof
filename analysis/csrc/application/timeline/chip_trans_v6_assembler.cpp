@@ -42,7 +42,7 @@ ChipTransV6Assembler::ChipTransV6Assembler()
 {
 }
 
-void GeneratePcieInfoV6Trace(std::vector<PcieInfoV6Data> &pcieInfoV6Data,
+void GeneratePcieInfoV6Trace(const std::vector<PcieInfoV6Data> &pcieInfoV6Data,
                              const std::unordered_map<uint16_t, uint32_t> &pidMap, JsonEventSink &res)
 {
     std::shared_ptr<CounterEvent> event;

@@ -81,7 +81,7 @@ TEST_F(L2CachePersistenceUTest, InsertsParseAndSummaryFromHalWithoutRecomputingR
     Infra::DataInventory inventory;
     auto parseRows = std::make_shared<std::vector<HalL2CacheRaw>>();
     parseRows->emplace_back(MakeRaw(1, 2, 3, {10, 20, 30, 40, 50, 60, 70, 80}));
-    ASSERT_TRUE(inventory.Inject(parseRows));
+    ASSERT_TRUE(inventory.Inject(std::move(parseRows)));
 
     auto summaryRows = std::make_shared<std::vector<L2CacheSummaryRow>>();
     L2CacheSummaryRow summary;
@@ -91,7 +91,7 @@ TEST_F(L2CachePersistenceUTest, InsertsParseAndSummaryFromHalWithoutRecomputingR
     summary.hitRate = 0.333333;
     summary.victimRate = 0.0;
     summaryRows->emplace_back(summary);
-    ASSERT_TRUE(inventory.Inject(summaryRows));
+    ASSERT_TRUE(inventory.Inject(std::move(summaryRows)));
 
     L2CachePersistence persistence;
     ASSERT_EQ(ANALYSIS_OK, persistence.Run(inventory, CreateContext()));
@@ -124,7 +124,7 @@ TEST_F(L2CachePersistenceUTest, WritesCurrentBatchParseRows)
     auto parseRows = std::make_shared<std::vector<HalL2CacheRaw>>();
     parseRows->emplace_back(MakeRaw(0, 2, 3, {300, 100, 120, 60, 40, 0, 0, 0}));
     parseRows->emplace_back(MakeRaw(0, 2, 4, {3, 0, 1, 0, 0, 0, 0, 0}));
-    ASSERT_TRUE(inventory.Inject(parseRows));
+    ASSERT_TRUE(inventory.Inject(std::move(parseRows)));
 
     L2CachePersistence persistence;
     ASSERT_EQ(ANALYSIS_OK, persistence.Run(inventory, CreateContext()));
@@ -148,7 +148,7 @@ TEST_F(L2CachePersistenceUTest, SummaryOnlyWritesSummaryTable)
     summary.hitRate = 0.45;
     summary.victimRate = 0.1;
     summaryRows->emplace_back(summary);
-    ASSERT_TRUE(inventory.Inject(summaryRows));
+    ASSERT_TRUE(inventory.Inject(std::move(summaryRows)));
 
     L2CachePersistence persistence;
     ASSERT_EQ(ANALYSIS_OK, persistence.Run(inventory, CreateContext()));

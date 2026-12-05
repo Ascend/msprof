@@ -263,7 +263,7 @@ bool MetricProcessor::ProcessData(const std::unordered_map<std::string, uint16_t
     MetricSummary processedMetric = MetricSummary(metricSummaryHeaders, processedData);
     std::shared_ptr<MetricSummary> data;
     MAKE_SHARED_RETURN_VALUE(data, MetricSummary, ANALYSIS_ERROR, processedMetric);
-    if (!dataInventory.Inject(data))
+    if (!dataInventory.Inject(std::move(data)))
     {
         ERROR("Inject metric data to data inventory failed.");
         return false;

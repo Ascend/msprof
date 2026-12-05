@@ -136,8 +136,8 @@ TEST_F(HcclAssemblerUTest, ShouldReturnTrueWhenDataAssembleSuccess)
     auto task = GenerateTaskData();
     MAKE_SHARED_NO_OPERATION(opDataS, std::vector<CommunicationOpData>, opData);
     MAKE_SHARED_NO_OPERATION(taskS, std::vector<CommunicationTaskData>, task);
-    dataInventory_.Inject(opDataS);
-    dataInventory_.Inject(taskS);
+    dataInventory_.Inject(std::move(opDataS));
+    dataInventory_.Inject(std::move(taskS));
     MOCKER_CPP(&Context::GetPidFromInfoJson).stubs().will(returnValue(10085));  // pid 10085
     MOCKER_CPP(&Context::IsLevel0).stubs().will(returnValue(false));
     EXPECT_TRUE(assembler.Run(dataInventory_, PROF_PATH));
@@ -188,8 +188,8 @@ TEST_F(HcclAssemblerUTest, ShouldReturnFalseWhenDataAssembleFail)
     auto task = GenerateTaskData();
     MAKE_SHARED_NO_OPERATION(opDataS, std::vector<CommunicationOpData>, opData);
     MAKE_SHARED_NO_OPERATION(taskS, std::vector<CommunicationTaskData>, task);
-    dataInventory_.Inject(opDataS);
-    dataInventory_.Inject(taskS);
+    dataInventory_.Inject(std::move(opDataS));
+    dataInventory_.Inject(std::move(taskS));
     MOCKER_CPP(&Context::GetPidFromInfoJson).stubs().will(returnValue(10087));  // pid 10087
     MOCKER_CPP(&JsonEventSink::empty).stubs().will(returnValue(true));
     EXPECT_FALSE(assembler.Run(dataInventory_, PROF_PATH));

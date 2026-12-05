@@ -94,8 +94,7 @@ protected:
         ASSERT_TRUE(Utils::File::CreateDir(PCIE_ROOT));
         ASSERT_TRUE(Utils::File::CreateDir(PCIE_DEVICE_DIR));
         ASSERT_TRUE(Utils::File::CreateDir(PCIE_SQLITE_DIR));
-        records_ = std::make_shared<std::vector<HalPcieData>>();
-        ASSERT_TRUE(dataInventory_.Inject(records_));
+        ASSERT_TRUE(dataInventory_.Inject(std::make_shared<std::vector<HalPcieData>>()));
         context_.deviceContextInfo.deviceFilePath = PCIE_DEVICE_DIR;
         context_.deviceContextInfo.deviceInfo.chipID = CHIP_V4_1_0;
     }
@@ -110,14 +109,20 @@ protected:
 
     uint32_t Run(const std::vector<HalPcieData> &records)
     {
-        *records_ = records;
+        // 注入后所有权已转移，写入数据必须走 GetCopy + Replace
+        auto data = dataInventory_.GetCopy<std::vector<HalPcieData>>();
+        if (data == nullptr)
+        {
+            return ANALYSIS_ERROR;
+        }
+        *data = records;
+        dataInventory_.Replace(std::move(data));
         PciePersistence persistence;
         return persistence.Run(dataInventory_, context_);
     }
 
     Infra::DataInventory dataInventory_;
     DeviceContext context_;
-    std::shared_ptr<std::vector<HalPcieData>> records_;
 };
 
 TEST_F(PciePersistenceUtest, ShouldSaveAllTwentyThreeColumnsInParserOrder)

@@ -152,8 +152,11 @@ std::vector<std::string> OpSummaryAssembler::GenerateOneTaskRow(const TaskInfoDa
 }
 
 void OpSummaryAssembler::GenerateOpBody(const AssociatedTaskCollection &associatedTasks,
-                                        std::shared_ptr<MetricSummary> &pmu, std::vector<SortedOpRow> &rows)
+                                        const std::shared_ptr<const MetricSummary> &pmuView,
+                                        std::vector<SortedOpRow> &rows)
 {
+    // pmu 数据会被消费（每条记录取走一行），在 helper 内复制一份
+    std::shared_ptr<MetricSummary> pmu = pmuView == nullptr ? nullptr : std::make_shared<MetricSummary>(*pmuView);
     // Length of the row GenerateOneTaskRow builds, taken before the pmu labels are appended so the
     // two can never drift apart.
     const size_t baseCols = headers_.size();

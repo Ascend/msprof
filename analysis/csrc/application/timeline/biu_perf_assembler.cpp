@@ -53,8 +53,8 @@ std::map<std::pair<uint16_t, std::string>, std::vector<BiuPerfData>> groupBiuPer
     return groupedMap;
 }
 
-void GenerateBiuPerfTrace(std::vector<BiuPerfData> &biuPerfData, const std::unordered_map<uint16_t, uint32_t> &pidMap,
-                          JsonEventSink &res)
+void GenerateBiuPerfTrace(const std::vector<BiuPerfData> &biuPerfData,
+                          const std::unordered_map<uint16_t, uint32_t> &pidMap, JsonEventSink &res)
 {
     // group by (group_id, core_type)
     std::map<std::pair<uint16_t, std::string>, std::vector<BiuPerfData>> groupedData = groupBiuPerfData(biuPerfData);

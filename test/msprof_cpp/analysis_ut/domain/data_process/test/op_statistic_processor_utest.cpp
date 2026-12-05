@@ -110,7 +110,7 @@ void injectAssociatedTasks(DataInventory &dataInventory, std::vector<AssociatedT
             &associatedTaskCollection->taskInfoData->at(index), &associatedTaskCollection->ascendTaskData->at(index),
             associatedTasks.at(index).opSummaryRequired});
     }
-    dataInventory.Inject(associatedTaskCollection);
+    dataInventory.Inject(std::move(associatedTaskCollection));
 }
 
 void injectSourceData(DataInventory &dataInventory, std::vector<TaskInfoData> taskInfo,
@@ -118,10 +118,10 @@ void injectSourceData(DataInventory &dataInventory, std::vector<TaskInfoData> ta
 {
     std::shared_ptr<std::vector<TaskInfoData>> taskInfoPtr;
     MAKE_SHARED_NO_OPERATION(taskInfoPtr, std::vector<TaskInfoData>, std::move(taskInfo));
-    dataInventory.Inject(taskInfoPtr);
+    dataInventory.Inject(std::move(taskInfoPtr));
     std::shared_ptr<std::vector<AscendTaskData>> ascendTaskPtr;
     MAKE_SHARED_NO_OPERATION(ascendTaskPtr, std::vector<AscendTaskData>, std::move(ascendTask));
-    dataInventory.Inject(ascendTaskPtr);
+    dataInventory.Inject(std::move(ascendTaskPtr));
 }
 
 const OpStatisticData *findStatistic(const std::vector<OpStatisticData> &data, uint16_t deviceId,

@@ -33,15 +33,15 @@ namespace Domain
 {
 using namespace Analysis::Utils;
 using namespace Analysis::Infra;
-void PmuModeling::GroupDataByStream(std::vector<HalPmuData>& originPmuData, std::vector<HalTrackData>& flipTrack)
+void PmuModeling::GroupDataByStream(std::vector<HalPmuData>& originPmuData, const std::vector<HalTrackData>* flipTrack)
 {
     for (auto& pmuData : originPmuData)
     {
         pmu_[pmuData.hd.taskId.streamId].push_back(&pmuData);
     }
-    if (!flipTrack.empty())
+    if (flipTrack != nullptr && !flipTrack->empty())
     {
-        auto flipIt = GetFlipData(flipTrack);
+        auto flipIt = GetFlipData(*flipTrack);
         flipGroup_.swap(flipIt);
     }
 }
@@ -54,9 +54,9 @@ void PmuModeling::GenerateBatchId()
         if (it != flipGroup_.end())
         {
             std::sort(pmuVec.second.begin(), pmuVec.second.end(), cmp<HalPmuData>);
-            std::sort(it->second.begin(), it->second.end(), cmp<HalTrackData>);
+            std::sort(it->second.begin(), it->second.end(), cmp<const HalTrackData>);
             ModelingComputeBatchIdBinary(ReinterpretConvert<HalUniData**>(pmuVec.second.data()), pmuVec.second.size(),
-                                         ReinterpretConvert<HalUniData**>(it->second.data()), it->second.size());
+                                         ReinterpretConvert<const HalUniData**>(it->second.data()), it->second.size());
         }
     }
     INFO("PMU modeling has done!");
@@ -64,9 +64,8 @@ void PmuModeling::GenerateBatchId()
 
 uint32_t PmuModeling::ProcessEntry(Infra::DataInventory& dataInventory, const Infra::Context& context)
 {
-    auto originPmuData = dataInventory.GetPtr<std::vector<HalPmuData>>();
-    auto flipTrack = dataInventory.GetPtr<std::vector<HalTrackData>>();
-    if (!originPmuData)
+    auto originPmuData = dataInventory.GetCopy<std::vector<HalPmuData>>();
+    if (originPmuData == nullptr)
     {
         INFO("There is no PMU data, can't supplement batchId");
         return Analysis::ANALYSIS_OK;
@@ -76,8 +75,15 @@ uint32_t PmuModeling::ProcessEntry(Infra::DataInventory& dataInventory, const In
     {
         return Analysis::ANALYSIS_OK;
     }
-    GroupDataByStream(*originPmuData, *flipTrack);
+    // flip 只用于查批次边界，不需要修改也不需要写回
+    auto flipTrack = dataInventory.GetPtr<std::vector<HalTrackData>>();
+    GroupDataByStream(*originPmuData, flipTrack.get());
     GenerateBatchId();
+    if (!dataInventory.Replace(std::move(originPmuData)))
+    {
+        ERROR("Write back PMU data failed.");
+        return Analysis::ANALYSIS_ERROR;
+    }
     return Analysis::ANALYSIS_OK;
 }
 

@@ -43,7 +43,7 @@ const std::vector<std::string> MEMCPY_OPERATIONS{"host to host",      "host to d
                                                  "host to device ex", "device to host ex"};
 }  // namespace
 
-MEMCPY_INFO_FORMAT GenerateMemcpyInfoDataMap(const std::shared_ptr<std::vector<MemcpyInfoData>> &res)
+MEMCPY_INFO_FORMAT GenerateMemcpyInfoDataMap(const std::shared_ptr<const std::vector<MemcpyInfoData>> &res)
 {
     MEMCPY_INFO_FORMAT memcpyInfoDataMap;
     if (res != nullptr)
@@ -114,7 +114,7 @@ void KfcTurnTraceEvent::ProcessArgs(JsonWriter &ostream)
     ostream["Task Id"] << taskId_;
 }
 
-void AscendHardwareAssembler::InitData(DataInventory &dataInventory, std::vector<AscendTaskData> &taskData)
+void AscendHardwareAssembler::InitData(DataInventory &dataInventory, const std::vector<AscendTaskData> &taskData)
 {
     logicStream_ = dataInventory.GetPtr<std::unordered_map<uint32_t, uint32_t>>();
     auto taskInfo = dataInventory.GetPtr<std::vector<TaskInfoData>>();

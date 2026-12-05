@@ -65,10 +65,10 @@ void injectSourceData(DataInventory &dataInventory, std::vector<TaskInfoData> ta
 {
     std::shared_ptr<std::vector<TaskInfoData>> taskInfoPtr;
     MAKE_SHARED_NO_OPERATION(taskInfoPtr, std::vector<TaskInfoData>, std::move(taskInfo));
-    dataInventory.Inject(taskInfoPtr);
+    dataInventory.Inject(std::move(taskInfoPtr));
     std::shared_ptr<std::vector<AscendTaskData>> ascendTaskPtr;
     MAKE_SHARED_NO_OPERATION(ascendTaskPtr, std::vector<AscendTaskData>, std::move(ascendTask));
-    dataInventory.Inject(ascendTaskPtr);
+    dataInventory.Inject(std::move(ascendTaskPtr));
 }
 }  // namespace
 
@@ -90,7 +90,7 @@ TEST_F(TaskAssociationProcessorUTest, TestRunShouldReturnTrueWhenOnlyTaskInfoExi
     std::vector<TaskInfoData> taskInfo{makeTaskInfo(0, 1, 1, "MatMul", "AI_CORE")};
     std::shared_ptr<std::vector<TaskInfoData>> taskInfoPtr;
     MAKE_SHARED_NO_OPERATION(taskInfoPtr, std::vector<TaskInfoData>, std::move(taskInfo));
-    dataInventory.Inject(taskInfoPtr);
+    dataInventory.Inject(std::move(taskInfoPtr));
     auto processor = TaskAssociationProcessor("./task_association");
     EXPECT_TRUE(processor.Run(dataInventory, PROCESSOR_NAME_TASK_ASSOCIATION));
     EXPECT_EQ(nullptr, dataInventory.GetPtr<AssociatedTaskCollection>());

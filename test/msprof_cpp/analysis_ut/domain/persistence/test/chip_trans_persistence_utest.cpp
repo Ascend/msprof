@@ -96,7 +96,7 @@ TEST_F(ChipTransPersistenceUTest, ShouldSaveV6PcieInfoAndFilterInvalidBandwidth)
     source->items.push_back(invalid);
     invalid.chipTrans.transType = CHIP_TRANS_INVALID;
     source->items.push_back(invalid);
-    ASSERT_TRUE(dataInventory_.Inject(source));
+    ASSERT_TRUE(dataInventory_.Inject(std::move(source)));
 
     ChipTransPersistence persistence;
     ASSERT_EQ(ANALYSIS_OK, persistence.Run(dataInventory_, context_));
@@ -131,7 +131,7 @@ TEST_F(ChipTransPersistenceUTest, ShouldSaveV4PaAndPcieTables)
     pcie.chipTrans.value1 = 333;
     pcie.chipTrans.value2 = 444;
     source->items.push_back(pcie);
-    ASSERT_TRUE(dataInventory_.Inject(source));
+    ASSERT_TRUE(dataInventory_.Inject(std::move(source)));
 
     ChipTransPersistence persistence;
     ASSERT_EQ(ANALYSIS_OK, persistence.Run(dataInventory_, context_));
@@ -160,7 +160,7 @@ TEST_F(ChipTransPersistenceUTest, ShouldNotCreateV6DatabaseWhenNoChipTransDataEx
 {
     context_.deviceContextInfo.deviceInfo.chipID = CHIP_V6_1_0;
     auto source = std::make_shared<HalSocProfileData>();
-    ASSERT_TRUE(dataInventory_.Inject(source));
+    ASSERT_TRUE(dataInventory_.Inject(std::move(source)));
 
     ChipTransPersistence persistence;
     ASSERT_EQ(ANALYSIS_OK, persistence.Run(dataInventory_, context_));
@@ -178,7 +178,7 @@ TEST_F(ChipTransPersistenceUTest, ShouldNotCreateDatabaseWhenAllBandwidthDataIsI
     item.chipTrans.transType = CHIP_TRANS_V6;
     item.chipTrans.value1 = INVALID_BW;
     source->items.push_back(item);
-    ASSERT_TRUE(dataInventory_.Inject(source));
+    ASSERT_TRUE(dataInventory_.Inject(std::move(source)));
 
     ChipTransPersistence persistence;
     ASSERT_EQ(ANALYSIS_OK, persistence.Run(dataInventory_, context_));
@@ -201,7 +201,7 @@ TEST_F(ChipTransPersistenceUTest, ShouldSaveDefaultDieIdAsNegativeOne)
     item.chipTrans.transType = CHIP_TRANS_V6;
     item.chipTrans.sysCnt = CHIP_TRANS_SYSCNT;
     source->items.push_back(item);
-    ASSERT_TRUE(dataInventory_.Inject(source));
+    ASSERT_TRUE(dataInventory_.Inject(std::move(source)));
 
     ChipTransPersistence persistence;
     ASSERT_EQ(ANALYSIS_OK, persistence.Run(dataInventory_, context_));
@@ -236,7 +236,7 @@ TEST_F(ChipTransPersistenceUTest, ShouldNotCreatePcieTableWhenOnlyPaDataExists)
     item.chipTrans.sysCnt = CHIP_TRANS_SYSCNT;
     item.chipTrans.id = 8;
     source->items.push_back(item);
-    ASSERT_TRUE(dataInventory_.Inject(source));
+    ASSERT_TRUE(dataInventory_.Inject(std::move(source)));
 
     ChipTransPersistence persistence;
     ASSERT_EQ(ANALYSIS_OK, persistence.Run(dataInventory_, context_));

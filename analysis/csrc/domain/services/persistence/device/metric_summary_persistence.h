@@ -47,13 +47,14 @@ class MetricSummaryPersistence : public Process
     ~MetricSummaryPersistence() override;
     uint32_t ProcessEntry(DataInventory& dataInventory, const Context& context) override;
     TableColumns GetTableColumn(const DeviceContext& context);
-    uint32_t GenerateAndSavePmuData(std::map<TaskId, std::vector<DeviceTask>>& deviceTask, std::string& dbPath);
-    uint32_t SaveDataToDb(std::map<TaskId, std::vector<DeviceTask>>& deviceTask, std::string& dbPath, DBInfo& dbInfo);
+    uint32_t GenerateAndSavePmuData(const std::map<TaskId, std::vector<DeviceTask>>& deviceTask, std::string& dbPath);
+    uint32_t SaveDataToDb(const std::map<TaskId, std::vector<DeviceTask>>& deviceTask, std::string& dbPath,
+                          DBInfo& dbInfo);
     bool BindAndExecuteInsert(std::unordered_map<PmuHeaderType, std::vector<uint64_t>>& ids,
                               std::unordered_map<PmuHeaderType, std::vector<double>>& pmu);
     bool ConstructData(std::unordered_map<PmuHeaderType, std::vector<uint64_t>>& ids,
-                       std::unordered_map<PmuHeaderType, std::vector<double>>& result, DeviceTask& task, int aicLength,
-                       int aivLength);
+                       std::unordered_map<PmuHeaderType, std::vector<double>>& result, const DeviceTask& task,
+                       int aicLength, int aivLength);
     void CreateConnection(const std::string& dbPath);
     uint32_t SaveV6BlockPmuData(DataInventory& dataInventory, const DeviceContext& deviceContext,
                                 const std::string& dbPath);

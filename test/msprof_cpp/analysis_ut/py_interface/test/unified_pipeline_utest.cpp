@@ -2344,7 +2344,7 @@ TEST_F(UnifiedPipelinePlanUTest, NoAscendTaskSkipsTaskChainButKeepsApiLayer)
         if (node.second.processName == "AscendTaskAssociation")
         {
             auto hostTasks = std::make_shared<std::map<Domain::TaskId, std::vector<Domain::HostTask>>>();
-            ASSERT_TRUE(node.second.inventory->Inject(hostTasks));
+            ASSERT_TRUE(node.second.inventory->Inject(std::move(hostTasks)));
             ASSERT_TRUE(node.second.inventory->Inject(
                 std::make_shared<std::map<Domain::TaskId, std::vector<Domain::DeviceTask>>>()));
             continue;

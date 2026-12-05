@@ -81,8 +81,7 @@ class LlcPersistenceUtest : public testing::Test
         ASSERT_TRUE(Utils::File::CreateDir(LLC_ROOT));
         ASSERT_TRUE(Utils::File::CreateDir(LLC_DEVICE_DIR));
         ASSERT_TRUE(Utils::File::CreateDir(LLC_SQLITE_DIR));
-        records_ = std::make_shared<std::vector<HalLlcData>>();
-        ASSERT_TRUE(dataInventory_.Inject(records_));
+        ASSERT_TRUE(dataInventory_.Inject(std::make_shared<std::vector<HalLlcData>>()));
         context_.deviceContextInfo.deviceFilePath = LLC_DEVICE_DIR;
         context_.deviceContextInfo.deviceInfo.chipID = CHIP_V4_1_0;
         context_.deviceContextInfo.sampleInfo.llcProfiling = "read";
@@ -99,7 +98,14 @@ class LlcPersistenceUtest : public testing::Test
 
     uint32_t Run(const std::vector<HalLlcData> &records, const std::string &profiling = "read")
     {
-        *records_ = records;
+        // 注入后所有权已转移，写入数据必须走 GetCopy + Replace
+        auto data = dataInventory_.GetCopy<std::vector<HalLlcData>>();
+        if (data == nullptr)
+        {
+            return ANALYSIS_ERROR;
+        }
+        *data = records;
+        dataInventory_.Replace(std::move(data));
         context_.deviceContextInfo.sampleInfo.llcProfiling = profiling;
         LlcPersistence persistence;
         return persistence.Run(dataInventory_, context_);
@@ -107,7 +113,6 @@ class LlcPersistenceUtest : public testing::Test
 
     Infra::DataInventory dataInventory_;
     DeviceContext context_;
-    std::shared_ptr<std::vector<HalLlcData>> records_;
 };
 
 TEST_F(LlcPersistenceUtest, ShouldSaveReadEventsOriginalRowsAndThreeDecimalMetrics)

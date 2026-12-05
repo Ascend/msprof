@@ -214,8 +214,8 @@ TEST_F(OpSummaryAssemblerUTest, ShouldReturnTrueWhenTaskAndHcclExistWithNoStars)
     auto opData = GenerateOpData();
     MAKE_SHARED_NO_OPERATION(associatedTasksPtr, AssociatedTaskCollection, associatedTasks);
     MAKE_SHARED_NO_OPERATION(opDataS, std::vector<CommunicationOpData>, opData);
-    dataInventory.Inject(associatedTasksPtr);
-    dataInventory.Inject(opDataS);
+    dataInventory.Inject(std::move(associatedTasksPtr));
+    dataInventory.Inject(std::move(opDataS));
     OpSummaryAssembler assembler(PROCESSOR_OP_SUMMARY, PROF_PATH);
     EXPECT_TRUE(assembler.Run(dataInventory));
     auto files = File::GetOriginData(RESULT_PATH, {"op_summary"}, {});
@@ -239,7 +239,7 @@ TEST_F(OpSummaryAssemblerUTest, ShouldReturnTrueWhenOnlyHcclWithStars)
     std::shared_ptr<std::vector<CommunicationOpData>> opDataS;
     auto opData = GenerateOpData();
     MAKE_SHARED_NO_OPERATION(opDataS, std::vector<CommunicationOpData>, opData);
-    dataInventory.Inject(opDataS);
+    dataInventory.Inject(std::move(opDataS));
     OpSummaryAssembler assembler(PROCESSOR_OP_SUMMARY, PROF_PATH);
     MOCKER_CPP(&Context::IsStarsChip).stubs().will(returnValue(true));
     EXPECT_TRUE(assembler.Run(dataInventory));
@@ -268,9 +268,9 @@ TEST_F(OpSummaryAssemblerUTest, ShouldReturnTrueWhenTaskAndHcclAndPmuExistWithSt
     MAKE_SHARED_NO_OPERATION(associatedTasksPtr, AssociatedTaskCollection, associatedTasks);
     MAKE_SHARED_NO_OPERATION(opDataS, std::vector<CommunicationOpData>, opData);
     MAKE_SHARED_NO_OPERATION(metricDataS, MetricSummary, metricSummary);
-    dataInventory.Inject(associatedTasksPtr);
-    dataInventory.Inject(opDataS);
-    dataInventory.Inject(metricDataS);
+    dataInventory.Inject(std::move(associatedTasksPtr));
+    dataInventory.Inject(std::move(opDataS));
+    dataInventory.Inject(std::move(metricDataS));
     OpSummaryAssembler assembler(PROCESSOR_OP_SUMMARY, PROF_PATH);
     nlohmann::json record = {
         {"DeviceInfo", {{{"hwts_frequency", "1800"}, {"aic_frequency", "1800"}, {"ai_core_num", 20}}}},
@@ -357,7 +357,7 @@ TEST_F(OpSummaryAssemblerUTest, ShouldSortByDeviceIdThenNumericTimestamp)
     std::shared_ptr<AssociatedTaskCollection> associatedTasksPtr;
     MAKE_SHARED_NO_OPERATION(associatedTasksPtr, AssociatedTaskCollection, associatedTasks);
     DataInventory dataInventory;
-    dataInventory.Inject(associatedTasksPtr);
+    dataInventory.Inject(std::move(associatedTasksPtr));
     OpSummaryAssembler assembler(PROCESSOR_OP_SUMMARY, PROF_PATH);
     EXPECT_TRUE(assembler.Run(dataInventory));
     auto files = File::GetOriginData(RESULT_PATH, {"op_summary"}, {});

@@ -15,7 +15,10 @@
  * See the Mulan PSL v2 for more details.
  * -------------------------------------------------------------------------
  */
+#include <atomic>
 #include <memory>
+#include <thread>
+#include <type_traits>
 #include <vector>
 #include <string>
 #include <gtest/gtest.h>
@@ -41,16 +44,17 @@ protected:
 TEST_F(DataInventoryUTest, ShouldFailedWhenInputNullptr)
 {
     std::shared_ptr<int> null;
-    auto ret = dataInventory_.Inject(null);
+    auto ret = dataInventory_.Inject(std::move(null));
     ASSERT_FALSE(ret);
 
     null.reset(new int);
-    ret = dataInventory_.Inject(null);
+    ret = dataInventory_.Inject(std::move(null));
     ASSERT_TRUE(ret);
     ASSERT_TRUE(dataInventory_.GetPtr<int>());
 
 // 不支持插入同类型
-    ret = dataInventory_.Inject(null);
+    null.reset(new int);
+    ret = dataInventory_.Inject(std::move(null));
     ASSERT_FALSE(ret);
 
 // 清空
@@ -72,13 +76,13 @@ vector<DataInventory> GetDataInventory()
     DataInventory data;
     data.Inject(std::make_shared<int>(100));  // 测试数据100，可以换成其它值
     auto str = std::make_shared<string>("sample");
-    data.Inject(str);
+    data.Inject(std::move(str));
     dataInventory.push_back(move(data));
 
     data.Inject(std::make_shared<int>(200));  // 测试数据200，可以换成其它值
     auto vec = std::make_shared<vector<int>>();
     vec->push_back(200);  // 测试数据200，可以换成其它值
-    data.Inject(vec);
+    data.Inject(std::move(vec));
     dataInventory.push_back(move(data));
 
     DataInventory dataNew;
@@ -87,7 +91,7 @@ vector<DataInventory> GetDataInventory()
         tds->arr[i] = i + 100;  // 测试数据100，可以换成其它值
     }
     tds->cc = "hello";
-    dataNew.Inject(tds);
+    dataNew.Inject(std::move(tds));
     dataNew.Inject(std::make_shared<int>(300));  // 测试数据300，可以换成其它值
     dataInventory.push_back(move(dataNew));
 
@@ -166,8 +170,8 @@ TEST_F(DataInventoryUTest, ShouldReturnAllDevicesInOrder)
     device0->push_back(10);  // 测试数据10
     auto device2 = std::make_shared<std::vector<int>>();
     device2->push_back(30);  // 测试数据30
-    ASSERT_TRUE(dataInventory_.Inject(device0, 0));
-    ASSERT_TRUE(dataInventory_.Inject(device2, 2));
+    ASSERT_TRUE(dataInventory_.Inject(std::move(device0), 0));
+    ASSERT_TRUE(dataInventory_.Inject(std::move(device2), 2));
 
     auto all = dataInventory_.GetAll<std::vector<int>>();
     ASSERT_TRUE(all);
@@ -195,8 +199,8 @@ TEST_F(DataInventoryUTest, ShouldMergeAllDevicesInOrder)
     auto device1 = std::make_shared<std::vector<int>>();
     device1->push_back(20);  // 测试数据20
     device1->push_back(21);  // 测试数据21
-    ASSERT_TRUE(dataInventory_.Inject(device1, 1));
-    ASSERT_TRUE(dataInventory_.Inject(device0, 0));
+    ASSERT_TRUE(dataInventory_.Inject(std::move(device1), 1));
+    ASSERT_TRUE(dataInventory_.Inject(std::move(device0), 0));
 
     auto all = dataInventory_.GetAll<std::vector<int>>();
     ASSERT_TRUE(all);
@@ -238,4 +242,89 @@ TEST_F(DataInventoryUTest, ShouldKeepDefaultKeyBehaviour)
     ASSERT_TRUE(defaultValue);
     EXPECT_EQ(*defaultValue, 100);  // 测试数据100
     EXPECT_FALSE(dataInventory_.GetPtr<int>(0));  // 缺省键与显式 device 隔离
+}
+
+TEST_F(DataInventoryUTest, ShouldExposeReadOnlyViews)
+{
+    ASSERT_TRUE(dataInventory_.Inject(std::make_shared<std::vector<int>>(std::vector<int>{1, 2}), 0));  // 测试数据
+
+    auto one = dataInventory_.GetPtr<std::vector<int>>(0);
+    ASSERT_TRUE(one);
+    // 只读契约：GetPtr 返回 shared_ptr<const T>，解引用后必须是 const 限定类型
+    static_assert(std::is_const<typename std::remove_reference<decltype(*one)>::type>::value,
+                  "GetPtr must expose a read-only view");
+    EXPECT_EQ(one->size(), 2ul);
+
+    auto all = dataInventory_.GetAll<std::vector<int>>();
+    ASSERT_TRUE(all);
+    static_assert(std::is_const<typename std::remove_reference<decltype(*all->at(0))>::type>::value,
+                  "GetAll must expose read-only element views");
+    EXPECT_EQ(all->at(0)->at(0), 1);  // 测试数据1
+}
+
+TEST_F(DataInventoryUTest, ShouldReplaceExistingDataAndInsertAbsentOne)
+{
+    // 已存在：Replace 覆盖旧对象，读取视图立即看到新内容
+    ASSERT_TRUE(dataInventory_.Inject(std::make_shared<std::vector<int>>(std::vector<int>{1}), 0));  // 测试数据1
+    ASSERT_TRUE(dataInventory_.Replace(std::make_shared<std::vector<int>>(std::vector<int>{2, 3}), 0));  // 测试数据
+    auto replaced = dataInventory_.GetPtr<std::vector<int>>(0);
+    ASSERT_TRUE(replaced);
+    ASSERT_EQ(replaced->size(), 2ul);
+    EXPECT_EQ(replaced->at(0), 2);  // 测试数据2
+    EXPECT_EQ(replaced->at(1), 3);  // 测试数据3
+
+    // 不存在：Replace 等价于 Inject
+    ASSERT_TRUE(dataInventory_.Replace(std::make_shared<double>(1.5), 1));  // 测试数据1.5
+    auto inserted = dataInventory_.GetPtr<double>(1);
+    ASSERT_TRUE(inserted);
+    EXPECT_DOUBLE_EQ(*inserted, 1.5);  // 测试数据1.5
+
+    // 空指针被拒绝
+    EXPECT_FALSE(dataInventory_.Replace(std::shared_ptr<int>(), 0));
+}
+
+TEST_F(DataInventoryUTest, ShouldCloneBeforeModifySharedData)
+{    ASSERT_TRUE(dataInventory_.Inject(std::make_shared<std::vector<int>>(std::vector<int>{1, 2, 3}), 0));  // 测试数据
+    auto view = dataInventory_.GetPtr<std::vector<int>>(0);
+    ASSERT_TRUE(view);
+
+    auto owned = dataInventory_.GetCopy<std::vector<int>>(0);
+    ASSERT_TRUE(owned);
+    owned->push_back(4);  // 测试数据4
+
+    EXPECT_EQ(view->size(), 3ul);  // 修改副本不影响共享数据
+    auto stored = dataInventory_.GetPtr<std::vector<int>>(0);
+    ASSERT_TRUE(stored);
+    EXPECT_EQ(stored->size(), 3ul);
+}
+
+TEST_F(DataInventoryUTest, ShouldKeepSingleWinnerUnderConcurrentInjectIfAbsent)
+{
+    constexpr int kThreads = 8;  // 并发线程数
+    std::atomic<int> successCount{0};
+    std::vector<std::thread> workers;
+    workers.reserve(kThreads);
+    for (int i = 0; i < kThreads; ++i)
+    {
+        workers.emplace_back(
+            [this, i, &successCount]()
+            {
+                if (dataInventory_.InjectIfAbsent(std::make_shared<int>(i), 0))
+                {
+                    ++successCount;
+                }
+            });
+    }
+    for (auto &worker : workers)
+    {
+        worker.join();
+    }
+
+    // 幂等语义：每个调用都视为成功，但同一 (type, deviceId) 只保留首写者
+    EXPECT_EQ(successCount.load(), kThreads);
+    EXPECT_EQ(dataInventory_.Size(), 1ul);
+    auto stored = dataInventory_.GetPtr<int>(0);
+    ASSERT_TRUE(stored);
+    EXPECT_GE(*stored, 0);
+    EXPECT_LT(*stored, kThreads);  // 存下来的必须是某个线程写入的值，没有被并发写坏
 }

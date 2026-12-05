@@ -42,7 +42,7 @@ protected:
         EXPECT_TRUE(File::CreateDir(DEVICE_PATH));
         EXPECT_TRUE(File::CreateDir(File::PathJoin({DEVICE_PATH, "sqlite"})));
         auto data = std::make_shared<std::vector<TopDownTask>>();
-        dataInventory_.Inject(data);
+        dataInventory_.Inject(std::move(data));
     }
 
     void TearDown()
@@ -70,9 +70,10 @@ TEST_F(AscendTaskPersistenceUTest, ShouldSaveAscendTaskDataSuccess)
     AscendTaskPersistence taskPersistence;
     DeviceContext context;
     context.deviceContextInfo.deviceFilePath = DEVICE_PATH;
-    auto ascendTaskS = dataInventory_.GetPtr<std::vector<TopDownTask>>();
+    auto ascendTaskS = dataInventory_.GetCopy<std::vector<TopDownTask>>();
     auto ascendTask = GenerateTopDownTask();
     ascendTaskS->swap(ascendTask);
+    dataInventory_.Replace(std::move(ascendTaskS));
     ASSERT_EQ(ANALYSIS_OK, taskPersistence.Run(dataInventory_, context));
 }
 
@@ -90,10 +91,11 @@ TEST_F(AscendTaskPersistenceUTest, ShouldPreserveFractionalWriteLatency)
     AscendTaskPersistence taskPersistence;
     DeviceContext context;
     context.deviceContextInfo.deviceFilePath = DEVICE_PATH;
-    auto tasks = dataInventory_.GetPtr<std::vector<TopDownTask>>();
+    auto tasks = dataInventory_.GetCopy<std::vector<TopDownTask>>();
     *tasks = GenerateTopDownTask();
     tasks->front().writeLatency = 12.5;
     tasks->back().writeLatency = 0;
+    dataInventory_.Replace(std::move(tasks));
     ASSERT_EQ(ANALYSIS_OK, taskPersistence.Run(dataInventory_, context));
     DBRunner runner(File::PathJoin({DEVICE_PATH, "sqlite", "ascend_task.db"}));
     std::vector<std::tuple<double>> rows;
@@ -117,10 +119,11 @@ TEST_F(AscendTaskPersistenceUTest, ShouldReturnSuccessButNotSaveDataWhenDynamicW
     DeviceContext context;
     context.deviceContextInfo.deviceFilePath = DEVICE_PATH;
     context.deviceContextInfo.sampleInfo.dynamic = true;
-    auto ascendTaskS = dataInventory_.GetPtr<std::vector<TopDownTask>>();
+    auto ascendTaskS = dataInventory_.GetCopy<std::vector<TopDownTask>>();
     auto ascendTask = GenerateTopDownTask();
     ascendTask.pop_back();
     ascendTaskS->swap(ascendTask);
+    dataInventory_.Replace(std::move(ascendTaskS));
     ASSERT_EQ(ANALYSIS_OK, taskPersistence.Run(dataInventory_, context));
     auto path = File::PathJoin({DEVICE_PATH, "sqlite"});
     auto files = File::GetOriginData(path, {"ascend_task.db"}, {});

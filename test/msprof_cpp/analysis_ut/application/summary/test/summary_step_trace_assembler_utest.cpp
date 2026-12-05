@@ -130,8 +130,8 @@ TEST_F(SummaryStepTraceAssemblerUTest, ShouldReturnTrueWhenStepTraceAssembleSucc
     auto reduceData = GenerateReduceData();
     MAKE_SHARED_NO_OPERATION(trainTraceS, std::vector<TrainTraceData>, trainData);
     MAKE_SHARED_NO_OPERATION(allReduceS, std::vector<AllReduceData>, reduceData);
-    dataInventory.Inject(trainTraceS);
-    dataInventory.Inject(allReduceS);
+    dataInventory.Inject(std::move(trainTraceS));
+    dataInventory.Inject(std::move(allReduceS));
     SummaryStepTraceAssembler assembler(PROCESSOR_NAME_STEP_TRACE, PROF_PATH);
     EXPECT_TRUE(assembler.Run(dataInventory));
     auto files = File::GetOriginData(RESULT_PATH, {"step_trace"}, {});
@@ -156,8 +156,8 @@ TEST_F(SummaryStepTraceAssemblerUTest, ShouldReturnTrueWhenExistTraceAndAllReduc
     auto reduceData = GenerateReduceData();
     MAKE_SHARED_NO_OPERATION(trainTraceS, std::vector<TrainTraceData>, trainData);
     MAKE_SHARED_NO_OPERATION(allReduceS, std::vector<AllReduceData>, reduceData);
-    dataInventory.Inject(trainTraceS);
-    dataInventory.Inject(allReduceS);
+    dataInventory.Inject(std::move(trainTraceS));
+    dataInventory.Inject(std::move(allReduceS));
     SummaryStepTraceAssembler assembler(PROCESSOR_NAME_STEP_TRACE, PROF_PATH);
     EXPECT_TRUE(assembler.Run(dataInventory));
     auto files = File::GetOriginData(RESULT_PATH, {"step_trace"}, {});
@@ -186,7 +186,7 @@ TEST_F(SummaryStepTraceAssemblerUTest, ShouldRenderMissingFieldsAsNaWhenSentinel
     std::shared_ptr<std::vector<TrainTraceData>> trainTraceS;
     auto trainData = GenerateTrainDataWithMissingFields();
     MAKE_SHARED_NO_OPERATION(trainTraceS, std::vector<TrainTraceData>, trainData);
-    dataInventory.Inject(trainTraceS);
+    dataInventory.Inject(std::move(trainTraceS));
     SummaryStepTraceAssembler assembler(PROCESSOR_NAME_STEP_TRACE, PROF_PATH);
     EXPECT_TRUE(assembler.Run(dataInventory));
     auto files = File::GetOriginData(RESULT_PATH, {"step_trace"}, {});

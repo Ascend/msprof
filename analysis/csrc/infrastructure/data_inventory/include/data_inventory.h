@@ -63,60 +63,106 @@ class DataInventory
 {
    public:
     /**
-     * @brief 将数据存放入DataInventory
+     * @brief 将数据存放入DataInventory（所有权转移）
      *
      * @tparam T 数据类型
-     * @param ptr 数据实例
+     * @param ptr 数据实例；必须 `std::move` 传入
      * @param deviceId 数据归属设备；不区分设备时使用缺省键
-     * @return 成功或失败
+     * @return 成功或失败；同 (type, deviceId) 已存在时失败
+     *
+     * @warning 本接口转移所有权。调用方交出 `ptr` 后不得再持有、访问或复制该指针指向的数据；
+     *          需要修改已存入的数据，必须用 `GetCopy` 取副本，改完后用 `Replace` 写回。
      * @note 非常重要：使用本接口缓存的数据，如果没有用REGISTER_TOPO_NODE_DEPENDENT_DATA注册，会立即被释放
      */
     template <typename T>
-    bool Inject(std::shared_ptr<T> ptr, uint16_t deviceId = Common::INVALID_DEVICE_ID)
+    bool Inject(std::shared_ptr<T>&& ptr, uint16_t deviceId = Common::INVALID_DEVICE_ID)
     {
-        return Store(ptr, deviceId, false);
+        return Store(std::move(ptr), deviceId, false);
     }
 
     /**
      * @brief 不存在才写入；已存在时视为成功（幂等）
      *
+     * @param ptr 数据实例；必须 `std::move` 传入，所有权同 `Inject` 一并转移
      * @note 用于多入口并发写同一份数据的场景：首写生效，其余跳过。
      */
     template <typename T>
-    bool InjectIfAbsent(std::shared_ptr<T> ptr, uint16_t deviceId = Common::INVALID_DEVICE_ID)
+    bool InjectIfAbsent(std::shared_ptr<T>&& ptr, uint16_t deviceId = Common::INVALID_DEVICE_ID)
     {
-        return Store(ptr, deviceId, true);
+        return Store(std::move(ptr), deviceId, true);
     }
 
     /**
-     * @brief 按类型和 deviceId 取数据
+     * @brief 按类型和 deviceId 取数据（只读视图）
      *
      * @param deviceId 数据归属设备；不区分设备时使用缺省键
+     * @note 返回只读视图，禁止直接修改共享数据；需要修改时先用 `GetCopy` 取副本
      */
     template <typename T>
-    std::shared_ptr<T> GetPtr(uint16_t deviceId = Common::INVALID_DEVICE_ID) const
+    std::shared_ptr<const T> GetPtr(uint16_t deviceId = Common::INVALID_DEVICE_ID) const
     {
-        return Cast<T>(GetRawPtr(typeid(T), deviceId));
+        return CastConst<T>(GetRawPtr(typeid(T), deviceId));
     }
 
     /**
-     * @brief 按类型取出全部设备的数据
+     * @brief 按类型和 deviceId 取一份独立的可写副本
+     *
+     * @param deviceId 数据归属设备；不区分设备时使用缺省键
+     * @return 数据副本；该类型在该设备下无数据时返回 nullptr
+     * @note 副本与 DataInventory 内的数据互不影响。修改副本后必须用 `Replace` 写回才会生效，
+     *       不写回则本次修改只对当前节点可见。
+     */
+    template <typename T>
+    std::shared_ptr<T> GetCopy(uint16_t deviceId = Common::INVALID_DEVICE_ID) const
+    {
+        const std::shared_ptr<const T> view = GetPtr<T>(deviceId);
+        if (view == nullptr)
+        {
+            return nullptr;
+        }
+        return std::make_shared<T>(*view);
+    }
+
+    /**
+     * @brief 用新对象替换已存在的同 (type, deviceId) 数据；不存在时等同 `Inject`
+     *
+     * @param ptr 用于替换的数据；必须 `std::move` 传入，所有权同 `Inject` 一并转移
+     * @note 用于把 `GetCopy` 取得的副本改完后写回。同一 (type, deviceId) 仍只有一个逻辑写者。
+     */
+    template <typename T>
+    bool Replace(std::shared_ptr<T>&& ptr, uint16_t deviceId = Common::INVALID_DEVICE_ID)
+    {
+        if (ptr == nullptr)
+        {
+            ERROR("invalid ptr, type name: %", typeid(T).name());
+            return false;
+        }
+        std::shared_ptr<CustomType<T>> container;
+        MAKE_SHARED0_RETURN_VALUE(container, CustomType<T>, false);
+        container->data = std::move(ptr);
+        return ReplaceRaw(typeid(T), deviceId, container);
+    }
+
+    /**
+     * @brief 按类型取出全部设备的数据（只读视图）
      *
      * @return deviceId -> data 的只读映射；该类型没有任何数据时返回 nullptr
      */
     template <typename T>
-    std::shared_ptr<const std::map<uint16_t, std::shared_ptr<T>>> GetAll() const
+    std::shared_ptr<const std::map<uint16_t, std::shared_ptr<const T>>> GetAll() const
     {
         const std::type_index target(typeid(T));
-        auto result = std::make_shared<std::map<uint16_t, std::shared_ptr<T>>>();
+        auto result = std::make_shared<std::map<uint16_t, std::shared_ptr<const T>>>();
         std::lock_guard<std::mutex> lg(mutex_);
         auto it = data_.lower_bound(std::make_pair(target, static_cast<uint16_t>(0)));
         for (; it != data_.end() && it->first.first == target; ++it)
         {
-            result->emplace(it->first.second, Cast<T>(it->second));
+            result->emplace(it->first.second, CastConst<T>(it->second));
         }
         if (result->empty())
         {
+            // 未命中说明写入方没有按该类型注入：可能是漏写入，或写入与读取的类型不一致
+            WARN("data type not found in inventory, type: %, check writer and registration", target.name());
             return nullptr;
         }
         return result;
@@ -155,7 +201,7 @@ class DataInventory
 
    private:
     template <typename T>
-    bool Store(const std::shared_ptr<T>& ptr, uint16_t deviceId, bool ignoreExisting)
+    bool Store(std::shared_ptr<T>&& ptr, uint16_t deviceId, bool ignoreExisting)
     {
         if (ptr == nullptr)
         {
@@ -163,7 +209,7 @@ class DataInventory
         }
         std::shared_ptr<CustomType<T>> container;
         MAKE_SHARED0_RETURN_VALUE(container, CustomType<T>, false);
-        container->data = ptr;
+        container->data = std::move(ptr);
         return InputToData(typeid(T), deviceId, container, ignoreExisting);
     }
 
@@ -177,7 +223,15 @@ class DataInventory
         auto customPtr = std::static_pointer_cast<CustomType<T>>(ptr);
         return customPtr->data;
     }
+
+    template <typename T>
+    std::shared_ptr<const T> CastConst(const BaseTypePtr& ptr) const
+    {
+        const std::shared_ptr<T> data = Cast<T>(ptr);
+        return std::shared_ptr<const T>(data);
+    }
     bool InputToData(std::type_index idx, uint16_t deviceId, BaseTypePtr ptr, bool ignoreExisting);
+    bool ReplaceRaw(std::type_index idx, uint16_t deviceId, BaseTypePtr ptr);
     BaseTypePtr GetRawPtr(std::type_index idx, uint16_t deviceId) const;
 
    private:
@@ -189,9 +243,9 @@ class DataInventory
  * @brief 把 GetAll 返回的全量数据按 deviceId 升序合并进目标容器
  */
 template <typename T, typename Out>
-void MergeAll(const std::map<uint16_t, std::shared_ptr<T>>& all, Out& out)
+void MergeAll(const std::map<uint16_t, std::shared_ptr<const T>>& all, Out& out)
 {
-    for (typename std::map<uint16_t, std::shared_ptr<T>>::const_iterator it = all.begin(); it != all.end(); ++it)
+    for (typename std::map<uint16_t, std::shared_ptr<const T>>::const_iterator it = all.begin(); it != all.end(); ++it)
     {
         if (it->second == nullptr)
         {

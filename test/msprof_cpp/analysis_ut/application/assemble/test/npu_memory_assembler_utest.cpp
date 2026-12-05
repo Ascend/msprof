@@ -89,7 +89,7 @@ TEST_F(NpuMemoryAssemblerUTest, ShouldReturnTrueSuccessful)
     std::vector<NpuMemData> data = GenerateTaskData();
     std::shared_ptr<std::vector<NpuMemData>> dataS;
     MAKE_SHARED_NO_OPERATION(dataS, std::vector<NpuMemData>, data);
-    dataInventory.Inject(dataS);
+    dataInventory.Inject(std::move(dataS));
     EXPECT_TRUE(assembler.Run(dataInventory));
     auto files = File::GetOriginData(RESULT_PATH, {NPU_MEMORY_NAME}, {});
     EXPECT_EQ(1ul, files.size());
@@ -123,7 +123,7 @@ TEST_F(NpuMemoryAssemblerUTest, ShouldReturnFalseWhenDataEmpty)
     std::vector<NpuMemData> emptyData;
     std::shared_ptr<std::vector<NpuMemData>> dataS;
     MAKE_SHARED_NO_OPERATION(dataS, std::vector<NpuMemData>, emptyData);
-    dataInventory.Inject(dataS);
+    dataInventory.Inject(std::move(dataS));
     EXPECT_FALSE(assembler.Run(dataInventory));
     auto files = File::GetOriginData(RESULT_PATH, {NPU_MEMORY_NAME}, {});
     EXPECT_EQ(0ul, files.size());

@@ -39,7 +39,7 @@ const std::unordered_map<int32_t, std::string> SERIES_MAP{{0, "die 0"}, {1, "die
 
 QosAssembler::QosAssembler() : JsonAssembler(PROCESS_QOS, {{MSPROF_JSON_FILE, FileCategory::MSPROF}}) {}
 
-void GenerateQosTrace(std::vector<QosData> &qosData, const std::unordered_map<uint16_t, uint32_t> &pidMap,
+void GenerateQosTrace(const std::vector<QosData> &qosData, const std::unordered_map<uint16_t, uint32_t> &pidMap,
                       const std::unordered_map<uint16_t, std::vector<std::string>> &qosEventsMap, JsonEventSink &res)
 {
     std::shared_ptr<CounterEvent> event;
@@ -72,7 +72,7 @@ void GenerateQosTrace(std::vector<QosData> &qosData, const std::unordered_map<ui
     }
 }
 
-void GenerateQosV6Trace(std::vector<QosData> &qosData, const std::unordered_map<uint16_t, uint32_t> &pidMap,
+void GenerateQosV6Trace(const std::vector<QosData> &qosData, const std::unordered_map<uint16_t, uint32_t> &pidMap,
                         const std::unordered_map<uint16_t, std::vector<std::string>> &qosEventsMap, JsonEventSink &res)
 {
     std::shared_ptr<CounterEvent> event;

@@ -100,8 +100,8 @@ std::string GetDeviceTaskTypeStr(const DeviceTask& task, bool isChipV6)
     return res;
 }
 
-void MergeByHostAndDeviceTask(std::vector<TopDownTask>& res, HostTask& hostTask, std::vector<DeviceTask>& deviceTask,
-                              SyscntConversionParams& params, bool isChipV6)
+void MergeByHostAndDeviceTask(std::vector<TopDownTask>& res, const HostTask& hostTask,
+                              const std::vector<DeviceTask>& deviceTask, SyscntConversionParams& params, bool isChipV6)
 {
     uint64_t count = 0;
     for (auto& task : deviceTask)
@@ -122,7 +122,7 @@ void MergeByHostAndDeviceTask(std::vector<TopDownTask>& res, HostTask& hostTask,
     }
 }
 
-void MergeByOnlyHostTask(std::vector<TopDownTask>& res, std::vector<HostTask>& hostTask)
+void MergeByOnlyHostTask(std::vector<TopDownTask>& res, const std::vector<HostTask>& hostTask)
 {
     for (auto& task : hostTask)
     {
@@ -131,7 +131,7 @@ void MergeByOnlyHostTask(std::vector<TopDownTask>& res, std::vector<HostTask>& h
     }
 }
 
-void MergeByOnlyDeviceTask(std::vector<TopDownTask>& res, std::vector<DeviceTask>& deviceTask, const TaskId& key,
+void MergeByOnlyDeviceTask(std::vector<TopDownTask>& res, const std::vector<DeviceTask>& deviceTask, const TaskId& key,
                            SyscntConversionParams& params, bool isChipV6, const DeviceStreamInfo* deviceStreamInfo)
 {
     uint32_t streamId = key.streamId;
@@ -159,8 +159,8 @@ void MergeByOnlyDeviceTask(std::vector<TopDownTask>& res, std::vector<DeviceTask
     }
 }
 
-std::vector<TopDownTask> GenerateTopDownTask(std::map<TaskId, std::vector<HostTask>>& hostTasks,
-                                             std::map<TaskId, std::vector<DeviceTask>>& deviceTasks,
+std::vector<TopDownTask> GenerateTopDownTask(const std::map<TaskId, std::vector<HostTask>>& hostTasks,
+                                             const std::map<TaskId, std::vector<DeviceTask>>& deviceTasks,
                                              SyscntConversionParams& params, bool isChipV6,
                                              const DeviceStreamInfo* deviceStreamInfo)
 {
@@ -212,23 +212,36 @@ std::vector<TopDownTask> GenerateTopDownTask(std::map<TaskId, std::vector<HostTa
     return res;
 }
 
-void FillDeviceTaskStreamId(std::shared_ptr<HostStreamInfo> streamIdInfo,
-                            std::shared_ptr<std::map<TaskId, std::vector<DeviceTask>>> deviceTasks)
+std::shared_ptr<const std::map<TaskId, std::vector<DeviceTask>>> FillDeviceTaskStreamId(
+    const std::shared_ptr<const HostStreamInfo>& streamIdInfo,
+    const std::shared_ptr<const std::map<TaskId, std::vector<DeviceTask>>>& deviceTasks, DataInventory& dataInventory)
 {
     if (deviceTasks == nullptr || deviceTasks->empty() || streamIdInfo == nullptr)
     {
         WARN("There is no data in DeviceTask or streamIdInfo is nullptr, fill task stream id failed.");
-        return;
+        return deviceTasks;
     }
-    for (auto& task : *deviceTasks)
+    auto ownedDeviceTasks = dataInventory.GetCopy<std::map<TaskId, std::vector<DeviceTask>>>();
+    if (ownedDeviceTasks == nullptr)
+    {
+        WARN("DeviceTask copy failed, fill task stream id failed.");
+        return deviceTasks;
+    }
+    // 在副本上重写 streamId；TaskId::streamId 为 mutable，可直接改写 map 的键，无需重建容器
+    for (auto& task : *ownedDeviceTasks)
     {
         auto streamIdPair = streamIdInfo->streamIdMap.find(task.first.taskId);
         if (streamIdPair != streamIdInfo->streamIdMap.end())
         {
-            // If multiple threads are processing the stream ID, please ensure that the operations are atomic.
             task.first.streamId = streamIdPair->second;
         }
     }
+    if (!dataInventory.Replace(std::move(ownedDeviceTasks)))
+    {
+        WARN("Write back DeviceTask with fixed stream id failed.");
+        return deviceTasks;
+    }
+    return dataInventory.GetPtr<std::map<TaskId, std::vector<DeviceTask>>>();
 }
 
 uint32_t AscendTaskAssociation::ProcessEntry(DataInventory& dataInventory, const Context& context)
@@ -240,7 +253,7 @@ uint32_t AscendTaskAssociation::ProcessEntry(DataInventory& dataInventory, const
     if (deviceContext.isChipV6())
     {
         auto streamIdInfo = dataInventory.GetPtr<HostStreamInfo>();
-        FillDeviceTaskStreamId(streamIdInfo, deviceTasks);
+        deviceTasks = FillDeviceTaskStreamId(streamIdInfo, deviceTasks, dataInventory);
     }
     std::shared_ptr<std::vector<TopDownTask>> data;
     std::vector<TopDownTask> res;
@@ -248,7 +261,7 @@ uint32_t AscendTaskAssociation::ProcessEntry(DataInventory& dataInventory, const
     {
         WARN("No HostTasks and DeviceTasks, don't need to generate AscendTask!");
         MAKE_SHARED_RETURN_VALUE(data, std::vector<TopDownTask>, ANALYSIS_ERROR, std::move(res));
-        dataInventory.Inject(data);
+        dataInventory.Inject(std::move(data));
         return ANALYSIS_SKIP;
     }
     if (hostTasks->empty() || deviceTasks->empty())
@@ -259,7 +272,7 @@ uint32_t AscendTaskAssociation::ProcessEntry(DataInventory& dataInventory, const
     const auto deviceStreamInfo = dataInventory.GetPtr<DeviceStreamInfo>();
     res = GenerateTopDownTask(*hostTasks, *deviceTasks, params, deviceContext.isChipV6(), deviceStreamInfo.get());
     MAKE_SHARED_RETURN_VALUE(data, std::vector<TopDownTask>, ANALYSIS_ERROR, std::move(res));
-    dataInventory.Inject(data);
+    dataInventory.Inject(std::move(data));
     return ANALYSIS_OK;
 }
 

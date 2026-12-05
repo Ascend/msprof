@@ -37,7 +37,7 @@ const std::unordered_map<std::string, std::string> CounterNameMap{{"read", "Read
 
 HBMAssembler::HBMAssembler() : JsonAssembler(PROCESS_HBM, {{MSPROF_JSON_FILE, FileCategory::MSPROF}}) {}
 
-void GenerateHbmTrace(std::vector<HbmData> &hbmData, const std::unordered_map<uint16_t, uint32_t> &pidMap,
+void GenerateHbmTrace(const std::vector<HbmData> &hbmData, const std::unordered_map<uint16_t, uint32_t> &pidMap,
                       JsonEventSink &res)
 {
     std::shared_ptr<CounterEvent> event;

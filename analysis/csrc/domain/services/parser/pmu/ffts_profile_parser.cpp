@@ -111,7 +111,7 @@ uint32_t FftsProfileParser::ParseData(DataInventory &dataInventory, const Infra:
     INFO("Ffts_profile.data parser is completed, begin to save data into dataInventory!");
     std::shared_ptr<std::vector<HalPmuData>> data;
     MAKE_SHARED_RETURN_VALUE(data, std::vector<HalPmuData>, ANALYSIS_ERROR, std::move(halUniData_));
-    dataInventory.Inject(data);
+    dataInventory.Inject(std::move(data));
     return stat;
 }
 

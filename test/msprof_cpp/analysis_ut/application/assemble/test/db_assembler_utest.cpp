@@ -962,10 +962,10 @@ static void InjectHcclData(DataInventory& dataInventory)
     MAKE_SHARED_NO_OPERATION(dataTaskS, std::vector<CommunicationTaskData>, dataTask);
     MAKE_SHARED_NO_OPERATION(kfcTaskS, std::vector<KfcTaskData>, kfcTask);
     MAKE_SHARED_NO_OPERATION(kfcOpS, std::vector<KfcOpData>, kfcOp);
-    dataInventory.Inject(dataOpS);
-    dataInventory.Inject(dataTaskS);
-    dataInventory.Inject(kfcOpS);
-    dataInventory.Inject(kfcTaskS);
+    dataInventory.Inject(std::move(dataOpS));
+    dataInventory.Inject(std::move(dataTaskS));
+    dataInventory.Inject(std::move(kfcOpS));
+    dataInventory.Inject(std::move(kfcTaskS));
 }
 
 static void CheckEnumValueByTableName(const std::shared_ptr<DBRunner>& dbRunner, const std::string& tableName,
@@ -1004,7 +1004,7 @@ TEST_F(DBAssemblerUTest, TestRunApiDataShouldReturnTrueWhenRunSuccess)
     auto data = GenerateApiData();
     MAKE_SHARED_NO_OPERATION(dataS, std::vector<ApiData>, data);
     auto dataInventory = DataInventory();
-    dataInventory.Inject(dataS);
+    dataInventory.Inject(std::move(dataS));
     EXPECT_TRUE(assembler.Run(dataInventory));
 
     // start, end, type, globalTid, connectionId, name
@@ -1032,7 +1032,7 @@ TEST_F(DBAssemblerUTest, TestRunApiDataShouldReturnFalseWhenReserveFailed)
     auto data = GenerateApiData();
     MAKE_SHARED_NO_OPERATION(dataS, std::vector<ApiData>, data);
     auto dataInventory = DataInventory();
-    dataInventory.Inject(dataS);
+    dataInventory.Inject(std::move(dataS));
 
     // Reserve failed
     StubReserveFailureForVector<SaveDataFormat>();
@@ -1110,7 +1110,7 @@ TEST_F(DBAssemblerUTest, TestRunAccPmuDataShouldReturnTrueWhenRunSuccess)
     auto data = GenerateAccPmuData();
     std::shared_ptr<std::vector<AccPmuData>> dataS;
     MAKE_SHARED0_NO_OPERATION(dataS, std::vector<AccPmuData>, data);
-    dataInventory.Inject<std::vector<AccPmuData>>(dataS);
+    dataInventory.Inject<std::vector<AccPmuData>>(std::move(dataS));
     EXPECT_TRUE(assembler.Run(dataInventory));
 }
 
@@ -1124,7 +1124,7 @@ TEST_F(DBAssemblerUTest, TestRunAccPmuDataShouldReturnFalseWhenReserveFailed)
     auto data = GenerateAccPmuData();
     std::shared_ptr<std::vector<AccPmuData>> dataS;
     MAKE_SHARED0_NO_OPERATION(dataS, std::vector<AccPmuData>, data);
-    dataInventory.Inject<std::vector<AccPmuData>>(dataS);
+    dataInventory.Inject<std::vector<AccPmuData>>(std::move(dataS));
     // Reserve failed
     StubReserveFailureForVector<SaveDataFormat>();
     EXPECT_FALSE(assembler.Run(dataInventory));
@@ -1138,7 +1138,7 @@ TEST_F(DBAssemblerUTest, TestRunAicoreFreqDataShouldReturnTrueWhenRunSuccess)
     auto data = GenerateAicoreFreqData();
     std::shared_ptr<std::vector<LowPowerData>> dataS;
     MAKE_SHARED0_NO_OPERATION(dataS, std::vector<LowPowerData>, data);
-    dataInventory.Inject<std::vector<LowPowerData>>(dataS);
+    dataInventory.Inject<std::vector<LowPowerData>>(std::move(dataS));
     EXPECT_TRUE(assembler.Run(dataInventory));
 
     // deviceId, timestampNs, freq, dieId
@@ -1165,7 +1165,7 @@ TEST_F(DBAssemblerUTest, TestRunAicoreFreqDataShouldReturnFalseWhenReserveFailed
     auto data = GenerateAicoreFreqData();
     std::shared_ptr<std::vector<LowPowerData>> dataS;
     MAKE_SHARED0_NO_OPERATION(dataS, std::vector<LowPowerData>, data);
-    dataInventory.Inject<std::vector<LowPowerData>>(dataS);
+    dataInventory.Inject<std::vector<LowPowerData>>(std::move(dataS));
     // Reserve failed
     StubReserveFailureForVector<SaveDataFormat>();
     EXPECT_FALSE(assembler.Run(dataInventory));
@@ -1181,7 +1181,7 @@ TEST_F(DBAssemblerUTest, TestRunDDRDataShouldReturnTrueWhenRunSuccess)
     auto data = GenerateDDRData();
     std::shared_ptr<std::vector<DDRData>> dataS;
     MAKE_SHARED0_NO_OPERATION(dataS, std::vector<DDRData>, data);
-    dataInventory.Inject<std::vector<DDRData>>(dataS);
+    dataInventory.Inject<std::vector<DDRData>>(std::move(dataS));
     EXPECT_TRUE(assembler.Run(dataInventory));
 }
 
@@ -1194,7 +1194,7 @@ TEST_F(DBAssemblerUTest, TestRunDDRDataShouldReturnFalseWhenReserveFailed)
     auto data = GenerateDDRData();
     std::shared_ptr<std::vector<DDRData>> dataS;
     MAKE_SHARED0_NO_OPERATION(dataS, std::vector<DDRData>, data);
-    dataInventory.Inject<std::vector<DDRData>>(dataS);
+    dataInventory.Inject<std::vector<DDRData>>(std::move(dataS));
     // Reserve failed
     StubReserveFailureForVector<SaveDataFormat>();
     EXPECT_FALSE(assembler.Run(dataInventory));
@@ -1238,7 +1238,7 @@ TEST_F(DBAssemblerUTest, TestRunHbmDataShouldReturnTrueWhenRunSuccess)
     auto data = GenerateHbmData();
     std::shared_ptr<std::vector<HbmData>> dataS;
     MAKE_SHARED0_NO_OPERATION(dataS, std::vector<HbmData>, data);
-    dataInventory.Inject<std::vector<HbmData>>(dataS);
+    dataInventory.Inject<std::vector<HbmData>>(std::move(dataS));
     EXPECT_TRUE(assembler.Run(dataInventory));
 }
 
@@ -1251,7 +1251,7 @@ TEST_F(DBAssemblerUTest, TestRunHbmDataShouldReturnFalseWhenReserveFailed)
     auto data = GenerateHbmData();
     std::shared_ptr<std::vector<HbmData>> dataS;
     MAKE_SHARED0_NO_OPERATION(dataS, std::vector<HbmData>, data);
-    dataInventory.Inject<std::vector<HbmData>>(dataS);
+    dataInventory.Inject<std::vector<HbmData>>(std::move(dataS));
     // Reserve failed
     StubReserveFailureForVector<SaveDataFormat>();
     EXPECT_FALSE(assembler.Run(dataInventory));
@@ -1302,7 +1302,7 @@ TEST_F(DBAssemblerUTest, TestRunHccsDataShouldReturnTrueWhenRunSuccess)
     auto data = GenerateHccsData();
     std::shared_ptr<std::vector<HccsData>> dataS;
     MAKE_SHARED0_NO_OPERATION(dataS, std::vector<HccsData>, data);
-    dataInventory.Inject<std::vector<HccsData>>(dataS);
+    dataInventory.Inject<std::vector<HccsData>>(std::move(dataS));
     EXPECT_TRUE(assembler.Run(dataInventory));
 }
 
@@ -1315,7 +1315,7 @@ TEST_F(DBAssemblerUTest, TestRunHccsDataShouldReturnFalseWhenReserveFailed)
     auto data = GenerateHccsData();
     std::shared_ptr<std::vector<HccsData>> dataS;
     MAKE_SHARED0_NO_OPERATION(dataS, std::vector<HccsData>, data);
-    dataInventory.Inject<std::vector<HccsData>>(dataS);
+    dataInventory.Inject<std::vector<HccsData>>(std::move(dataS));
     // Reserve failed
     StubReserveFailureForVector<SaveDataFormat>();
     EXPECT_FALSE(assembler.Run(dataInventory));
@@ -1330,7 +1330,7 @@ TEST_F(DBAssemblerUTest, TestRunLLcDataShouldReturnTrueWhenRunSuccess)
     auto data = GenerateLlcData();
     std::shared_ptr<std::vector<LLcData>> dataS;
     MAKE_SHARED0_NO_OPERATION(dataS, std::vector<LLcData>, data);
-    dataInventory.Inject<std::vector<LLcData>>(dataS);
+    dataInventory.Inject<std::vector<LLcData>>(std::move(dataS));
     EXPECT_TRUE(assembler.Run(dataInventory));
 }
 
@@ -1343,7 +1343,7 @@ TEST_F(DBAssemblerUTest, TestRunLLcDataShouldReturnFalseWhenReserveFailed)
     auto data = GenerateLlcData();
     std::shared_ptr<std::vector<LLcData>> dataS;
     MAKE_SHARED0_NO_OPERATION(dataS, std::vector<LLcData>, data);
-    dataInventory.Inject<std::vector<LLcData>>(dataS);
+    dataInventory.Inject<std::vector<LLcData>>(std::move(dataS));
     // Reserve failed
     StubReserveFailureForVector<SaveDataFormat>();
     EXPECT_FALSE(assembler.Run(dataInventory));
@@ -1357,7 +1357,7 @@ TEST_F(DBAssemblerUTest, TestRunMsprofTxDataShouldReturnTrueWhenRunSuccess)
     auto data = GenerateMsprofTxData();
     std::shared_ptr<std::vector<MsprofTxHostData>> dataS;
     MAKE_SHARED0_NO_OPERATION(dataS, std::vector<MsprofTxHostData>, data);
-    dataInventory.Inject<std::vector<MsprofTxHostData>>(dataS);
+    dataInventory.Inject<std::vector<MsprofTxHostData>>(std::move(dataS));
     EXPECT_TRUE(assembler.Run(dataInventory));
 }
 
@@ -1371,7 +1371,7 @@ TEST_F(DBAssemblerUTest, TestRunMsprofTxDataShouldReturnFalseWhenReserveFailed)
     auto data = GenerateMsprofTxData();
     std::shared_ptr<std::vector<MsprofTxHostData>> dataS;
     MAKE_SHARED0_NO_OPERATION(dataS, std::vector<MsprofTxHostData>, data);
-    dataInventory.Inject<std::vector<MsprofTxHostData>>(dataS);
+    dataInventory.Inject<std::vector<MsprofTxHostData>>(std::move(dataS));
     // Reserve failed
     StubReserveFailureForVector<SaveDataFormat>();
     EXPECT_FALSE(assembler.Run(dataInventory));
@@ -1447,7 +1447,7 @@ TEST_F(DBAssemblerUTest, TestRunNpuMemDataShouldReturnTrueWhenRunSuccess)
     auto data = GenerateNpuMemData();
     std::shared_ptr<std::vector<NpuMemData>> dataS;
     MAKE_SHARED0_NO_OPERATION(dataS, std::vector<NpuMemData>, data);
-    dataInventory.Inject<std::vector<NpuMemData>>(dataS);
+    dataInventory.Inject<std::vector<NpuMemData>>(std::move(dataS));
     EXPECT_TRUE(assembler.Run(dataInventory));
 }
 
@@ -1460,7 +1460,7 @@ TEST_F(DBAssemblerUTest, TestRunNpuMemDataShouldReturnFalseWhenReserveFailed)
     auto data = GenerateNpuMemData();
     std::shared_ptr<std::vector<NpuMemData>> dataS;
     MAKE_SHARED0_NO_OPERATION(dataS, std::vector<NpuMemData>, data);
-    dataInventory.Inject<std::vector<NpuMemData>>(dataS);
+    dataInventory.Inject<std::vector<NpuMemData>>(std::move(dataS));
     // Reserve failed
     StubReserveFailureForVector<SaveDataFormat>();
     EXPECT_FALSE(assembler.Run(dataInventory));
@@ -1474,7 +1474,7 @@ TEST_F(DBAssemblerUTest, TestRunPCIeDataShouldReturnTrueWhenRunSuccess)
     auto data = GeneratePCIeData();
     std::shared_ptr<std::vector<PCIeData>> dataS;
     MAKE_SHARED0_NO_OPERATION(dataS, std::vector<PCIeData>, data);
-    dataInventory.Inject<std::vector<PCIeData>>(dataS);
+    dataInventory.Inject<std::vector<PCIeData>>(std::move(dataS));
     EXPECT_TRUE(assembler.Run(dataInventory));
 }
 
@@ -1491,7 +1491,7 @@ TEST_F(DBAssemblerUTest, TestRunPCIeDataShouldReturnFalseWhenReserveFailed)
     auto data = GeneratePCIeData();
     std::shared_ptr<std::vector<PCIeData>> dataS;
     MAKE_SHARED0_NO_OPERATION(dataS, std::vector<PCIeData>, data);
-    dataInventory.Inject<std::vector<PCIeData>>(dataS);
+    dataInventory.Inject<std::vector<PCIeData>>(std::move(dataS));
     // Reserve failed
     StubReserveFailureForVector<SaveDataFormat>();
     EXPECT_FALSE(assembler.Run(dataInventory));
@@ -1533,7 +1533,7 @@ TEST_F(DBAssemblerUTest, TestRunSocShouldReturnTrueWhenProcessorRunSuccess)
     auto data = GenerateSocData();
     std::shared_ptr<std::vector<SocBandwidthData>> dataS;
     MAKE_SHARED0_NO_OPERATION(dataS, std::vector<SocBandwidthData>, data);
-    dataInventory.Inject<std::vector<SocBandwidthData>>(dataS);
+    dataInventory.Inject<std::vector<SocBandwidthData>>(std::move(dataS));
     EXPECT_TRUE(assembler.Run(dataInventory));
 }
 
@@ -1546,7 +1546,7 @@ TEST_F(DBAssemblerUTest, TestRunSocShouldReturnFalseWhenGetTimeFailed)
     auto data = GenerateSocData();
     std::shared_ptr<std::vector<SocBandwidthData>> dataS;
     MAKE_SHARED0_NO_OPERATION(dataS, std::vector<SocBandwidthData>, data);
-    dataInventory.Inject<std::vector<SocBandwidthData>>(dataS);
+    dataInventory.Inject<std::vector<SocBandwidthData>>(std::move(dataS));
     // Reserve failed
     StubReserveFailureForVector<SaveDataFormat>();
     EXPECT_FALSE(assembler.Run(dataInventory));
@@ -1594,8 +1594,8 @@ TEST_F(DBAssemblerUTest, TestRunSysIOShouldReturnTrueWhenProcessorRunSuccess)
     MAKE_SHARED0_NO_OPERATION(nicDataS, std::vector<NicOriginalData>, nicData);
     MAKE_SHARED0_NO_OPERATION(roceDataS, std::vector<RoceOriginalData>, roceData);
 
-    dataInventory.Inject(nicDataS);
-    dataInventory.Inject(roceDataS);
+    dataInventory.Inject(std::move(nicDataS));
+    dataInventory.Inject(std::move(roceDataS));
     EXPECT_TRUE(assembler.Run(dataInventory));
 
     std::shared_ptr<DBRunner> dbRunner;
@@ -1623,7 +1623,7 @@ TEST_F(DBAssemblerUTest, TestRunSysIOShouldReturnTrueWhenRoceDataExistButSysIOOr
     std::shared_ptr<std::vector<RoceOriginalData>> emptyDataS;
     MAKE_SHARED0_NO_OPERATION(emptyDataS, std::vector<RoceOriginalData>, emptyData);
     // test Run when roceData exist but sysIOOriginalData is empty
-    dataInventory.Inject(emptyDataS);
+    dataInventory.Inject(std::move(emptyDataS));
     EXPECT_TRUE(assembler.Run(dataInventory));
 }
 
@@ -1640,7 +1640,7 @@ TEST_F(DBAssemblerUTest, TestRunSysIOShouldReturnFalseWhenGetTimeFailed)
     auto nicData = GenerateNicData();
     std::shared_ptr<std::vector<NicOriginalData>> nicDataS;
     MAKE_SHARED0_NO_OPERATION(nicDataS, std::vector<NicOriginalData>, nicData);
-    dataInventory.Inject(nicDataS);
+    dataInventory.Inject(std::move(nicDataS));
 
     // Reserve failed
     StubReserveFailureForVector<SysIODataFormat>();
@@ -1663,7 +1663,7 @@ TEST_F(DBAssemblerUTest, TestRunSaveNpuOpMemDataShouldReturnTrueWhenRunSuccess)
     auto data = GenerateNpuOpMemData();
     std::shared_ptr<std::vector<NpuOpMemData>> dataS;
     MAKE_SHARED0_NO_OPERATION(dataS, std::vector<NpuOpMemData>, data);
-    dataInventory.Inject<std::vector<NpuOpMemData>>(dataS);
+    dataInventory.Inject<std::vector<NpuOpMemData>>(std::move(dataS));
     EXPECT_TRUE(assembler.Run(dataInventory));
 }
 
@@ -1674,7 +1674,7 @@ TEST_F(DBAssemblerUTest, TestRunSaveNpuModuleMemDataShouldReturnTrueWhenRunSucce
     auto data = GenerateNpuModuleMemData();
     std::shared_ptr<std::vector<NpuModuleMemData>> dataS;
     MAKE_SHARED0_NO_OPERATION(dataS, std::vector<NpuModuleMemData>, data);
-    dataInventory.Inject<std::vector<NpuModuleMemData>>(dataS);
+    dataInventory.Inject<std::vector<NpuModuleMemData>>(std::move(dataS));
     EXPECT_TRUE(assembler.Run(dataInventory));
 }
 
@@ -1688,8 +1688,8 @@ TEST_F(DBAssemblerUTest, TestRunSaveAscendTaskDataShouldReturnTrueWhenRunSuccess
     std::shared_ptr<std::vector<AscendTaskData>> dataS;
     MAKE_SHARED0_NO_OPERATION(dataS, std::vector<AscendTaskData>, data);
     MAKE_SHARED0_NO_OPERATION(txDataS, std::vector<MsprofTxDeviceData>, deviceTx);
-    dataInventory.Inject<std::vector<AscendTaskData>>(dataS);
-    dataInventory.Inject<std::vector<MsprofTxDeviceData>>(txDataS);
+    dataInventory.Inject<std::vector<AscendTaskData>>(std::move(dataS));
+    dataInventory.Inject<std::vector<MsprofTxDeviceData>>(std::move(txDataS));
     EXPECT_TRUE(assembler.Run(dataInventory));
 }
 
@@ -1703,8 +1703,8 @@ TEST_F(DBAssemblerUTest, TestRunSaveComputeTaskInfoShouldReturnTrueWhenRunSucces
     std::shared_ptr<std::vector<TaskInfoData>> dataS;
     MAKE_SHARED0_NO_OPERATION(dataS, std::vector<TaskInfoData>, data);
     MAKE_SHARED0_NO_OPERATION(kfcStreamS, std::vector<MC2CommInfoData>, kfcStream);
-    dataInventory.Inject<std::vector<TaskInfoData>>(dataS);
-    dataInventory.Inject(kfcStreamS);
+    dataInventory.Inject<std::vector<TaskInfoData>>(std::move(dataS));
+    dataInventory.Inject(std::move(kfcStreamS));
     EXPECT_TRUE(assembler.Run(dataInventory));
 }
 
@@ -1758,7 +1758,7 @@ TEST_F(DBAssemblerUTest, TestRunSaveHostPmuCounterDataKeepsSoftwareProvenance)
     std::shared_ptr<std::vector<Analysis::Domain::PmuCounterBundle>> dataS;
     MAKE_SHARED0_NO_OPERATION(dataS, std::vector<Analysis::Domain::PmuCounterBundle>,
                               std::vector<Analysis::Domain::PmuCounterBundle>{makeBundle(0), makeBundle(1)});
-    dataInventory.Inject<std::vector<Analysis::Domain::PmuCounterBundle>>(dataS);
+    dataInventory.Inject<std::vector<Analysis::Domain::PmuCounterBundle>>(std::move(dataS));
     EXPECT_TRUE(assembler.RunSaver(PROCESSOR_NAME_HOST_PMU_COUNTER, dataInventory));
 
     std::shared_ptr<DBRunner> dbRunner;
@@ -1889,7 +1889,7 @@ TEST_F(DBAssemblerUTest, TestRunSaveHostPmuCounterDataKeepsZeroRawValue)
     std::shared_ptr<std::vector<Analysis::Domain::PmuCounterBundle>> dataS;
     MAKE_SHARED0_NO_OPERATION(dataS, std::vector<Analysis::Domain::PmuCounterBundle>,
                               std::vector<Analysis::Domain::PmuCounterBundle>{makeBundle()});
-    dataInventory.Inject<std::vector<Analysis::Domain::PmuCounterBundle>>(dataS);
+    dataInventory.Inject<std::vector<Analysis::Domain::PmuCounterBundle>>(std::move(dataS));
     EXPECT_TRUE(assembler.RunSaver(PROCESSOR_NAME_HOST_PMU_COUNTER, dataInventory));
 
     std::shared_ptr<DBRunner> dbRunner;
@@ -1923,7 +1923,7 @@ TEST_F(DBAssemblerUTest, TestRunSaveMemcpyInfoDataShouldReturnTrueWhenRunSuccess
     auto data = GenerateMemcpyInfoData();
     std::shared_ptr<std::vector<MemcpyInfoData>> dataS;
     MAKE_SHARED0_NO_OPERATION(dataS, std::vector<MemcpyInfoData>, data);
-    dataInventory.Inject<std::vector<MemcpyInfoData>>(dataS);
+    dataInventory.Inject<std::vector<MemcpyInfoData>>(std::move(dataS));
     EXPECT_TRUE(assembler.Run(dataInventory));
 }
 
@@ -1935,7 +1935,7 @@ TEST_F(DBAssemblerUTest, TestRunSaveMemcpyInfoDataShouldReturnFalseWhenReserveFa
     auto data = GenerateMemcpyInfoData();
     std::shared_ptr<std::vector<MemcpyInfoData>> dataS;
     MAKE_SHARED0_NO_OPERATION(dataS, std::vector<MemcpyInfoData>, data);
-    dataInventory.Inject<std::vector<MemcpyInfoData>>(dataS);
+    dataInventory.Inject<std::vector<MemcpyInfoData>>(std::move(dataS));
     StubReserveFailureForVector<ProcessedDataFormat>();
     EXPECT_FALSE(assembler.Run(dataInventory));
     ResetReserveFailureForVector<ProcessedDataFormat>();
@@ -1970,7 +1970,7 @@ TEST_F(DBAssemblerUTest, TestSaveNpuOpMemDataShouldReturnFalseWhenReserveFailed)
     res.push_back(data);
     std::shared_ptr<std::vector<NpuOpMemData>> dataSave;
     MAKE_SHARED0_NO_OPERATION(dataSave, std::vector<NpuOpMemData>, res);
-    dataInventory.Inject<std::vector<NpuOpMemData>>(dataSave);
+    dataInventory.Inject<std::vector<NpuOpMemData>>(std::move(dataSave));
     StubReserveFailureForVector<NpuOpMemDataFormat>();
     EXPECT_FALSE(assembler.Run(dataInventory));
     ResetReserveFailureForVector<NpuOpMemDataFormat>();
@@ -1989,7 +1989,7 @@ TEST_F(DBAssemblerUTest, TestSaveComputeTaskInfoShouldReturnFalseWhenReserveFail
     res.push_back(data);
     std::shared_ptr<std::vector<TaskInfoData>> dataSave;
     MAKE_SHARED0_NO_OPERATION(dataSave, std::vector<TaskInfoData>, res);
-    dataInventory.Inject<std::vector<TaskInfoData>>(dataSave);
+    dataInventory.Inject<std::vector<TaskInfoData>>(std::move(dataSave));
     StubReserveFailureForVector<ComputeTaskInfoFormat>();
     EXPECT_FALSE(assembler.Run(dataInventory));
     ResetReserveFailureForVector<ComputeTaskInfoFormat>();
@@ -2006,7 +2006,7 @@ TEST_F(DBAssemblerUTest, TestSaveAscendTaskDataShouldReturnFalseWhenReserveFaile
     res.push_back(data);
     std::shared_ptr<std::vector<AscendTaskData>> dataSave;
     MAKE_SHARED0_NO_OPERATION(dataSave, std::vector<AscendTaskData>, res);
-    dataInventory.Inject<std::vector<AscendTaskData>>(dataSave);
+    dataInventory.Inject<std::vector<AscendTaskData>>(std::move(dataSave));
     StubReserveFailureForVector<ascendTaskDataFormat>();
     EXPECT_FALSE(assembler.Run(dataInventory));
     ResetReserveFailureForVector<ascendTaskDataFormat>();
@@ -2019,7 +2019,7 @@ TEST_F(DBAssemblerUTest, TestRunSaveTaskPmuDataShouldReturnTrueWhenRunSuccess)
     auto data = GenerateUnifiedTaskPmuData();
     std::shared_ptr<std::vector<UnifiedTaskPmu>> dataS;
     MAKE_SHARED0_NO_OPERATION(dataS, std::vector<UnifiedTaskPmu>, data);
-    dataInventory.Inject<std::vector<UnifiedTaskPmu>>(dataS);
+    dataInventory.Inject<std::vector<UnifiedTaskPmu>>(std::move(dataS));
     EXPECT_TRUE(assembler.Run(dataInventory));
 
     // 读回校验：TASK_PMU_INFO 表列为 timestampNs, globalTaskId, name(header), value
@@ -2042,7 +2042,7 @@ TEST_F(DBAssemblerUTest, TestRunSaveSamplePmuTimelineDataShouldReturnTrueWhenRun
     auto data = GenerateUnifiedSampleTimelinePmuData();
     std::shared_ptr<std::vector<UnifiedSampleTimelinePmu>> dataS;
     MAKE_SHARED0_NO_OPERATION(dataS, std::vector<UnifiedSampleTimelinePmu>, data);
-    dataInventory.Inject<std::vector<UnifiedSampleTimelinePmu>>(dataS);
+    dataInventory.Inject<std::vector<UnifiedSampleTimelinePmu>>(std::move(dataS));
     EXPECT_TRUE(assembler.Run(dataInventory));
 }
 
@@ -2053,7 +2053,7 @@ TEST_F(DBAssemblerUTest, TestRunSaveSamplePmuSummaryDataShouldReturnTrueWhenRunS
     auto data = GenerateUnifiedSampleSummaryPmuData();
     std::shared_ptr<std::vector<UnifiedSampleSummaryPmu>> dataS;
     MAKE_SHARED0_NO_OPERATION(dataS, std::vector<UnifiedSampleSummaryPmu>, data);
-    dataInventory.Inject<std::vector<UnifiedSampleSummaryPmu>>(dataS);
+    dataInventory.Inject<std::vector<UnifiedSampleSummaryPmu>>(std::move(dataS));
     EXPECT_TRUE(assembler.Run(dataInventory));
 }
 
@@ -2066,7 +2066,7 @@ TEST_F(DBAssemblerUTest, TestRunSaveTaskPmuDataShouldReturnFalseWhenReserveFaile
     auto data = GenerateUnifiedTaskPmuData();
     std::shared_ptr<std::vector<UnifiedTaskPmu>> dataS;
     MAKE_SHARED0_NO_OPERATION(dataS, std::vector<UnifiedTaskPmu>, data);
-    dataInventory.Inject<std::vector<UnifiedTaskPmu>>(dataS);
+    dataInventory.Inject<std::vector<UnifiedTaskPmu>>(std::move(dataS));
     StubReserveFailureForVector<PTFormat>();
     EXPECT_FALSE(assembler.Run(dataInventory));
     ResetReserveFailureForVector<PTFormat>();
@@ -2080,7 +2080,7 @@ TEST_F(DBAssemblerUTest, TestRunSaveSamplePmuTimelineDataShouldReturnFalseWhenRe
     auto data = GenerateUnifiedSampleTimelinePmuData();
     std::shared_ptr<std::vector<UnifiedSampleTimelinePmu>> dataS;
     MAKE_SHARED0_NO_OPERATION(dataS, std::vector<UnifiedSampleTimelinePmu>, data);
-    dataInventory.Inject<std::vector<UnifiedSampleTimelinePmu>>(dataS);
+    dataInventory.Inject<std::vector<UnifiedSampleTimelinePmu>>(std::move(dataS));
     StubReserveFailureForVector<PSTFormat>();
     EXPECT_FALSE(assembler.Run(dataInventory));
     ResetReserveFailureForVector<PSTFormat>();
@@ -2094,7 +2094,7 @@ TEST_F(DBAssemblerUTest, TestRunSaveSamplePmuSummaryDataShouldReturnFalseWhenRes
     auto data = GenerateUnifiedSampleSummaryPmuData();
     std::shared_ptr<std::vector<UnifiedSampleSummaryPmu>> dataS;
     MAKE_SHARED0_NO_OPERATION(dataS, std::vector<UnifiedSampleSummaryPmu>, data);
-    dataInventory.Inject<std::vector<UnifiedSampleSummaryPmu>>(dataS);
+    dataInventory.Inject<std::vector<UnifiedSampleSummaryPmu>>(std::move(dataS));
     StubReserveFailureForVector<PSSFormat>();
     EXPECT_FALSE(assembler.Run(dataInventory));
     ResetReserveFailureForVector<PSSFormat>();
@@ -2129,7 +2129,7 @@ TEST_F(DBAssemblerUTest, TestRunSaveCpuUsageDataShouldReturnFalseWhenReserveFail
     auto data = GenerateCpuUsageData();
     std::shared_ptr<std::vector<CpuUsageData>> dataS;
     MAKE_SHARED0_NO_OPERATION(dataS, std::vector<CpuUsageData>, data);
-    dataInventory.Inject<std::vector<CpuUsageData>>(dataS);
+    dataInventory.Inject<std::vector<CpuUsageData>>(std::move(dataS));
     StubReserveFailureForVector<format>();
     EXPECT_FALSE(assembler.Run(dataInventory));
     ResetReserveFailureForVector<format>();
@@ -2142,7 +2142,7 @@ TEST_F(DBAssemblerUTest, TestRunSaveCpuUsageDataShouldReturnTrueWhenRunSuccess)
     auto data = GenerateCpuUsageData();
     std::shared_ptr<std::vector<CpuUsageData>> dataS;
     MAKE_SHARED0_NO_OPERATION(dataS, std::vector<CpuUsageData>, data);
-    dataInventory.Inject<std::vector<CpuUsageData>>(dataS);
+    dataInventory.Inject<std::vector<CpuUsageData>>(std::move(dataS));
     EXPECT_TRUE(assembler.Run(dataInventory));
 }
 
@@ -2154,7 +2154,7 @@ TEST_F(DBAssemblerUTest, TestRunSaveHostMemUsageDataShouldReturnFalseWhenReserve
     auto data = GenerateHostMemUsageData();
     std::shared_ptr<std::vector<MemUsageData>> dataS;
     MAKE_SHARED0_NO_OPERATION(dataS, std::vector<MemUsageData>, data);
-    dataInventory.Inject<std::vector<MemUsageData>>(dataS);
+    dataInventory.Inject<std::vector<MemUsageData>>(std::move(dataS));
     StubReserveFailureForVector<format>();
     EXPECT_FALSE(assembler.Run(dataInventory));
     ResetReserveFailureForVector<format>();
@@ -2167,7 +2167,7 @@ TEST_F(DBAssemblerUTest, TestRunSaveHostMemUsageDataShouldReturnTrueWhenRunSucce
     auto data = GenerateHostMemUsageData();
     std::shared_ptr<std::vector<MemUsageData>> dataS;
     MAKE_SHARED0_NO_OPERATION(dataS, std::vector<MemUsageData>, data);
-    dataInventory.Inject<std::vector<MemUsageData>>(dataS);
+    dataInventory.Inject<std::vector<MemUsageData>>(std::move(dataS));
     EXPECT_TRUE(assembler.Run(dataInventory));
 }
 
@@ -2179,7 +2179,7 @@ TEST_F(DBAssemblerUTest, TestRunSaveHostDiskUsageDataShouldReturnFalseWhenReserv
     auto data = GenerateHostDiskUsageData();
     std::shared_ptr<std::vector<DiskUsageData>> dataS;
     MAKE_SHARED0_NO_OPERATION(dataS, std::vector<DiskUsageData>, data);
-    dataInventory.Inject<std::vector<DiskUsageData>>(dataS);
+    dataInventory.Inject<std::vector<DiskUsageData>>(std::move(dataS));
     StubReserveFailureForVector<format>();
     EXPECT_FALSE(assembler.Run(dataInventory));
     ResetReserveFailureForVector<format>();
@@ -2192,7 +2192,7 @@ TEST_F(DBAssemblerUTest, TestRunSaveHostDiskUsageDataShouldReturnTrueWhenRunSucc
     auto data = GenerateHostDiskUsageData();
     std::shared_ptr<std::vector<DiskUsageData>> dataS;
     MAKE_SHARED0_NO_OPERATION(dataS, std::vector<DiskUsageData>, data);
-    dataInventory.Inject<std::vector<DiskUsageData>>(dataS);
+    dataInventory.Inject<std::vector<DiskUsageData>>(std::move(dataS));
     EXPECT_TRUE(assembler.Run(dataInventory));
 }
 
@@ -2204,7 +2204,7 @@ TEST_F(DBAssemblerUTest, TestRunSaveHostNetworkUsageDataShouldReturnFalseWhenRes
     auto data = GenerateHostNetWorkUsageData();
     std::shared_ptr<std::vector<NetWorkUsageData>> dataS;
     MAKE_SHARED0_NO_OPERATION(dataS, std::vector<NetWorkUsageData>, data);
-    dataInventory.Inject<std::vector<NetWorkUsageData>>(dataS);
+    dataInventory.Inject<std::vector<NetWorkUsageData>>(std::move(dataS));
     StubReserveFailureForVector<format>();
     EXPECT_FALSE(assembler.Run(dataInventory));
     ResetReserveFailureForVector<format>();
@@ -2217,7 +2217,7 @@ TEST_F(DBAssemblerUTest, TestRunSaveHostNetworkUsageDataShouldReturnTrueWhenRunS
     auto data = GenerateHostNetWorkUsageData();
     std::shared_ptr<std::vector<NetWorkUsageData>> dataS;
     MAKE_SHARED0_NO_OPERATION(dataS, std::vector<NetWorkUsageData>, data);
-    dataInventory.Inject<std::vector<NetWorkUsageData>>(dataS);
+    dataInventory.Inject<std::vector<NetWorkUsageData>>(std::move(dataS));
     EXPECT_TRUE(assembler.Run(dataInventory));
 }
 
@@ -2229,7 +2229,7 @@ TEST_F(DBAssemblerUTest, TestRunSaveOSRuntimeApiDataShouldReturnFalseWhenReserve
     auto data = GenerateOSRuntimeApiData();
     std::shared_ptr<std::vector<OSRuntimeApiData>> dataS;
     MAKE_SHARED0_NO_OPERATION(dataS, std::vector<OSRuntimeApiData>, data);
-    dataInventory.Inject<std::vector<OSRuntimeApiData>>(dataS);
+    dataInventory.Inject<std::vector<OSRuntimeApiData>>(std::move(dataS));
     StubReserveFailureForVector<format>();
     EXPECT_FALSE(assembler.Run(dataInventory));
     ResetReserveFailureForVector<format>();
@@ -2242,7 +2242,7 @@ TEST_F(DBAssemblerUTest, TestRunSaveOSRuntimeApiDataShouldReturnTrueWhenRunSucce
     auto data = GenerateOSRuntimeApiData();
     std::shared_ptr<std::vector<OSRuntimeApiData>> dataS;
     MAKE_SHARED0_NO_OPERATION(dataS, std::vector<OSRuntimeApiData>, data);
-    dataInventory.Inject<std::vector<OSRuntimeApiData>>(dataS);
+    dataInventory.Inject<std::vector<OSRuntimeApiData>>(std::move(dataS));
     EXPECT_TRUE(assembler.Run(dataInventory));
 }
 
@@ -2262,7 +2262,7 @@ TEST_F(DBAssemblerUTest, TestRunNetDevStatDataShouldReturnFalseWhenReserveFailed
     auto data = GenerateNetDevStatsData();
     std::shared_ptr<std::vector<NetDevStatsEventData>> dataS;
     MAKE_SHARED0_NO_OPERATION(dataS, std::vector<NetDevStatsEventData>, data);
-    dataInventory.Inject<std::vector<NetDevStatsEventData>>(dataS);
+    dataInventory.Inject<std::vector<NetDevStatsEventData>>(std::move(dataS));
     // Reserve failed
     StubReserveFailureForVector<NetDevStatEventDataFormat>();
     EXPECT_FALSE(assembler.Run(dataInventory));
@@ -2284,7 +2284,7 @@ TEST_F(DBAssemblerUTest, TestRunSaveNetDevStatsDataShouldReturnTrueWhenRunSucces
     auto data = GenerateNetDevStatsData();
     std::shared_ptr<std::vector<NetDevStatsEventData>> dataS;
     MAKE_SHARED0_NO_OPERATION(dataS, std::vector<NetDevStatsEventData>, data);
-    dataInventory.Inject<std::vector<NetDevStatsEventData>>(dataS);
+    dataInventory.Inject<std::vector<NetDevStatsEventData>>(std::move(dataS));
     EXPECT_TRUE(assembler.Run(dataInventory));
 }
 
@@ -2297,7 +2297,7 @@ TEST_F(DBAssemblerUTest, TestRunSaveQosDataShouldReturnTrueWhenReserveFailed)
     auto data = GenerateQosData();
     std::shared_ptr<std::vector<QosData>> dataS;
     MAKE_SHARED0_NO_OPERATION(dataS, std::vector<QosData>, data);
-    dataInventory.Inject<std::vector<QosData>>(dataS);
+    dataInventory.Inject<std::vector<QosData>>(std::move(dataS));
     // Reserve failed
     StubReserveFailureForVector<QosDataFormat>();
     EXPECT_FALSE(assembler.RunSaver(PROCESSOR_NAME_QOS, dataInventory));
@@ -2315,7 +2315,7 @@ TEST_F(DBAssemblerUTest, TestRunSaveQosDataShouldReturnTrueWhenDataNotExistOrRun
     auto data = GenerateQosData();
     std::shared_ptr<std::vector<QosData>> dataS;
     MAKE_SHARED0_NO_OPERATION(dataS, std::vector<QosData>, data);
-    dataInventory.Inject<std::vector<QosData>>(dataS);
+    dataInventory.Inject<std::vector<QosData>>(std::move(dataS));
     EXPECT_TRUE(assembler.RunSaver(PROCESSOR_NAME_QOS, dataInventory));
 }
 
@@ -2331,7 +2331,7 @@ TEST_F(DBAssemblerUTest, TestRunSaveQosDataShouldNotOverflowWhenBandwidthExceeds
     std::vector<QosData> data{qosData};
     std::shared_ptr<std::vector<QosData>> dataS;
     MAKE_SHARED0_NO_OPERATION(dataS, std::vector<QosData>, data);
-    dataInventory.Inject<std::vector<QosData>>(dataS);
+    dataInventory.Inject<std::vector<QosData>>(std::move(dataS));
     EXPECT_TRUE(assembler.RunSaver(PROCESSOR_NAME_QOS, dataInventory));
 
     // deviceId, eventName, bandwidth, timestampNs, dieId
@@ -2357,7 +2357,7 @@ TEST_F(DBAssemblerUTest, TestRunSaveDPUDataShouldReturnTrueWhenRunSuccess)
     auto data = GenerateDPUData();
     std::shared_ptr<std::vector<DPUData>> dataS;
     MAKE_SHARED0_NO_OPERATION(dataS, std::vector<DPUData>, data);
-    dataInventory.Inject<std::vector<DPUData>>(dataS);
+    dataInventory.Inject<std::vector<DPUData>>(std::move(dataS));
     EXPECT_TRUE(assembler.Run(dataInventory));
 
     // dpuDeviceId, globalTid, startNs, endNs, globalTaskId, streamId, taskId, opName, args
@@ -2412,7 +2412,7 @@ TEST_F(DBAssemblerUTest, TestRunSaveDPUDataShouldUseZeroPidWhenPidMissing)
     auto data = GenerateDPUData();
     std::shared_ptr<std::vector<DPUData>> dataS;
     MAKE_SHARED0_NO_OPERATION(dataS, std::vector<DPUData>, data);
-    dataInventory.Inject<std::vector<DPUData>>(dataS);
+    dataInventory.Inject<std::vector<DPUData>>(std::move(dataS));
     EXPECT_TRUE(assembler.Run(dataInventory));
 
     using DPUDataFormat = std::vector<std::tuple<uint16_t, uint64_t, uint64_t, uint64_t,
@@ -2438,7 +2438,7 @@ TEST_F(DBAssemblerUTest, TestRunSaveDPUDataShouldReturnFalseWhenReserveFailed)
     auto data = GenerateDPUData();
     std::shared_ptr<std::vector<DPUData>> dataS;
     MAKE_SHARED0_NO_OPERATION(dataS, std::vector<DPUData>, data);
-    dataInventory.Inject<std::vector<DPUData>>(dataS);
+    dataInventory.Inject<std::vector<DPUData>>(std::move(dataS));
 
     StubReserveFailureForVector<DPUDataFormat>();
     EXPECT_FALSE(assembler.Run(dataInventory));
@@ -2452,7 +2452,7 @@ TEST_F(DBAssemblerUTest, TestRunSaveSIODataShouldReturnTrueWhenRunSuccess)
     auto data = GenerateSioData();
     std::shared_ptr<std::vector<SioData>> dataS;
     MAKE_SHARED0_NO_OPERATION(dataS, std::vector<SioData>, data);
-    dataInventory.Inject<std::vector<SioData>>(dataS);
+    dataInventory.Inject<std::vector<SioData>>(std::move(dataS));
     EXPECT_TRUE(assembler.Run(dataInventory));
 
     using SioDataFormat = std::vector<std::tuple<uint16_t, uint64_t, uint64_t,
@@ -2492,7 +2492,7 @@ TEST_F(DBAssemblerUTest, TestRunSaveSIODataShouldReturnFalseWhenReserveFailed)
     auto data = GenerateSioData();
     std::shared_ptr<std::vector<SioData>> dataS;
     MAKE_SHARED0_NO_OPERATION(dataS, std::vector<SioData>, data);
-    dataInventory.Inject<std::vector<SioData>>(dataS);
+    dataInventory.Inject<std::vector<SioData>>(std::move(dataS));
 
     StubReserveFailureForVector<SioDataFormat>();
     EXPECT_FALSE(assembler.Run(dataInventory));
@@ -2506,7 +2506,7 @@ TEST_F(DBAssemblerUTest, TestRunSaveUBDataShouldReturnTrueWhenRunSuccess)
     auto data = GenerateUbData();
     std::shared_ptr<std::vector<UbData>> dataS;
     MAKE_SHARED0_NO_OPERATION(dataS, std::vector<UbData>, data);
-    dataInventory.Inject<std::vector<UbData>>(dataS);
+    dataInventory.Inject<std::vector<UbData>>(std::move(dataS));
     EXPECT_TRUE(assembler.Run(dataInventory));
 
     using UbDataFormat = std::vector<std::tuple<uint16_t, uint16_t, uint64_t, uint64_t, uint64_t>>;
@@ -2533,7 +2533,7 @@ TEST_F(DBAssemblerUTest, TestRunSaveUBDataShouldReturnFalseWhenReserveFailed)
     auto data = GenerateUbData();
     std::shared_ptr<std::vector<UbData>> dataS;
     MAKE_SHARED0_NO_OPERATION(dataS, std::vector<UbData>, data);
-    dataInventory.Inject<std::vector<UbData>>(dataS);
+    dataInventory.Inject<std::vector<UbData>>(std::move(dataS));
 
     StubReserveFailureForVector<UbDataFormat>();
     EXPECT_FALSE(assembler.Run(dataInventory));
@@ -2548,7 +2548,7 @@ TEST_F(DBAssemblerUTest, TestRunSaveOverlapAnalysisDataShouldReturnTrueWhenRunSu
     auto data = GenerateOverlapAnalysisData();
     std::shared_ptr<std::vector<OverlapAnalysisData>> dataS;
     MAKE_SHARED0_NO_OPERATION(dataS, std::vector<OverlapAnalysisData>, data);
-    dataInventory.Inject<std::vector<OverlapAnalysisData>>(dataS);
+    dataInventory.Inject<std::vector<OverlapAnalysisData>>(std::move(dataS));
     EXPECT_TRUE(assembler.Run(dataInventory));
 
     OverlapAnalysisDataFormat overlapResult;
@@ -2574,7 +2574,7 @@ TEST_F(DBAssemblerUTest, TestRunSaveOverlapAnalysisDataShouldReturnFalseWhenRese
     auto data = GenerateOverlapAnalysisData();
     std::shared_ptr<std::vector<OverlapAnalysisData>> dataS;
     MAKE_SHARED0_NO_OPERATION(dataS, std::vector<OverlapAnalysisData>, data);
-    dataInventory.Inject<std::vector<OverlapAnalysisData>>(dataS);
+    dataInventory.Inject<std::vector<OverlapAnalysisData>>(std::move(dataS));
 
     StubReserveFailureForVector<OverlapAnalysisDataFormat>();
     EXPECT_FALSE(assembler.Run(dataInventory));
@@ -2588,7 +2588,7 @@ TEST_F(DBAssemblerUTest, TestRunSaveCCUDataShouldReturnTrueWhenRunSuccess)
     auto data = GenerateCCUData();
     std::shared_ptr<std::vector<CCUMissionTimelineData>> dataS;
     MAKE_SHARED0_NO_OPERATION(dataS, std::vector<CCUMissionTimelineData>, data);
-    dataInventory.Inject<std::vector<CCUMissionTimelineData>>(dataS);
+    dataInventory.Inject<std::vector<CCUMissionTimelineData>>(std::move(dataS));
     EXPECT_TRUE(assembler.Run(dataInventory));
 
     // deviceId, globalTaskId, name, startNs, endNs, args
@@ -3046,7 +3046,7 @@ TEST_F(DBAssemblerUTest, FtraceSaverReusesNonemptyStringZeroId)
     ASSERT_EQ(0U, IdPool::GetInstance().GetUint64Id("worker"));
     auto bundles = MakeFtraceBundle(false);
     bundles->front().events.front().values.front().strVal = "worker";
-    inventory.Inject(bundles);
+    inventory.Inject(std::move(bundles));
     ASSERT_TRUE(assembler.RunSaver(PROCESSOR_NAME_FTRACE_GENERIC_EVENT, inventory));
     DBRunner db(GetMsprofDbPath());
     std::vector<std::tuple<uint64_t, std::string>> strings;
@@ -3072,7 +3072,7 @@ TEST_F(DBAssemblerUTest, FtraceSaverSelectsValueColumnByFieldType)
     value.fieldIdx = 4;
     value.kind = GenericFieldKind::UINT_VALUE;
     bundle.events.front().values.emplace_back(value);
-    inventory.Inject(bundles);
+    inventory.Inject(std::move(bundles));
     ASSERT_TRUE(assembler.RunSaver(PROCESSOR_NAME_FTRACE_GENERIC_EVENT, inventory));
 
     DBRunner db(GetMsprofDbPath());
@@ -3110,7 +3110,7 @@ TEST_F(DBAssemblerUTest, FtraceSaverFiltersOnlyFieldFailedEvents)
         event.values[1].valid = (flags & FTRACE_EVENT_FLAG_FIELD_FAILED) == 0;
         events.emplace_back(std::move(event));
     }
-    inventory.Inject(bundles);
+    inventory.Inject(std::move(bundles));
     ASSERT_TRUE(assembler.RunSaver(PROCESSOR_NAME_FTRACE_GENERIC_EVENT, inventory));
     DBRunner db(GetMsprofDbPath());
     std::vector<std::tuple<uint64_t, uint64_t>> accepted;
@@ -3145,7 +3145,7 @@ TEST_F(DBAssemblerUTest, FtraceSaverLeavesOnlyPresenceMarkerWhenAllEventsFailFie
     auto incomplete = events.front();
     incomplete.flags |= FTRACE_EVENT_FLAG_INCOMPLETE;
     events.emplace_back(std::move(incomplete));
-    inventory.Inject(bundles);
+    inventory.Inject(std::move(bundles));
     ASSERT_TRUE(assembler.RunSaver(PROCESSOR_NAME_FTRACE_GENERIC_EVENT, inventory));
     DBRunner db(GetMsprofDbPath());
     std::vector<std::tuple<std::string, std::string>> markers;

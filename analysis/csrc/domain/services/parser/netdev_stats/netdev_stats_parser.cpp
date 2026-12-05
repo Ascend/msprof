@@ -105,7 +105,7 @@ uint32_t NetDevStatsParser::ProcessEntry(Infra::DataInventory &dataInventory, co
     }
     std::shared_ptr<std::vector<HalNetDevStatsData>> data;
     MAKE_SHARED_RETURN_VALUE(data, std::vector<HalNetDevStatsData>, ANALYSIS_ERROR, std::move(parsedData));
-    return dataInventory.Inject(data) ? ANALYSIS_OK : ANALYSIS_ERROR;
+    return dataInventory.Inject(std::move(data)) ? ANALYSIS_OK : ANALYSIS_ERROR;
 }
 
 }  // namespace Domain

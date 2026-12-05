@@ -121,7 +121,7 @@ uint32_t DvppParser::ProcessEntry(Infra::DataInventory &dataInventory, const Inf
     }
     std::shared_ptr<std::vector<HalDvppData>> data;
     MAKE_SHARED_RETURN_VALUE(data, std::vector<HalDvppData>, ANALYSIS_ERROR, std::move(parsedData));
-    return dataInventory.Inject(data) ? ANALYSIS_OK : ANALYSIS_ERROR;
+    return dataInventory.Inject(std::move(data)) ? ANALYSIS_OK : ANALYSIS_ERROR;
 }
 }  // namespace Domain
 }  // namespace Analysis

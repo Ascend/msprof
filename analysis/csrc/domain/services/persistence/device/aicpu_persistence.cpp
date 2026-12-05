@@ -547,7 +547,7 @@ uint32_t AicpuPersistence::GenerateAndSaveData(const std::string& deviceFilePath
     return result;
 }
 
-void AicpuPersistence::ComputeAicpuBatchId(std::vector<HalTrackData>* halTrackData)
+void AicpuPersistence::ComputeAicpuBatchId(const std::vector<HalTrackData>* halTrackData)
 {
     using BatchTaskData = HalUniData;
     struct TaskEntry
@@ -645,6 +645,7 @@ void AicpuPersistence::ComputeAicpuBatchId(std::vector<HalTrackData>* halTrackDa
     {
         return;
     }
+    // GetFlipData 返回指向入参内部的裸指针；flip 只读，指针只在本次调用内使用，不保存到更长生命周期的容器
     auto flipByAicpuStream = GetFlipData(*halTrackData);  // 按 hd.taskId.streamId 分组
     std::unordered_map<uint32_t, std::vector<TaskEntry>> aicpuTaskByStream;
     for (auto& mainStream : mainStreamTaskData_)
@@ -681,7 +682,7 @@ void AicpuPersistence::ComputeAicpuBatchId(std::vector<HalTrackData>* halTrackDa
         }
 
         ModelingComputeBatchIdBinary(taskPtrs.data(), static_cast<uint32_t>(taskPtrs.size()),
-                                     ReinterpretConvert<HalUniData**>(flipPtrs.data()),
+                                     ReinterpretConvert<const HalUniData**>(flipPtrs.data()),
                                      static_cast<uint16_t>(flipPtrs.size()));
 
         // 回写 aicpuBatchId
@@ -802,7 +803,7 @@ uint32_t AicpuPersistence::ProcessEntry(DataInventory& dataInventory, const Cont
     std::vector<KfcInfoData> kfcInfoData = BuildKfcInfoData();
     std::shared_ptr<std::vector<KfcInfoData>> kfcInfoDataPtr;
     MAKE_SHARED0_NO_OPERATION(kfcInfoDataPtr, std::vector<KfcInfoData>, std::move(kfcInfoData));
-    if (kfcInfoDataPtr == nullptr || !dataInventory.Inject(kfcInfoDataPtr))
+    if (kfcInfoDataPtr == nullptr || !dataInventory.Inject(std::move(kfcInfoDataPtr)))
     {
         ERROR("Inject kfc info data failed.");
     }
@@ -810,7 +811,7 @@ uint32_t AicpuPersistence::ProcessEntry(DataInventory& dataInventory, const Cont
     std::shared_ptr<std::vector<MasterStreamTaskData>> masterStreamTaskDataPtr;
     MAKE_SHARED0_NO_OPERATION(masterStreamTaskDataPtr, std::vector<MasterStreamTaskData>,
                               std::move(masterStreamTaskData));
-    if (masterStreamTaskDataPtr == nullptr || !dataInventory.Inject(masterStreamTaskDataPtr))
+    if (masterStreamTaskDataPtr == nullptr || !dataInventory.Inject(std::move(masterStreamTaskDataPtr)))
     {
         ERROR("Inject master stream task data failed.");
     }

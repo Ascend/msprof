@@ -150,8 +150,8 @@ TEST_F(TaskTimeAssemblerUTest, ShouldReturnTrueWhenTaskTimeDataAssembleSuccess)
     auto info = GenerateTaskInfoData();
     MAKE_SHARED_NO_OPERATION(taskS, std::vector<AscendTaskData>, task);
     MAKE_SHARED_NO_OPERATION(infoS, std::vector<TaskInfoData>, info);
-    dataInventory.Inject(taskS);
-    dataInventory.Inject(infoS);
+    dataInventory.Inject(std::move(taskS));
+    dataInventory.Inject(std::move(infoS));
     TaskTimeAssembler assembler(PROCESSOR_TASK_TIME_SUMMARY, PROF_PATH);
     EXPECT_TRUE(assembler.Run(dataInventory));
     auto files = File::GetOriginData(RESULT_PATH, {"task_time"}, {});
@@ -175,8 +175,8 @@ TEST_F(TaskTimeAssemblerUTest, ShouldReturnTrueWhenExistTaskInfoAndAscendTask)
     auto info = GenerateTaskInfoData();
     MAKE_SHARED_NO_OPERATION(taskS, std::vector<AscendTaskData>, task);
     MAKE_SHARED_NO_OPERATION(infoS, std::vector<TaskInfoData>, info);
-    dataInventory.Inject(taskS);
-    dataInventory.Inject(infoS);
+    dataInventory.Inject(std::move(taskS));
+    dataInventory.Inject(std::move(infoS));
     TaskTimeAssembler assembler(PROCESSOR_TASK_TIME_SUMMARY, PROF_PATH);
     EXPECT_TRUE(assembler.Run(dataInventory));
     auto files = File::GetOriginData(RESULT_PATH, {"task_time"}, {});
@@ -232,8 +232,8 @@ TEST_F(TaskTimeAssemblerUTest, ShouldSortByNumericTimestampNotDeviceId)
     std::shared_ptr<std::vector<TaskInfoData>> infoS;
     MAKE_SHARED_NO_OPERATION(taskS, std::vector<AscendTaskData>, tasks);
     MAKE_SHARED_NO_OPERATION(infoS, std::vector<TaskInfoData>, infos);
-    dataInventory.Inject(taskS);
-    dataInventory.Inject(infoS);
+    dataInventory.Inject(std::move(taskS));
+    dataInventory.Inject(std::move(infoS));
     TaskTimeAssembler assembler(PROCESSOR_TASK_TIME_SUMMARY, PROF_PATH);
     EXPECT_TRUE(assembler.Run(dataInventory));
     auto files = File::GetOriginData(RESULT_PATH, {"task_time"}, {});

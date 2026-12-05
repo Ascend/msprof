@@ -40,36 +40,36 @@ FusionOpAssembler::FusionOpAssembler(const std::string &name, const std::string 
                 "Memory Total(KB)"};
 }
 
-void FusionOpAssembler::GenerateFusionOp(std::vector<FusionOpInfo> &fusionOpData, std::vector<ModelName> &modelNameData,
-                                         std::unordered_map<std::string, std::string> &hashMap)
+void FusionOpAssembler::GenerateFusionOp(const std::vector<FusionOpInfo> &fusionOpData,
+                                         const std::vector<ModelName> &modelNameData,
+                                         const std::unordered_map<std::string, std::string> &hashMap)
 {
-    for (auto &name : modelNameData)
-    {
-        name.modelName = hashMap.count(name.modelName) > 0 ? hashMap[name.modelName] : name.modelName;
-    }
+    // 名称映射只影响本次输出，改为局部值，不再就地改写入参。
     std::unordered_map<uint32_t, std::string> ids;
-    for (auto &name : modelNameData)
+    for (const auto &name : modelNameData)
     {
-        ids[name.modelId] = name.modelName;
+        const std::string modelName = hashMap.count(name.modelName) > 0 ? hashMap.at(name.modelName) : name.modelName;
+        ids[name.modelId] = modelName;
     }
-    for (auto &data : fusionOpData)
+    for (const auto &data : fusionOpData)
     {
-        data.fusionName = hashMap.count(data.fusionName) > 0 ? hashMap[data.fusionName] : data.fusionName;
+        const std::string fusionName =
+            hashMap.count(data.fusionName) > 0 ? hashMap.at(data.fusionName) : data.fusionName;
 
         std::stringstream ss(data.opNames);
         std::string item;
         std::vector<std::string> items;
         while (std::getline(ss, item, ','))
         {
-            items.push_back(hashMap.count(item) ? hashMap[item] : item);
+            items.push_back(hashMap.count(item) ? hashMap.at(item) : item);
         }
 
-        data.opNames = Join(items, ";");
+        const std::string opNames = Join(items, ";");
         std::vector<std::string> row = {"host",
                                         ids[data.modelId],
                                         std::to_string(data.modelId),
-                                        data.fusionName,
-                                        data.opNames,
+                                        fusionName,
+                                        opNames,
                                         data.memoryInput,
                                         data.memoryOutput,
                                         data.memoryWeight,

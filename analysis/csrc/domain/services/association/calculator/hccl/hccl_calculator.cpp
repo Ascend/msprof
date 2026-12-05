@@ -110,27 +110,30 @@ bool HcclCalculator::GetHcclData(DataInventory& dataInventory, uint64_t startTim
     return true;
 }
 
-bool HcclCalculator::MergeHcclTaskData(const std::shared_ptr<std::vector<TopDownTask>>& ascendTasks,
-                                       const std::shared_ptr<std::vector<HcclTask>>& hcclTasks,
+bool HcclCalculator::MergeHcclTaskData(const std::shared_ptr<const std::vector<TopDownTask>>& ascendTasks,
+                                       const std::shared_ptr<const std::vector<HcclTask>>& hcclTasks,
                                        std::vector<DeviceHcclTask>& deviceHcclTasks, uint64_t startTimeRawTimestamp)
 {
     INFO("Start merge hccl task and ascend task.");
-    std::sort(ascendTasks->begin(), ascendTasks->end(),
+    // 排序只影响本次合并，复制到局部再排。
+    std::vector<TopDownTask> sortedAscendTasks(*ascendTasks);
+    std::vector<HcclTask> sortedHcclTasks(*hcclTasks);
+    std::sort(sortedAscendTasks.begin(), sortedAscendTasks.end(),
               [](const TopDownTask& task1, const TopDownTask& task2) { return task1.startTime < task2.startTime; });
-    std::sort(hcclTasks->begin(), hcclTasks->end(),
+    std::sort(sortedHcclTasks.begin(), sortedHcclTasks.end(),
               [](const HcclTask& task1, const HcclTask& task2) { return task1.timestamp < task2.timestamp; });
     std::map<TaskId, std::vector<TopDownTask>> taskTable;
-    for (const auto& task : *ascendTasks)
+    for (const auto& task : sortedAscendTasks)
     {
         TaskId tempId(task.streamId, task.batchId, task.taskId, task.contextId);
         taskTable[tempId].emplace_back(task);
     }
-    if (!Utils::Reserve(deviceHcclTasks, hcclTasks->size()))
+    if (!Utils::Reserve(deviceHcclTasks, sortedHcclTasks.size()))
     {
         ERROR("Reserve for hccl task failed.");
         return false;
     }
-    for (const auto& task : *hcclTasks)
+    for (const auto& task : sortedHcclTasks)
     {
         TaskId tempId(task.streamId, task.batchId, task.taskId, task.contextId);
         if (taskTable.find(tempId) == taskTable.end())
@@ -335,7 +338,7 @@ void HcclCalculator::MergeOpDataByThreadId(std::vector<HcclOp>& hcclOps, std::ve
     }
 }
 
-bool HcclCalculator::MergeHcclOpData(const std::shared_ptr<std::vector<HcclOp>>& hcclOps,
+bool HcclCalculator::MergeHcclOpData(const std::shared_ptr<const std::vector<HcclOp>>& hcclOps,
                                      const std::vector<DeviceHcclTask>& deviceHcclTasks)
 {
     INFO("Start merge hccl op data.");
@@ -527,7 +530,7 @@ bool HcclCalculator::InjectData(DataInventory& inventory)
     bool flag = true;
     std::shared_ptr<std::vector<DeviceHcclOp>> hcclOpData;
     MAKE_SHARED0_NO_OPERATION(hcclOpData, std::vector<DeviceHcclOp>, std::move(opData_));
-    if (!inventory.Inject(hcclOpData))
+    if (!inventory.Inject(std::move(hcclOpData)))
     {
         ERROR("Inject hccl op data failed.");
         flag = false;
@@ -535,7 +538,7 @@ bool HcclCalculator::InjectData(DataInventory& inventory)
 
     std::shared_ptr<std::vector<DeviceHcclTask>> hcclTaskData;
     MAKE_SHARED0_NO_OPERATION(hcclTaskData, std::vector<DeviceHcclTask>, std::move(taskData_));
-    if (!inventory.Inject(hcclTaskData))
+    if (!inventory.Inject(std::move(hcclTaskData)))
     {
         ERROR("Inject hccl task data failed.");
         flag = false;
@@ -543,7 +546,7 @@ bool HcclCalculator::InjectData(DataInventory& inventory)
 
     std::shared_ptr<std::vector<HcclStatistics>> hcclStatisticsData;
     MAKE_SHARED0_NO_OPERATION(hcclStatisticsData, std::vector<HcclStatistics>, std::move(statisticsData_));
-    if (!inventory.Inject(hcclStatisticsData))
+    if (!inventory.Inject(std::move(hcclStatisticsData)))
     {
         ERROR("Inject hccl statistics data failed.");
         flag = false;

@@ -143,6 +143,7 @@ bool IntermediateReady(const std::string& path, bool& ready)
 void Bind(TopoBuildContext& context, const std::string& scope, std::shared_ptr<Infra::Context> value)
 {
     context.scopeContexts[scope] = std::move(value);
+    // 每个 scope 使用独立的数据中心，避免设备侧数据互相可见。
     context.scopeInventories[scope] = std::make_shared<DataInventory>();
 }
 

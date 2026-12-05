@@ -144,7 +144,7 @@ class AscendHardwareAssembler : public JsonAssembler
     void GenerateTaskTrace(const std::vector<AscendTaskData> &taskData,
                            const std::vector<BlockDetailData> &blockDetailsData, const std::string &profPath,
                            const LayerInfo &layer, std::unordered_map<uint16_t, uint32_t> &pidMap);
-    void InitData(DataInventory &dataInventory, std::vector<AscendTaskData> &taskData);
+    void InitData(DataInventory &dataInventory, const std::vector<AscendTaskData> &taskData);
     std::string GetOpName(const AscendTaskData &data);
     std::string GetTaskType(const AscendTaskData &data);
     uint32_t GetPhysicStreamId(const uint32_t streamId);
@@ -157,7 +157,7 @@ class AscendHardwareAssembler : public JsonAssembler
     void GenerateMemcpyAsyncConnectionTrace(const AscendTaskData &data, uint32_t formatPid);
 
    private:
-    std::shared_ptr<std::unordered_map<uint32_t, uint32_t>> logicStream_;
+    std::shared_ptr<const std::unordered_map<uint32_t, uint32_t>> logicStream_;
     std::map<TaskId, std::string> opName_;
     std::map<TaskId, std::string> taskType_;
     std::map<TaskId, std::pair<std::string, std::string>> simtInfoMap_;

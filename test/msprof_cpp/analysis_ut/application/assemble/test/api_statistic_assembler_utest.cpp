@@ -89,7 +89,7 @@ TEST_F(ApiStatisticAssemblerUTest, ShouldReturnTrueWhenApiStatisticExist)
     auto apiData = GenerateApiData();
     MAKE_SHARED_NO_OPERATION(apiDataS, std::vector<ApiData>, apiData);
 
-    dataInventory.Inject(apiDataS);
+    dataInventory.Inject(std::move(apiDataS));
 
     ApiStatisticAssembler assembler(PROCESSOR_NAME_API, PROF_PATH);
     EXPECT_TRUE(assembler.Run(dataInventory));
@@ -121,7 +121,7 @@ TEST_F(ApiStatisticAssemblerUTest, ShouldReturnTrueWhenApiStatisticExistWithTwoL
     apiData.emplace_back(data);
     MAKE_SHARED_NO_OPERATION(apiDataS, std::vector<ApiData>, apiData);
 
-    dataInventory.Inject(apiDataS);
+    dataInventory.Inject(std::move(apiDataS));
 
     ApiStatisticAssembler assembler(PROCESSOR_NAME_API, PROF_PATH);
     EXPECT_TRUE(assembler.Run(dataInventory));
@@ -153,7 +153,7 @@ TEST_F(ApiStatisticAssemblerUTest, ShouldReturnTrueWhenApiStatisticExistWithSing
     apiData.emplace_back(data);
     MAKE_SHARED_NO_OPERATION(apiDataS, std::vector<ApiData>, apiData);
 
-    dataInventory.Inject(apiDataS);
+    dataInventory.Inject(std::move(apiDataS));
 
     ApiStatisticAssembler assembler(PROCESSOR_NAME_API, PROF_PATH);
     EXPECT_TRUE(assembler.Run(dataInventory));

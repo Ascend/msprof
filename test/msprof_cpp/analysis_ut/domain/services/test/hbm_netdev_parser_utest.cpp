@@ -476,9 +476,10 @@ TEST_F(HbmNetDevParserUTest, ShouldAppendHbmRowsWhenRawDataChanges)
     const auto context = CreateContext("2.0", "read");
     ASSERT_EQ(ANALYSIS_OK, parser.Run(inventory, context));
     ASSERT_EQ(ANALYSIS_OK, persistence.Run(inventory, context));
-    auto records = inventory.GetPtr<std::vector<HalHbmData>>();
+    auto records = inventory.GetCopy<std::vector<HalHbmData>>();
     ASSERT_NE(nullptr, records);
     records->at(0).count = 99;
+    inventory.Replace(std::move(records));
     ASSERT_EQ(ANALYSIS_OK, persistence.Run(inventory, context));
 
     Infra::DBRunner runner(Utils::File::PathJoin({SQLITE_DIR, "hbm.db"}));
@@ -509,9 +510,10 @@ TEST_F(HbmNetDevParserUTest, ShouldKeepOldBandwidthWhenSecondInsertFails)
     Infra::DBRunner runner(Utils::File::PathJoin({SQLITE_DIR, "hbm.db"}));
     ASSERT_TRUE(runner.UpdateData("CREATE TRIGGER FailHbmBwInsert BEFORE INSERT ON HBMbwData "
                                   "BEGIN SELECT RAISE(ABORT, 'test failure'); END;"));
-    auto records = inventory.GetPtr<std::vector<HalHbmData>>();
+    auto records = inventory.GetCopy<std::vector<HalHbmData>>();
     ASSERT_NE(nullptr, records);
     records->at(0).count = 99;
+    inventory.Replace(std::move(records));
     EXPECT_EQ(ANALYSIS_ERROR, persistence.Run(inventory, context));
 
     std::vector<std::tuple<uint64_t>> original;
@@ -580,10 +582,11 @@ TEST_F(HbmNetDevParserUTest, ShouldRejectHbmCountOutsideSqliteSignedIntegerRange
     ASSERT_EQ(ANALYSIS_OK, parser.Run(inventory, context));
     ASSERT_EQ(ANALYSIS_OK, persistence.Run(inventory, context));
 
-    const auto parsed = inventory.GetPtr<std::vector<HalHbmData>>();
+    auto parsed = inventory.GetCopy<std::vector<HalHbmData>>();
     ASSERT_NE(nullptr, parsed);
     ASSERT_EQ(1UL, parsed->size());
     parsed->at(0).count = UINT64_MAX;
+    inventory.Replace(std::move(parsed));
     EXPECT_EQ(ANALYSIS_ERROR, persistence.Run(inventory, context));
 
     Infra::DBRunner runner(Utils::File::PathJoin({SQLITE_DIR, "hbm.db"}));
@@ -640,9 +643,10 @@ TEST_F(HbmNetDevParserUTest, ShouldAppendNetDevStatsRowsWhenRawDataChanges)
     ASSERT_EQ(ANALYSIS_OK, parser.Run(inventory, context));
     ASSERT_EQ(ANALYSIS_OK, persistence.Run(inventory, context));
 
-    auto records = inventory.GetPtr<std::vector<HalNetDevStatsData>>();
+    auto records = inventory.GetCopy<std::vector<HalNetDevStatsData>>();
     ASSERT_NE(nullptr, records);
     records->at(0).fields[0] = 99;
+    inventory.Replace(std::move(records));
     ASSERT_EQ(ANALYSIS_OK, persistence.Run(inventory, context));
 
     Infra::DBRunner runner(Utils::File::PathJoin({SQLITE_DIR, "netdev_stats.db"}));
@@ -670,9 +674,10 @@ TEST_F(HbmNetDevParserUTest, ShouldKeepOldNetDevStatsRowsWhenReplacementFails)
     Infra::DBRunner runner(Utils::File::PathJoin({SQLITE_DIR, "netdev_stats.db"}));
     ASSERT_TRUE(runner.UpdateData("CREATE TRIGGER FailNetDevInsert BEFORE INSERT ON NetDevStatsOriginalData "
                                   "BEGIN SELECT RAISE(ABORT, 'test failure'); END;"));
-    auto records = inventory.GetPtr<std::vector<HalNetDevStatsData>>();
+    auto records = inventory.GetCopy<std::vector<HalNetDevStatsData>>();
     ASSERT_NE(nullptr, records);
     records->at(0).fields[0] = 99;
+    inventory.Replace(std::move(records));
     EXPECT_EQ(ANALYSIS_ERROR, persistence.Run(inventory, context));
 
     std::vector<std::tuple<uint64_t>> timestamps;

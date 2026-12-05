@@ -48,11 +48,11 @@ class LogModeling : public Infra::Process
    private:
     uint32_t ProcessEntry(Infra::DataInventory& dataInventory, const Infra::Context& context) override;
 
-    void SplitLogGroups(std::vector<HalLogData>& logData, std::shared_ptr<std::vector<HalTrackData>>& flipTrack);
+    void SplitLogGroups(std::vector<HalLogData>& logData, const std::vector<HalTrackData>* flipTrack);
     void OutputLogCounts(const std::vector<HalLogData>& logData) const;
     void AddToDeviceTask(std::unordered_map<uint32_t, std::vector<HalLogData*>>& startTask,
                          std::unordered_map<uint32_t, std::vector<HalLogData*>>& endTask,
-                         std::unordered_map<uint32_t, std::vector<HalTrackData*>>& flipGroups,
+                         std::unordered_map<uint32_t, std::vector<const HalTrackData*>>& flipGroups,
                          std::map<TaskId, std::vector<DeviceTask>>& deviceTaskMap,
                          std::function<void(Domain::DeviceTask&, const HalLogData&, const HalLogData&)> mergeFunc);
 
@@ -61,7 +61,7 @@ class LogModeling : public Infra::Process
 
    private:
     std::unordered_map<uint32_t, std::vector<HalLogData*>> acsqStart_, acsqEnd_, fftsStart_, fftsEnd_;
-    std::unordered_map<uint32_t, std::vector<HalTrackData*>> flipData_;
+    std::unordered_map<uint32_t, std::vector<const HalTrackData*>> flipData_;
 };
 
 class LogModelingV6 final : public LogModeling

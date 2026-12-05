@@ -53,8 +53,8 @@ void InjectAccPmuTraceToRes(std::vector<uint32_t> &dataList, std::string &time, 
     }
 }
 
-void GenerateAccPmuTrace(std::vector<AccPmuData> &accPmuData, const std::unordered_map<uint16_t, uint32_t> &pidMap,
-                         JsonEventSink &res)
+void GenerateAccPmuTrace(const std::vector<AccPmuData> &accPmuData,
+                         const std::unordered_map<uint16_t, uint32_t> &pidMap, JsonEventSink &res)
 {
     std::string time;
     std::string prevTime;

@@ -71,7 +71,7 @@ TEST_F(HbmSummaryAssemblerUTest, ShouldGeneratePythonCompatibleCsv)
     std::shared_ptr<std::vector<Domain::HbmSummaryData>> data;
     MAKE_SHARED_NO_OPERATION(data, std::vector<Domain::HbmSummaryData>, source);
     Infra::DataInventory inventory;
-    ASSERT_TRUE(inventory.Inject(data));
+    ASSERT_TRUE(inventory.Inject(std::move(data)));
     HbmSummaryAssembler assembler(PROCESSOR_NAME_HBM, PROF_PATH);
 
     ASSERT_TRUE(assembler.Run(inventory));
@@ -95,7 +95,7 @@ TEST_F(HbmSummaryAssemblerUTest, ShouldSkipMissingDataAndFailOnEmptyData)
 
     std::shared_ptr<std::vector<Domain::HbmSummaryData>> empty;
     MAKE_SHARED0_NO_OPERATION(empty, std::vector<Domain::HbmSummaryData>);
-    ASSERT_TRUE(inventory.Inject(empty));
+    ASSERT_TRUE(inventory.Inject(std::move(empty)));
     EXPECT_FALSE(assembler.Run(inventory));
 }
 
@@ -117,7 +117,7 @@ TEST_F(HbmSummaryAssemblerUTest, ShouldExportMissingDirectionAsZero)
     auto data = std::make_shared<std::vector<Domain::HbmSummaryData>>(
         std::vector<Domain::HbmSummaryData>{readOnly, writeOnly, measuredZero});
     Infra::DataInventory inventory;
-    ASSERT_TRUE(inventory.Inject(data));
+    ASSERT_TRUE(inventory.Inject(std::move(data)));
     HbmSummaryAssembler assembler(PROCESSOR_NAME_HBM, PROF_PATH);
     ASSERT_TRUE(assembler.Run(inventory));
 

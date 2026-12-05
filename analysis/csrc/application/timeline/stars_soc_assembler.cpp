@@ -38,7 +38,7 @@ const std::string MATA_BW_LEVEL = "Mata Bw Level";
 
 StarsSocAssembler::StarsSocAssembler() : JsonAssembler(PROCESS_STARS_SOC, {{MSPROF_JSON_FILE, FileCategory::MSPROF}}) {}
 
-void GenerateStarsSocTrace(std::vector<SocBandwidthData> &socBandwidthData,
+void GenerateStarsSocTrace(const std::vector<SocBandwidthData> &socBandwidthData,
                            const std::unordered_map<uint16_t, uint32_t> &pidMap, JsonEventSink &res)
 {
     std::shared_ptr<CounterEvent> event;

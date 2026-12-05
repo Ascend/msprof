@@ -421,12 +421,14 @@ uint32_t CcuMissionParser::ProcessEntry(DataInventory& dataInventory, const Infr
     std::shared_ptr<CcuMissionDataSet> result;
     MAKE_SHARED0_RETURN_VALUE(result, CcuMissionDataSet, ANALYSIS_ERROR);
     *result = std::move(parsedData);
-    if (!dataInventory.Inject(result))
+    const size_t missionRows = result->records.size();
+    const size_t missionFiles = result->completedFiles.size();
+    if (!dataInventory.Inject(std::move(result)))
     {
         ERROR("Inject CCU mission data failed");
         return ANALYSIS_ERROR;
     }
-    INFO("Parsed % CCU mission rows from % files", result->records.size(), result->completedFiles.size());
+    INFO("Parsed % CCU mission rows from % files", missionRows, missionFiles);
     return ANALYSIS_OK;
 }
 
@@ -484,12 +486,14 @@ uint32_t CcuChannelParser::ProcessEntry(DataInventory& dataInventory, const Infr
     std::shared_ptr<CcuChannelDataSet> result;
     MAKE_SHARED0_RETURN_VALUE(result, CcuChannelDataSet, ANALYSIS_ERROR);
     *result = std::move(parsedData);
-    if (!dataInventory.Inject(result))
+    const size_t channelRows = result->records.size();
+    const size_t channelFiles = result->completedFiles.size();
+    if (!dataInventory.Inject(std::move(result)))
     {
         ERROR("Inject CCU channel data failed");
         return ANALYSIS_ERROR;
     }
-    INFO("Parsed % CCU channel rows from % files", result->records.size(), result->completedFiles.size());
+    INFO("Parsed % CCU channel rows from % files", channelRows, channelFiles);
     return ANALYSIS_OK;
 }
 

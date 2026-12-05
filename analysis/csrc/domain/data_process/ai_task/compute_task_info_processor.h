@@ -39,7 +39,7 @@ class ComputeTaskInfoProcessor : public DataProcessor
    private:
     bool Process(DataInventory &dataInventory) override;
     std::vector<TaskInfoData> LoadData(const DBInfo &taskInfoDB, const std::string &dbPath,
-                                       std::unordered_map<std::string, std::string> &hashMap);
+                                       const std::unordered_map<std::string, std::string> &hashMap);
 };
 }  // namespace Domain
 }  // namespace Analysis

@@ -34,8 +34,8 @@ class LowPowerAssembler : public JsonAssembler
 
    private:
     uint8_t AssembleData(DataInventory &dataInventory, const std::string &profPath) override;
-    std::unordered_map<uint16_t, uint32_t> GenerateFreqTrace(std::vector<LowPowerData> &freqData, uint32_t sortIndex,
-                                                             const std::string &profPath);
+    std::unordered_map<uint16_t, uint32_t> GenerateFreqTrace(const std::vector<LowPowerData> &freqData,
+                                                             uint32_t sortIndex, const std::string &profPath);
 
    private:
 };

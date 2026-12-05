@@ -108,12 +108,12 @@ uint32_t AicpuParser::ParseData(DataInventory &dataInventory, const Infra::Conte
     std::shared_ptr<DeviceStreamInfo> streamIdMapPtr;
     MAKE_SHARED_RETURN_VALUE(streamIdMapPtr, DeviceStreamInfo, ANALYSIS_ERROR, std::move(streamIdMap_));
     INFO("AicpuParser inject streamIdMap, size=%.", streamIdMapPtr->streamIdMap.size());
-    dataInventory.Inject(streamIdMapPtr);
+    dataInventory.Inject(std::move(streamIdMapPtr));
 
     std::shared_ptr<std::vector<AicpuData>> aicpuData;
     MAKE_SHARED_RETURN_VALUE(aicpuData, std::vector<AicpuData>, ANALYSIS_ERROR, std::move(aicpuData_));
     INFO("AicpuParser inject aicpuData, count=%.", aicpuData->size());
-    dataInventory.Inject(aicpuData);
+    dataInventory.Inject(std::move(aicpuData));
     return stat;
 }
 

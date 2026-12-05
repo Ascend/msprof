@@ -125,18 +125,18 @@ protected:
         auto hcclOp = GenerateHcclOpData();
         std::shared_ptr<std::vector<Analysis::Domain::DeviceHcclOp>> opData;
         MAKE_SHARED0_NO_OPERATION(opData, std::vector<Analysis::Domain::DeviceHcclOp>, std::move(hcclOp));
-        dataInventory_.Inject(opData);
+        dataInventory_.Inject(std::move(opData));
 
         auto hcclTask = GenerateHcclTaskData();
         std::shared_ptr<std::vector<Analysis::Domain::DeviceHcclTask>> hcclTaskData;
         MAKE_SHARED0_NO_OPERATION(hcclTaskData, std::vector<Analysis::Domain::DeviceHcclTask>, std::move(hcclTask));
-        dataInventory_.Inject(hcclTaskData);
+        dataInventory_.Inject(std::move(hcclTaskData));
 
         auto hcclStatistics = GenerateHcclStatisticsData();
         std::shared_ptr<std::vector<Analysis::Domain::HcclStatistics>> hcclStatisticsData;
         MAKE_SHARED0_NO_OPERATION(hcclStatisticsData, std::vector<Analysis::Domain::HcclStatistics>,
                                   std::move(hcclStatistics));
-        dataInventory_.Inject(hcclStatisticsData);
+        dataInventory_.Inject(std::move(hcclStatisticsData));
     }
 
     void TearDown() override
@@ -302,18 +302,18 @@ TEST_F(DeviceHcclPersistenceUTest, TestProcessEntryWhenDataEmptyThenReturnOK)
     std::vector<Analysis::Domain::DeviceHcclOp> hcclOp;
     std::shared_ptr<std::vector<Analysis::Domain::DeviceHcclOp>> opData;
     MAKE_SHARED0_NO_OPERATION(opData, std::vector<Analysis::Domain::DeviceHcclOp>, std::move(hcclOp));
-    tempDataInventory.Inject(opData);
+    tempDataInventory.Inject(std::move(opData));
 
     std::vector<Analysis::Domain::DeviceHcclTask> hcclTask;
     std::shared_ptr<std::vector<Analysis::Domain::DeviceHcclTask>> hcclTaskData;
     MAKE_SHARED0_NO_OPERATION(hcclTaskData, std::vector<Analysis::Domain::DeviceHcclTask>, std::move(hcclTask));
-    tempDataInventory.Inject(hcclTaskData);
+    tempDataInventory.Inject(std::move(hcclTaskData));
 
     std::vector<Analysis::Domain::HcclStatistics> hcclStatistics;
     std::shared_ptr<std::vector<Analysis::Domain::HcclStatistics>> hcclStatisticsData;
     MAKE_SHARED0_NO_OPERATION(hcclStatisticsData, std::vector<Analysis::Domain::HcclStatistics>,
                               std::move(hcclStatistics));
-    tempDataInventory.Inject(hcclStatisticsData);
+    tempDataInventory.Inject(std::move(hcclStatisticsData));
 
     ASSERT_EQ(Analysis::ANALYSIS_OK, per.Run(tempDataInventory, context));
 }
@@ -324,17 +324,17 @@ TEST_F(DeviceHcclPersistenceUTest, TestProcessEntryWhenKfcDataPresentThenSaveKfc
     auto kfcTask = GenerateKfcTaskData();
     std::shared_ptr<std::vector<Analysis::Domain::KfcTaskRecord>> kfcTaskData;
     MAKE_SHARED0_NO_OPERATION(kfcTaskData, std::vector<Analysis::Domain::KfcTaskRecord>, std::move(kfcTask));
-    dataInventory_.Inject(kfcTaskData);
+    dataInventory_.Inject(std::move(kfcTaskData));
 
     auto kfcOp = GenerateKfcOpData();
     std::shared_ptr<std::vector<Analysis::Domain::KfcOpRecord>> kfcOpData;
     MAKE_SHARED0_NO_OPERATION(kfcOpData, std::vector<Analysis::Domain::KfcOpRecord>, std::move(kfcOp));
-    dataInventory_.Inject(kfcOpData);
+    dataInventory_.Inject(std::move(kfcOpData));
 
     auto kfcReport = GenerateKfcOpReportData();
     std::shared_ptr<std::vector<Analysis::Domain::KfcOpStatistics>> kfcReportData;
     MAKE_SHARED0_NO_OPERATION(kfcReportData, std::vector<Analysis::Domain::KfcOpStatistics>, std::move(kfcReport));
-    dataInventory_.Inject(kfcReportData);
+    dataInventory_.Inject(std::move(kfcReportData));
 
     Analysis::Domain::DeviceHcclPersistence per;
     Analysis::Domain::DeviceContext context;

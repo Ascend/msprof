@@ -98,7 +98,7 @@ TEST_F(UbAssemblerUTest, ShouldReturnTrueWhenDataAssembleSuccess)
     std::shared_ptr<std::vector<UbData>> ubDataS;
     auto ubData = GenerateUbData();
     MAKE_SHARED_NO_OPERATION(ubDataS, std::vector<UbData>, ubData);
-    dataInventory_.Inject(ubDataS);
+    dataInventory_.Inject(std::move(ubDataS));
     MOCKER_CPP(&Context::GetPidFromInfoJson).stubs().will(returnValue(2328086));
     EXPECT_TRUE(assembler.Run(dataInventory_, PROF_PATH));
     auto files = File::GetOriginData(RESULT_PATH, {"msprof"}, {});
@@ -124,7 +124,7 @@ TEST_F(UbAssemblerUTest, ShouldReturnFalseWhenDataAssembleFail)
     std::shared_ptr<std::vector<UbData>> ubDataS;
     auto ubData = GenerateUbData();
     MAKE_SHARED_NO_OPERATION(ubDataS, std::vector<UbData>, ubData);
-    dataInventory_.Inject(ubDataS);
+    dataInventory_.Inject(std::move(ubDataS));
     MOCKER_CPP(&Context::GetPidFromInfoJson).stubs().will(returnValue(2328086));
     MOCKER_CPP(&JsonEventSink::empty).stubs().will(returnValue(true));
     EXPECT_FALSE(assembler.Run(dataInventory_, PROF_PATH));

@@ -39,7 +39,7 @@ const std::string RX = "Rx";
 
 PCIeAssembler::PCIeAssembler() : JsonAssembler(PROCESS_PCIE, {{MSPROF_JSON_FILE, FileCategory::MSPROF}}) {}
 
-std::unordered_map<uint16_t, uint32_t> PCIeAssembler::GeneratePCIeTrace(std::vector<PCIeData> &pcieData,
+std::unordered_map<uint16_t, uint32_t> PCIeAssembler::GeneratePCIeTrace(const std::vector<PCIeData> &pcieData,
                                                                         uint32_t sortIndex, const std::string &profPath)
 {
     std::unordered_map<uint16_t, uint32_t> pidMap;

@@ -85,7 +85,7 @@ uint32_t SocPmuParser::ParseData(Infra::DataInventory &inventory, const Infra::C
             WARN("Unsupported soc pmu data type: %.", row.dataType);
         }
     }
-    return inventory.Inject(rows) ? ANALYSIS_OK : ANALYSIS_ERROR;
+    return inventory.Inject(std::move(rows)) ? ANALYSIS_OK : ANALYSIS_ERROR;
 }
 }  // namespace Domain
 }  // namespace Analysis

@@ -31,7 +31,7 @@ using namespace Analysis::Utils;
 using namespace Analysis::Common;
 UbAssembler::UbAssembler() : JsonAssembler(PROCESS_UB, {{MSPROF_JSON_FILE, FileCategory::MSPROF}}) {}
 
-void GenerateUbTrace(std::vector<UbData> &ubData, const std::unordered_map<uint16_t, uint32_t> &pidMap,
+void GenerateUbTrace(const std::vector<UbData> &ubData, const std::unordered_map<uint16_t, uint32_t> &pidMap,
                      JsonEventSink &res)
 {
     std::shared_ptr<CounterEvent> event;

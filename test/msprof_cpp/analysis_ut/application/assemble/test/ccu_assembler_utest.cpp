@@ -155,7 +155,7 @@ TEST_F(CcuAssemblerUTest, ShouldAssembleSuccessWhenDataValid)
     auto fullData = BuildFullData();
     std::shared_ptr<std::vector<CCUMissionTimelineData>> ccuData;
     MAKE_SHARED_NO_OPERATION(ccuData, std::vector<CCUMissionTimelineData>, fullData);
-    dataInventory_.Inject(ccuData);
+    dataInventory_.Inject(std::move(ccuData));
 
     MOCKER_CPP(&Context::GetPidFromInfoJson).stubs().will(returnValue(10089));
 
@@ -195,7 +195,7 @@ TEST_F(CcuAssemblerUTest, ShouldNotDumpOptionalFieldsWhenFlagsAreFalse)
     auto smallData = BuildDataWithoutOptionalFields();
     std::shared_ptr<std::vector<CCUMissionTimelineData>> ccuData;
     MAKE_SHARED_NO_OPERATION(ccuData, std::vector<CCUMissionTimelineData>, smallData);
-    dataInventory_.Inject(ccuData);
+    dataInventory_.Inject(std::move(ccuData));
 
     MOCKER_CPP(&Context::GetPidFromInfoJson).stubs().will(returnValue(10089));
 
@@ -231,7 +231,7 @@ TEST_F(CcuAssemblerUTest, ShouldOutputMetadataForEachDevice)
 
     std::shared_ptr<std::vector<CCUMissionTimelineData>> ccuData;
     MAKE_SHARED_NO_OPERATION(ccuData, std::vector<CCUMissionTimelineData>, fullData);
-    dataInventory_.Inject(ccuData);
+    dataInventory_.Inject(std::move(ccuData));
 
     MOCKER_CPP(&Context::GetPidFromInfoJson).stubs().will(returnValue(10089));
 

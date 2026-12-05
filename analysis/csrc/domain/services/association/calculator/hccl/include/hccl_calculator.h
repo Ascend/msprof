@@ -129,12 +129,12 @@ class HcclCalculator : public Process
    private:
     uint32_t ProcessEntry(DataInventory& dataInventory, const Context& context) override;
     bool GetHcclData(DataInventory& dataInventory, uint64_t startTimeRawTimestamp);
-    bool MergeHcclTaskData(const std::shared_ptr<std::vector<TopDownTask>>& ascendTasks,
-                           const std::shared_ptr<std::vector<HcclTask>>& hcclTasks,
+    bool MergeHcclTaskData(const std::shared_ptr<const std::vector<TopDownTask>>& ascendTasks,
+                           const std::shared_ptr<const std::vector<HcclTask>>& hcclTasks,
                            std::vector<DeviceHcclTask>& deviceHcclTasks, uint64_t startTimeRawTimestamp);
     DeviceHcclTask InitHcclTaskData(const TopDownTask& topDownTask, const HcclTask& hcclTask);
     void MergeOpDataByThreadId(std::vector<HcclOp>& hcclOps, std::vector<DeviceHcclTask>& hcclTasks);
-    bool MergeHcclOpData(const std::shared_ptr<std::vector<HcclOp>>& hcclOps,
+    bool MergeHcclOpData(const std::shared_ptr<const std::vector<HcclOp>>& hcclOps,
                          const std::vector<DeviceHcclTask>& deviceHcclTasks);
     DeviceHcclTask GetCompleteHcclTaskData(const HcclOp& op, const DeviceHcclTask& hcclTask, uint32_t count);
     DeviceHcclOp GetCompleteHcclOpData(const HcclOp& op, double groupStart, double groupEnd, int64_t rankSize,

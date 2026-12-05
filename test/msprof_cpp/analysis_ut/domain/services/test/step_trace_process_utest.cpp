@@ -104,7 +104,7 @@ TEST_F(StepTraceProcessUtest, ShouldRunSuccessWhenInputDataIsValid)
     data->emplace_back(CreateHalTrackData(2, 10003, 58, 8)); // 2, 10003, 58, 8
     data->emplace_back(CreateHalTrackData(2, 4, 60)); // 2, 4, 60
     data->emplace_back(CreateHalTrackData(1, 11, 27)); // 1, 11, 27
-    dataInventory_.Inject(data);
+    dataInventory_.Inject(std::move(data));
     DeviceContext context;
     context.deviceContextInfo.deviceFilePath = "";
 
@@ -183,7 +183,7 @@ TEST_F(StepTraceProcessUtest, ShouldRunSuccessWhenInputContainsExceptionalData)
     data->emplace_back(CreateHalTrackData(2, 4, 67)); // 2, 4, 67
     data->emplace_back(CreateHalTrackData(2, 0, 68)); // 2, 0, 68
     data->emplace_back(CreateHalTrackData(2, 0, 69)); // 2, 0, 69
-    dataInventory_.Inject(data);
+    dataInventory_.Inject(std::move(data));
     DeviceContext context;
     context.deviceContextInfo.deviceFilePath = "";
 

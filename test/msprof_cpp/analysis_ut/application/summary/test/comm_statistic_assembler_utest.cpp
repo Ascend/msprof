@@ -99,7 +99,7 @@ TEST_F(CommStatisticAssemblerUTest, ShouldReturnTrueWhenCommStatisticExist)
     auto commStatisticData = GenerateCommStatisticData();
     MAKE_SHARED_NO_OPERATION(commStatisticDataS, std::vector<HcclStatisticData>, commStatisticData);
 
-    dataInventory.Inject(commStatisticDataS);
+    dataInventory.Inject(std::move(commStatisticDataS));
 
     CommStatisticAssembler assembler(PROCESSOR_NAME_COMM_STATISTIC, PROF_PATH);
     EXPECT_TRUE(assembler.Run(dataInventory));
@@ -130,7 +130,7 @@ TEST_F(CommStatisticAssemblerUTest, ShouldKeepInventoryOrderWhenSorting)
     }
     std::shared_ptr<std::vector<HcclStatisticData>> commStatisticDataS;
     MAKE_SHARED_NO_OPERATION(commStatisticDataS, std::vector<HcclStatisticData>, commStatisticData);
-    dataInventory.Inject(commStatisticDataS);
+    dataInventory.Inject(std::move(commStatisticDataS));
 
     CommStatisticAssembler assembler(PROCESSOR_NAME_COMM_STATISTIC, PROF_PATH);
     EXPECT_TRUE(assembler.Run(dataInventory));
@@ -147,11 +147,13 @@ TEST_F(CommStatisticAssemblerUTest, ShouldKeepInventoryOrderWhenSorting)
     std::string expectRowTwo{"0,hcom_allGather_,3202,771407100,35960,240914.147,706500,6.513"};
     EXPECT_EQ(expectRowTwo, res[2]);
 
-    // 2) 数据中心里的数据顺序未被改动
-    ASSERT_EQ(inputOrder.size(), commStatisticDataS->size());
+    // 2) 数据中心里的数据顺序未被改动（注入已转移所有权，从清单重新取只读视图）
+    const auto commStatisticDataView = dataInventory.GetPtr<std::vector<HcclStatisticData>>();
+    ASSERT_NE(nullptr, commStatisticDataView);
+    ASSERT_EQ(inputOrder.size(), commStatisticDataView->size());
     for (size_t i = 0; i < inputOrder.size(); ++i)
     {
-        EXPECT_EQ(inputOrder[i], commStatisticDataS->at(i).opType) << "inventory order changed at index " << i;
+        EXPECT_EQ(inputOrder[i], commStatisticDataView->at(i).opType) << "inventory order changed at index " << i;
     }
 }
 
@@ -163,7 +165,7 @@ TEST_F(CommStatisticAssemblerUTest, ShouldReturnFalseWhenDataExistAndResEmpty)
     std::shared_ptr<std::vector<HcclStatisticData>> commStatisticDataS;
     auto commStatisticData = GenerateCommStatisticData();
     MAKE_SHARED_NO_OPERATION(commStatisticDataS, std::vector<HcclStatisticData>, commStatisticData);
-    dataInventory.Inject(commStatisticDataS);
+    dataInventory.Inject(std::move(commStatisticDataS));
 
     MOCKER_CPP(&ResDataFormat::empty).stubs().will(returnValue(true));
     EXPECT_FALSE(assembler.Run(dataInventory));

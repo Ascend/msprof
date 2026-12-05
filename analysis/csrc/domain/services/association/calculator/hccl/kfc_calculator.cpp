@@ -291,21 +291,21 @@ bool KfcCalculator::InjectData(DataInventory& inventory)
     bool flag = true;
     std::shared_ptr<std::vector<KfcTaskRecord>> kfcTaskData;
     MAKE_SHARED0_NO_OPERATION(kfcTaskData, std::vector<KfcTaskRecord>, std::move(kfcTaskData_));
-    if (!inventory.Inject(kfcTaskData))
+    if (!inventory.Inject(std::move(kfcTaskData)))
     {
         ERROR("Inject kfc task data failed.");
         flag = false;
     }
     std::shared_ptr<std::vector<KfcOpRecord>> kfcOpData;
     MAKE_SHARED0_NO_OPERATION(kfcOpData, std::vector<KfcOpRecord>, std::move(kfcOpData_));
-    if (!inventory.Inject(kfcOpData))
+    if (!inventory.Inject(std::move(kfcOpData)))
     {
         ERROR("Inject kfc op data failed.");
         flag = false;
     }
     std::shared_ptr<std::vector<KfcOpStatistics>> kfcOpReportData;
     MAKE_SHARED0_NO_OPERATION(kfcOpReportData, std::vector<KfcOpStatistics>, std::move(mc2OpReportData_));
-    if (!inventory.Inject(kfcOpReportData))
+    if (!inventory.Inject(std::move(kfcOpReportData)))
     {
         ERROR("Inject kfc op report data failed.");
         flag = false;
