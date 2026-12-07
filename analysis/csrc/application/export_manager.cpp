@@ -353,7 +353,7 @@ bool ExportManager::GetExportSelection(const std::set<ExportMode>& exportModeSet
             return true;
         };
         const auto state =
-            ParseReportSection(config["summary_process"], "summary_process", "Summary", strict, appendSummaryProcess);
+            ParseReportSection(config["csv_process"], "csv_process", "Summary", strict, appendSummaryProcess);
         if (state == ReportSectionState::INVALID)
         {
             if (strict)

@@ -100,7 +100,7 @@ protected:
     {
         auto request = Request(0x13);
         request.reportsJson = File::PathJoin({root, "reports.json"});
-        FileWriter(request.reportsJson).WriteText("{\"summary_process\":{\"step_trace\":true}}");
+        FileWriter(request.reportsJson).WriteText("{\"csv_process\":{\"step_trace\":true}}");
         return request;
     }
     bool Build(const PipelineRequest& request, TopoBuildContext& context, TopoNodeCollection& definitions,
@@ -373,7 +373,7 @@ TEST_F(UnifiedPipelinePlanUTest, SinglePipelineRootPreservesSelectedExportDepend
         auto request = StepTraceRequest();
         request.flags = flags;
         FileWriter(request.reportsJson).WriteText(
-            "{\"summary_process\":{\"step_trace\":true},\"json_process\":{\"llc\":true},"
+            "{\"csv_process\":{\"step_trace\":true},\"json_process\":{\"llc\":true},"
             "\"db_process\":{\"ddr\":true}}");
         TopoBuildContext context;
         TopoNodeCollection definitions;
@@ -683,7 +683,7 @@ TEST_F(UnifiedPipelinePlanUTest, DisabledSummaryDoesNotSelectSummaryNodesInUnifi
         auto request = Request(flags);
         request.reportsJson = File::PathJoin({root, "reports.json"});
         FileWriter(request.reportsJson).WriteText(
-            "{\"json_process\":{\"cann\":true},\"summary_process\":{\"op_summary\":false},"
+            "{\"json_process\":{\"cann\":true},\"csv_process\":{\"op_summary\":false},"
             "\"db_process\":{\"ddr\":true}}");
         RuntimeProcessCollection graph;
         TopoGraphBuilder builder;
@@ -810,7 +810,7 @@ TEST_F(UnifiedPipelinePlanUTest, PlanPreparesSessionsWithoutFilesystemWritesOrEx
 TEST_F(UnifiedPipelinePlanUTest, PlanRejectsInvalidReportsBeforePreparingSessions)
 {
     const auto request = StepTraceRequest();
-    FileWriter(request.reportsJson).WriteText("{\"summary_process\":{\"unknown_deliverable\":true}}");
+    FileWriter(request.reportsJson).WriteText("{\"csv_process\":{\"unknown_deliverable\":true}}");
     ExportManager manager(root, request.reportsJson);
     TopoBuildContext context;
     // A report config given on the command line is validated strictly, so an unknown deliverable aborts the planning.
@@ -960,7 +960,7 @@ TEST_F(UnifiedPipelinePlanUTest, ExportManagerContinuesIndependentSummaryAfterPr
     MOCKER_CPP(&Domain::Environment::Context::Load).expects(once()).will(returnValue(true));
     const auto request = StepTraceRequest();
     FileWriter(request.reportsJson).WriteText(
-        "{\"summary_process\":{\"step_trace\":true,\"npu_memory\":true}}");
+        "{\"csv_process\":{\"step_trace\":true,\"npu_memory\":true}}");
     for (const auto& scope : {"host", "device_0", "device_1"})
     {
         const auto sqlite = File::PathJoin({root, scope, "sqlite"});
@@ -1472,7 +1472,7 @@ TEST_F(UnifiedPipelinePlanUTest, ExportBuildExtendsPreparedRootsWithoutSelecting
     ASSERT_TRUE(manager.Plan({ExportMode::SUMMARY}, context, roots));
     const auto selectedRoots = roots;
     // The export entry owns selection. Graph building must consume that selection, not read the report again.
-    FileWriter(request.reportsJson).WriteText("{\"summary_process\":{\"unknown_deliverable\":true}}");
+    FileWriter(request.reportsJson).WriteText("{\"csv_process\":{\"unknown_deliverable\":true}}");
     MOCKER_CPP(&Domain::Environment::Context::Load).expects(never());
     MOCKER_CPP(&Domain::KernelParserWorker::Run).expects(never());
     MOCKER_CPP(&Domain::DeviceContext::Init).expects(never());
@@ -1523,7 +1523,7 @@ TEST_F(UnifiedPipelinePlanUTest, EmptyExportSelectionSkipsManagerRunWhileBuilder
     MOCKER(&ExecuteTopoGraph).expects(never());
     FileWriter(root + "/msprof_123.db").WriteText("not a SQLite database");
     const auto reportsPath = root + "/reports.json";
-    FileWriter(reportsPath).WriteText("{\"summary_process\":{\"op_summary\":false}}");
+    FileWriter(reportsPath).WriteText("{\"csv_process\":{\"op_summary\":false}}");
     RuntimeProcessCollection graph;
     TopoGraphBuilder builder;
     EXPECT_FALSE(builder.Build(root, {ExportMode::DB, ExportMode::SUMMARY}, reportsPath, graph));
@@ -1680,7 +1680,7 @@ TEST_F(UnifiedPipelinePlanUTest, FailedRequestRebuildClearsPreviouslyBuiltGraphA
     EXPECT_TRUE(builder.GetRuntimeNodeKeys().empty());
 
     ASSERT_TRUE(builder.Build(valid, graph));
-    FileWriter(valid.reportsJson).WriteText("{\"summary_process\":{\"unknown_deliverable\":true}}");
+    FileWriter(valid.reportsJson).WriteText("{\"csv_process\":{\"unknown_deliverable\":true}}");
     EXPECT_FALSE(builder.Build(valid, graph));
     EXPECT_TRUE(graph.empty());
     EXPECT_TRUE(builder.GetRuntimeNodeKeys().empty());
@@ -1706,7 +1706,7 @@ TEST_F(UnifiedPipelinePlanUTest, RequiredMissingProducerFailsBeforeAnyWrites)
     } guard;
     TopoNodeRegistry::MutableDefinitions().erase({TopoNodeStage::DEVICE_PROCESSING, "NpuMemParser"});
     auto request = StepTraceRequest();
-    FileWriter(request.reportsJson).WriteText("{\"summary_process\":{\"npu_memory\":true}}");
+    FileWriter(request.reportsJson).WriteText("{\"csv_process\":{\"npu_memory\":true}}");
     FileWriter(File::PathJoin({root, "device_0", "data", "npu_mem.data.0.slice_0"})).WriteText("raw");
     TopoBuildContext context;
     TopoNodeCollection definitions;
@@ -2508,7 +2508,7 @@ TEST_F(UnifiedPipelinePlanUTest, SelectedTaskAndAicpuIncludeTaskInitializationWi
     for (const auto& report : {"task_time", "aicpu"})
     {
         SCOPED_TRACE(report);
-        FileWriter(request.reportsJson).WriteText(nlohmann::json{{"summary_process", {{report, true}}}}.dump());
+        FileWriter(request.reportsJson).WriteText(nlohmann::json{{"csv_process", {{report, true}}}}.dump());
         RuntimeProcessCollection graph;
         TopoGraphBuilder builder;
         ASSERT_TRUE(builder.Build(request, graph));
@@ -2615,7 +2615,7 @@ TEST_F(UnifiedPipelinePlanUTest, SelectedV6TsTrackProducerUsesNativeTopology)
 TEST_F(UnifiedPipelinePlanUTest, SelectedExternalInputDoesNotBlockExportPlanning)
 {
     auto request = StepTraceRequest();
-    FileWriter(request.reportsJson).WriteText("{\"summary_process\":{\"page_fault\":true}}");
+    FileWriter(request.reportsJson).WriteText("{\"csv_process\":{\"page_fault\":true}}");
     FileWriter(root + "/device_0/data/socpmu.0.slice_0").WriteText("raw");
     TopoBuildContext context;
     TopoNodeCollection definitions;

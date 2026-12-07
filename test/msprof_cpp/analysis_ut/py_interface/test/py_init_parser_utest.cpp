@@ -238,7 +238,7 @@ TEST_F(PyInitParserUtest, LegacyExportWithoutHostDoesNotLogErrors)
     ASSERT_TRUE(File::CreateDir(devicePath));
     ASSERT_TRUE(File::CreateDir(File::PathJoin({devicePath, "data"})));
     FileWriter(File::PathJoin({devicePath, "info.json"})).WriteText("{\"platform_version\":\"5\"}");
-    FileWriter(REPORTS_JSON_PATH).WriteText("{\"summary_process\":{\"step_trace\":true}}");
+    FileWriter(REPORTS_JSON_PATH).WriteText("{\"csv_process\":{\"step_trace\":true}}");
     ASSERT_FALSE(File::Exist(File::PathJoin({profPath, "host"})));
     MOCKER_CPP(&Analysis::Log::LogMsg).stubs().will(invoke(CaptureErrorLog));
 
@@ -263,7 +263,7 @@ TEST_F(PyInitParserUtest, LegacyExportInterfacesUseExportManagerAndBuildComplete
     using namespace Analysis::Interface;
     // Every legacy interface owns one deliverable, so the report config enables all of them for its own mode.
     FileWriter(REPORTS_JSON_PATH)
-        .WriteText("{\"json_process\":{\"ascend\":true},\"summary_process\":{\"step_trace\":true},"
+        .WriteText("{\"json_process\":{\"ascend\":true},\"csv_process\":{\"step_trace\":true},"
                    "\"db_process\":{\"ascend_hardware\":true}}");
     const std::vector<std::pair<PyCFunction, int>> exports{{WrapExportUnifiedDB, PIPELINE_DB},
                                                            {WrapExportTimeline, PIPELINE_TIMELINE | PIPELINE_DB},
@@ -292,7 +292,7 @@ TEST_F(PyInitParserUtest, LegacyExportInterfacesUseExportManagerAndBuildComplete
 TEST_F(PyInitParserUtest, ExportManagerRunPreservesRequestedModesAndReportPath)
 {
     FileWriter(REPORTS_JSON_PATH)
-        .WriteText("{\"json_process\":{\"ascend\":true},\"summary_process\":{\"step_trace\":true},"
+        .WriteText("{\"json_process\":{\"ascend\":true},\"csv_process\":{\"step_trace\":true},"
                    "\"db_process\":{\"ascend_hardware\":true}}");
     ExportManager manager(PROF_PATH, REPORTS_JSON_PATH);
     const std::vector<std::pair<std::set<ExportMode>, int>> selections{
@@ -329,7 +329,7 @@ TEST_F(PyInitParserUtest, ExportManagerRunPreservesRequestedModesAndReportPath)
 
 TEST_F(PyInitParserUtest, LegacySummaryInterfaceUsesReportsSelection)
 {
-    FileWriter(REPORTS_JSON_PATH).WriteText("{\"summary_process\":{\"step_trace\":true,\"op_summary\":false}}");
+    FileWriter(REPORTS_JSON_PATH).WriteText("{\"csv_process\":{\"step_trace\":true,\"op_summary\":false}}");
     PyObject *args = Py_BuildValue("(ss)", PROF_PATH.c_str(), REPORTS_JSON_PATH.c_str());
     PyObject *result = Analysis::Interface::WrapExportSummary(nullptr, args);
     Py_DECREF(args);
@@ -344,7 +344,7 @@ TEST_F(PyInitParserUtest, LegacySummaryInterfaceUsesReportsSelection)
 TEST_F(PyInitParserUtest, LegacySummaryInterfaceSkipsAllDisabledDeliverables)
 {
     FileWriter(REPORTS_JSON_PATH)
-        .WriteText("{\"summary_process\":{\"op_summary\":false},\"db_process\":{\"ascend_hardware\":true}}");
+        .WriteText("{\"csv_process\":{\"op_summary\":false},\"db_process\":{\"ascend_hardware\":true}}");
     PyObject *args = Py_BuildValue("(ss)", PROF_PATH.c_str(), REPORTS_JSON_PATH.c_str());
     PyObject *result = Analysis::Interface::WrapExportSummary(nullptr, args);
     Py_DECREF(args);
@@ -357,7 +357,7 @@ TEST_F(PyInitParserUtest, LegacySummaryInterfaceSkipsAllDisabledDeliverables)
 
 TEST_F(PyInitParserUtest, LegacySummaryInterfaceSkipsDatabaseWhenSectionIsAbsent)
 {
-    FileWriter(REPORTS_JSON_PATH).WriteText("{\"summary_process\":{\"step_trace\":true}}");
+    FileWriter(REPORTS_JSON_PATH).WriteText("{\"csv_process\":{\"step_trace\":true}}");
     PyObject *args = Py_BuildValue("(ss)", PROF_PATH.c_str(), REPORTS_JSON_PATH.c_str());
     PyObject *result = Analysis::Interface::WrapExportSummary(nullptr, args);
     Py_DECREF(args);
@@ -398,9 +398,9 @@ TEST_F(PyInitParserUtest, LegacySummaryInterfaceRejectsMalformedReportsBeforeExp
 {
     MOCKER(&Analysis::Application::ExecuteTopoGraph).reset();
     MOCKER(&Analysis::Application::ExecuteTopoGraph).expects(never());
-    for (const auto &config : std::vector<std::string>{"{", "[]", "{\"summary_process\":[]}",
-             "{\"summary_process\":{\"op_summary\":\"true\"}}",
-             "{\"summary_process\":{\"unknown\":true}}"})
+    for (const auto &config : std::vector<std::string>{"{", "[]", "{\"csv_process\":[]}",
+             "{\"csv_process\":{\"op_summary\":\"true\"}}",
+             "{\"csv_process\":{\"unknown\":true}}"})
     {
         FileWriter(REPORTS_JSON_PATH).WriteText(config);
         PyObject *args = Py_BuildValue("(ss)", PROF_PATH.c_str(), REPORTS_JSON_PATH.c_str());
@@ -417,7 +417,7 @@ TEST_F(PyInitParserUtest, LegacySummaryInterfaceRejectsMalformedReportsBeforeExp
 // whole export; a misconfigured but enabled deliverable is still rejected above.
 TEST_F(PyInitParserUtest, LegacySummaryInterfaceIgnoresDisabledUnsupportedDeliverable)
 {
-    FileWriter(REPORTS_JSON_PATH).WriteText("{\"summary_process\":{\"unknown\":false}}");
+    FileWriter(REPORTS_JSON_PATH).WriteText("{\"csv_process\":{\"unknown\":false}}");
     PyObject *args = Py_BuildValue("(ss)", PROF_PATH.c_str(), REPORTS_JSON_PATH.c_str());
     PyObject *result = Analysis::Interface::WrapExportSummary(nullptr, args);
     Py_DECREF(args);

@@ -339,7 +339,7 @@ TEST_F(ExportManagerUTest, ShouldReturnTrueWhenReportJsonValueError)
 TEST_F(ExportManagerUTest, ShouldReturnFalseWhenSummaryDeliverableIsInvalid)
 {
     nlohmann::json reports = {
-        {"summary_process", {
+        {"csv_process", {
             {"invalid_deliverable", true}
         }}
     };
@@ -357,7 +357,7 @@ TEST_F(ExportManagerUTest, ShouldSelectEnabledTimelineAndSummaryDeliverables)
 {
     nlohmann::json reports = {
         {"json_process", {{"ascend", true}, {"hbm", false}}},
-        {"summary_process", {{"op_summary", true}, {"npu_memory", false}}}
+        {"csv_process", {{"op_summary", true}, {"npu_memory", false}}}
     };
     CreateReportsJson(reports);
     ExportManager manager(PROF_PATH, File::PathJoin({BASE_PATH, REPORTS_JSON}));
@@ -372,7 +372,7 @@ TEST_F(ExportManagerUTest, ShouldSelectEnabledTimelineAndSummaryDeliverables)
 
 TEST_F(ExportManagerUTest, ShouldMapAicpuReportAliasesToSameSummaryNode)
 {
-    nlohmann::json reports = {{"summary_process", {{"aicpu", true}, {"dp", true}, {"aicpu_mi", true}}}};
+    nlohmann::json reports = {{"csv_process", {{"aicpu", true}, {"dp", true}, {"aicpu_mi", true}}}};
     CreateReportsJson(reports);
     ExportManager manager(PROF_PATH, File::PathJoin({BASE_PATH, REPORTS_JSON}));
     ExportSelection selection;
@@ -455,7 +455,7 @@ TEST_F(ExportManagerUTest, ShouldExcludeHostPmuWhenDisabledInReports)
 
 TEST_F(ExportManagerUTest, ShouldRejectProcessorNameUsedAsReportKey)
 {
-    nlohmann::json reports = {{"summary_process", {{PROCESSOR_OP_SUMMARY, true}}}};
+    nlohmann::json reports = {{"csv_process", {{PROCESSOR_OP_SUMMARY, true}}}};
     CreateReportsJson(reports);
     ExportManager manager(PROF_PATH, File::PathJoin({BASE_PATH, REPORTS_JSON}));
     ExportSelection selection;
@@ -521,7 +521,7 @@ TEST_F(ExportManagerUTest, ShouldRejectInvalidSummarySelectionWhenStrict)
     const auto reportsPath = File::PathJoin({BASE_PATH, REPORTS_JSON});
     ExportSelection selection;
 
-    nlohmann::json invalidType = {{"summary_process", {{"op_summary", "true"}}}};
+    nlohmann::json invalidType = {{"csv_process", {{"op_summary", "true"}}}};
     CreateReportsJson(invalidType);
     ExportManager invalidTypeManager(PROF_PATH, reportsPath);
     EXPECT_FALSE(invalidTypeManager.GetExportSelection({ExportMode::SUMMARY}, selection, true));
@@ -532,7 +532,7 @@ TEST_F(ExportManagerUTest, ShouldKeepDefaultSummaryWhenInvalidSelectionIsNotStri
     const auto reportsPath = File::PathJoin({BASE_PATH, REPORTS_JSON});
     ExportSelection selection;
 
-    nlohmann::json invalidType = {{"summary_process", {{"op_summary", "true"}}}};
+    nlohmann::json invalidType = {{"csv_process", {{"op_summary", "true"}}}};
     CreateReportsJson(invalidType);
     ExportManager manager(PROF_PATH, reportsPath);
     ASSERT_TRUE(manager.GetExportSelection({ExportMode::SUMMARY}, selection));
@@ -543,7 +543,7 @@ TEST_F(ExportManagerUTest, ShouldDisableSummaryWhenAllConfiguredDeliverablesAreF
 {
     ExportSelection selection;
     const auto reportsPath = File::PathJoin({BASE_PATH, REPORTS_JSON});
-    nlohmann::json allDisabled = {{"summary_process", {{"op_summary", false}}}};
+    nlohmann::json allDisabled = {{"csv_process", {{"op_summary", false}}}};
     CreateReportsJson(allDisabled);
     ExportManager allDisabledManager(PROF_PATH, reportsPath);
     ASSERT_TRUE(allDisabledManager.GetExportSelection({ExportMode::SUMMARY}, selection));
@@ -563,7 +563,7 @@ TEST_F(ExportManagerUTest, ShouldDisableSummaryWhenAllConfiguredDeliverablesAreF
 TEST_F(ExportManagerUTest, ShouldKeepSummarySelectionEmptyWhenConfigIsMissingNullOrEmpty)
 {
     for (const auto &config : std::vector<nlohmann::json>{nlohmann::json::object(),
-             {{"summary_process", nullptr}}, {{"summary_process", nlohmann::json::object()}}})
+             {{"csv_process", nullptr}}, {{"csv_process", nlohmann::json::object()}}})
     {
         auto reports = config;
         CreateReportsJson(reports);
@@ -582,7 +582,7 @@ TEST_F(ExportManagerUTest, ShouldKeepSummarySelectionEmptyWhenConfigIsMissingNul
 TEST_F(ExportManagerUTest, ShouldKeepCannTimelineWhenSummaryIsDisabled)
 {
     nlohmann::json reports = {{"json_process", {{"cann", true}}},
-                              {"summary_process", {{"op_summary", false}, {"api_statistic", false}}}};
+                              {"csv_process", {{"op_summary", false}, {"api_statistic", false}}}};
     CreateReportsJson(reports);
     ExportManager manager(PROF_PATH, File::PathJoin({BASE_PATH, REPORTS_JSON}));
     TopoBuildContext context;
@@ -624,7 +624,7 @@ TEST_F(ExportManagerUTest, ShouldKeepTimelineSelectionEmptyWhenAllDeliverablesAr
 
 TEST_F(ExportManagerUTest, ShouldKeepTimelineSelectionEmptyWhenJsonProcessIsAbsent)
 {
-    nlohmann::json reports = {{"summary_process", {{"op_summary", true}}}};
+    nlohmann::json reports = {{"csv_process", {{"op_summary", true}}}};
     CreateReportsJson(reports);
     ExportManager manager(PROF_PATH, File::PathJoin({BASE_PATH, REPORTS_JSON}));
     ExportSelection selection;
@@ -656,7 +656,7 @@ TEST_F(ExportManagerUTest, ShouldHonorCompleteReportConfigWithSingleTimelineDeli
             {"llc", false}, {"nic", false}, {"roce", false}, {"qos", false}, {"device_tx", false},
             {"biu_perf", false}, {"ub", false}, {"block_detail", false}, {"dpu", false}, {"fusion_task", false}}
         },
-        {"summary_process", {
+        {"csv_process", {
             {"op_summary", false}, {"comm_statistic", false}, {"op_statistic", false}, {"npu_memory", false},
             {"npu_module_memory", false}, {"api_statistic", false}, {"fusion_op", false}, {"task_time", false},
             {"step_trace", false}, {"page_fault", false}, {"aicpu", false}, {"dp", false}, {"aicpu_mi", false}}
@@ -685,7 +685,7 @@ TEST_F(ExportManagerUTest, ShouldHonorCompleteReportConfigWithSingleTimelineDeli
 
 TEST_F(ExportManagerUTest, ShouldRejectSummaryConfigWhenItIsNotAnObjectInStrictMode)
 {
-    nlohmann::json reports = {{"summary_process", "op_summary"}};
+    nlohmann::json reports = {{"csv_process", "op_summary"}};
     CreateReportsJson(reports);
     ExportManager manager(PROF_PATH, File::PathJoin({BASE_PATH, REPORTS_JSON}));
     ExportSelection selection;

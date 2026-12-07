@@ -31,7 +31,7 @@
     "ub": true,
     "block_detail": true
   },
-  "summary_process": {
+  "csv_process": {
     "op_summary": true,
     "comm_statistic": true,
     "op_statistic": true,
