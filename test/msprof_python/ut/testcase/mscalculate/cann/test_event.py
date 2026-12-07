@@ -21,6 +21,7 @@ Copyright Huawei Technologies Co., Ltd. 2023-2023. All rights reserved.
 import unittest
 
 from common_func.constant import Constant
+from mscalculate.cann.additional_record import AdditionalRecord
 from mscalculate.cann.event import Event
 
 
@@ -70,3 +71,12 @@ class TestEventQueue(unittest.TestCase):
     def test_to_string_should_return_correct_string(self):
         e1 = Event(Constant.NODE_LEVEL, 1, 258, 300, "launch")
         self.assertEqual(e1.to_string(), "level: 3, thread_id: 1, timestamp: 258, type: launch")
+
+    def test_eq_additional_record_should_compare_other_id(self):
+        r1 = AdditionalRecord("dto1", 10.0, "type_a")
+        r2 = AdditionalRecord("dto2", 20.0, "type_b")
+        self.assertTrue(r1 == r1)
+        self.assertFalse(r1 == r2)
+        self.assertFalse(r1 == None)
+        self.assertFalse(r1 == "not_a_record")
+        self.assertNotIn(r2, [r1])
