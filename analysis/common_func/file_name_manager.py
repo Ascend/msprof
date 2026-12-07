@@ -119,7 +119,7 @@ class FileNameManagerConstant:
     HWTS_VECTOR_INFER_FILE_PATTERN = r"^hwts\.log\.aiv\.data\.\d+\.(\d+)\.\d+"
 
     L2_CACHE_FILE_PATTERN = r"^l2_cache\.data\.(\d+)\.slice_\d+"
-    L2_CACHE_INFER_FILE_PATTERN = r"l2_cache\.data\.d+\.(d+)\.d+"
+    L2_CACHE_INFER_FILE_PATTERN = r"^l2_cache\.data\.(\d+)\.(\d+)"
     L2_CACHE_TRAINING_FILE_PATTERN = r"l2_cache\.data\.\d+\.(dev|host)\.profiler_default_tag\.(\d+)\.slice_\d+"
 
     LLC_FILE_PATTERN = r"^llc\.data\.(\d+)\.slice_\d+"
