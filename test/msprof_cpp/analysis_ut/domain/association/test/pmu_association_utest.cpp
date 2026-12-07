@@ -953,5 +953,65 @@ TEST_F(PmuAssociationUTest, ShouldUseCycleFormulaForSlaveCoreWhenV6Mix)
     EXPECT_DOUBLE_EQ(0.0, res->aiCoreTime);
     EXPECT_DOUBLE_EQ(1.0 / 3, res->aivTime);
 }
+
+TEST(EarlyStartCalculatorTest, ShouldClampTaskScheduledBeforePreviousTaskFinished)
+{
+    std::vector<EarlyStartTaskWindow> windows{
+        EarlyStartTaskWindow{1, 5, 1000, 2000},
+        EarlyStartTaskWindow{2, 5, 1500, 2500},
+    };
+    auto res = CalcRealCoreTimeBeginForEarlyStart(windows);
+    ASSERT_EQ(res.size(), size_t(1));
+    ASSERT_EQ(res.count(2), size_t(1));
+    EXPECT_EQ(res.at(2), 2000UL);
+}
+
+TEST(EarlyStartCalculatorTest, ShouldKeepTaskNotOverlapped)
+{
+    std::vector<EarlyStartTaskWindow> windows{
+        EarlyStartTaskWindow{1, 5, 1000, 2000},
+        EarlyStartTaskWindow{2, 5, 3000, 4000},
+    };
+    EXPECT_TRUE(CalcRealCoreTimeBeginForEarlyStart(windows).empty());
+}
+
+TEST(EarlyStartCalculatorTest, ShouldIgnoreTaskInDifferentStream)
+{
+    std::vector<EarlyStartTaskWindow> windows{
+        EarlyStartTaskWindow{1, 5, 1000, 2000},
+        EarlyStartTaskWindow{2, 6, 1500, 2500},
+    };
+    EXPECT_TRUE(CalcRealCoreTimeBeginForEarlyStart(windows).empty());
+}
+
+TEST(EarlyStartCalculatorTest, ShouldIgnoreTaskWithoutStreamId)
+{
+    std::vector<EarlyStartTaskWindow> windows{
+        EarlyStartTaskWindow{1, UINT16_MAX, 1000, 2000},
+        EarlyStartTaskWindow{2, UINT16_MAX, 1500, 2500},
+    };
+    EXPECT_TRUE(CalcRealCoreTimeBeginForEarlyStart(windows).empty());
+}
+
+TEST(EarlyStartCalculatorTest, ShouldUseLaterEndOfPreviousTask)
+{
+    std::vector<EarlyStartTaskWindow> windows{
+        EarlyStartTaskWindow{1, 5, 1000, 2100},
+        EarlyStartTaskWindow{2, 5, 1500, 2500},
+    };
+    auto res = CalcRealCoreTimeBeginForEarlyStart(windows);
+    ASSERT_EQ(res.size(), size_t(1));
+    EXPECT_EQ(res.at(2), 2100UL);
+}
+
+TEST(EarlyStartCalculatorTest, ShouldSkipAbnormalPreviousEnd)
+{
+    // 前一条 task 的 end 晚于本条 task 的 end，数据异常时不裁剪
+    std::vector<EarlyStartTaskWindow> windows{
+        EarlyStartTaskWindow{1, 5, 1000, 3000},
+        EarlyStartTaskWindow{2, 5, 1500, 2500},
+    };
+    EXPECT_TRUE(CalcRealCoreTimeBeginForEarlyStart(windows).empty());
+}
 }
 }

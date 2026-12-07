@@ -33,6 +33,51 @@ namespace Analysis
 namespace Domain
 {
 using namespace Analysis::Utils;
+
+std::unordered_map<uint64_t, uint64_t> CalcRealCoreTimeBeginForEarlyStart(
+    const std::vector<EarlyStartTaskWindow>& taskWindows)
+{
+    std::unordered_map<uint32_t, std::vector<const EarlyStartTaskWindow*>> streamWindows;
+    for (const auto& window : taskWindows)
+    {
+        if (window.streamId == UINT16_MAX)
+        {
+            // the stream id is missing in the host task, such tasks can not be grouped
+            continue;
+        }
+        streamWindows[window.streamId].push_back(&window);
+    }
+    std::unordered_map<uint64_t, uint64_t> realCoreTimeBegin;
+    for (auto& streamPair : streamWindows)
+    {
+        auto& windows = streamPair.second;
+        std::sort(windows.begin(), windows.end(),
+                  [](const EarlyStartTaskWindow* left, const EarlyStartTaskWindow* right)
+                  {
+                      if (left->startTime != right->startTime)
+                      {
+                          return left->startTime < right->startTime;
+                      }
+                      return left->key < right->key;
+                  });
+        bool hasPrevTask = false;
+        uint64_t prevEndTime = 0;
+        for (const auto* window : windows)
+        {
+            if (hasPrevTask && window->startTime < prevEndTime && prevEndTime < window->endTime)
+            {
+                realCoreTimeBegin[window->key] = prevEndTime;
+            }
+            if (!hasPrevTask || window->endTime > prevEndTime)
+            {
+                prevEndTime = window->endTime;
+            }
+            hasPrevTask = true;
+        }
+    }
+    return realCoreTimeBegin;
+}
+
 void PmuAssociation::SplitPmu(std::vector<HalPmuData>& pmuData)
 {
     int context_size = 0;

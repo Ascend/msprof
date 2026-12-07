@@ -51,11 +51,38 @@ from msmodel.iter_rec.iter_rec_model import HwtsIterModel
 from msmodel.stars.ffts_pmu_model import V6PmuModel
 from msmodel.stars.low_power_model import LowPowerViewModel
 from msparser.data_struct_size_constant import StructFmt
+from profiling_bean.prof_enum.chip_model import ChipModel
 from profiling_bean.prof_enum.data_tag import DataTag
 from profiling_bean.stars.pmu_bean_v6 import PmuBeanV6
 from profiling_bean.stars.pmu_bean_v6_2_0 import PmuBeanV6_2_0
 from viewer.calculate_rts_data import get_metrics_from_sample_config
 from viewer.calculate_rts_data import judge_custom_pmu_scene
+
+
+def get_real_core_time_begin_for_early_start(task_windows: list) -> dict:
+    """
+    ChipV6_2 early start: a task may be scheduled while the previous task in the same stream is still
+    running, so its context pmu start_time is earlier than the moment it really starts on the core.
+    The core part of a task really begins when the core part of the previous task in the same stream ends.
+    Keep this rule in sync with the c++ implementation CalcRealCoreTimeBeginForEarlyStart.
+    :param task_windows: [(task_key, stream_id, start_time, end_time)], end_time is the latest context pmu end
+    :return: task_key -> real core begin syscnt, only the early started tasks are included
+    """
+    stream_windows = {}
+    for task_key, stream_id, start_time, end_time in task_windows:
+        if stream_id == Constant.UINT16_MAX:
+            # the stream id is missing in the host task, can not tell which tasks are in the same stream
+            continue
+        stream_windows.setdefault(stream_id, []).append((start_time, end_time, task_key))
+    real_core_time_begin = {}
+    for windows in stream_windows.values():
+        windows.sort()
+        prev_end_time = None
+        for start_time, end_time, task_key in windows:
+            if prev_end_time is not None and start_time < prev_end_time < end_time:
+                real_core_time_begin[task_key] = prev_end_time
+            prev_end_time = end_time if prev_end_time is None else max(prev_end_time, end_time)
+    return real_core_time_begin
 
 
 class Chip6PmuCalculator(PmuCalculator, MsMultiProcess):
@@ -173,6 +200,11 @@ class Chip6PmuCalculator(PmuCalculator, MsMultiProcess):
         """
         context_data_list = self._data_list_dict.get(StrConstant.CONTEXT_PMU_TYPE, [])
         main_core_data_list, slave_core_data_dict = self.get_main_slave_data(context_data_list)
+        real_core_time_begin = {}
+        if ChipManager().chip_id == ChipModel.CHIP_V6_2_0:
+            real_core_time_begin = self._get_real_core_time_begin_for_early_start(
+                main_core_data_list, slave_core_data_dict
+            )
         pmu_data_type = None
         pmu_data_list = []
         for index, data in enumerate(main_core_data_list):
@@ -184,12 +216,14 @@ class Chip6PmuCalculator(PmuCalculator, MsMultiProcess):
                 aic_pmu_value, aiv_pmu_value, aic_total_cycle, aiv_total_cycle = self.add_ctx_mix_pmu_to_context_pmu(
                     data, slave_core_data
                 )
-                aic_total_time, aiv_total_time = self._calculate_total_time_for_mix(data, slave_core_data)
+                aic_total_time, aiv_total_time = self._calculate_total_time_for_mix(
+                    data, slave_core_data, real_core_time_begin
+                )
             else:
                 aic_pmu_value, aiv_pmu_value, aic_total_cycle, aiv_total_cycle = (
                     self.get_pmu_value_and_total_cycle_for_no_mix(data)
                 )
-                aic_total_time, aiv_total_time = self._calculate_total_time(data)
+                aic_total_time, aiv_total_time = self._calculate_total_time(data, real_core_time_begin)
             metrics_type = self._sample_json.get('ai_core_metrics')
             aic_pmu_value = self._aic_calculator.add_pipe_time(aic_pmu_value, aic_total_time, metrics_type)
             aiv_pmu_value = self._aic_calculator.add_pipe_time(aiv_pmu_value, aiv_total_time, metrics_type)
@@ -463,13 +497,45 @@ class Chip6PmuCalculator(PmuCalculator, MsMultiProcess):
         ) as model:
             return model.get_aicore_avg_freq_data()
 
-    def _calculate_total_time_for_mix(self: any, data, slave_core_data):
+    def _get_real_core_time_begin_for_early_start(
+        self: any, main_core_data_list: list, slave_core_data_dict: dict
+    ) -> dict:
+        """
+        ChipV6_2 early start: collect the windows of the tasks reported by main cores and call the pure
+        function below, a slave core pmu may end later than its main core so the later end is used
+        :param main_core_data_list: context pmu data reported by main cores
+        :param slave_core_data_dict: context pmu data reported by slave cores, keyed by stream-task-subtask
+        :return: stream-task-subtask key -> real core begin syscnt, only the early started tasks are included
+        """
+        task_windows = []
+        for data in main_core_data_list:
+            data_key = self.STREAM_TASK_CONTEXT_KEY_FMT.format(data.stream_id, data.task_id, data.subtask_id)
+            end_time_list = [data.end_time]
+            end_time_list.extend(slave.end_time for slave in slave_core_data_dict.get(data_key, []))
+            task_windows.append((data_key, data.stream_id, data.start_time, max(end_time_list)))
+        real_core_time_begin = get_real_core_time_begin_for_early_start(task_windows)
+        if real_core_time_begin:
+            logging.info(
+                "Found %d task(s) scheduled before the previous task in the same stream finished.",
+                len(real_core_time_begin),
+            )
+        return real_core_time_begin
+
+    def _get_core_time_begin(self: any, data: any, real_core_time_begin: dict) -> int:
+        """
+        get the syscnt when the core part of the task really begins, normal tasks use their own start_time
+        """
+        data_key = self.STREAM_TASK_CONTEXT_KEY_FMT.format(data.stream_id, data.task_id, data.subtask_id)
+        return real_core_time_begin.get(data_key, data.start_time)
+
+    def _calculate_total_time_for_mix(self: any, data, slave_core_data, real_core_time_begin=None):
         """
         计算mix类型的总时间：主核使用end_time-start_time，从核使用total_cycle计算
         """
+        core_time_begin = self._get_core_time_begin(data, real_core_time_begin or {})
         if data.is_aic_data():
             # 主核(AIC)：保持原有时间差逻辑
-            aic_total_time = InfoConfReader().duration_from_syscnt(data.end_time - data.start_time)
+            aic_total_time = InfoConfReader().duration_from_syscnt(data.end_time - core_time_begin)
             # 从核(AIV)：使用total_cycle计算
             slave_block_num = self._get_current_block('mix_block_num', data)
             slave_core_num = self._core_num_dict.get('aiv', 0)
@@ -479,21 +545,22 @@ class Chip6PmuCalculator(PmuCalculator, MsMultiProcess):
             )
         else:
             # 主核(AIV)：保持原有时间差逻辑；从核(AIC)无数据，归零
-            aiv_total_time = InfoConfReader().duration_from_syscnt(data.end_time - data.start_time)
+            aiv_total_time = InfoConfReader().duration_from_syscnt(data.end_time - core_time_begin)
             aic_total_time = 0
         aic_total_time = round(aic_total_time, NumberConstant.ROUND_TWO_DECIMAL)
         aiv_total_time = round(aiv_total_time, NumberConstant.ROUND_TWO_DECIMAL)
         return aic_total_time, aiv_total_time
 
-    def _calculate_total_time(self: any, data):
+    def _calculate_total_time(self: any, data, real_core_time_begin=None):
         """
         计算非mix类型（仅主核或仅从核）的总时间
         """
+        core_time_begin = self._get_core_time_begin(data, real_core_time_begin or {})
         if data.is_aic_data():
-            aic_total_time = InfoConfReader().duration_from_syscnt(data.end_time - data.start_time)
+            aic_total_time = InfoConfReader().duration_from_syscnt(data.end_time - core_time_begin)
             aiv_total_time = 0
         else:
-            aiv_total_time = InfoConfReader().duration_from_syscnt(data.end_time - data.start_time)
+            aiv_total_time = InfoConfReader().duration_from_syscnt(data.end_time - core_time_begin)
             aic_total_time = 0
         aic_total_time = round(aic_total_time, NumberConstant.ROUND_TWO_DECIMAL)
         aiv_total_time = round(aiv_total_time, NumberConstant.ROUND_TWO_DECIMAL)

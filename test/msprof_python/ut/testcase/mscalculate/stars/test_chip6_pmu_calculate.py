@@ -25,10 +25,13 @@ from unittest import mock
 
 from common_func.constant import Constant
 from common_func.info_conf_reader import InfoConfReader
+from common_func.platform.chip_manager import ChipManager
 from common_func.profiling_scene import ExportMode
 from common_func.profiling_scene import ProfilingScene
 from constant.constant import CONFIG
 from mscalculate.stars.chip6_pmu_calculator import Chip6PmuCalculator
+from mscalculate.stars.chip6_pmu_calculator import get_real_core_time_begin_for_early_start
+from profiling_bean.prof_enum.chip_model import ChipModel
 from profiling_bean.prof_enum.data_tag import DataTag
 from profiling_bean.stars.pmu_bean_v6 import PmuBeanV6
 
@@ -433,6 +436,88 @@ class TestChip6PmuCalculator(TestCase):
             self.assertEqual(0, pmu_data_list[0].aic_total_cycle)
             mock_dur.assert_called_once_with(30000)
             self.assertEqual(600, pmu_data_list[0].aiv_total_cycle)
+
+    def test_calculate_no_mix_should_correct_overlapping_tasks_only_on_chip_v6_2(self):
+        """同一组提前调度记录，仅在 ChipV6_2 上扣除等待时间"""
+        context_task = [
+            # AIC, stream 5, task 1, [1000, 2000]
+            PmuBeanV6([0, 0, 5, 1, 800, 6, 1, 0, 128, 0, 0, 0, 0, 0,
+                       0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1000000, 2000000]),
+            # AIC, stream 5, task 2, [1500, 2500]，被上一个task提前调度，真实的执行开始时间为2000
+            PmuBeanV6([0, 0, 5, 2, 800, 6, 1, 0, 128, 0, 0, 0, 0, 0,
+                       0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1500000, 2500000]),
+        ]
+        with mock.patch("common_func.config_mgr.ConfigMgr.read_sample_config", return_value={}), \
+                mock.patch(NAMESPACE + '.Chip6PmuCalculator.get_config_params', return_value=None), \
+                mock.patch(NAMESPACE + '.Chip6PmuCalculator._get_pmu_value', return_value=[]), \
+                mock.patch.object(InfoConfReader(), 'time_from_syscnt', side_effect=lambda x: x), \
+                mock.patch.object(InfoConfReader(), 'duration_from_syscnt', side_effect=lambda x: x) as mock_dur:
+            check = Chip6PmuCalculator(self.file_list, CONFIG)
+            check._data_list_dict['context_task'] = context_task
+            check._freq = 1000
+            check._block_num = {'block_num': {}, 'mix_block_num': {}, 'block_num_group': {}}
+            check._core_num_dict = {'aic': 30, 'aiv': 3}
+            for chip, expected_duration in (
+                (ChipModel.CHIP_V6_2_0, 500000),
+                (ChipModel.CHIP_V6_1_0, 1000000),
+                (ChipModel.CHIP_V6_1_1, 1000000),
+            ):
+                with self.subTest(chip=chip), mock.patch.object(ChipManager(), 'chip_id', chip):
+                    mock_dur.reset_mock()
+                    pmu_data_list = check.calculate_mix_pmu_list()
+                    self.assertEqual([1000000, expected_duration], [row.aic_total_time for row in pmu_data_list])
+                    self.assertEqual([mock.call(1000000), mock.call(expected_duration)], mock_dur.call_args_list)
+
+    def test_calculate_no_mix_should_keep_time_when_tasks_not_overlapped(self):
+        """非mix: 同一条流上两个task不重叠时，执行时间保持原值"""
+        context_task = [
+            # AIC, stream 6, task 1, [1000, 2000]
+            PmuBeanV6([0, 0, 6, 1, 800, 6, 1, 0, 128, 0, 0, 0, 0, 0,
+                       0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1000000, 2000000]),
+            # AIC, stream 6, task 2, [3000, 4000]，与上一个task不重叠
+            PmuBeanV6([0, 0, 6, 2, 800, 6, 1, 0, 128, 0, 0, 0, 0, 0,
+                       0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3000000, 4000000]),
+        ]
+        with mock.patch.object(ChipManager(), 'chip_id', ChipModel.CHIP_V6_2_0), \
+                mock.patch("common_func.config_mgr.ConfigMgr.read_sample_config", return_value={}), \
+                mock.patch(NAMESPACE + '.Chip6PmuCalculator.get_config_params', return_value=None), \
+                mock.patch(NAMESPACE + '.Chip6PmuCalculator._get_pmu_value', return_value=[]), \
+                mock.patch.object(InfoConfReader(), 'time_from_syscnt', side_effect=lambda x: x), \
+                mock.patch.object(InfoConfReader(), 'duration_from_syscnt', side_effect=lambda x: x) as mock_dur:
+            check = Chip6PmuCalculator(self.file_list, CONFIG)
+            check._data_list_dict['context_task'] = context_task
+            check._freq = 1000
+            check._block_num = {'block_num': {}, 'mix_block_num': {}, 'block_num_group': {}}
+            check._core_num_dict = {'aic': 30, 'aiv': 3}
+            pmu_data_list = check.calculate_mix_pmu_list()
+
+            self.assertEqual(2, len(pmu_data_list))
+            self.assertAlmostEqual(1000000, pmu_data_list[0].aic_total_time)
+            self.assertAlmostEqual(1000000, pmu_data_list[1].aic_total_time)
+            self.assertEqual([mock.call(1000000), mock.call(1000000)], mock_dur.call_args_list)
+
+    def test_get_real_core_time_begin_for_early_start_should_skip_unknown_stream(self):
+        """host任务表中查不到stream（UINT16_MAX）时不参与提前调度判定"""
+        data = [
+            PmuBeanV6([0, 0, Constant.UINT16_MAX, 0, 800, 6, 1, 0, 128, 0, 0, 0, 0, 0,
+                       0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1000000, 2000000]),
+            PmuBeanV6([0, 0, Constant.UINT16_MAX, 0, 800, 6, 1, 0, 128, 0, 0, 0, 0, 0,
+                       0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1500000, 2500000]),
+        ]
+        with mock.patch("common_func.config_mgr.ConfigMgr.read_sample_config", return_value={}), \
+                mock.patch(NAMESPACE + '.Chip6PmuCalculator.get_config_params', return_value=None):
+            check = Chip6PmuCalculator(self.file_list, CONFIG)
+            self.assertEqual({}, check._get_real_core_time_begin_for_early_start(data, {}))
+
+    def test_get_real_core_time_begin_for_early_start_should_keep_same_rule_as_cpp(self):
+        """纯函数口径：同流前一条end晚于本条start才裁剪，且取较晚的end"""
+        task_windows = [
+            ("task1", 60, 1000, 2000),
+            ("task2", 60, 1500, 2500),
+            ("task3", 61, 1600, 2600),
+        ]
+        self.assertEqual({"task2": 2000}, get_real_core_time_begin_for_early_start(task_windows))
+        self.assertEqual({}, get_real_core_time_begin_for_early_start([("task1", 60, 1000, 2000)]))
 
 
 if __name__ == '__main__':

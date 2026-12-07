@@ -17,8 +17,11 @@
 #ifndef ANALYSIS_DOMAIN_SERVICES_ASSOCIATION_PMU_ASSOCIATION_H
 #define ANALYSIS_DOMAIN_SERVICES_ASSOCIATION_PMU_ASSOCIATION_H
 
+#include <cstdint>
 #include <map>
 #include <set>
+#include <unordered_map>
+#include <vector>
 
 #include "analysis/csrc/domain/entities/hal/include/device_task.h"
 #include "analysis/csrc/domain/entities/hal/include/hal_pmu.h"
@@ -30,6 +33,31 @@ namespace Analysis
 {
 namespace Domain
 {
+// One task of the device side, endTime is the latest end time of all its context pmu records.
+struct EarlyStartTaskWindow
+{
+    EarlyStartTaskWindow() = default;
+    EarlyStartTaskWindow(uint64_t taskKey, uint32_t taskStreamId, uint64_t taskStartTime, uint64_t taskEndTime)
+        : key(taskKey), streamId(taskStreamId), startTime(taskStartTime), endTime(taskEndTime)
+    {
+    }
+
+    uint64_t key{0};        // caller defined identity of the task, used as the key of the result
+    uint32_t streamId{0};   // host logic stream id
+    uint64_t startTime{0};  // context pmu start time, may be earlier than the real core begin
+    uint64_t endTime{0};    // context pmu end time
+};
+
+// ChipV6_2 early start: a task may be scheduled while the previous task in the same stream is still
+// running, so its context pmu start time is earlier than the moment it really starts on the core.
+// The core part of a task really begins when the core part of the previous task in the same stream ends,
+// that is realBegin = max(startTime, latest context pmu end time of the previous task).
+// Only the tasks that really started early are returned, the others keep their own start time.
+// The same rule is implemented in python as get_real_core_time_begin_for_early_start, keep them in sync.
+// Reserved for the ChipV6_2 full C++ flow: call it after the pmu association when that flow is enabled.
+std::unordered_map<uint64_t, uint64_t> CalcRealCoreTimeBeginForEarlyStart(
+    const std::vector<EarlyStartTaskWindow>& taskWindows);
+
 using namespace Analysis::Infra;
 class PmuAssociation : public Process
 {
