@@ -352,7 +352,6 @@ static std::vector<CommunicationTaskData> GenerateTaskData()
     data.rdmaType = "INVALID_TYPE";
     data.timestamp = 1717575960213957957; // start 1717575960213957957
     data.duration = 1000000.0; // dur 1000000.0
-    data.durationEstimated = 20.0; // es_dur 20.0
     data.bandwidth = 1.0; // bw 1.0
     res.push_back(data);
     return res;
@@ -383,7 +382,6 @@ static std::vector<KfcTaskData> GenerateKfcTaskData()
     data.rdmaType = UINT16_MAX;
     data.timestamp = 1717575960213957958; // start 1717575960213957958
     data.duration = 1000000.0; // dur 1000000.0
-    data.durationEstimated = 20.0; // es_dur 20.0
     data.bandwidth = 1.0; // bw 1.0
     res.push_back(data);
     return res;
@@ -900,7 +898,6 @@ static std::vector<DPUData> GenerateDPUData()
     hcclData.localRank = 1; // localRank 1
     hcclData.remoteRank = 2; // remoteRank 2
     hcclData.rankSize = 8; // rankSize 8
-    hcclData.durationEstimated = 10.5; // durationEstimated 10.5
     hcclData.dataSize = 1024; // dataSize 1024
     hcclData.streamId = 8; // streamId 8
     hcclData.taskId = 24; // taskId 24

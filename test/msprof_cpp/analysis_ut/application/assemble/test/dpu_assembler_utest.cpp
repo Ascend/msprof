@@ -98,7 +98,6 @@ static std::vector<DPUData> GenerateDPUHcclTrackData()
     data.localRank = 0;
     data.remoteRank = 1;
     data.rankSize = 8;
-    data.durationEstimated = 100.5;
     data.srcAddr = "777777777";
     data.dstAddr = "888888888888";
     data.dataSize = 1048576;
@@ -145,7 +144,6 @@ static std::vector<DPUData> GenerateMixedDPUData()
     hcclData.localRank = 0;
     hcclData.remoteRank = 1;
     hcclData.rankSize = 8;
-    hcclData.durationEstimated = 100.5;
     hcclData.srcAddr = "777777777";
     hcclData.dstAddr = "888888888888";
     hcclData.dataSize = 1048576;
@@ -219,7 +217,7 @@ TEST_F(DPUAssemblerUTest, ShouldReturnTrueWhenDPUHcclTrackDataAssembleSuccess)
         "990.0,\"ph\":\"X\",\"args\":{\"Thread Id\":12345,\"Physic Stream Id\":2,\"Task Id\":"
         "200,\"OP Type\":\"MAX\",\"AI CPU Device Id\":0,\"AI CPU Task Id\":300,"
         "\"Group Name\":\"hccl_world_group(1)\",\"Plane Id\":1,\"Notify Id\":\"5555555\","
-        "\"Duration Estimated(us)\":100.5,\"Rank Size\":8,"
+        "\"Rank Size\":8,"
         "\"Src Rank\":0,\"Dst Rank\":1,\"Transport Type\":\"RDMA\",\"Size(Byte)\":1048576,"
         "\"Bandwidth(GB/s)\":1.0591676767676768,\"Data Type\":\"FP32\",\"Link Type\":\"RoCE\","
         "\"Rdma Type\":\"RDMA\"}},";

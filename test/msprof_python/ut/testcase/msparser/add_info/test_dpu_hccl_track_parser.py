@@ -116,7 +116,7 @@ class TestDPUHcclInfoParser(unittest.TestCase):
         check._hccl_info_data = [bean]
 
         result = check.reformat_data()
-        expect_data = [[0, 0, 270722, 75838889643892, 75838889645892, "hccl_dpu", 'N/A', "123456", 0, 15, 16, 0.0,
+        expect_data = [[0, 0, 270722, 75838889643892, 75838889645892, "hccl_dpu", 'N/A', "123456", 0, 15, 16,
                         "444555", "777888", 1000, 1, 10, 5000, 1, "SUM", "INT8", "ON_CHIP", "SDMA",
                         'RDMA_SEND_NOTIFY', 'DST', "777777", "111111", '0', '0']]
         self.assertEqual(len(result), 1)
@@ -138,7 +138,6 @@ class TestDPUHcclInfoParser(unittest.TestCase):
         self.assertEqual(bean.notify_id, '111111')
         self.assertEqual(bean.timestamp, 75838889645892)
         self.assertEqual(bean.start_time, 75838889643892)
-        self.assertEqual(bean.duration_estimated, 0.0)
         self.assertEqual(bean.src_addr, '444555')
         self.assertEqual(bean.dst_addr, '777888')
         self.assertEqual(bean.data_size, 1000)

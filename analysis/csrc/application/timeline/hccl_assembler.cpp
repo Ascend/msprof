@@ -44,7 +44,6 @@ void HcclOpTraceEvent::ProcessArgs(JsonWriter &ostream)
 void HcclTaskTraceEvent::ProcessArgs(JsonWriter &ostream)
 {
     ostream["notify_id"] << notifyId_;
-    ostream["duration estimated(us)"] << esDur_;
     ostream["stream id"] << streamId_;
     ostream["task id"] << taskId_;
     ostream["context id"] << contextId_;

@@ -46,12 +46,12 @@ const std::set<std::string> PROF_PATHS = {PROF0, PROF1, PROF2, PROF3};
 using Track =
     std::vector<std::tuple<uint16_t, uint32_t, uint64_t, uint64_t, std::string, uint16_t, uint32_t, std::string>>;
 // npu_device_id, dpu_device_id, thread_id, start_time, end_time, op_name, group_name, group_name_id
-// local_rank, remote_rank, rank_size, duration_estimated, src_addr, dst_addr, data_size
+// local_rank, remote_rank, rank_size, src_addr, dst_addr, data_size
 // stream_id, task_id, aicpu_task_id, plane_id, op_type, data_type, link_type, transport_type
 // rdma_type, role, ccl_tag, notify_id, work_flow_mode, stage
 using HcclTrack =
     std::vector<std::tuple<uint16_t, uint16_t, uint32_t, uint64_t, uint64_t, std::string, std::string, std::string,
-                           uint16_t, uint16_t, uint32_t, double, std::string, std::string, uint64_t, uint16_t, uint32_t,
+                           uint16_t, uint16_t, uint32_t, std::string, std::string, uint64_t, uint16_t, uint32_t,
                            uint32_t, uint16_t, std::string, std::string, std::string, std::string, std::string,
                            std::string, std::string, std::string, std::string, std::string>>;
 
@@ -73,7 +73,6 @@ const HcclTrack HCCL_TRACK_DATA = {
      0,
      2,
      4,
-     0.0,
      "1111",
      "2222",
      1024,
@@ -102,7 +101,6 @@ const HcclTrack HCCL_TRACK_DATA = {
      0,
      2,
      4,
-     0.0,
      "1111",
      "2222",
      2048,
@@ -216,17 +214,17 @@ void CheckDPUDataValid(const std::vector<DPUData>& checkData)
             EXPECT_EQ(data.localRank, std::get<8>(HCCL_TRACK_DATA[hcclIndex]));
             EXPECT_EQ(data.remoteRank, std::get<9>(HCCL_TRACK_DATA[hcclIndex]));
             EXPECT_EQ(data.rankSize, std::get<10>(HCCL_TRACK_DATA[hcclIndex]));
-            EXPECT_EQ(data.dataSize, std::get<14>(HCCL_TRACK_DATA[hcclIndex]));
-            EXPECT_EQ(data.streamId, std::get<15>(HCCL_TRACK_DATA[hcclIndex]));
-            EXPECT_EQ(data.taskId, std::get<16>(HCCL_TRACK_DATA[hcclIndex]));
-            EXPECT_EQ(data.aicpuTaskId, std::get<17>(HCCL_TRACK_DATA[hcclIndex]));
-            EXPECT_EQ(data.planeId, std::get<18>(HCCL_TRACK_DATA[hcclIndex]));
-            EXPECT_EQ(data.opType, std::get<19>(HCCL_TRACK_DATA[hcclIndex]));
-            EXPECT_EQ(data.dataType, std::get<20>(HCCL_TRACK_DATA[hcclIndex]));
-            EXPECT_EQ(data.linkType, std::get<21>(HCCL_TRACK_DATA[hcclIndex]));
-            EXPECT_EQ(data.transportType, std::get<22>(HCCL_TRACK_DATA[hcclIndex]));
-            EXPECT_EQ(data.rdmaType, std::get<23>(HCCL_TRACK_DATA[hcclIndex]));
-            EXPECT_EQ(data.notifyId, std::get<26>(HCCL_TRACK_DATA[hcclIndex]));
+            EXPECT_EQ(data.dataSize, std::get<13>(HCCL_TRACK_DATA[hcclIndex]));
+            EXPECT_EQ(data.streamId, std::get<14>(HCCL_TRACK_DATA[hcclIndex]));
+            EXPECT_EQ(data.taskId, std::get<15>(HCCL_TRACK_DATA[hcclIndex]));
+            EXPECT_EQ(data.aicpuTaskId, std::get<16>(HCCL_TRACK_DATA[hcclIndex]));
+            EXPECT_EQ(data.planeId, std::get<17>(HCCL_TRACK_DATA[hcclIndex]));
+            EXPECT_EQ(data.opType, std::get<18>(HCCL_TRACK_DATA[hcclIndex]));
+            EXPECT_EQ(data.dataType, std::get<19>(HCCL_TRACK_DATA[hcclIndex]));
+            EXPECT_EQ(data.linkType, std::get<20>(HCCL_TRACK_DATA[hcclIndex]));
+            EXPECT_EQ(data.transportType, std::get<21>(HCCL_TRACK_DATA[hcclIndex]));
+            EXPECT_EQ(data.rdmaType, std::get<22>(HCCL_TRACK_DATA[hcclIndex]));
+            EXPECT_EQ(data.notifyId, std::get<25>(HCCL_TRACK_DATA[hcclIndex]));
             ++hcclIndex;
         }
     }

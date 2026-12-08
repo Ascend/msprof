@@ -117,7 +117,6 @@ class HcclInfoParser(DataParser, MsMultiProcess):
                     data.notify_id,
                     data.stage,
                     role,
-                    str(data.duration_estimated),
                     data.src_addr,
                     data.dst_addr,
                     data.size,

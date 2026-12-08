@@ -36,7 +36,7 @@ class DPUHcclTrackBean(AddInfoBean):
         self._stage = filed[12]
         self._notify_id = filed[13]
         self._start_time = filed[14]
-        self._duration_estimated = filed[15]
+        self._reserved0 = filed[15]  # 二进制占位字段：行内固定位置，保留解析；不再向下游传递
         self._src_addr = filed[16]
         self._dst_addr = filed[17]
         self._data_size = filed[18]
@@ -122,13 +122,6 @@ class DPUHcclTrackBean(AddInfoBean):
         start time
         """
         return self._start_time
-
-    @property
-    def duration_estimated(self: any) -> float:
-        """
-        duration estimated
-        """
-        return float(self._duration_estimated)
 
     @property
     def src_addr(self: any) -> str:

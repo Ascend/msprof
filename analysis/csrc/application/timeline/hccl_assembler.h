@@ -83,7 +83,7 @@ class HcclTaskTraceEvent : public DurationEvent
    public:
     HcclTaskTraceEvent(uint32_t pid, uint32_t tid, double dur, const std::string &ts, const std::string &name,
                        int64_t src, int64_t dst, uint32_t streamId, uint32_t taskId, uint32_t contextId,
-                       uint32_t modelId, uint64_t size, double esDur, double bw, const std::string notifyId,
+                       uint32_t modelId, uint64_t size, double bw, const std::string notifyId,
                        const std::string &tsType, const std::string &taskType, const std::string &dataType,
                        const std::string &linkType)
         : DurationEvent(pid, tid, dur, ts, name),
@@ -94,7 +94,6 @@ class HcclTaskTraceEvent : public DurationEvent
           contextId_(contextId),
           modelId_(modelId),
           size_(size),
-          esDur_(esDur),
           bandwidth_(bw),
           notifyId_(notifyId),
           transportType_(tsType),
@@ -115,7 +114,6 @@ class HcclTaskTraceEvent : public DurationEvent
     uint32_t contextId_;
     uint32_t modelId_;
     uint64_t size_;
-    double esDur_;
     double bandwidth_;
     std::string notifyId_;
     std::string transportType_;
@@ -173,8 +171,7 @@ class HcclAssembler : public JsonAssembler
                                     static_cast<double>(data.duration) / Analysis::Common::NS_TO_US,
                                     DivideByPowersOfTenWithPrecision(data.timestamp), data.taskType, data.srcRank,
                                     data.dstRank, data.streamId, data.taskId, data.contextId, data.modelId, data.size,
-                                    data.durationEstimated, data.bandwidth, data.notifyId, transport, data.taskType,
-                                    dataType, linkType);
+                                    data.bandwidth, data.notifyId, transport, data.taskType, dataType, linkType);
             events_.push_back(event);
         }
     }

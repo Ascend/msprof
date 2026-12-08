@@ -44,7 +44,7 @@ class HcclInfoBean(StructDecoder):
         self._notify_id = filed[15]
         self._stage = filed[16]
         self._role = filed[17]
-        self._duration_estimated = filed[18]
+        self._reserved0 = filed[18]  # 二进制占位字段：行内固定位置，保留解析；不再向下游传递
         self._src_addr = filed[19]
         self._dst_addr = filed[20]
         self._size = filed[21]
@@ -177,13 +177,6 @@ class HcclInfoBean(StructDecoder):
         role
         """
         return str(self._role)
-
-    @property
-    def duration_estimated(self: any) -> int:
-        """
-        duration_estimated
-        """
-        return self._duration_estimated
 
     @property
     def src_addr(self: any) -> str:

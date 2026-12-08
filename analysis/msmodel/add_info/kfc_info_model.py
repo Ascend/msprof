@@ -68,7 +68,6 @@ class KfcInfoViewModel(ViewModel):
                 "notify_id",
                 "stage",
                 "role",
-                "duration_estimated",
                 "src_addr",
                 "dst_addr",
                 "size",
@@ -151,7 +150,7 @@ class KfcInfoViewModel(ViewModel):
             return []
         sql = (
             "select timestamp, op_name, ccl_tag, group_name, local_rank, remote_rank, rank_size, work_flow_mode, "
-            "plane_id, context_id, notify_id, stage, role, duration_estimated, src_addr, dst_addr, size, op_type, "
+            "plane_id, context_id, notify_id, stage, role, src_addr, dst_addr, size, op_type, "
             "data_type, link_type, transport_type, rdma_type, stream_id, task_id, "
             "0 as batch_id, 0 as start_time, 0 as duration, 0 as bandwidth, '{NA}' as device_task_type, "
             "-1 as ts_virtual_batch_id from {}".format(DBNameConstant.TABLE_KFC_INFO, NA=Constant.NA)

@@ -72,7 +72,7 @@ using OpInfoFormat = std::vector<std::tuple<double, uint16_t, uint16_t, std::str
 // 便于在 db 中配对同一条记录产生的多条 info。
 using KfcInfosFormat = std::vector<
     std::tuple<double, std::string, std::string, std::string, uint32_t, uint32_t, uint32_t, std::string, uint16_t,
-               uint32_t, std::string, std::string, std::string, double, std::string, std::string, uint64_t, std::string,
+               uint32_t, std::string, std::string, std::string, std::string, std::string, uint64_t, std::string,
                std::string, std::string, std::string, std::string, uint16_t, uint32_t, uint32_t, uint32_t>>;
 }  // namespace
 
@@ -415,8 +415,8 @@ uint32_t AicpuPersistence::GenerateAndSaveKfcInfos(const std::string& deviceFile
                               std::to_string(info.workFlowMode), info.planeID, UINT32_MAX,
                               std::to_string(info.notifyID), std::to_string(info.stage),
                               std::to_string(info.role),  // role暂时用不上，未转换为枚举内容
-                              info.durationEstimated, std::to_string(info.srcAddr), std::to_string(info.dstAddr),
-                              info.dataSize, NumberMapping::Get(NumberMapping::MappingType::HCCL_OP_TYPE, info.opType),
+                              std::to_string(info.srcAddr), std::to_string(info.dstAddr), info.dataSize,
+                              NumberMapping::Get(NumberMapping::MappingType::HCCL_OP_TYPE, info.opType),
                               NumberMapping::Get(NumberMapping::MappingType::HCCL_DATA_TYPE, info.dataType),
                               NumberMapping::Get(NumberMapping::MappingType::HCCL_LINK_TYPE, info.linkType),
                               NumberMapping::Get(NumberMapping::MappingType::HCCL_TRANSPORT_TYPE, info.transportType),

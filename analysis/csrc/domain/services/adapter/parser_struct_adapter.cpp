@@ -426,7 +426,6 @@ void ParserAdditionalInfoAdapter::AdapterHcclInfo(const MsprofAdditionalInfo* ad
     parsed->hcclInfo.notifyID = addition->hcclInfo.notifyID;
     parsed->hcclInfo.stage = addition->hcclInfo.stage;
     parsed->hcclInfo.role = addition->hcclInfo.role;
-    parsed->hcclInfo.durationEstimated = addition->hcclInfo.durationEstimated;
     parsed->hcclInfo.srcAddr = addition->hcclInfo.srcAddr;
     parsed->hcclInfo.dstAddr = addition->hcclInfo.dstAddr;
     parsed->hcclInfo.dataSize = addition->hcclInfo.dataSize;
@@ -680,7 +679,6 @@ bool ParserAicpuAdapter::AdapterKfcInfos(const MsprofAdditionalInfo* additionalD
         aicpuData->KfcInfos.infos[i].stage = additionalData->kfcInfos.infos[i].stage;
         aicpuData->KfcInfos.infos[i].notifyID = additionalData->kfcInfos.infos[i].notifyID;
         aicpuData->KfcInfos.infos[i].timeStamp = additionalData->kfcInfos.infos[i].timeStamp;
-        aicpuData->KfcInfos.infos[i].durationEstimated = additionalData->kfcInfos.infos[i].durationEstimated;
         aicpuData->KfcInfos.infos[i].srcAddr = additionalData->kfcInfos.infos[i].srcAddr;
         aicpuData->KfcInfos.infos[i].dstAddr = additionalData->kfcInfos.infos[i].dstAddr;
         aicpuData->KfcInfos.infos[i].dataSize = additionalData->kfcInfos.infos[i].dataSize;

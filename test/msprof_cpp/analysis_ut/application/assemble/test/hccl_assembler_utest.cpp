@@ -108,7 +108,6 @@ static std::vector<CommunicationTaskData> GenerateTaskData()
     data.rdmaType = "INVALID_TYPE";
     data.timestamp = 1717575960213957957;  // start 1717575960213957957
     data.duration = 1000000.0;             // dur 1000000.0
-    data.durationEstimated = 20.0;         // es_dur 20.0
     data.bandwidth = 0.0;                  // bw 0.0
     res.push_back(data);
     data.planeId = 1;           // planeId 1
@@ -160,12 +159,12 @@ TEST_F(HcclAssemblerUTest, ShouldReturnTrueWhenDataAssembleSuccess)
         "\":2,\"ph\":\"M\",\"args\":{\"name\":\"Plane 1\"}},{\"name\":\"thread_sort_index\",\"pid"
         "\":10327552,\"tid\":2,\"ph\":\"M\",\"args\":{\"sort_index\":2}},{\"name\":\"Notify_Wait\""
         ",\"pid\":10327552,\"tid\":1,\"ts\":\"1717575960213957.957\",\"dur\":1000.0,\"ph\":\"X\","
-        "\"args\":{\"notify_id\":\"456\",\"duration estimated(us)\":20.0,\"stream id\":1,\"task id"
+        "\"args\":{\"notify_id\":\"456\",\"stream id\":1,\"task id"
         "\":1,\"context id\":1,\"task type\":\"Notify_Wait\",\"src rank\":0,\"dst rank\":1,\""
         "transport type\":\"LOCAL\",\"size(Byte)\":3200,\"data type\":\"INVALID_TYPE\",\"link type"
         "\":\"INVALID_TYPE\",\"bandwidth(GB/s)\":0.0,\"model id\":4294967295}},{\"name\":\""
         "Notify_Wait\",\"pid\":10327552,\"tid\":2,\"ts\":\"1717575960213957.957\",\"dur\":1000.0,"
-        "\"ph\":\"X\",\"args\":{\"notify_id\":\"456\",\"duration estimated(us)\":20.0,\"stream id"
+        "\"ph\":\"X\",\"args\":{\"notify_id\":\"456\",\"stream id"
         "\":1,\"task id\":1,\"context id\":2,\"task type\":\"Notify_Wait\",\"src rank\":0,\""
         "dst rank\":1,\"transport type\":\"LOCAL\",\"size(Byte)\":3200,\"data type\":\""
         "INVALID_TYPE\",\"link type\":\"INVALID_TYPE\",\"bandwidth(GB/s)\":0.0,\"model id\":"

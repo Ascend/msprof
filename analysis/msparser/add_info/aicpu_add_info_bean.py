@@ -233,7 +233,6 @@ class KfcHcclInfoBean:
         self._stage = data[6]
         self._notify_id = data[7]
         self._timestamp = data[8]
-        self._duration_estimated = data[9]
         self._src_addr = data[10]
         self._dst_addr = data[11]
         self._data_size = data[12]
@@ -293,10 +292,6 @@ class KfcHcclInfoBean:
     @property
     def role(self: any) -> str:
         return str(self._role)
-
-    @property
-    def duration_estimated(self: any) -> int:
-        return Utils.get_valid_int_data(self._duration_estimated)
 
     @property
     def src_addr(self: any) -> str:

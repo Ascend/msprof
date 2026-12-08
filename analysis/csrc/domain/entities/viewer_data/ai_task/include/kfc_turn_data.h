@@ -65,7 +65,6 @@ struct KfcTaskData : public BasicData
     uint64_t dataType = UINT64_MAX;
     uint64_t rdmaType = UINT64_MAX;
     double duration = 0.0;
-    double durationEstimated;
     double bandwidth = 0.0;  // GB/S
     std::string hcclName;
     std::string notifyId;
@@ -75,10 +74,10 @@ struct KfcTaskData : public BasicData
     std::string groupName;
     KfcTaskData() = default;
     KfcTaskData(uint16_t _deviceId, uint32_t _modelId, const std::string &_hcclName, uint64_t _timestamp,
-                double _duration, const std::string &_notifyId, double _durationEstimated, uint32_t _streamId,
-                uint32_t _taskId, uint32_t _contextId, uint32_t _batchId, const std::string &_taskType,
-                uint32_t _srcRank, uint32_t _dstRank, uint64_t _transportType, uint64_t _size, uint64_t _linkType,
-                double _bandwidth, const std::string &_groupName, int _planeId, uint64_t _dataType, uint16_t _isMaster,
+                double _duration, const std::string &_notifyId, uint32_t _streamId, uint32_t _taskId,
+                uint32_t _contextId, uint32_t _batchId, const std::string &_taskType, uint32_t _srcRank,
+                uint32_t _dstRank, uint64_t _transportType, uint64_t _size, uint64_t _linkType, double _bandwidth,
+                const std::string &_groupName, int _planeId, uint64_t _dataType, uint16_t _isMaster,
                 const std::string &_opName, const std::string &_opKey, uint64_t _rdmaType)
         : BasicData(_timestamp),
           deviceId(_deviceId),
@@ -86,7 +85,6 @@ struct KfcTaskData : public BasicData
           hcclName(_hcclName),
           duration(_duration),
           notifyId(_notifyId),
-          durationEstimated(_durationEstimated),
           streamId(_streamId),
           taskId(_taskId),
           contextId(_contextId),

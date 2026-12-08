@@ -40,7 +40,6 @@ struct DPUData : public BasicData
     uint32_t rankSize = UINT32_MAX;
     uint64_t dataSize = UINT64_MAX;
     uint64_t endTime = UINT64_MAX;
-    double durationEstimated = 0.0;
     std::string taskType;
     std::string dataType;
     std::string dstAddr;

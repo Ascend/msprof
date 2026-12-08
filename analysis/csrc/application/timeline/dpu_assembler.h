@@ -67,9 +67,9 @@ class DPUHcclTraceEvent : public DurationEvent
                       uint32_t threadId, uint32_t streamId, uint32_t taskId, const std::string &opType,
                       uint16_t npuDeviceId, uint32_t aicpuTaskId, const std::string &groupName,
                       const std::string &groupNameId, uint16_t planeId, const std::string &notifyId, uint32_t rankSize,
-                      double durationEstimated, uint16_t localRank, uint16_t remoteRank,
-                      const std::string &transportType, uint64_t dataSize, double bandwidth,
-                      const std::string &dataType, const std::string &linkType, const std::string &rdmaType)
+                      uint16_t localRank, uint16_t remoteRank, const std::string &transportType, uint64_t dataSize,
+                      double bandwidth, const std::string &dataType, const std::string &linkType,
+                      const std::string &rdmaType)
         : DurationEvent(pid, tid, dur, ts, name),
           threadId_(threadId),
           streamId_(streamId),
@@ -81,7 +81,6 @@ class DPUHcclTraceEvent : public DurationEvent
           groupNameId_(groupNameId),
           planeId_(planeId),
           notifyId_(notifyId),
-          durationEstimated_(durationEstimated),
           rankSize_(rankSize),
           localRank_(localRank),
           remoteRank_(remoteRank),
@@ -108,7 +107,6 @@ class DPUHcclTraceEvent : public DurationEvent
     uint32_t rankSize_;
     uint32_t aicpuTaskId_;
     uint64_t dataSize_;
-    double durationEstimated_;
     double bandwidth_;
     std::string transportType_;
     std::string notifyId_;

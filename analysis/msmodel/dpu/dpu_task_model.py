@@ -63,7 +63,7 @@ class DPUTaskViewModel(ViewModel):
         if DBManager.judge_table_exist(self.cur, DBNameConstant.TABLE_DPU_HCCL_TRACK):
             sql = (
                 "select npu_device_id, dpu_device_id, thread_id, start_time, end_time, op_name, group_name, "
-                "group_name_id, local_rank, remote_rank, rank_size, duration_estimated, src_addr, dst_addr, "
+                "group_name_id, local_rank, remote_rank, rank_size, src_addr, dst_addr, "
                 "data_size,  stream_id, task_id, aicpu_task_id, plane_id, op_type, data_type, link_type, "
                 "transport_type, rdma_type, role, ccl_tag, notify_id, work_flow_mode, stage "
                 "from {} ".format(DBNameConstant.TABLE_DPU_HCCL_TRACK)  # nosec B608

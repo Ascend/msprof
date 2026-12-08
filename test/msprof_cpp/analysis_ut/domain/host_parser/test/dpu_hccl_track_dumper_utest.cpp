@@ -61,7 +61,7 @@ std::shared_ptr<ParserAdditionalInfo> MakeInfo()
     payload.stage = 0;
     payload.notifyId = 111111;
     payload.startTime = 75838889643892ULL;
-    payload.durationEstimated = 0;
+    payload.reserved0 = 0;
     payload.srcAddr = 444555;
     payload.dstAddr = 777888;
     payload.dataSize = 1000;
@@ -121,7 +121,7 @@ TEST_F(DpuHcclTrackDumperUTest, RecordKeepsMaskHashMappedNamesAndRawTimes)
     ASSERT_TRUE(Dump({info}));
     DBRunner runner(DbPath());
     auto cols = runner.GetTableColumns("DPUHcclTrack");
-    ASSERT_EQ(29U, cols.size());
+    ASSERT_EQ(28U, cols.size());
     for (const auto &col : cols)
     {
         EXPECT_NE("is_dpu", col.name);
@@ -137,14 +137,14 @@ TEST_F(DpuHcclTrackDumperUTest, RecordKeepsMaskHashMappedNamesAndRawTimes)
     EXPECT_EQ("hccl_dpu", std::get<5>(row));
     EXPECT_EQ("group_a", std::get<6>(row));
     EXPECT_EQ("123456", std::get<7>(row));
-    EXPECT_EQ("444555", std::get<12>(row));
-    EXPECT_EQ("777888", std::get<13>(row));
-    EXPECT_EQ("SUM", std::get<19>(row));
-    EXPECT_EQ("INT8", std::get<20>(row));
-    EXPECT_EQ("ON_CHIP", std::get<21>(row));
-    EXPECT_EQ("SDMA", std::get<22>(row));
-    EXPECT_EQ("RDMA_SEND_NOTIFY", std::get<23>(row));
-    EXPECT_EQ("DST", std::get<24>(row));
+    EXPECT_EQ("444555", std::get<11>(row));
+    EXPECT_EQ("777888", std::get<12>(row));
+    EXPECT_EQ("SUM", std::get<18>(row));
+    EXPECT_EQ("INT8", std::get<19>(row));
+    EXPECT_EQ("ON_CHIP", std::get<20>(row));
+    EXPECT_EQ("SDMA", std::get<21>(row));
+    EXPECT_EQ("RDMA_SEND_NOTIFY", std::get<22>(row));
+    EXPECT_EQ("DST", std::get<23>(row));
 }
 
 TEST_F(DpuHcclTrackDumperUTest, HashMissAndUnknownEnumKeepOriginal)
@@ -165,34 +165,12 @@ TEST_F(DpuHcclTrackDumperUTest, HashMissAndUnknownEnumKeepOriginal)
     EXPECT_EQ("666666", std::get<5>(row));
     EXPECT_EQ(NA, std::get<6>(row));
     EXPECT_EQ("123456", std::get<7>(row));
-    EXPECT_EQ("99", std::get<19>(row));
-    EXPECT_EQ("13", std::get<20>(row));
-    EXPECT_EQ("42", std::get<21>(row));
-    EXPECT_EQ("7", std::get<22>(row));
-    EXPECT_EQ("3", std::get<23>(row));
-    EXPECT_EQ("8", std::get<24>(row));
-}
-
-TEST_F(DpuHcclTrackDumperUTest, DurationEstimatedColumnIsNumericAndStoresInteger)
-{
-    auto info = MakeInfo();
-    info->dpuHcclInfo.durationEstimated = 40;
-    ASSERT_TRUE(Dump({info}));
-    DBRunner runner(DbPath());
-    std::string declaredType;
-    for (const auto &col : runner.GetTableColumns("DPUHcclTrack"))
-    {
-        if (col.name == "duration_estimated")
-        {
-            declaredType = col.type;
-        }
-    }
-    EXPECT_EQ("NUMERIC", declaredType);
-    std::vector<std::tuple<std::string, int64_t>> stored;
-    ASSERT_TRUE(runner.QueryData("SELECT typeof(duration_estimated), duration_estimated FROM DPUHcclTrack", stored));
-    ASSERT_EQ(1U, stored.size());
-    EXPECT_EQ("integer", std::get<0>(stored[0]));
-    EXPECT_EQ(40, std::get<1>(stored[0]));
+    EXPECT_EQ("99", std::get<18>(row));
+    EXPECT_EQ("13", std::get<19>(row));
+    EXPECT_EQ("42", std::get<20>(row));
+    EXPECT_EQ("7", std::get<21>(row));
+    EXPECT_EQ("3", std::get<22>(row));
+    EXPECT_EQ("8", std::get<23>(row));
 }
 
 TEST_F(DpuHcclTrackDumperUTest, EmptyRecordsDoNotCreateDb)

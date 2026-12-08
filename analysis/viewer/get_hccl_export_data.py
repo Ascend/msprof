@@ -66,7 +66,6 @@ class HCCLExport:
         return OrderedDict(
             {
                 'notify_id': hccl_task.notify_id,
-                'duration estimated(us)': 0,  # 原始数据无效，此处默认置0
                 'stream id': hccl_task.stream_id,
                 'task id': hccl_task.task_id,
                 'context id': hccl_task.context_id,

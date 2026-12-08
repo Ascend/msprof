@@ -286,7 +286,6 @@ class AicpuAddInfoParser(DataParser, MsMultiProcess):
                 aicpu_info.notify_id,
                 aicpu_info.stage,
                 trans_enum_name(RoleType, aicpu_info.role),
-                aicpu_info.duration_estimated,
                 aicpu_info.src_addr,
                 aicpu_info.dst_addr,
                 aicpu_info.data_size,

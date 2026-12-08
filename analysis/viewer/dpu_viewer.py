@@ -65,7 +65,6 @@ class DPUViewer(BaseViewer, ABC):
             args.setdefault("Group Name", f"{track.group_name}({track.group_name_id})")
             args.setdefault("Plane Id", track.plane_id)
             args.setdefault("Notify Id", track.notify_id)
-            args.setdefault("Duration Estimated(us)", track.duration_estimated)
             args.setdefault("Rank Size", track.rank_size)
             args.setdefault("Src Rank", track.local_rank)
             args.setdefault("Dst Rank", track.remote_rank)

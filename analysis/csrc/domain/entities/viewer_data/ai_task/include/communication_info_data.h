@@ -55,7 +55,6 @@ struct CommunicationTaskData : public BasicData
     std::string linkType;
     std::string rdmaType;
     double duration = 0.0;
-    double durationEstimated = 0.0;
     double bandwidth = 0.0;
     std::string taskType;
     std::string groupName;

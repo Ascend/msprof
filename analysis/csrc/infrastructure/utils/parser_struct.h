@@ -342,7 +342,6 @@ struct ParserHcclInfo
     uint64_t notifyID;
     uint32_t stage;
     uint32_t role;  // role {0: dst, 1:src}
-    double durationEstimated;
     uint64_t srcAddr;
     uint64_t dstAddr;
     uint64_t dataSize;       // bytes
@@ -369,7 +368,7 @@ struct ParserDpuHcclInfo
     uint32_t stage;
     uint64_t notifyId;
     uint64_t startTime;
-    uint64_t durationEstimated;
+    uint64_t reserved0;  // 二进制占位字段：add_info 文件含该成员，解析需按原始布局跳过；不再向下游传递
     uint64_t srcAddr;
     uint64_t dstAddr;
     uint64_t dataSize;
@@ -514,7 +513,6 @@ struct ParserAicpuHcclTaskInfo
     uint32_t stage;
     uint64_t notifyID;
     uint64_t timeStamp;
-    double durationEstimated;
     uint64_t srcAddr;
     uint64_t dstAddr;
     uint64_t dataSize;  // bytes

@@ -31,7 +31,7 @@ namespace Domain
 {
 using DpuHcclTrackRow =
     std::tuple<uint32_t, uint32_t, uint32_t, uint64_t, uint64_t, std::string, std::string, std::string, uint32_t,
-               uint32_t, uint32_t, double, std::string, std::string, uint64_t, uint32_t, uint32_t, uint32_t, uint32_t,
+               uint32_t, uint32_t, std::string, std::string, uint64_t, uint32_t, uint32_t, uint32_t, uint32_t,
                std::string, std::string, std::string, std::string, std::string, std::string, std::string, std::string,
                std::string, std::string>;
 using DpuHcclTrackRows = std::vector<DpuHcclTrackRow>;

@@ -111,7 +111,6 @@ class DPUHcclInfoParser(DataParser, MsMultiProcess):
                     data.local_rank,
                     data.remote_rank,
                     data.rank_size,
-                    data.duration_estimated,
                     data.src_addr,
                     data.dst_addr,
                     data.data_size,

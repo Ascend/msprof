@@ -29,7 +29,6 @@ class HCCLInfoDto(metaclass=InstanceCheckMeta):
     data_len: int = Constant.DEFAULT_INVALID_VALUE
     data_type: str = Constant.NA
     dst_addr: str = Constant.DEFAULT_INVALID_VALUE
-    duration_estimated: int = Constant.DEFAULT_INVALID_VALUE
     group_name: str = Constant.NA
     level: str = Constant.NA
     link_type: str = Constant.NA

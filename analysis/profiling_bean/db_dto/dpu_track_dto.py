@@ -34,7 +34,6 @@ class DPUTrackDto(metaclass=InstanceCheckMeta):
     ccl_tag: str = Constant.NA
     data_type: str = Constant.NA
     dst_addr: str = Constant.DEFAULT_INVALID_VALUE
-    duration_estimated: int = Constant.DEFAULT_INVALID_VALUE
     group_name: str = Constant.NA
     group_name_id: str = Constant.NA
     link_type: str = Constant.NA

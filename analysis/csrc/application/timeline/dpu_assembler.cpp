@@ -56,7 +56,6 @@ void DPUHcclTraceEvent::ProcessArgs(JsonWriter &ostream)
     ostream["Group Name"] << groupName_ + "(" + groupNameId_ + ")";
     ostream["Plane Id"] << planeId_;
     ostream["Notify Id"] << notifyId_;
-    ostream["Duration Estimated(us)"] << durationEstimated_;
     ostream["Rank Size"] << rankSize_;
     ostream["Src Rank"] << localRank_;
     ostream["Dst Rank"] << remoteRank_;
@@ -143,8 +142,8 @@ void DPUAssembler::GenerateDPUTrace(const std::vector<DPUData> &dpuData, uint32_
             MAKE_SHARED_RETURN_VOID(event, DPUHcclTraceEvent, formatPid, tid, dur, ts, data.opName, data.threadId,
                                     data.streamId, data.taskId, data.opType, data.npuDeviceId, data.aicpuTaskId,
                                     data.groupName, data.groupNameId, data.planeId, data.notifyId, data.rankSize,
-                                    data.durationEstimated, data.localRank, data.remoteRank, data.transportType,
-                                    data.dataSize, bandwidth, data.dataType, data.linkType, data.rdmaType);
+                                    data.localRank, data.remoteRank, data.transportType, data.dataSize, bandwidth,
+                                    data.dataType, data.linkType, data.rdmaType);
             events_.push_back(event);
         }
     }

@@ -749,7 +749,6 @@ TEST(ParserAicpuAdapterTest, AdapterKfcInfosShouldMapAllEntries)
         addition.kfcInfos.infos[i].stage = 7 + i;
         addition.kfcInfos.infos[i].notifyID = 8 + i;
         addition.kfcInfos.infos[i].timeStamp = 9 + i;
-        addition.kfcInfos.infos[i].durationEstimated = 1.5 + i;
     }
 
     bool ret = ParserAicpuAdapter::AdapterKfcInfos(&addition, &data);

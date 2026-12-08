@@ -121,7 +121,7 @@ DPUProcessor::HcclTrackFormat DPUProcessor::LoadHcclTrackData()
 
     std::string sql =
         "SELECT npu_device_id, dpu_device_id, thread_id, start_time, end_time, op_name, group_name, "
-        "group_name_id, local_rank, remote_rank, rank_size, duration_estimated, src_addr, dst_addr, "
+        "group_name_id, local_rank, remote_rank, rank_size, src_addr, dst_addr, "
         "data_size, stream_id, task_id, aicpu_task_id, plane_id, op_type, data_type, link_type, "
         "transport_type, rdma_type, notify_id FROM " +
         dpuDB.tableName;
@@ -160,10 +160,9 @@ void DPUProcessor::FormatHcclTrackData(const DPUProcessor::HcclTrackFormat &oriD
     {
         DPUData data;
         std::tie(data.npuDeviceId, data.dpuDeviceId, data.threadId, data.timestamp, data.endTime, data.opName,
-                 data.groupName, data.groupNameId, data.localRank, data.remoteRank, data.rankSize,
-                 data.durationEstimated, data.srcAddr, data.dstAddr, data.dataSize, data.streamId, data.taskId,
-                 data.aicpuTaskId, data.planeId, data.opType, data.dataType, data.linkType, data.transportType,
-                 data.rdmaType, data.notifyId) = row;
+                 data.groupName, data.groupNameId, data.localRank, data.remoteRank, data.rankSize, data.srcAddr,
+                 data.dstAddr, data.dataSize, data.streamId, data.taskId, data.aicpuTaskId, data.planeId, data.opType,
+                 data.dataType, data.linkType, data.transportType, data.rdmaType, data.notifyId) = row;
 
         HPFloat startTimestamp = Utils::GetTimeFromHostCnt(data.timestamp, params);
         HPFloat endTimestamp = Utils::GetTimeFromHostCnt(data.endTime, params);

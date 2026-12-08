@@ -297,7 +297,7 @@ extern "C"
         uint32_t stage;
         uint64_t notifyID;
         uint64_t timeStamp;
-        double durationEstimated;
+        double reserved0;  // 二进制占位字段：add_info 报文中为 duration estimated，解析后不再向下游传递
         uint64_t srcAddr;
         uint64_t dstAddr;
         uint64_t dataSize;  // bytes
@@ -391,7 +391,7 @@ extern "C"
         uint64_t notifyID;
         uint32_t stage;
         uint32_t role;  // role {0: dst, 1:src}
-        double durationEstimated;
+        double reserved0;  // 二进制占位字段：add_info 报文中为 duration estimated，解析后不再向下游传递
         uint64_t srcAddr;
         uint64_t dstAddr;
         uint64_t dataSize;       // bytes
@@ -538,7 +538,7 @@ extern "C"
         uint32_t stage;
         uint64_t notifyID;
         uint64_t timeStamp;
-        double durationEstimated;
+        double reserved0;  // 二进制占位字段：add_info 报文中为 duration estimated，解析后不再向下游传递
         uint64_t srcAddr;
         uint64_t dstAddr;
         uint64_t dataSize;  // bytes
