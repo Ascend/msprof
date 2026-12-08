@@ -1393,7 +1393,6 @@ bool SaveDPUData(DataInventory& dataInventory, DBInfo& msprofDB, const std::stri
             jsonWriter["Group Name"] << (data.groupName + "(" + data.groupNameId + ")");
             jsonWriter["Plane Id"] << data.planeId;
             jsonWriter["Notify Id"] << data.notifyId;
-            jsonWriter["Duration Estimated(us)"] << data.durationEstimated;
             jsonWriter["Rank Size"] << data.rankSize;
             jsonWriter["Src Rank"] << data.localRank;
             jsonWriter["Dst Rank"] << data.remoteRank;

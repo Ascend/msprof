@@ -193,7 +193,6 @@ class TestDPUViewer(unittest.TestCase):
                                                     ('Group Name', 'group1(group_id1)'),
                                                     ('Plane Id', 0),
                                                     ('Notify Id', 1),
-                                                    ('Duration Estimated(us)', 500.0),
                                                     ('Rank Size', 8),
                                                     ('Src Rank', 0),
                                                     ('Dst Rank', 1),

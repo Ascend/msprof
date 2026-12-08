@@ -55,7 +55,6 @@ void DPUHcclTraceEvent::ProcessArgs(JsonWriter &ostream)
     ostream["Group Name"] << groupName_ + "(" + groupNameId_ + ")";
     ostream["Plane Id"] << planeId_;
     ostream["Notify Id"] << notifyId_;
-    ostream["Duration Estimated(us)"] << durationEstimated_;
     ostream["Rank Size"] << rankSize_;
     ostream["Src Rank"] << localRank_;
     ostream["Dst Rank"] << remoteRank_;

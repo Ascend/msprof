@@ -306,7 +306,6 @@ Supported Products:
 | AICPU Task Id         | ID of the associated AICPU task.                              |
 | Plane Id               | Network plane ID                                                |
 | Notify Id              | ID for which the collective communication task waits.                                      |
-| Duration Estimated(us) | Estimation task duration.                                            |
 | Src Rank               | Source rank.                                                    |
 | Dst Rank               | Destination rank.<br>For 950PR&950DT products, local on-chip operations display the same value as the src rank.<br>For other products, if this field displays 4294967295, it indicates a local on-chip operation. |
 | Transport Type         | Transmission type. Valid values include: `LOCAL`, `SDMA`, `RDMA`, `UB`, and `RoCE`.             |
@@ -1119,7 +1118,6 @@ In multi-rank, multi-server, and cluster scenarios, ranks communicating with eac
 |retry|Whether the communication operator undergoes re-execution. Displays yes (re-execution occurred) or no (no re-execution occurred). Supported models:<br>Atlas A2 products<br>Atlas A3 products|
 |**Information about small communication operators**||
 |notify id|Unique notify ID. The `notify id` is valid only for `notify` tasks and `RDMA send` tasks used to transmit `notify record` signals. For other task types, this field is invalid and is displayed as `18446744073709551615`.|
-|duration estimated(us)|Estimated task duration (μs).|
 |stream id|Stream ID of the task.|
 |task id|Task ID.|
 |task type|Task type.|

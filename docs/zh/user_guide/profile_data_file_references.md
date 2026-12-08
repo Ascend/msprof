@@ -307,7 +307,6 @@ msprof\_\*.json下的“DPU”层级展示在DPU下算子的执行耗时信息�
 | AI CPU Task Id         | 对应关联的AI CPU的Task任务ID。                               |
 | Plane Id               | 网络平面ID。                                                 |
 | Notify Id              | 集合通信任务等待的ID。                                       |
-| Duration Estimated(us) | 预估任务持续时间                                             |
 | Src Rank               | 源Rank。                                                     |
 | Dst Rank               | 目的Rank。<br>对于Ascend 950PR&950DT系列产品，本地片内操作显示为与src rank一致的数值。<br>对于其他产品，若此字段显示为4294967295，则为本地片内操作。 |
 | Transport Type         | 传输类型，包含：LOCAL、SDMA、RDMA、UB和ROCE等。              |
@@ -1120,7 +1119,6 @@ msprof\_\*.json文件Communication层数据如下图所示。
 |retry|通信算子是否发生重执行。显示为yes（表示发生了重执行）或no（表示没有发生重执行）。支持型号：<br>Atlas A2系列产品<br>Atlas A3系列产品|
 |**通信小算子信息**||
 |notify id|notify唯一ID。notify id仅对task type为notify类型及用于传输notify record信号的RDMA send类的task有效；其他task type时无效，显示为18446744073709551615。|
-|duration estimated(us)|预估任务持续时间，单位us。|
 |stream id|Stream任务的ID。|
 |task id|Task任务的ID。|
 |task type|Task类型。|
