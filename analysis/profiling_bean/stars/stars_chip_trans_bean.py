@@ -48,7 +48,7 @@ class StarsChipTransBean(StructDecoder):
         l2 buffer bw level is the higher 6 bits of the byte.
         64512 is 0b1111110000000000 keep the higher 6 bits which represent acc_type
         """
-        return bin(self.filed[0] & 64512)[2:8].zfill(6)
+        return bin((self.filed[0] & 64512) >> 10)[2:].zfill(6)
 
     @property
     def sys_cnt(self: any) -> int:

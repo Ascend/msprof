@@ -40,3 +40,8 @@ class TestInterSocParser(unittest.TestCase):
         check._data_list.append(res)
         check.preprocess_data()
         self.assertEqual(check._data_list[0][0], 0)
+
+    def test_acc_type_should_extract_high_6_bits(self):
+        for acc_val, expected in [(0, "000000"), (1, "000001"), (17, "010001"), (63, "111111")]:
+            bean = InterSoc.decode(struct.pack("4HQ2H3L4Q", acc_val << 10, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0))
+            self.assertEqual(bean.acc_type, expected)

@@ -27,6 +27,7 @@ class InterSoc(StructDecoder):
     def __init__(self: any, *args: tuple) -> None:
         filed = args[0]
         self._func_type = Utils.get_func_type(filed[0])
+        self._acc_type = bin((filed[0] & 64512) >> 10)[2:].zfill(6)
         self._sys_cnt = filed[3]
         # 7 is 0b0000111 keep 4 lower bits which represent mata_bw_level
         self._mata_bw_level = filed[8] & 7
@@ -64,7 +65,7 @@ class InterSoc(StructDecoder):
         l2 buffer bw level is the higher 6 bits of the byte.
         64512 is 0b1111110000000000 keep the higher 6 bits which represent acc_type
         """
-        return bin(self._data[0] & 64512)[2:8].zfill(6)
+        return self._acc_type
 
     @property
     def sys_cnt(self: any) -> int:

@@ -56,7 +56,7 @@ class StarsChipTransV6Bean(StructDecoder):
         """
         for sys cnt
         """
-        return self.sys_cnt
+        return self._sys_cnt
 
     @property
     def sys_time(self: any) -> float:
