@@ -1987,7 +1987,12 @@ bool SaveHostPmuCounterData(DataInventory& dataInventory, DBInfo& msprofDB, cons
         ERROR("Save host PMU counters failed.");
         return false;
     }
-    if (!samples.empty() && !SaveData(samples, TABLE_NAME_HOST_PMU_COUNTER_DATA, msprofDB))
+    if (samples.empty())
+    {
+        WARN("Host PMU counter samples are empty, skip % table.", TABLE_NAME_HOST_PMU_COUNTER_DATA);
+        return true;
+    }
+    if (!SaveData(samples, TABLE_NAME_HOST_PMU_COUNTER_DATA, msprofDB))
     {
         ERROR("Save host PMU counter samples failed.");
         return false;

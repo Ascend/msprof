@@ -1913,6 +1913,47 @@ TEST_F(DBAssemblerUTest, TestRunSaveHostPmuCounterDataKeepsZeroRawValue)
     EXPECT_EQ(1000ULL, std::get<TIME_RUNNING_INDEX>(sampleRows[0]));
 }
 
+TEST_F(DBAssemblerUTest, TestRunSaveHostPmuCounterDataWithoutSamplesSkipsSampleTable)
+{
+    auto makeBundle = []() {
+        Analysis::Domain::PmuCounterBundle bundle;
+        bundle.pid = -1;
+        bundle.cpu = 0;
+        bundle.intervalNs = 10000000;
+        bundle.anchorMonoNs = 1000;
+        bundle.anchorEpochNs = 2000;
+        bundle.counters.resize(1);
+        bundle.counters[0].name = "cycles";
+        bundle.counters[0].source = Analysis::Domain::PmuCounterSource::GENERIC;
+        bundle.counters[0].unit = "count";
+        // No samples: the parser keeps the bundle so the CPU still appears as collected.
+        return bundle;
+    };
+
+    auto assembler = DBAssembler(PROF, File::PathJoin(std::vector<std::string>{PROF, OUTPUT_PATH}));
+    auto dataInventory = DataInventory();
+    std::shared_ptr<std::vector<Analysis::Domain::PmuCounterBundle>> dataS;
+    MAKE_SHARED0_NO_OPERATION(dataS, std::vector<Analysis::Domain::PmuCounterBundle>,
+                              std::vector<Analysis::Domain::PmuCounterBundle>{makeBundle()});
+    dataInventory.Inject<std::vector<Analysis::Domain::PmuCounterBundle>>(std::move(dataS));
+    EXPECT_TRUE(assembler.RunSaver(PROCESSOR_NAME_HOST_PMU_COUNTER, dataInventory));
+
+    std::shared_ptr<DBRunner> dbRunner;
+    MAKE_SHARED0_NO_OPERATION(dbRunner, DBRunner, GetMsprofDbPath());
+    ASSERT_NE(dbRunner, nullptr);
+
+    // The counter dictionary and instance table are still written from the definitions.
+    using CounterFormat = std::vector<std::tuple<uint64_t, uint64_t, int64_t, int64_t, uint64_t>>;
+    CounterFormat counterRows;
+    EXPECT_TRUE(dbRunner->QueryData(
+        "SELECT counterId, eventId, pid, cpu, intervalNs FROM " + TABLE_NAME_HOST_PMU_COUNTER_INFO, counterRows));
+    ASSERT_EQ(1, counterRows.size());
+
+    // No sample is written, so the sample table is not created either: the saver must still succeed instead
+    // of failing on an index for a missing table.
+    EXPECT_FALSE(dbRunner->CheckTableExists(TABLE_NAME_HOST_PMU_COUNTER_DATA));
+}
+
 TEST_F(DBAssemblerUTest, TestRunSaveMemcpyInfoDataShouldReturnTrueWhenRunSuccess)
 {
     auto assembler = DBAssembler(PROF, File::PathJoin(std::vector<std::string>{PROF, OUTPUT_PATH}));
