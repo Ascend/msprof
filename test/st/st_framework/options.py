@@ -44,3 +44,8 @@ AIC_METRICS_BASE_OPTS = (
 
 # 仅需 output 的默认采集（triton / acl_graph_and_triton* 场景）
 DEFAULT_OPTS = ""
+
+# DB-text 导出场景：采集一组常用开关，保证 mindstudio_profiler_output 下有可比的交付件集合
+EXPORT_DB_TEXT_OPTS = (
+    "--ascendcl=on --model-execution=on --runtime-api=on --task-time=on --ai-core=on --aicpu=on"
+)

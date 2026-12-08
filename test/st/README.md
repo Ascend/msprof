@@ -25,7 +25,7 @@ test/st/
 │   ├── markers.py              #   marker 规则与派生（single_card/multi_card/exclusive）
 │   ├── options.py              #   采集开关单一来源（替代 16 份重复开关串）
 │   └── reporting.py            #   覆盖矩阵汇总
-├── cases/                      # pytest 用例（10 文件 / 25 item）
+├── cases/                      # pytest 用例（11 文件 / 26 item）
 │   ├── l0/                     #   冒烟门禁
 │   └── l1/                     #   集成/回归
 ├── checkers/                   # 交付件校验（由 src/l*_test_*.py 迁移，保留断言语义）
@@ -135,7 +135,7 @@ python3 -m pip install -r requirements.txt           # 首次准备环境
 
 ```bash
 cd test/st
-python -m pytest --collect-only -q -m "l0 or l1"     # 结构自检（25 item）
+python -m pytest --collect-only -q -m "l0 or l1"     # 结构自检（26 item）
 python -m pytest cases/l0 -m l0 -n 8                 # 冒烟并行
 python -m pytest "cases/l1/test_ai_core_metrics.py::test_ai_core_metrics[sample-memory]"
 python -m pytest -m cpu_only                          # 无需 NPU
@@ -248,6 +248,7 @@ def test_msprof_xxx(collector, npu_lease, tmp_path, coverage):
 | `l0_test_ascend_msprof_all_switch` | `l0/test_msprof_all_switch.py::test_msprof_all_switch` |
 | `l0_test_ascend_msprof_all_sys_switch` | `l0/test_msprof_all_sys_switch.py::test_msprof_all_sys_switch` |
 | `l0_test_ascend_msprof_communication` | `l0/test_msprof_hccl.py::test_msprof_hccl` |
+| `l0_test_ascend_msprof_export_db_text` | `l0/test_msprof_export_db_text.py::test_msprof_export_db_text` |
 | `l0_test_ascend_msprof_app_{sample,task}_based_pipeutilization` | `l0/test_msprof_pipeutilization.py::test_pipeutilization_metrics[sample-based/task-based]` |
 | `l1_test_ascend_msprof_app_{sample,task}_based_{arithmetic_utilization,memory,memory_l0,memory_ub,resource_conflict_ratio}`（10 个） | `l1/test_ai_core_metrics.py::test_ai_core_metrics[...]`（10 参数） |
 | `l1_test_ascend_msprof_acl_graph` | `l1/test_msprof_aclgraph.py::test_acl_graph_scenarios[pure]` |
