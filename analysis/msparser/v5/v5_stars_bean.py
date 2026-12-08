@@ -29,7 +29,7 @@ class V5StarsBean(StructDecoder):
 
     def __init__(self: any, *args) -> None:
         filed = args[0]
-        self._task_type = filed[0] & int(b'1110')
+        self._task_type = filed[0] & 0xF
         self._model_id = filed[1]
         self._task_id = filed[4]
         self._timestamp = (filed[9] << 48) + (filed[8] << 32) + filed[5]

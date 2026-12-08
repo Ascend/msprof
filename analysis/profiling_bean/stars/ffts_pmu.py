@@ -32,7 +32,7 @@ class FftsPmuBean(StructDecoder):
         self._ov_flag = (filed[5] >> 10) & 1  # 0 / 1
         self._subtask_id = filed[6]
         self._ffts_type = filed[7] >> 13
-        self._subtask_type = filed[5] & int(b'11111111')
+        self._subtask_type = filed[5] & 0xFF
         self._total_cycle = filed[10]
         self._pmu_list = filed[12:20]
         self._time_list = filed[20:]

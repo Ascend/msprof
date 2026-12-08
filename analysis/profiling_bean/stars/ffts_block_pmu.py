@@ -31,7 +31,7 @@ class FftsBlockPmuBean(StructDecoder):
         self.func_type = Utils.get_func_type(filed[0])
         self._stream_id = StarsCommon.set_stream_id(filed[2], filed[3])
         self._task_id = StarsCommon.set_task_id(filed[2], filed[3])
-        self._subtask_type = filed[5] & int(b'11111111')
+        self._subtask_type = filed[5] & 0xFF
         self._subtask_id = filed[6]
         self._core_type = filed[7] & 1
         self._core_id = filed[7] >> 1
