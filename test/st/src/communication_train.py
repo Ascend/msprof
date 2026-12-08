@@ -22,7 +22,9 @@ import torch_npu
 from torch import distributed as dist
 from torch import multiprocessing as mp
 
-MASTER_PORT = '25000'
+# 端口可由 MSPROF_ST_HCCL_PORT 指定；未指定时自动挑选本机空闲端口，
+# 避免多个通信用例并行执行时固定端口冲突（旧实现硬编码 25000）。
+DEFAULT_MASTER_PORT = '25000'
 DEV_NUM = 2
 SERVER_NUM = 1
 SERVER_INDEX = 0
@@ -94,12 +96,12 @@ def run_single_case(rank, data, dtype, op, loop):
         return tensor
 
 
-def run_hccl(rank, master_ip):
+def run_hccl(rank, master_ip, master_port):
     torch_npu.npu.set_device(rank)
     rank += DEV_NUM * SERVER_INDEX
     world_size = SERVER_NUM * DEV_NUM
     dist.init_process_group(
-        backend="hccl", rank=rank, world_size=world_size, init_method=f'tcp://{master_ip}:{MASTER_PORT}'
+        backend="hccl", rank=rank, world_size=world_size, init_method=f'tcp://{master_ip}:{master_port}'
     )
     try:
         cases = product(DTYPE_MAP.get(DTYPE, []), DATA_LIST, OP_MAP.get(OPTYPE, []), range(MUL_NUM))
@@ -112,14 +114,27 @@ def run_hccl(rank, master_ip):
         print(f'ERROR: {e}')
 
 
+def _resolve_master_port() -> str:
+    configured = os.environ.get('MSPROF_ST_HCCL_PORT')
+    if configured:
+        return configured
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
+            probe.bind(('', 0))
+            return str(probe.getsockname()[1])
+    except OSError:
+        return DEFAULT_MASTER_PORT
+
+
 def train():
     master_ip = get_host_ip()
+    master_port = _resolve_master_port()
     print(
         "\n".join(
             f"{k}: {v}"
             for k, v in {
                 'master_ip': master_ip,
-                'master_port': MASTER_PORT,
+                'master_port': master_port,
                 'dev_num': DEV_NUM,
                 'server_num': SERVER_NUM,
                 'server_index': SERVER_INDEX,
@@ -132,4 +147,4 @@ def train():
             }.items()
         )
     )
-    mp.spawn(run_hccl, args=(master_ip,), nprocs=DEV_NUM)
+    mp.spawn(run_hccl, args=(master_ip, master_port), nprocs=DEV_NUM)

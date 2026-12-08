@@ -88,3 +88,10 @@ PROF/
 
 # Devcontainer generated
 .devcontainer/.host-gitconfig
+
+# test/st pytest 运行产物（run_all.sh / pytest 自动生成）
+/test/st/result/
+/test/st/run_all_result.txt
+/test/st/.pytest_cache/
+/test/st/**/__pycache__/
+/test/st/torch_compile_debug/

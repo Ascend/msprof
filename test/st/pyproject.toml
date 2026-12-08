@@ -1,0 +1,49 @@
+[tool.pytest.ini_options]
+minversion = "7.4"
+testpaths = ["cases", "tests"]
+# 校验类沿用 TestXxx 命名，但它们不是 pytest 用例：统一关闭 class 收集，避免告警
+python_classes = []
+# 用例以 marker 三维标注：层级（l0/l1）、资源（cards/cpu_only）、场景（hccl/aclgraph/...）。
+# 派生 marker（single_card/multi_card/exclusive）由 conftest 钩子自动追加，用例只需声明 cards(n)。
+markers = [
+    "l0: L0 冒烟门禁用例（PR 必过）",
+    "l1: L1 集成/回归用例（全量或定时）",
+    "cards(n): 采集用例需要 n 张空闲 NPU 卡，由卡池动态分配（n 为整数或字符串 'all'）",
+    "pin_devices('2,3'): 采集用例要求使用指定物理卡（缺省任意空闲卡）",
+    "cpu_only: 不占用 NPU 的校验用例（可与采集用例全并行）",
+    "single_card: 派生 marker，cards(1) 自动追加",
+    "multi_card: 派生 marker，cards(n>1) 或 cards('all') 自动追加",
+    "exclusive: 派生 marker，cards('all') 自动追加，运行期间独占全部可用卡",
+    "msprof_cli: 场景 - msprof CLI 采集",
+    "hccl: 场景 - 集合通信（HCCL allReduce / 多卡计算+通信）",
+    "aclgraph: 场景 - ACL Graph 图捕获/回放",
+    "triton: 场景 - Triton 算子（含 inductor 融合）",
+    "torchair: 场景 - TorchAir 编译",
+    "mc2: 场景 - MC2 融合算子",
+    "ascendc: 场景 - AscendC 自定义算子",
+    "torchnpu_profiler: 场景 - torch_npu.profiler 采集路径",
+    "upstream_enum: 场景 - 上游枚举对齐看护",
+    "needs_hccl: 环境依赖 - 需要可用的 HCCL 多卡通信用例运行环境",
+    "needs_triton: 环境依赖 - 需要 triton/triton_ascend 可用",
+    "needs_torchair: 环境依赖 - 需要 torchair 可用",
+    "needs_ascendc: 环境依赖 - 需要 AscendC 编译工具链",
+    "needs_cann: 环境依赖 - 需要 CANN 环境变量与 msprof",
+    "needs_network: 环境依赖 - 需要访问上游代码托管仓库",
+    "negative: 负向/异常用例（预留）",
+    "boundary: 边界用例（预留）",
+    "stability: 稳定性/重复性用例（预留）",
+    "flaky: 允许按配置重跑的环境抖动用例",
+    "unit: 框架自测用例（不占 NPU，不参与 l0/l1 门禁）",
+]
+addopts = [
+    "-ra",
+    "--strict-markers",
+    "--strict-config",
+]
+# 采集产物体积大：仅保留失败用例的临时目录，避免 /tmp 堆积
+tmp_path_retention_policy = "failed"
+tmp_path_retention_count = 1
+junit_family = "xunit2"
+filterwarnings = [
+    "ignore::DeprecationWarning",
+]

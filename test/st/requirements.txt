@@ -1,0 +1,8 @@
+# test/st 系统测试依赖（pytest 框架 + 既有校验依赖）
+# 安装：python3 -m pip install -r requirements.txt
+pytest>=7.4,<9
+pytest-xdist>=3.5,<4
+pytest-timeout>=2.2
+pytest-rerunfailures>=13
+pandas>=1.5
+beautifulsoup4>=4.11

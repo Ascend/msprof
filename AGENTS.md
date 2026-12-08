@@ -192,6 +192,13 @@ PYTHONPATH="$PWD/analysis:$PWD/test/msprof_python/ut/testcase${PYTHONPATH:+:$PYT
 PYTHONPATH="$PWD:$PWD/misc:$PWD/test/misc_python/ut/testcase${PYTHONPATH:+:$PYTHONPATH}" \
   python3 -m pytest -q test/misc_python/ut/testcase
 
+# ST（系统测试，需 NPU + CANN；见 test/st/README.md 的 marker 说明）
+cd test/st && bash run_all.sh --level=l0        # 冒烟（等价 pytest -m l0）
+cd test/st && bash run_all.sh --level=l0,l1     # 全量（默认按空闲卡并行）
+cd test/st && python3 -m pytest -m "hccl" -n 8  # 按场景筛选 + 跨卡并行
+cd test/st && python3 -m pytest -m cpu_only     # 纯校验，无需 NPU
+cd test/st && python3 -m pytest tests -m unit   # 框架自测，无需 NPU（仅 Linux；CTest 不覆盖）
+
 # C++ UT：需先具备 scripts/download_thirdparty.sh ut 准备的依赖
 bash scripts/execute_cpp_test_case.sh analysis
 ```
