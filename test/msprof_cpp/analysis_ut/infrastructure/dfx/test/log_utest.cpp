@@ -20,6 +20,7 @@
 #include <fstream>
 #include <stdexcept>
 #include <unistd.h>
+#include <vector>
 #include "gtest/gtest.h"
 #include "mockcpp/mockcpp.hpp"
 #include "analysis/csrc/infrastructure/dfx/error_code.h"
@@ -47,6 +48,7 @@ protected:
     virtual void TearDown()
     {
         GlobalMockObject::verify();
+        Log::GetInstance().SetSink(nullptr);
         Log::GetInstance().level_.store(LogLevel::INFO);
     }
 };
@@ -270,4 +272,122 @@ TEST_F(LogUTest, ConfigurationLargerThan64KiBUsesConfiguredLevel)
     const auto console = testing::internal::GetCapturedStdout();
     EXPECT_EQ(console.find("[WARN]"), std::string::npos);
     EXPECT_TRUE(Log::GetInstance().ShouldLog(LogLevel::DEBUG));
+}
+
+namespace
+{
+class RecordingLogSink final : public Analysis::LogSink
+{
+   public:
+    void Write(const std::string &line) override { lines_.push_back(line); }
+    void Flush() override { ++flushCount_; }
+    const std::vector<std::string> &Lines() const { return lines_; }
+    int FlushCount() const { return flushCount_; }
+
+   private:
+    std::vector<std::string> lines_;
+    int flushCount_ = 0;
+};
+}  // namespace
+
+TEST_F(LogUTest, SetSinkShouldForwardFormattedLine)
+{
+    RecordingLogSink sink;
+    Log::GetInstance().SetSink(&sink);
+    INFO("sink-probe %", 7);
+    Log::GetInstance().SetSink(nullptr);
+
+    ASSERT_EQ(1UL, sink.Lines().size());
+    const auto &line = sink.Lines().front();
+    EXPECT_NE(line.find("[INFO]"), std::string::npos);
+    EXPECT_NE(line.find("sink-probe 7"), std::string::npos);
+    EXPECT_NE(line.find("log_utest.cpp"), std::string::npos);
+}
+
+TEST_F(LogUTest, SinkShouldSuppressFileWrite)
+{
+    ScopedLogDirectory temporary;
+    MOCKER(&dladdr).stubs().will(invoke(LocateLogTestLibrary));
+    const auto directory = File::PathJoin({temporary.path, "sink"});
+    ASSERT_EQ(Log::GetInstance().Init(directory), ANALYSIS_OK);
+    EXPECT_EQ(directory, File::ParentPath(Log::GetInstance().GetLogFilePath()));
+    RecordingLogSink sink;
+    Log::GetInstance().SetSink(&sink);
+    ERROR("file-suppressed-probe");
+    Log::GetInstance().SetSink(nullptr);
+
+    const auto path = File::PathJoin({directory, "msprof_analysis_" + std::to_string(getpid()) + ".log"});
+    EXPECT_EQ(ReadLogFile(path).find("file-suppressed-probe"), std::string::npos);
+    ASSERT_EQ(1UL, sink.Lines().size());
+}
+
+TEST_F(LogUTest, FlushShouldDelegateToSink)
+{
+    RecordingLogSink sink;
+    Log::GetInstance().SetSink(&sink);
+    Log::GetInstance().Flush();
+    Log::GetInstance().SetSink(nullptr);
+
+    EXPECT_EQ(1, sink.FlushCount());
+}
+namespace
+{
+// ��һ��д��ʱ�ٴδ���־��ģ�� sink ʵ���ڲ���¼��־����Ϊ��
+class RecursiveLogSink final : public Analysis::LogSink
+{
+   public:
+    void Write(const std::string &line) override
+    {
+        ++writeCount_;
+        if (writeCount_ == 1)
+        {
+            INFO("recursive probe");
+        }
+        lines_.push_back(line);
+    }
+    void Flush() override {}
+    int WriteCount() const { return writeCount_; }
+    const std::vector<std::string> &Lines() const { return lines_; }
+
+   private:
+    int writeCount_ = 0;
+    std::vector<std::string> lines_;
+};
+}  // namespace
+
+TEST_F(LogUTest, SinkShouldDropNestedLogWithoutRecursing)
+{
+    RecursiveLogSink sink;
+    Log::GetInstance().SetSink(&sink);
+    INFO("outer probe one");
+    INFO("outer probe two");
+    Log::GetInstance().SetSink(nullptr);
+
+    EXPECT_EQ(2, sink.WriteCount());
+    ASSERT_EQ(2UL, sink.Lines().size());
+    EXPECT_NE(sink.Lines().front().find("outer probe one"), std::string::npos);
+    EXPECT_NE(sink.Lines().back().find("outer probe two"), std::string::npos);
+    EXPECT_EQ(sink.Lines().front().find("recursive probe"), std::string::npos);
+}
+
+TEST_F(LogUTest, FailedInitShouldClearLogFilePath)
+{
+    ScopedLogDirectory temporary;
+    MOCKER(&dladdr).stubs().will(invoke(LocateLogTestLibrary));
+    const auto directory = File::PathJoin({temporary.path, "first"});
+    ASSERT_EQ(Log::GetInstance().Init(directory), ANALYSIS_OK);
+    EXPECT_FALSE(Log::GetInstance().GetLogFilePath().empty());
+
+    EXPECT_EQ(Log::GetInstance().Init(""), ANALYSIS_ERROR);
+    EXPECT_TRUE(Log::GetInstance().GetLogFilePath().empty());
+
+    MOCKER_CPP(&File::CreateDir).stubs().will(returnValue(false));
+    EXPECT_EQ(Log::GetInstance().Init("unavailable"), ANALYSIS_ERROR);
+    GlobalMockObject::verify();
+    EXPECT_TRUE(Log::GetInstance().GetLogFilePath().empty());
+
+    // 恢复一次成功 Init，路径重新可用。
+    const auto second = File::PathJoin({temporary.path, "second"});
+    ASSERT_EQ(Log::GetInstance().Init(second), ANALYSIS_OK);
+    EXPECT_EQ(second, File::ParentPath(Log::GetInstance().GetLogFilePath()));
 }

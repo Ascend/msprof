@@ -22,8 +22,10 @@
 #include <atomic>
 #include <mutex>
 #include <sstream>
+#include <string>
 #include <vector>
 
+#include "analysis/csrc/infrastructure/dfx/log_sink.h"
 #include "analysis/csrc/infrastructure/utils/file.h"
 #include "analysis/csrc/infrastructure/utils/singleton.h"
 
@@ -83,6 +85,17 @@ class Log : public Utils::Singleton<Log>
                 const uint32_t &line);
     void PrintMsg(const std::string &message, const std::string &level, const std::string &fileName) const;
     int Init(const std::string &logDir);
+    // 注入异步落盘实现后，LogMsg 只拼行并转交，不再自己写文件；传 nullptr 恢复同步写。
+    void SetSink(LogSink *sink);
+    // 排空 sink 中已提交的内容；无 sink 时为同步写，无需处理。
+    void Flush();
+    // Init 成功后返回当前日志文件路径；Init 未调用或失败时返回空。
+    // 返回拷贝值，避免暴露内部可变状态的引用（与 Init 的并发写隔离）。
+    std::string GetLogFilePath()
+    {
+        std::lock_guard<std::mutex> lock(logMutex_);
+        return logFilePath_;
+    }
     bool ShouldLog(LogLevel level) const { return level >= level_.load(std::memory_order_relaxed); }
     static std::string GetTime();
     static std::string GetFileName(const std::string &path);
@@ -91,6 +104,8 @@ class Log : public Utils::Singleton<Log>
     Utils::FileWriter logWriter_;
     std::mutex logMutex_;
     std::atomic<LogLevel> level_{LogLevel::INFO};
+    std::atomic<LogSink *> sink_{nullptr};
+    std::string logFilePath_;
     pid_t pid_ = getpid();
 };  // class Log
 

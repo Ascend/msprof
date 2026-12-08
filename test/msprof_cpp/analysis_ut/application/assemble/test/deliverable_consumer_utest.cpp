@@ -18,6 +18,8 @@
 #include <algorithm>
 #include <chrono>
 #include <condition_variable>
+#include <fstream>
+#include <iterator>
 #include <mutex>
 #include <stdexcept>
 #include <string>
@@ -551,4 +553,102 @@ TEST_F(DeliverableConsumerUTest, ShouldReportCsvWriteFailureAndResetForNextExpor
     consumer.WriteCsv(File::PathJoin({BASE_PATH, "recovered_report"}), {"value"}, {{"1"}}, {}, "fixed");
     EXPECT_TRUE(consumer.Ok());
     EXPECT_TRUE(File::DeleteFile(blocker));
+}
+
+namespace
+{
+std::string ReadTextFile(const std::string &path)
+{
+    std::ifstream input(path);
+    return std::string(std::istreambuf_iterator<char>(input), std::istreambuf_iterator<char>());
+}
+}  // namespace
+
+TEST_F(DeliverableConsumerUTest, ShouldAppendLogLinesIntoOneFile)
+{
+    const std::string dir = File::PathJoin({BASE_PATH, "log_append"});
+    PrepareDir(dir);
+    const std::string logPath = File::PathJoin({dir, "msprof_analysis_1.log"});
+    auto &consumer = DeliverableConsumer::Instance();
+    consumer.AcceptLog(logPath, "first line\n");
+    consumer.AcceptLog(logPath, "second line\n");
+    consumer.SyncLog(logPath);
+
+    EXPECT_EQ("first line\nsecond line\n", ReadTextFile(logPath));
+    EXPECT_TRUE(consumer.Ok());
+}
+
+TEST_F(DeliverableConsumerUTest, ShouldKeepExistingLogContentWhenAppending)
+{
+    const std::string dir = File::PathJoin({BASE_PATH, "log_existing"});
+    PrepareDir(dir);
+    const std::string logPath = File::PathJoin({dir, "msprof_analysis_2.log"});
+    { FileWriter file(logPath); file.WriteText("previous run\n"); }
+    auto &consumer = DeliverableConsumer::Instance();
+    consumer.AcceptLog(logPath, "current run\n");
+    consumer.SyncLog(logPath);
+
+    EXPECT_EQ("previous run\ncurrent run\n", ReadTextFile(logPath));
+}
+
+TEST_F(DeliverableConsumerUTest, ShouldBufferLogLinesUntilSyncOrBlockFull)
+{
+    const std::string dir = File::PathJoin({BASE_PATH, "log_buffer"});
+    PrepareDir(dir);
+    const std::string logPath = File::PathJoin({dir, "msprof_analysis_3.log"});
+    auto &consumer = DeliverableConsumer::Instance();
+    consumer.AcceptLog(logPath, "buffered line\n");
+    EXPECT_TRUE(ReadTextFile(logPath).empty());
+    consumer.SyncLog(logPath);
+
+    EXPECT_EQ("buffered line\n", ReadTextFile(logPath));
+}
+
+TEST_F(DeliverableConsumerUTest, SyncLogShouldTolerateUnknownPath)
+{
+    auto &consumer = DeliverableConsumer::Instance();
+    consumer.SyncLog(File::PathJoin({BASE_PATH, "log_missing", "absent.log"}));
+    EXPECT_TRUE(consumer.Ok());
+}
+
+TEST_F(DeliverableConsumerUTest, LogWriteFailureShouldNotFailConsumer)
+{
+    // 日志是诊断输出：目录不存在导致写失败时只能丢弃，不能影响交付件结果。
+    auto &consumer = DeliverableConsumer::Instance();
+    const std::string logPath = File::PathJoin({BASE_PATH, "absent_dir", "msprof_analysis_9.log"});
+    consumer.AcceptLog(logPath, "dropped line\n");
+    consumer.SyncLog(logPath);
+
+    EXPECT_TRUE(consumer.Ok());
+    EXPECT_FALSE(File::Exist(logPath));
+}
+
+TEST_F(DeliverableConsumerUTest, LogHandleShouldReuseStreamWithoutPathLookup)
+{
+    const std::string dir = File::PathJoin({BASE_PATH, "log_handle"});
+    PrepareDir(dir);
+    const std::string logPath = File::PathJoin({dir, "msprof_analysis_4.log"});
+    auto &consumer = DeliverableConsumer::Instance();
+    void *handle = consumer.GetLogStreamHandle(logPath);
+    ASSERT_NE(handle, nullptr);
+    consumer.AcceptLogHandle(handle, "handle line one\n");
+    consumer.AcceptLogHandle(handle, "handle line two\n");
+    consumer.SyncLogHandle(handle);
+
+    EXPECT_EQ("handle line one\nhandle line two\n", ReadTextFile(logPath));
+    // 同一路径再次取句柄应指向同一条流。
+    void *again = consumer.GetLogStreamHandle(logPath);
+    EXPECT_EQ(handle, again);
+    consumer.AcceptLogHandle(again, "after re-handle\n");
+    consumer.SyncLogHandle(again);
+    EXPECT_NE(ReadTextFile(logPath).find("after re-handle\n"), std::string::npos);
+    EXPECT_TRUE(consumer.Ok());
+}
+
+TEST_F(DeliverableConsumerUTest, LogHandleShouldIgnoreNullAndEmpty)
+{
+    auto &consumer = DeliverableConsumer::Instance();
+    consumer.AcceptLogHandle(nullptr, "should be ignored\n");
+    consumer.SyncLogHandle(nullptr);
+    EXPECT_TRUE(consumer.Ok());
 }

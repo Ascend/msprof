@@ -21,7 +21,9 @@
 #include <sstream>
 
 #include "analysis/csrc/application/deliverable_consumer.h"
+#include "analysis/csrc/application/include/consumer_log_sink.h"
 #include "analysis/csrc/infrastructure/dfx/error_code.h"
+#include "analysis/csrc/infrastructure/dfx/log.h"
 #include "analysis/csrc/infrastructure/process/include/process_control.h"
 #include "analysis/csrc/infrastructure/utils/file.h"
 
@@ -59,15 +61,29 @@ namespace
 class DeliverableScope final
 {
    public:
-    DeliverableScope() { DeliverableConsumer::Instance().ResetOk(); }
+    DeliverableScope() : logSink_(Log::GetInstance().GetLogFilePath())
+    {
+        DeliverableConsumer::Instance().ResetOk();
+        // 执行期间日志交给消费者线程落盘，业务线程不再等待 IO；未初始化日志路径时保持同步写。
+        if (!Log::GetInstance().GetLogFilePath().empty())
+        {
+            Log::GetInstance().SetSink(&logSink_);
+        }
+    }
     ~DeliverableScope() { Finish(); }
     void Finish()
     {
+        // 先排空日志，再收尾交付件，避免收尾阶段的日志丢失。
+        Log::GetInstance().Flush();
+        Log::GetInstance().SetSink(nullptr);
         DeliverableConsumer::Instance().FinishTimeline();
         DeliverableConsumer::Instance().CloseAllDb();
     }
     DeliverableScope(const DeliverableScope&) = delete;
     DeliverableScope& operator=(const DeliverableScope&) = delete;
+
+   private:
+    ConsumerLogSink logSink_;
 };
 
 void WriteGraphReport(nlohmann::json report, const ProcessControl& executor, const std::string& profPath)

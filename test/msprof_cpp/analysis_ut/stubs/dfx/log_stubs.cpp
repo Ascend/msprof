@@ -80,4 +80,6 @@ int Log::Init(const std::string &logDir)
 {
     return 0;
 }
+void Log::SetSink(LogSink *) {}
+void Log::Flush() {}
 } // namespace Analysis

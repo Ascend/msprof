@@ -69,6 +69,8 @@ constexpr size_t kCsvFlushBytes = 32U * 1024U * 1024U;
 constexpr size_t kIoQueueCap = 64U * 1024U * 1024U;
 constexpr uint64_t kMaxSpillChunk = 256ULL * 1024ULL * 1024ULL;
 constexpr uint32_t kWriterThreads = 8;
+// 日志按块提交，块大小只影响落盘频率，不影响内容顺序。
+constexpr size_t kLogFlushBytes = 64U * 1024U;
 }  // namespace
 
 struct DeliverableConsumer::IoOp
@@ -93,6 +95,9 @@ struct DeliverableConsumer::ByteStream
     size_t queuedBytes = 0;
     bool ioScheduled = false;
     bool opened = false;
+    // 日志等非交付件流：写失败只丢弃该流并提示一次，不影响 Ok() 与导出结果。
+    bool dropOnFailure = false;
+    std::atomic<bool> failed{false};
     std::string path;
 };
 
@@ -130,12 +135,21 @@ struct DeliverableConsumer::DbState
     bool stop = false;
 };
 
+struct DeliverableConsumer::TextStream
+{
+    ByteStream io;
+    std::string path;
+    std::string buffer;
+    std::mutex mu;
+};
+
 struct DeliverableConsumer::Impl
 {
     std::mutex mapMu;
     std::unordered_map<std::string, std::shared_ptr<ByteStream>> jsonStreams;
     std::vector<std::string> jsonOrder;
     std::unordered_map<std::string, std::shared_ptr<CsvStream>> csvStreams;
+    std::unordered_map<std::string, std::shared_ptr<TextStream>> textStreams;
     std::mutex dbMu;
     std::unordered_map<std::string, std::shared_ptr<DbState>> dbs;
     std::mutex poolMu;
@@ -192,25 +206,20 @@ Utils::ThreadPool *DeliverableConsumer::EnsurePool()
     return impl_->pool.get();
 }
 
-void DeliverableConsumer::Enqueue(const std::shared_ptr<ByteStream> &stream, IoOp op)
+bool DeliverableConsumer::PushLocked(ByteStream &stream, IoOp op)
 {
-    auto pool = EnsurePool();
-    bool schedule = false;
+    stream.queuedBytes += op.bytes;
+    stream.queue.emplace_back(std::move(op));
+    if (stream.ioScheduled)
     {
-        std::unique_lock<std::mutex> lock(stream->mu);
-        stream->cv.wait(lock, [&] { return stream->queuedBytes < kIoQueueCap; });
-        stream->queuedBytes += op.bytes;
-        stream->queue.emplace_back(std::move(op));
-        if (!stream->ioScheduled)
-        {
-            stream->ioScheduled = true;
-            schedule = true;
-        }
+        return false;
     }
-    if (!schedule)
-    {
-        return;
-    }
+    stream.ioScheduled = true;
+    return true;
+}
+
+void DeliverableConsumer::ScheduleDrain(const std::shared_ptr<ByteStream> &stream, Utils::ThreadPool *pool)
+{
     if (pool != nullptr)
     {
         try
@@ -221,12 +230,27 @@ void DeliverableConsumer::Enqueue(const std::shared_ptr<ByteStream> &stream, IoO
         catch (...)
         {
             // No task was queued, so nothing would ever drain this stream and Wait would block.
-            ERROR("Schedule deliverable write failed, give up on this stream.");
-            FailStream(*stream);
+            ReportDrainException(*stream, "Schedule log write failed, drop this log stream.",
+                                 "Schedule deliverable write failed, give up on this stream.");
             return;
         }
     }
     Drain(stream.get());
+}
+
+void DeliverableConsumer::Enqueue(const std::shared_ptr<ByteStream> &stream, IoOp op)
+{
+    auto pool = EnsurePool();
+    bool schedule = false;
+    {
+        std::unique_lock<std::mutex> lock(stream->mu);
+        stream->cv.wait(lock, [&] { return stream->queuedBytes < kIoQueueCap; });
+        schedule = PushLocked(*stream, std::move(op));
+    }
+    if (schedule)
+    {
+        ScheduleDrain(stream, pool);
+    }
 }
 
 void DeliverableConsumer::Drain(ByteStream *stream)
@@ -238,83 +262,138 @@ void DeliverableConsumer::Drain(ByteStream *stream)
         for (;;)
         {
             IoOp op;
+            if (!TakeNextOp(*stream, op))
             {
-                std::lock_guard<std::mutex> lock(stream->mu);
-                if (stream->queue.empty())
-                {
-                    stream->ioScheduled = false;
-                    stream->cv.notify_all();
-                    return;
-                }
-                op = std::move(stream->queue.front());
-                stream->queue.pop_front();
-                if (stream->queuedBytes >= op.bytes)
-                {
-                    stream->queuedBytes -= op.bytes;
-                }
-                else
-                {
-                    stream->queuedBytes = 0;
-                }
-                stream->cv.notify_all();
+                return;
             }
             if (op.type == IoOp::Type::Rename)
             {
-                file.Close();
-                openPath.clear();
-                if (std::rename(op.path.c_str(), op.renameTo.c_str()) != 0)
-                {
-                    ERROR("Rename csv slice failed, from % to %", op.path, op.renameTo);
-                    impl_->ok = false;
-                }
+                ApplyCsvRename(file, openPath, op);
                 continue;
             }
-            std::function<void()> beforeWrite;
+            RunBeforeWriteHook();
+            const auto openStep = EnsureOutputOpen(file, openPath, *stream, op.path);
+            if (openStep == DrainStep::Return)
             {
-                std::lock_guard<std::mutex> lock(impl_->poolMu);
-                beforeWrite = impl_->beforeWrite;
+                return;
             }
-            if (beforeWrite)
+            if (openStep == DrainStep::Skip)
             {
-                beforeWrite();
-            }
-            if (openPath != op.path)
-            {
-                file.Close();
-                file.Open(op.path, std::ios::out | std::ios::app);
-                if (!file.IsOpen())
-                {
-                    openPath.clear();
-                    ERROR("Open deliverable file failed: %", op.path);
-                    impl_->ok = false;
-                    continue;
-                }
-                openPath = op.path;
-            }
-            else if (!file.IsOpen())
-            {
-                ERROR("Open deliverable file failed: %", op.path);
-                impl_->ok = false;
                 continue;
             }
             file.WriteText(op.data);
-            if (!file.IsGood())
+            if (!file.IsGood() && ReportWriteFailure(*stream, true, op.path) == DrainStep::Return)
             {
-                ERROR("Write deliverable file failed: %", op.path);
-                impl_->ok = false;
+                return;
             }
         }
     }
     catch (const std::exception &ex)
     {
-        // The pool swallows the exception. Drop the rest of the queue or Wait never returns.
-        ERROR("Deliverable writer exception: %", ex.what());
-        FailStream(*stream);
+        // The pool swallows the exception. Stop this stream or Wait never returns.
+        ReportDrainException(*stream, std::string("Log writer exception: ") + ex.what(),
+                             std::string("Deliverable writer exception: ") + ex.what());
     }
     catch (...)
     {
-        ERROR("Deliverable writer unknown exception");
-        FailStream(*stream);
+        ReportDrainException(*stream, "Log writer unknown exception", "Deliverable writer unknown exception");
+    }
+}
+
+bool DeliverableConsumer::TakeNextOp(ByteStream &stream, IoOp &op)
+{
+    std::lock_guard<std::mutex> lock(stream.mu);
+    if (stream.queue.empty())
+    {
+        stream.ioScheduled = false;
+        stream.cv.notify_all();
+        return false;
+    }
+    op = std::move(stream.queue.front());
+    stream.queue.pop_front();
+    if (stream.queuedBytes >= op.bytes)
+    {
+        stream.queuedBytes -= op.bytes;
+    }
+    else
+    {
+        stream.queuedBytes = 0;
+    }
+    stream.cv.notify_all();
+    return true;
+}
+
+void DeliverableConsumer::RunBeforeWriteHook()
+{
+    std::function<void()> beforeWrite;
+    {
+        std::lock_guard<std::mutex> lock(impl_->poolMu);
+        beforeWrite = impl_->beforeWrite;
+    }
+    if (beforeWrite)
+    {
+        beforeWrite();
+    }
+}
+
+DeliverableConsumer::DrainStep DeliverableConsumer::EnsureOutputOpen(Utils::FileWriter &file, std::string &openPath,
+                                                                     ByteStream &stream, const std::string &path)
+{
+    if (openPath == path)
+    {
+        return file.IsOpen() ? DrainStep::Ready : ReportWriteFailure(stream, false, path);
+    }
+    file.Close();
+    file.Open(path, std::ios::out | std::ios::app);
+    if (!file.IsOpen())
+    {
+        openPath.clear();
+        return ReportWriteFailure(stream, false, path);
+    }
+    openPath = path;
+    return DrainStep::Ready;
+}
+
+DeliverableConsumer::DrainStep DeliverableConsumer::ReportWriteFailure(ByteStream &stream, bool writeOp,
+                                                                       const std::string &path)
+{
+    if (stream.dropOnFailure)
+    {
+        FailTextStream(stream, std::string(writeOp ? "Write log file failed: " : "Open log file failed: ") + path);
+        return DrainStep::Return;
+    }
+    if (writeOp)
+    {
+        ERROR("Write deliverable file failed: %", path);
+    }
+    else
+    {
+        ERROR("Open deliverable file failed: %", path);
+    }
+    impl_->ok = false;
+    return DrainStep::Skip;
+}
+
+void DeliverableConsumer::ReportDrainException(ByteStream &stream, const std::string &logMessage,
+                                               const std::string &deliverableMessage)
+{
+    if (stream.dropOnFailure)
+    {
+        FailTextStream(stream, logMessage);
+        return;
+    }
+    ERROR("%", deliverableMessage);
+    FailStream(stream);
+}
+
+void DeliverableConsumer::ApplyCsvRename(Utils::FileWriter &file, std::string &openPath, const IoOp &op)
+{
+    file.Close();
+    openPath.clear();
+    if (std::rename(op.path.c_str(), op.renameTo.c_str()) != 0)
+    {
+        ERROR("Rename csv slice failed, from % to %", op.path, op.renameTo);
+        impl_->ok = false;
     }
 }
 
@@ -326,6 +405,23 @@ void DeliverableConsumer::FailStream(ByteStream &stream)
     stream.queuedBytes = 0;
     stream.ioScheduled = false;
     stream.cv.notify_all();
+}
+
+void DeliverableConsumer::FailTextStream(ByteStream &stream, const std::string &reason)
+{
+    const bool firstFailure = !stream.failed.exchange(true);
+    {
+        std::lock_guard<std::mutex> lock(stream.mu);
+        stream.queue.clear();
+        stream.queuedBytes = 0;
+        stream.ioScheduled = false;
+        stream.cv.notify_all();
+    }
+    // 日志落盘失败只影响诊断输出：不改 Ok()、不再经 Log 递归，只向控制台提示一次。
+    if (firstFailure)
+    {
+        PRINT_ERROR("%", reason);
+    }
 }
 
 void DeliverableConsumer::Wait(ByteStream &stream)
@@ -347,6 +443,144 @@ std::shared_ptr<DeliverableConsumer::ByteStream> DeliverableConsumer::GetJsonStr
         Utils::File::DeleteFile(path);
     }
     return slot;
+}
+
+std::shared_ptr<DeliverableConsumer::TextStream> DeliverableConsumer::GetTextStream(const std::string &path)
+{
+    std::lock_guard<std::mutex> lock(impl_->mapMu);
+    auto &slot = impl_->textStreams[path];
+    if (slot == nullptr)
+    {
+        slot = std::make_shared<TextStream>();
+        slot->path = path;
+        slot->io.dropOnFailure = true;
+        // 与 JSON 流不同：日志文件由 Log::Init 建好，跨任务追加，不能删除。
+    }
+    return slot;
+}
+
+std::shared_ptr<DeliverableConsumer::TextStream> DeliverableConsumer::FindTextStream(const std::string &path) const
+{
+    std::lock_guard<std::mutex> lock(impl_->mapMu);
+    auto it = impl_->textStreams.find(path);
+    if (it == impl_->textStreams.end())
+    {
+        return nullptr;
+    }
+    return it->second;
+}
+
+void DeliverableConsumer::FlushTextStream(const std::shared_ptr<TextStream> &stream)
+{
+    std::string data;
+    {
+        std::lock_guard<std::mutex> lock(stream->mu);
+        if (stream->buffer.empty() || stream->io.failed.load(std::memory_order_relaxed))
+        {
+            // 取数据和校验在同一个临界区：Drain 标记失败后，这里不会再把残留缓冲入队。
+            return;
+        }
+        data.swap(stream->buffer);
+    }
+    IoOp op;
+    op.type = IoOp::Type::Write;
+    op.path = stream->path;
+    op.bytes = data.size();
+    op.data = std::move(data);
+    auto io = std::shared_ptr<ByteStream>(stream, &stream->io);
+    Enqueue(io, std::move(op));
+}
+
+void DeliverableConsumer::AcceptLog(const std::string &path, const std::string &line)
+{
+    if (path.empty() || line.empty())
+    {
+        return;
+    }
+    auto stream = GetTextStream(path);
+    bool flushNow = false;
+    {
+        std::lock_guard<std::mutex> lock(stream->mu);
+        if (stream->io.failed.load(std::memory_order_relaxed))
+        {
+            return;
+        }
+        stream->buffer.append(line);
+        flushNow = stream->buffer.size() >= kLogFlushBytes;
+    }
+    if (flushNow)
+    {
+        FlushTextStream(stream);
+    }
+}
+
+void DeliverableConsumer::SyncLog(const std::string &path)
+{
+    if (path.empty())
+    {
+        return;
+    }
+    auto stream = FindTextStream(path);
+    if (stream == nullptr)
+    {
+        return;
+    }
+    FlushTextStream(stream);
+    Wait(stream->io);
+}
+
+void *DeliverableConsumer::GetLogStreamHandle(const std::string &path)
+{
+    if (path.empty())
+    {
+        return nullptr;
+    }
+    auto stream = GetTextStream(path);
+    // 流存放在 Impl 的 map 中，map 只增不删（日志流生命周期与进程相同），指针稳定。
+    return stream.get();
+}
+
+std::shared_ptr<DeliverableConsumer::TextStream> DeliverableConsumer::LockTextStream(void *handle)
+{
+    // handle 由 GetLogStreamHandle 发放，指向 map 托管的 TextStream；
+    // 用 shared_ptr 别名构造延长生命周期，避免 map 侧未来变化时悬空。
+    auto stream = std::static_pointer_cast<TextStream>(
+        std::shared_ptr<TextStream>(std::shared_ptr<TextStream>(), static_cast<TextStream *>(handle)));
+    return stream;
+}
+
+void DeliverableConsumer::AcceptLogHandle(void *handle, const std::string &line)
+{
+    if (handle == nullptr || line.empty())
+    {
+        return;
+    }
+    auto stream = LockTextStream(handle);
+    bool flushNow = false;
+    {
+        std::lock_guard<std::mutex> lock(stream->mu);
+        if (stream->io.failed.load(std::memory_order_relaxed))
+        {
+            return;
+        }
+        stream->buffer.append(line);
+        flushNow = stream->buffer.size() >= kLogFlushBytes;
+    }
+    if (flushNow)
+    {
+        FlushTextStream(stream);
+    }
+}
+
+void DeliverableConsumer::SyncLogHandle(void *handle)
+{
+    if (handle == nullptr)
+    {
+        return;
+    }
+    auto stream = LockTextStream(handle);
+    FlushTextStream(stream);
+    Wait(stream->io);
 }
 
 std::string DeliverableConsumer::MakeJsonPath(const std::string &profPath, const std::string &prefix)
@@ -394,44 +628,16 @@ void DeliverableConsumer::AppendJsonBody(const std::shared_ptr<ByteStream> &stre
         IoOp op;
         op.type = IoOp::Type::Write;
         op.path = stream->path;
-        if (!stream->opened)
-        {
-            op.data.push_back('[');
-            stream->opened = true;
-        }
-        else
-        {
-            op.data.push_back(',');
-        }
+        op.data.push_back(stream->opened ? ',' : '[');
+        stream->opened = true;
         op.data.append(body);
         op.bytes = op.data.size();
-        stream->queuedBytes += op.bytes;
-        stream->queue.emplace_back(std::move(op));
-        if (!stream->ioScheduled)
-        {
-            stream->ioScheduled = true;
-            schedule = true;
-        }
+        schedule = PushLocked(*stream, std::move(op));
     }
-    if (!schedule)
+    if (schedule)
     {
-        return;
+        ScheduleDrain(stream, pool);
     }
-    if (pool != nullptr)
-    {
-        try
-        {
-            pool->AddTask([this, stream] { Drain(stream.get()); });
-            return;
-        }
-        catch (...)
-        {
-            ERROR("Schedule deliverable write failed, give up on this stream.");
-            FailStream(*stream);
-            return;
-        }
-    }
-    Drain(stream.get());
 }
 
 void DeliverableConsumer::BeginTimeline() { (void)EnsurePool(); }
@@ -480,50 +686,62 @@ void DeliverableConsumer::AcceptJson(const std::vector<std::string> &prefixes, c
     AcceptSerialized(prefixes, profPath, SerializeEvents(events));
 }
 
-std::vector<std::string> DeliverableConsumer::FinishTimeline()
+std::vector<std::shared_ptr<DeliverableConsumer::ByteStream>> DeliverableConsumer::SnapshotJsonStreams() const
 {
     std::vector<std::shared_ptr<ByteStream>> streams;
+    std::lock_guard<std::mutex> lock(impl_->mapMu);
+    streams.reserve(impl_->jsonOrder.size());
+    for (const auto &path : impl_->jsonOrder)
     {
-        std::lock_guard<std::mutex> lock(impl_->mapMu);
-        streams.reserve(impl_->jsonOrder.size());
-        for (const auto &path : impl_->jsonOrder)
+        auto it = impl_->jsonStreams.find(path);
+        if (it != impl_->jsonStreams.end())
         {
-            auto it = impl_->jsonStreams.find(path);
-            if (it != impl_->jsonStreams.end())
-            {
-                streams.push_back(it->second);
-            }
+            streams.push_back(it->second);
         }
     }
+    return streams;
+}
+
+void DeliverableConsumer::CloseJsonStream(const std::shared_ptr<ByteStream> &stream, std::vector<std::string> &written)
+{
+    bool writeSuffix = false;
+    std::string path;
+    {
+        std::lock_guard<std::mutex> lock(stream->mu);
+        writeSuffix = stream->opened;
+        path = stream->path;
+    }
+    if (writeSuffix)
+    {
+        IoOp op;
+        op.type = IoOp::Type::Write;
+        op.path = path;
+        op.data = "]";
+        op.bytes = 1;
+        Enqueue(stream, std::move(op));
+    }
+    Wait(*stream);
+    // A stream that never accepted an event leaves no file behind, so it is not a deliverable.
+    if (writeSuffix)
+    {
+        written.emplace_back(path);
+    }
+}
+
+std::vector<std::string> DeliverableConsumer::FinishTimeline()
+{
+    const auto streams = SnapshotJsonStreams();
     std::vector<std::string> written;
+    written.reserve(streams.size());
     for (const auto &stream : streams)
     {
-        bool writeSuffix = false;
-        std::string path;
-        {
-            std::lock_guard<std::mutex> lock(stream->mu);
-            writeSuffix = stream->opened;
-            path = stream->path;
-        }
-        if (writeSuffix)
-        {
-            IoOp op;
-            op.type = IoOp::Type::Write;
-            op.path = stream->path;
-            op.data = "]";
-            op.bytes = 1;
-            Enqueue(stream, std::move(op));
-        }
-        Wait(*stream);
-        // A stream that never accepted an event leaves no file behind, so it is not a deliverable.
-        if (writeSuffix)
-        {
-            written.emplace_back(path);
-        }
+        CloseJsonStream(stream, written);
     }
-    std::lock_guard<std::mutex> lock(impl_->mapMu);
-    impl_->jsonStreams.clear();
-    impl_->jsonOrder.clear();
+    {
+        std::lock_guard<std::mutex> lock(impl_->mapMu);
+        impl_->jsonStreams.clear();
+        impl_->jsonOrder.clear();
+    }
     return written;
 }
 
@@ -550,76 +768,89 @@ std::string DeliverableConsumer::MakeCsvPath(const CsvStream &stream)
     return name;
 }
 
+void DeliverableConsumer::PrepareCsvPath(const std::shared_ptr<CsvStream> &stream, const std::string &path)
+{
+    if (stream->preparedPaths.insert(path).second)
+    {
+        Utils::File::DeleteFile(path);
+    }
+}
+
+void DeliverableConsumer::FlushCsvBuffer(const std::shared_ptr<CsvStream> &stream)
+{
+    if (stream->buffer.empty())
+    {
+        return;
+    }
+    IoOp op;
+    op.type = IoOp::Type::Write;
+    op.path = stream->currentPath;
+    op.bytes = stream->buffer.size();
+    op.data.swap(stream->buffer);
+    auto io = std::shared_ptr<ByteStream>(stream, &stream->io);
+    Enqueue(io, std::move(op));
+}
+
+void DeliverableConsumer::StartCsvSlice(const std::shared_ptr<CsvStream> &stream)
+{
+    if (stream->totalHint > CSV_LIMIT)
+    {
+        stream->sliceMode = true;
+        stream->sliceIndex = 0;
+    }
+    stream->currentPath = MakeCsvPath(*stream);
+    PrepareCsvPath(stream, stream->currentPath);
+    stream->buffer = stream->headerLine;
+    stream->started = true;
+}
+
+void DeliverableConsumer::RotateCsvSlice(const std::shared_ptr<CsvStream> &stream)
+{
+    const std::string oldPath = stream->currentPath;
+    FlushCsvBuffer(stream);
+    if (!stream->sliceMode)
+    {
+        stream->sliceMode = true;
+        stream->sliceIndex = 0;
+        const std::string sliced = MakeCsvPath(*stream);
+        PrepareCsvPath(stream, sliced);
+        IoOp rename;
+        rename.type = IoOp::Type::Rename;
+        rename.path = oldPath;
+        rename.renameTo = sliced;
+        auto io = std::shared_ptr<ByteStream>(stream, &stream->io);
+        Enqueue(io, std::move(rename));
+        stream->sliceIndex = 1;
+    }
+    else
+    {
+        ++stream->sliceIndex;
+    }
+    stream->currentPath = MakeCsvPath(*stream);
+    PrepareCsvPath(stream, stream->currentPath);
+    stream->buffer = stream->headerLine;
+    stream->rowsInSlice = 0;
+}
+
 void DeliverableConsumer::AppendCsvRows(const std::shared_ptr<CsvStream> &stream,
                                         const std::vector<std::vector<std::string>> &rows)
 {
-    auto io = std::shared_ptr<ByteStream>(stream, &stream->io);
-    auto prepare = [&stream](const std::string &path)
-    {
-        if (stream->preparedPaths.insert(path).second)
-        {
-            Utils::File::DeleteFile(path);
-        }
-    };
-    auto flushBuffer = [this, &stream, io]()
-    {
-        if (stream->buffer.empty())
-        {
-            return;
-        }
-        IoOp op;
-        op.type = IoOp::Type::Write;
-        op.path = stream->currentPath;
-        op.bytes = stream->buffer.size();
-        op.data.swap(stream->buffer);
-        Enqueue(io, std::move(op));
-    };
     for (const auto &row : rows)
     {
         if (!stream->started)
         {
-            if (stream->totalHint > CSV_LIMIT)
-            {
-                stream->sliceMode = true;
-                stream->sliceIndex = 0;
-            }
-            stream->currentPath = MakeCsvPath(*stream);
-            prepare(stream->currentPath);
-            stream->buffer = stream->headerLine;
-            stream->started = true;
+            StartCsvSlice(stream);
         }
         else if (stream->rowsInSlice == CSV_LIMIT)
         {
-            const std::string oldPath = stream->currentPath;
-            flushBuffer();
-            if (!stream->sliceMode)
-            {
-                stream->sliceMode = true;
-                stream->sliceIndex = 0;
-                const std::string sliced = MakeCsvPath(*stream);
-                prepare(sliced);
-                IoOp rename;
-                rename.type = IoOp::Type::Rename;
-                rename.path = oldPath;
-                rename.renameTo = sliced;
-                Enqueue(io, std::move(rename));
-                stream->sliceIndex = 1;
-            }
-            else
-            {
-                ++stream->sliceIndex;
-            }
-            stream->currentPath = MakeCsvPath(*stream);
-            prepare(stream->currentPath);
-            stream->buffer = stream->headerLine;
-            stream->rowsInSlice = 0;
+            RotateCsvSlice(stream);
         }
         Infra::CsvWriter::AppendRow(stream->buffer, row, stream->mask);
         ++stream->rowsInSlice;
         ++stream->total;
         if (stream->buffer.size() >= kCsvFlushBytes)
         {
-            flushBuffer();
+            FlushCsvBuffer(stream);
         }
     }
 }
@@ -658,6 +889,50 @@ void DeliverableConsumer::AppendCsv(const std::string &basePath, const std::vect
     AppendCsvRows(stream, rows);
 }
 
+void DeliverableConsumer::FlushCsvTail(const std::shared_ptr<CsvStream> &stream)
+{
+    if (stream->total != 0 && !stream->buffer.empty())
+    {
+        IoOp op;
+        op.type = IoOp::Type::Write;
+        op.path = stream->currentPath;
+        op.bytes = stream->buffer.size();
+        op.data.swap(stream->buffer);
+        auto io = std::shared_ptr<ByteStream>(stream, &stream->io);
+        Enqueue(io, std::move(op));
+    }
+    Wait(stream->io);
+}
+
+void DeliverableConsumer::ReportCsvDeliverables(const std::string &basePath, uint64_t rows,
+                                                const std::string &timestamp, const std::vector<std::string> &finished)
+{
+    // Report the real row count: the caller's Ok() check is about the bytes, this line is about how
+    // much data the file actually holds.
+    INFO("Generate %.csv finished, % rows, timestamp is %.", basePath, rows, timestamp);
+    for (const auto &file : finished)
+    {
+        if (!FinishDoneWriter::Append(file))
+        {
+            WARN("Report the csv deliverable failed, file: %.", file);
+        }
+    }
+}
+
+bool DeliverableConsumer::EraseCsvStream(const std::string &basePath, const std::shared_ptr<CsvStream> &stream,
+                                         uint64_t generation)
+{
+    std::lock_guard<std::mutex> lock(impl_->mapMu);
+    std::lock_guard<std::mutex> session(stream->sessionMu);
+    auto it = impl_->csvStreams.find(basePath);
+    if (it != impl_->csvStreams.end() && it->second == stream && stream->generation == generation)
+    {
+        impl_->csvStreams.erase(it);
+        return true;
+    }
+    return false;
+}
+
 void DeliverableConsumer::FinishCsv(const std::string &basePath)
 {
     std::shared_ptr<CsvStream> stream;
@@ -672,42 +947,19 @@ void DeliverableConsumer::FinishCsv(const std::string &basePath)
     }
     uint64_t generation = 0;
     uint64_t rows = 0;
+    std::string timestamp;
     std::vector<std::string> finished;
     {
         std::lock_guard<std::mutex> session(stream->sessionMu);
         generation = stream->generation;
         rows = stream->total;
-        if (stream->total != 0 && !stream->buffer.empty())
-        {
-            auto io = std::shared_ptr<ByteStream>(stream, &stream->io);
-            IoOp op;
-            op.type = IoOp::Type::Write;
-            op.path = stream->currentPath;
-            op.bytes = stream->buffer.size();
-            op.data.swap(stream->buffer);
-            Enqueue(io, std::move(op));
-        }
-        Wait(stream->io);
+        timestamp = stream->timestamp;
+        FlushCsvTail(stream);
         finished.assign(stream->preparedPaths.begin(), stream->preparedPaths.end());
         std::sort(finished.begin(), finished.end());
     }
-    // Report the real row count: the caller's Ok() check is about the bytes, this line is about how
-    // much data the file actually holds.
-    INFO("Generate %.csv finished, % rows, timestamp is %.", basePath, rows, stream->timestamp);
-    for (const auto &file : finished)
-    {
-        if (!FinishDoneWriter::Append(file))
-        {
-            WARN("Report the csv deliverable failed, file: %.", file);
-        }
-    }
-    std::lock_guard<std::mutex> lock(impl_->mapMu);
-    std::lock_guard<std::mutex> session(stream->sessionMu);
-    auto it = impl_->csvStreams.find(basePath);
-    if (it != impl_->csvStreams.end() && it->second == stream && stream->generation == generation)
-    {
-        impl_->csvStreams.erase(it);
-    }
+    ReportCsvDeliverables(basePath, rows, timestamp, finished);
+    (void)EraseCsvStream(basePath, stream, generation);
 }
 
 void DeliverableConsumer::WriteCsv(const std::string &basePath, const std::vector<std::string> &headers,
@@ -743,47 +995,57 @@ std::shared_ptr<DeliverableConsumer::DbState> DeliverableConsumer::EnsureDb(cons
     return state;
 }
 
+bool DeliverableConsumer::NextDbJob(DbState &state, std::function<bool(Infra::DBRunner &)> &job,
+                                    std::shared_ptr<std::promise<bool>> &done)
+{
+    std::unique_lock<std::mutex> lock(state.mu);
+    state.cv.wait(lock, [&state] { return state.stop || !state.jobs.empty(); });
+    if (state.jobs.empty())
+    {
+        return false;  // Stop requested and no pending job.
+    }
+    job = std::move(state.jobs.front().fn);
+    done = std::move(state.jobs.front().done);
+    state.jobs.pop_front();
+    return true;
+}
+
+bool DeliverableConsumer::RunDbJob(const std::function<bool(Infra::DBRunner &)> &job, Infra::DBRunner &runner)
+{
+    try
+    {
+        return job(runner);
+    }
+    catch (const std::exception &ex)
+    {
+        ERROR("DB writer exception: %", ex.what());
+        return false;
+    }
+    catch (...)
+    {
+        ERROR("DB writer unknown exception");
+        return false;
+    }
+}
+
 void DeliverableConsumer::DbLoop(const std::shared_ptr<DbState> &state, const std::string &path)
 {
     // DBRunner opens sqlite inside each call. A path with no job does not create a file.
     Infra::DBRunner runner(path);
     for (;;)
     {
-        DbState::Item job;
+        std::function<bool(Infra::DBRunner &)> job;
+        std::shared_ptr<std::promise<bool>> done;
+        if (!NextDbJob(*state, job, done))
         {
-            std::unique_lock<std::mutex> lock(state->mu);
-            state->cv.wait(lock, [&] { return state->stop || !state->jobs.empty(); });
-            if (state->jobs.empty())
-            {
-                if (state->stop)
-                {
-                    return;
-                }
-                continue;
-            }
-            job = std::move(state->jobs.front());
-            state->jobs.pop_front();
+            return;
         }
-        bool ok = false;
-        try
-        {
-            ok = job.fn(runner);
-        }
-        catch (const std::exception &ex)
-        {
-            ERROR("DB writer exception: %", ex.what());
-            ok = false;
-        }
-        catch (...)
-        {
-            ERROR("DB writer unknown exception");
-            ok = false;
-        }
+        const bool ok = RunDbJob(job, runner);
         if (!ok)
         {
             Instance().impl_->ok = false;
         }
-        job.done->set_value(ok);
+        done->set_value(ok);
     }
 }
 

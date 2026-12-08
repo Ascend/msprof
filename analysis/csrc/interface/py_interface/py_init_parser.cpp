@@ -23,6 +23,7 @@
 #include <string>
 #include <vector>
 
+#include "analysis/csrc/application/include/consumer_log_sink.h"
 #include "analysis/csrc/application/include/export_manager.h"
 #include "analysis/csrc/application/pipeline/unified_pipeline.h"
 #include "analysis/csrc/domain/services/device_context/device_context.h"
@@ -40,6 +41,7 @@ using KernelParserWorker = Analysis::Domain::KernelParserWorker;
 using EnvContext = Analysis::Domain::Environment::Context;
 using ExportManager = Analysis::Application::ExportManager;
 using ExportMode = Analysis::Application::ExportMode;
+using Analysis::Application::ConsumerLogSinkScope;
 using Analysis::Application::IsValidPipelineFlags;
 using Analysis::Application::PIPELINE_ALL;
 using Analysis::Application::PIPELINE_SUMMARY;
@@ -148,7 +150,12 @@ PyObject *WrapDumpCANNTrace(PyObject *self, PyObject *args)
         PyErr_SetString(PyExc_TypeError, "parser.dump_cann_trace path is invalid!");
         return NULL;
     }
-    Log::GetInstance().Init(Utils::File::PathJoin({parseFilePath, "..", "mindstudio_profiler_log"}));
+    if (Log::GetInstance().Init(Utils::File::PathJoin({parseFilePath, "..", "mindstudio_profiler_log"})) != 0)
+    {
+        PRINT_WARN("Init msprof log failed, path: %. Logs fall back to stdout.", parseFilePath);
+    }
+    // 解析阶段同样走消费者落盘，避免大量日志在业务线程同步写文件。
+    ConsumerLogSinkScope logScope(Log::GetInstance().GetLogFilePath());
     KernelParserWorker parserWorker(parseFilePath);
     auto res = parserWorker.Run();
     return Py_BuildValue("i", res);
@@ -168,7 +175,11 @@ PyObject *WrapDumpDeviceData(PyObject *self, PyObject *args)
         PyErr_SetString(PyExc_TypeError, "parser.dump_device_data path is invalid!");
         return NULL;
     }
-    Log::GetInstance().Init(Utils::File::PathJoin({parseFilePath, "mindstudio_profiler_log"}));
+    if (Log::GetInstance().Init(Utils::File::PathJoin({parseFilePath, "mindstudio_profiler_log"})) != 0)
+    {
+        PRINT_WARN("Init msprof log failed, path: %. Logs fall back to stdout.", parseFilePath);
+    }
+    ConsumerLogSinkScope logScope(Log::GetInstance().GetLogFilePath());
     const char *stopAt = "";
     DeviceContextEntry(parseFilePath, stopAt);
     return Py_BuildValue("i", ANALYSIS_OK);
@@ -188,7 +199,10 @@ PyObject *WrapExportUnifiedDB(PyObject *self, PyObject *args)
         PyErr_SetString(PyExc_TypeError, "parser.export_unified_db path is invalid!");
         return NULL;
     }
-    Log::GetInstance().Init(Utils::File::PathJoin({parseFilePath, "mindstudio_profiler_log"}));
+    if (Log::GetInstance().Init(Utils::File::PathJoin({parseFilePath, "mindstudio_profiler_log"})) != 0)
+    {
+        PRINT_WARN("Init msprof log failed, path: %. Logs fall back to stdout.", parseFilePath);
+    }
     ExportManager manager(parseFilePath);
     return Py_BuildValue("i", manager.Run({ExportMode::DB}) ? ANALYSIS_OK : ANALYSIS_ERROR);
 }
@@ -213,7 +227,10 @@ PyObject *WrapExportTimeline(PyObject *self, PyObject *args)
         PyErr_SetString(PyExc_TypeError, "parser.export_timeline reports json path is invalid!");
         return NULL;
     }
-    Log::GetInstance().Init(Utils::File::PathJoin({parseFilePath, "mindstudio_profiler_log"}));
+    if (Log::GetInstance().Init(Utils::File::PathJoin({parseFilePath, "mindstudio_profiler_log"})) != 0)
+    {
+        PRINT_WARN("Init msprof log failed, path: %. Logs fall back to stdout.", parseFilePath);
+    }
     ExportManager manager(parseFilePath, reportJsonPath);
     return Py_BuildValue("i", manager.Run({ExportMode::TIMELINE, ExportMode::DB}) ? ANALYSIS_OK : ANALYSIS_ERROR);
 }
@@ -238,7 +255,10 @@ PyObject *WrapExportSummary(PyObject *self, PyObject *args)
         PyErr_SetString(PyExc_TypeError, "parser.export_summary reports json path is invalid!");
         return NULL;
     }
-    Log::GetInstance().Init(Utils::File::PathJoin({parseFilePath, "mindstudio_profiler_log"}));
+    if (Log::GetInstance().Init(Utils::File::PathJoin({parseFilePath, "mindstudio_profiler_log"})) != 0)
+    {
+        PRINT_WARN("Init msprof log failed, path: %. Logs fall back to stdout.", parseFilePath);
+    }
     ExportManager manager(parseFilePath, reportJsonPath);
     return Py_BuildValue("i", manager.Run({ExportMode::SUMMARY, ExportMode::DB}) ? ANALYSIS_OK : ANALYSIS_ERROR);
 }

@@ -35,6 +35,16 @@ namespace
 const mode_t LOG_DIR_MODE = 0750;
 const size_t TIME_SIZE = 20;
 
+// Sink 实现内部可能再次打日志（如消费者写盘失败）。递归进入 sink 会自激，
+// 这里直接丢弃内层日志，保证落盘链路有界。
+thread_local bool tlsInSinkWrite = false;
+
+struct SinkWriteGuard
+{
+    SinkWriteGuard() { tlsInSinkWrite = true; }
+    ~SinkWriteGuard() { tlsInSinkWrite = false; }
+};
+
 LogLevel ReadLogLevel()
 {
     Dl_info library{};
@@ -87,6 +97,11 @@ LogLevel ReadLogLevel()
 int Log::Init(const std::string &logDir)
 {
     // Entry points initialize the sink before starting workers.
+    // 失败时不保留上一次任务的路径，避免调用方把日志装到旧文件。
+    {
+        std::lock_guard<std::mutex> lock(logMutex_);
+        logFilePath_.clear();
+    }
     if (logDir.empty())
     {
         PRINT_ERROR("Log path is empty.");
@@ -111,10 +126,26 @@ int Log::Init(const std::string &logDir)
     {
         std::lock_guard<std::mutex> lock(logMutex_);
         logWriter_.Swap(writer);
+        logFilePath_ = logFile;
         pid_ = pid;
         level_.store(level, std::memory_order_relaxed);
     }
     return ANALYSIS_OK;
+}
+
+void Log::SetSink(LogSink *sink)
+{
+    // Sink 的生命周期由注入方保证，须覆盖使用期间的日志调用。
+    sink_.store(sink, std::memory_order_release);
+}
+
+void Log::Flush()
+{
+    auto *sink = sink_.load(std::memory_order_acquire);
+    if (sink != nullptr)
+    {
+        sink->Flush();
+    }
 }
 
 std::string Log::GetFileName(const std::string &path)
@@ -143,6 +174,18 @@ void Log::LogMsg(const std::string &message, const std::string &level, const std
     auto tid = syscall(SYS_gettid);
     oss << GetTime() << " " << level << " [" << pid_ << "]" << " [" << tid << "]";
     oss << " [" << fileName << ":" << line << "] " << message << "\n";
+    // 注入 sink 后写盘交给上层承接，调用线程不再等待 IO。
+    auto *sink = sink_.load(std::memory_order_acquire);
+    if (sink != nullptr)
+    {
+        if (tlsInSinkWrite)
+        {
+            return;
+        }
+        SinkWriteGuard guard;
+        sink->Write(oss.str());
+        return;
+    }
     bool writeFailed = false;
     {
         std::lock_guard<std::mutex> lock(logMutex_);
