@@ -298,11 +298,12 @@ TEST_F(HostUsageAssemblerUTest, ShouldReturnTrueWhenRuntimeApiSuccess)
         "{\"name\":\"clock_nanosleep\",\"pid\":2383960511,\"tid\":123456,\"ts\":"
         "\"1719621074669030.430\",\"dur\":10.0,\"ph\":\"X\",\"args\":{}},{\"name\":"
         "\"thread_name\",\"pid\":2383960511,\"tid\":123456,\"ph\":\"M\",\"args\":{\"name\":"
-        "\"Thread 123456\"}},{\"name\":\"process_name\",\"pid\":2383960511,\"tid\":0,\"ph\":"
-        "\"M\",\"args\":{\"name\":\"OS Runtime API\"}},{\"name\":\"process_labels\","
-        "\"pid\":2383960511,\"tid\":0,\"ph\":\"M\",\"args\":{\"labels\":\"CPU\"}},{\"name\":"
-        "\"process_sort_index\",\"pid\":2383960511,\"tid\":0,\"ph\":\"M\","
-        "\"args\":{\"sort_index\":14}},";
+        "\"Thread 123456\"}},{\"name\":\"thread_sort_index\",\"pid\":2383960511,\"tid\":"
+        "123456,\"ph\":\"M\",\"args\":{\"sort_index\":123456}},{\"name\":\"process_name\","
+        "\"pid\":2383960511,\"tid\":0,\"ph\":\"M\",\"args\":{\"name\":\"OS Runtime API\"}},"
+        "{\"name\":\"process_labels\",\"pid\":2383960511,\"tid\":0,\"ph\":\"M\",\"args\":"
+        "{\"labels\":\"CPU\"}},{\"name\":\"process_sort_index\",\"pid\":2383960511,\"tid\":0,"
+        "\"ph\":\"M\",\"args\":{\"sort_index\":14}},";
     EXPECT_EQ(std::string("[") + expectStr.substr(0, expectStr.size() - 1), res.back());
 }
 
@@ -368,8 +369,11 @@ TEST_F(HostUsageAssemblerUTest, ShouldGenerateThreadMetadataOnlyForUniqueRuntime
         "\"ph\":\"X\",\"args\":{}},{\"name\":\"write\",\"pid\":2383960511,\"tid\":654321,"
         "\"ts\":\"1719621074669032.430\",\"dur\":10.0,\"ph\":\"X\",\"args\":{}},{\"name\":"
         "\"thread_name\",\"pid\":2383960511,\"tid\":123456,\"ph\":\"M\",\"args\":{\"name\":"
-        "\"Thread 123456\"}},{\"name\":\"thread_name\",\"pid\":2383960511,\"tid\":654321,"
-        "\"ph\":\"M\",\"args\":{\"name\":\"Thread 654321\"}},{\"name\":\"process_name\","
+        "\"Thread 123456\"}},{\"name\":\"thread_sort_index\",\"pid\":2383960511,\"tid\":"
+        "123456,\"ph\":\"M\",\"args\":{\"sort_index\":123456}},{\"name\":\"thread_name\","
+        "\"pid\":2383960511,\"tid\":654321,\"ph\":\"M\",\"args\":{\"name\":\"Thread "
+        "654321\"}},{\"name\":\"thread_sort_index\",\"pid\":2383960511,\"tid\":654321,"
+        "\"ph\":\"M\",\"args\":{\"sort_index\":654321}},{\"name\":\"process_name\","
         "\"pid\":2383960511,\"tid\":0,\"ph\":\"M\",\"args\":{\"name\":\"OS Runtime API\"}},"
         "{\"name\":\"process_labels\",\"pid\":2383960511,\"tid\":0,\"ph\":\"M\",\"args\":"
         "{\"labels\":\"CPU\"}},{\"name\":\"process_sort_index\",\"pid\":2383960511,\"tid\":0,"

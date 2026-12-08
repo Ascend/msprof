@@ -93,6 +93,22 @@ TEST(SummaryManagerUTest, ShouldSelectAllDeliverablesWhenSelectionIsEmpty)
     EXPECT_EQ(uniqueRoots.size(), roots.size());
 }
 
+TEST(SummaryManagerUTest, ShouldRegisterHostNetworkUsageAndOsRuntimeStatisticForCppExport)
+{
+    for (const auto& selection : std::vector<std::pair<std::string, std::string>>{
+             {"host_network_usage", PROCESSOR_NAME_NETWORK_USAGE},
+             {"os_runtime_statistic", PROCESSOR_NAME_OSRT_API}})
+    {
+        EXPECT_TRUE(SummaryManager::IsDeliverableSupported(selection.first));
+        EXPECT_NE(nullptr, SummaryFactory::GetAssemblerByName(selection.second, PROF_PATH));
+        const TopoNodeId root{TopoNodeStage::SUMMARY_GENERATION, selection.second};
+        EXPECT_NE(nullptr, TopoNodeRegistry::Find(root));
+        std::vector<TopoNodeId> roots;
+        ASSERT_TRUE(SummaryManager::GetTopologyRoots({selection.first}, roots));
+        EXPECT_EQ(roots, (std::vector<TopoNodeId>{root}));
+    }
+}
+
 TEST(SummaryManagerUTest, ShouldRegisterHbmSummaryForCppExport)
 {
     EXPECT_TRUE(SummaryManager::IsDeliverableSupported("hbm"));

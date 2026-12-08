@@ -1,0 +1,254 @@
+/*
+ * -------------------------------------------------------------------------
+ * This file is part of the MindStudio project.
+ * Copyright (c) 2026 Huawei Technologies Co.,Ltd.
+ *
+ * MindStudio is licensed under Mulan PSL v2.
+ * You can use this software according to the terms and conditions of the Mulan PSL v2.
+ * You may obtain a copy of Mulan PSL v2 at:
+ *
+ *          http://license.coscl.org.cn/MulanPSL2
+ *
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND,
+ * EITHER EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT,
+ * MERCHANTABILITY OR FIT FOR A PARTICULAR PURPOSE.
+ * See the Mulan PSL v2 for more details.
+ * -------------------------------------------------------------------------
+ */
+
+#include "analysis/csrc/domain/services/parser/host/system/host_network_usage_parser.h"
+
+#include <cctype>
+#include <sstream>
+
+#include "analysis/csrc/domain/services/environment/context.h"
+#include "analysis/csrc/infrastructure/dfx/error_code.h"
+#include "analysis/csrc/infrastructure/dfx/log.h"
+#include "analysis/csrc/infrastructure/utils/file.h"
+#include "analysis/csrc/infrastructure/utils/utils.h"
+
+namespace Analysis
+{
+namespace Domain
+{
+namespace Host
+{
+namespace System
+{
+using namespace Analysis::Utils;
+using namespace Analysis::Domain::Environment;
+namespace
+{
+const std::string DATA_DIR = "data";
+const std::string ZIP_SUFFIX = ".zip";
+const std::string TIME_TAG = "time";
+// A NIC stat line has at least 12 columns: name, rx bytes, ..., tx bytes, tx packets, tx errors
+const size_t NET_STAT_FIELD_NUM = 12;
+const size_t TX_BYTES_INDEX = 9;
+
+}  // namespace
+
+HostNetworkUsageParser::HostNetworkUsageParser(const std::string &profPath)
+    : BaseParser(File::PathJoin({profPath, DATA_DIR}), "HostNetworkUsageParser"), profPath_(profPath)
+{
+    files_ = File::GetOriginDataBySliceNum(path_, filePrefix_, {"done", "complete", ZIP_SUFFIX});
+    MAKE_SHARED_NO_OPERATION(chunkProducer_, ChunkGenerator, 0, path_, std::vector<std::string>(), ChunkMode::TEXT);
+}
+
+template <>
+std::vector<std::shared_ptr<HostNetworkUsageRaw>> HostNetworkUsageParser::GetData()
+{
+    return usageData_;
+}
+
+void HostNetworkUsageParser::LoadInterfaceSpeeds()
+{
+    std::map<std::string, double> speeds;
+    if (!Context::GetInstance().GetNetCardSpeeds(speeds, Analysis::Common::HOST_ID, File::ParentPath(profPath_)))
+    {
+        WARN("Host network usage parser got no netcard speed, usage is unavailable.");
+        return;
+    }
+    for (const auto &item : speeds)
+    {
+        speeds_[item.first] = item.second * Analysis::Common::MBPS_TO_BYTES;
+    }
+}
+
+template <typename Map>
+auto HostNetworkUsageParser::FindCounter(Map &counters, const std::string &intf) -> decltype(&counters.front().second)
+{
+    for (auto &item : counters)
+    {
+        if (item.first == intf)
+        {
+            return &item.second;
+        }
+    }
+    return nullptr;
+}
+
+void HostNetworkUsageParser::UpdateCurrentData(const std::string &line, CounterMap &currData)
+{
+    std::istringstream stream(line);
+    std::vector<std::string> fields;
+    std::string field;
+    while (stream >> field)
+    {
+        fields.emplace_back(field);
+    }
+    if (fields.size() < NET_STAT_FIELD_NUM)
+    {
+        return;
+    }
+    // Drop the trailing colon so the name matches netCardName in info.json
+    std::string intf = fields.front();
+    if (intf.size() > 1 && intf.back() == ':')
+    {
+        intf.pop_back();
+    }
+    if (speeds_.find(intf) == speeds_.end())
+    {
+        return;
+    }
+    InterfaceCounter counter;
+    if (StrToU64(counter.rxBytes, fields[1]) != ANALYSIS_OK)
+    {
+        return;
+    }
+    if (StrToU64(counter.txBytes, fields[TX_BYTES_INDEX]) != ANALYSIS_OK)
+    {
+        return;
+    }
+    // A repeated NIC only refreshes its counters and keeps the first position
+    auto *existing = FindCounter(currData, intf);
+    if (existing != nullptr)
+    {
+        *existing = counter;
+        return;
+    }
+    currData.emplace_back(intf, counter);
+}
+void HostNetworkUsageParser::AppendUsage(double currTimestamp, const CounterMap &currData, double lastTimestamp,
+                                         const CounterMap &lastData)
+{
+    double totalBytes = 0;
+    size_t intfNum = 0;
+    std::string intf;
+    for (const auto &item : currData)
+    {
+        intf = item.first;
+        const auto last = FindCounter(lastData, item.first);
+        if (last == nullptr)
+        {
+            continue;
+        }
+        const auto rxDelta = static_cast<int64_t>(item.second.rxBytes) - static_cast<int64_t>(last->rxBytes);
+        const auto txDelta = static_cast<int64_t>(item.second.txBytes) - static_cast<int64_t>(last->txBytes);
+        // A negative delta means the counters were reset, so skip this NIC for the interval
+        if (rxDelta < 0 || txDelta < 0)
+        {
+            continue;
+        }
+        totalBytes += static_cast<double>(rxDelta + txDelta);
+        ++intfNum;
+    }
+    if (intfNum == 0)
+    {
+        return;
+    }
+    const double duration = currTimestamp - lastTimestamp;
+    // python computes this with decimal.Decimal (28 digits) and converts to float once, so divide in
+    // long double to keep a single rounding step instead of two chained double divisions.
+    const long double totalWidth = static_cast<long double>(intfNum) * static_cast<long double>(duration);
+    const double speed = duration == 0 ? 0 : static_cast<double>(static_cast<long double>(totalBytes) / totalWidth);
+    double usage = 0.0;
+    const auto speedItem = speeds_.find(intf);
+    if (!intf.empty() && speedItem != speeds_.end() && speedItem->second > 0)
+    {
+        usage = speed * 100.0 / speedItem->second;
+    }
+    usage = RoundToDecimalPlaces(usage, ACCURACY_SIX);
+    std::shared_ptr<HostNetworkUsageRaw> record;
+    MAKE_SHARED0_RETURN_VOID(record, HostNetworkUsageRaw);
+    record->startTime = lastTimestamp * Analysis::Common::NANO_SECOND;
+    record->endTime = currTimestamp * Analysis::Common::NANO_SECOND;
+    record->usage = usage;
+    record->speed = speed * static_cast<double>(intfNum) / Analysis::Common::BYTE_SIZE;
+    usageData_.emplace_back(record);
+}
+
+int HostNetworkUsageParser::ProduceData()
+{
+    LoadInterfaceSpeeds();
+    for (const auto &file : files_)
+    {
+        MAKE_SHARED_RETURN_VALUE(chunkProducer_, ChunkGenerator, ANALYSIS_ERROR, 0, file, filePrefix_, ChunkMode::TEXT);
+        if (chunkProducer_->ReadChunk() != ANALYSIS_OK)
+        {
+            ERROR("%: Read chunk failed: %.", parserName_, file);
+            return ANALYSIS_ERROR;
+        }
+        ParseCurrentFile();
+    }
+    INFO("Host network usage parser parsed % records.", usageData_.size());
+    return ANALYSIS_OK;
+}
+
+void HostNetworkUsageParser::ParseCurrentFile()
+{
+    Reserve(usageData_, usageData_.size() + chunkProducer_->Size());
+    // Sample times stay in seconds for the delta math and are converted back to ns on save
+    bool hasCurrTimestamp = false;
+    bool hasLastTimestamp = false;
+    double currTimestamp = 0.0;
+    double lastTimestamp = 0.0;
+    CounterMap currData;
+    CounterMap lastData;
+    while (!chunkProducer_->Empty())
+    {
+        std::unique_ptr<char[]> chunk(chunkProducer_->Pop());
+        if (chunk == nullptr)
+        {
+            ERROR("%: Pop chunk failed.", parserName_);
+            return;
+        }
+        std::string line(chunk.get());
+        if (!line.empty() && line.back() == '\r')
+        {
+            line.pop_back();
+        }
+        if (line.compare(0, TIME_TAG.size(), TIME_TAG) == 0)
+        {
+            // New sample: settle the previous interval, then shift the current one to previous
+            if (hasLastTimestamp)
+            {
+                AppendUsage(currTimestamp, currData, lastTimestamp, lastData);
+            }
+            lastData = currData;
+            lastTimestamp = currTimestamp;
+            hasLastTimestamp = hasCurrTimestamp;
+            currData.clear();
+            std::istringstream stream(line);
+            std::string tag;
+            std::string timestamp;
+            double value = 0.0;
+            // Keep the previous timestamp when this line has no valid value
+            if (static_cast<bool>(stream >> tag >> timestamp) && StrToDouble(value, timestamp) == ANALYSIS_OK)
+            {
+                currTimestamp = value / Analysis::Common::NANO_SECOND;
+                hasCurrTimestamp = true;
+            }
+            continue;
+        }
+        UpdateCurrentData(line, currData);
+    }
+    if (!currData.empty())
+    {
+        AppendUsage(currTimestamp, currData, lastTimestamp, lastData);
+    }
+}
+}  // namespace System
+}  // namespace Host
+}  // namespace Domain
+}  // namespace Analysis

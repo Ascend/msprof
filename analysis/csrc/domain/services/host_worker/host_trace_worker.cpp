@@ -24,6 +24,8 @@
 #include "analysis/csrc/domain/services/association/cann/include/tree_builder.h"
 #include "analysis/csrc/domain/services/host_worker/host_cpu_freq_parser.h"
 #include "analysis/csrc/domain/services/parser/host/cann/rt_add_info_center.h"
+#include "analysis/csrc/domain/services/parser/host/system/host_network_usage_parser.h"
+#include "analysis/csrc/domain/services/parser/host/system/os_runtime_statistic_parser.h"
 #include "analysis/csrc/domain/services/persistence/host/api_event_db_dumper.h"
 #include "analysis/csrc/domain/services/persistence/host/cann_trace_db_dumper.h"
 #include "analysis/csrc/domain/services/persistence/host/capture_stream_info_dumper.h"
@@ -32,6 +34,7 @@
 #include "analysis/csrc/domain/services/persistence/host/dpu_task_track_db_dumper.h"
 #include "analysis/csrc/domain/services/persistence/host/flip_task_db_dumper.h"
 #include "analysis/csrc/domain/services/persistence/host/ge_logic_stream_dumper.h"
+#include "analysis/csrc/domain/services/persistence/host/host_system_profile_dumper.h"
 #include "analysis/csrc/domain/services/persistence/host/mc2_comm_info_dumper.h"
 #include "analysis/csrc/domain/services/persistence/host/memcpy_info_dumper.h"
 #include "analysis/csrc/domain/services/persistence/host/model_name_db_dumper.h"
@@ -235,7 +238,52 @@ void HostTraceWorker::DumpHostSystemProfileData(ThreadPool &pool)
                            succeeded_ = false;
                            ERROR("Host cpu freq parse failed");
                        }
+                       if (!ParseHostNetworkUsage())
+                       {
+                           succeeded_ = false;
+                           ERROR("Host network usage parse failed");
+                       }
+                       if (!ParseOsRuntimeStatistic())
+                       {
+                           succeeded_ = false;
+                           ERROR("Os runtime statistic parse failed");
+                       }
                    });
+}
+
+bool HostTraceWorker::ParseHostNetworkUsage()
+{
+    Host::System::HostNetworkUsageParser parser(hostPath_);
+    auto rawData = parser.ParseData<HostNetworkUsageRaw>();
+    if (parser.GetStatus() == ParserStatus::ERROR)
+    {
+        return false;
+    }
+    // 首个切片为空时状态可能为 NOT_EXIST，只要其他切片解析出数据就照常落盘
+    if (rawData.empty())
+    {
+        INFO("Host network usage data does not exist or is empty");
+        return true;
+    }
+    HostNetworkUsageDumper dumper(hostPath_);
+    return dumper.DumpData(rawData);
+}
+
+bool HostTraceWorker::ParseOsRuntimeStatistic()
+{
+    Host::System::OsRuntimeStatisticParser parser(hostPath_);
+    auto rawData = parser.ParseData<HostRuntimeApiRaw>();
+    if (parser.GetStatus() == ParserStatus::ERROR)
+    {
+        return false;
+    }
+    if (rawData.empty())
+    {
+        INFO("Os runtime statistic data does not exist or is empty");
+        return true;
+    }
+    HostRuntimeApiDumper dumper(hostPath_);
+    return dumper.DumpData(rawData);
 }
 
 void HostTraceWorker::MultiThreadBuildTree()

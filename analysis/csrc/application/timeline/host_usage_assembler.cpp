@@ -57,11 +57,15 @@ uint8_t OSRuntimeApiAssembler::GenerateDataTrace(DataInventory &dataInventory, u
     }
 
     std::shared_ptr<MetaDataNameEvent> threadNameEvent;
+    std::shared_ptr<MetaDataIndexEvent> threadIndexEvent;
     for (const auto &tid : tidMap)
     {
         MAKE_SHARED_RETURN_VALUE(threadNameEvent, MetaDataNameEvent, ASSEMBLE_FAILED, pid, tid, META_DATA_THREAD_NAME,
                                  "Thread " + std::to_string(tid));
         events_.push_back(threadNameEvent);
+        MAKE_SHARED_RETURN_VALUE(threadIndexEvent, MetaDataIndexEvent, ASSEMBLE_FAILED, pid, tid,
+                                 META_DATA_THREAD_INDEX, static_cast<uint32_t>(tid));
+        events_.push_back(threadIndexEvent);
     }
     return ASSEMBLE_SUCCESS;
 }

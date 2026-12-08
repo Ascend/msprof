@@ -59,6 +59,16 @@ TEST_F(FileUTest, TestExist)
     EXPECT_TRUE(File::Exist("test_file"));
 }
 
+TEST_F(FileUTest, TestGetSliceNum)
+{
+    EXPECT_EQ(0ull, File::GetSliceNum(""));
+    EXPECT_EQ(0ull, File::GetSliceNum("info.json"));
+    EXPECT_EQ(12ull, File::GetSliceNum("./host/data/host_network.data.slice_12"));
+    EXPECT_EQ(3ull, File::GetSliceNum("host_pthreadcall.data.slice_3"));
+    // The digit run does not have to be the last token of the name
+    EXPECT_EQ(7ull, File::GetSliceNum("host_pmu_7.data"));
+}
+
 TEST_F(FileUTest, TestIsSoftLink)
 {
     EXPECT_EQ(0, symlink("test_file", "test_file_soft_link"));  // 创建软连接

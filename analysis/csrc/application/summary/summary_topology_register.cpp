@@ -39,6 +39,7 @@
 #include "analysis/csrc/domain/entities/viewer_data/ai_task/include/task_info_data.h"
 #include "analysis/csrc/domain/entities/viewer_data/system/include/dvpp_data.h"
 #include "analysis/csrc/domain/entities/viewer_data/system/include/hbm_data.h"
+#include "analysis/csrc/domain/entities/viewer_data/system/include/host_usage_data.h"
 #include "analysis/csrc/domain/entities/viewer_data/system/include/llc_data.h"
 #include "analysis/csrc/domain/entities/viewer_data/system/include/npu_mem_data.h"
 #include "analysis/csrc/domain/entities/viewer_data/system/include/npu_module_mem_data.h"
@@ -97,6 +98,8 @@ REGISTER_SIMPLE_SUMMARY_NODE(PROCESSOR_NAME_UB, std::vector<UbData>, PROCESSOR_N
 REGISTER_SIMPLE_SUMMARY_NODE(PROCESSOR_NAME_LLC, std::vector<LLcSummaryData>, PROCESSOR_NAME_LLC);
 REGISTER_SIMPLE_SUMMARY_NODE(PROCESSOR_NAME_SOC_PMU, std::vector<SocPmuSummaryData>, PROCESSOR_NAME_SOC_PMU);
 REGISTER_SIMPLE_SUMMARY_NODE(PROCESSOR_NAME_L2_CACHE, std::vector<L2CacheSummaryData>, PROCESSOR_NAME_L2_CACHE);
+REGISTER_SIMPLE_SUMMARY_NODE(PROCESSOR_NAME_NETWORK_USAGE, std::vector<NetWorkUsageData>, PROCESSOR_NAME_NETWORK_USAGE);
+REGISTER_SIMPLE_SUMMARY_NODE(PROCESSOR_NAME_OSRT_API, std::vector<OSRuntimeApiData>, PROCESSOR_NAME_OSRT_API);
 
 REGISTER_TOPO_NODE_SEQUENCE(typeid(void), TOPO_NODE(SUMMARY_GENERATION, PROCESSOR_NAME_FUSION_OP), true,
                             SummaryManager::CreateSummaryAssembler(PROCESSOR_NAME_FUSION_OP),

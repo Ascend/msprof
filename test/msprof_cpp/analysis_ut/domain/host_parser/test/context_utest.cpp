@@ -1129,19 +1129,23 @@ TEST_F(ContextUTest, TestGetTotalMemShouldReturnMemValueWhenInfoIsInvalid)
         nlohmann::json_abi_v3_11_3::detail::type_error);
 }
 
-TEST_F(ContextUTest, TestGetNetCardTotalSpeedShouldReturnMemValueWhenInfoIsCorrect)
+TEST_F(ContextUTest, TestGetNetCardSpeedsShouldReturnEachNetCardSpeed)
 {
     EXPECT_TRUE(Context::GetInstance().Load({File::PathJoin(std::vector<std::string>{CONTEXT_DIR, LOCAL_DIR})}));
-    auto res = Context::GetInstance().GetNetCardTotalSpeed(
-        0, File::PathJoin(std::vector<std::string>{CONTEXT_DIR, LOCAL_DIR}));
-    EXPECT_EQ(110000ull, res);
+    std::map<std::string, double> speeds;
+    EXPECT_TRUE(Context::GetInstance().GetNetCardSpeeds(
+        speeds, 0, File::PathJoin(std::vector<std::string>{CONTEXT_DIR, LOCAL_DIR})));
+    // A negative speed means it was not collected and is skipped
+    EXPECT_EQ(2U, speeds.size());
+    EXPECT_DOUBLE_EQ(100000.0, speeds["data0.2001"]);
+    EXPECT_DOUBLE_EQ(10000.0, speeds["e321a6e77526_h"]);
 
-    res = Context::GetInstance().GetNetCardTotalSpeed(
-        0, File::PathJoin(std::vector<std::string>{CONTEXT_DIR, "FAKE_PATH_TO_GET_EMPTY_JSON"}));
-    EXPECT_EQ(0ull, res);
+    EXPECT_FALSE(Context::GetInstance().GetNetCardSpeeds(
+        speeds, 0, File::PathJoin(std::vector<std::string>{CONTEXT_DIR, "FAKE_PATH_TO_GET_EMPTY_JSON"})));
+    EXPECT_TRUE(speeds.empty());
 }
 
-TEST_F(ContextUTest, TestGetNetCardTotalSpeedShouldReturnMemValueWhenInfoIsInvalid)
+TEST_F(ContextUTest, TestGetNetCardSpeedsShouldSkipNetCardWithInvalidSpeed)
 {
     EXPECT_TRUE(File::DeleteFile(File::PathJoin(std::vector<std::string>{CONTEXT_DIR, TEST_DIR, HOST, INFO_JSON})));
     // info.json
@@ -1157,9 +1161,11 @@ TEST_F(ContextUTest, TestGetNetCardTotalSpeedShouldReturnMemValueWhenInfoIsInval
     infoWriter.WriteText(info.dump());
 
     EXPECT_TRUE(Context::GetInstance().Load({File::PathJoin(std::vector<std::string>{CONTEXT_DIR, TEST_DIR})}));
-    EXPECT_THROW(Context::GetInstance().GetNetCardTotalSpeed(
-                     HOST_ID, {File::PathJoin(std::vector<std::string>{CONTEXT_DIR, TEST_DIR})}),
-                 nlohmann::json_abi_v3_11_3::detail::type_error);
+    std::map<std::string, double> speeds;
+    EXPECT_TRUE(Context::GetInstance().GetNetCardSpeeds(
+        speeds, HOST_ID, File::PathJoin(std::vector<std::string>{CONTEXT_DIR, TEST_DIR})));
+    // A netCard with a non-numeric speed is skipped instead of throwing
+    EXPECT_TRUE(speeds.empty());
 }
 
 TEST_F(ContextUTest, TestIsLevel0ShouldCheckProfLevel)

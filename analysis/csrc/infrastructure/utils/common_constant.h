@@ -45,6 +45,8 @@ const uint16_t PERCENTAGE = 100;
 const uint64_t MICRO_SECOND = 1000000;
 const uint64_t MILLI_SECOND = 1000;
 const uint16_t BYTE_SIZE = 1024;
+// 1 Mbit/s equals 125000 Byte/s, used by the host network throughput conversion
+const double MBPS_TO_BYTES = 125000.0;
 // ===== 字节换算常量：按数据性质区分两种进制，修改前务必确认所属类别 =====
 //   【内存类】HBM / LLC / memcpy / DDR / ACC PMU / NPU Mem / Module Mem
 //            → BYTE_SIZE(1024) / BYTES_PER_GB(1024^3)

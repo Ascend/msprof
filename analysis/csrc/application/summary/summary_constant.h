@@ -50,6 +50,8 @@ const std::string PCIE_SUMMARY_NAME = "pcie";
 const std::string DVPP_SUMMARY_NAME = "dvpp";
 const std::string UB_SUMMARY_NAME = "ub";
 const std::string LLC_READ_WRITE_SUMMARY_NAME = "llc_read_write";
+const std::string HOST_NETWORK_USAGE_NAME = "host_network_usage";
+const std::string OS_RUNTIME_STATISTIC_NAME = "os_runtime_statistic";
 
 const std::string SUMMARY_SUFFIX = ".csv";
 const std::string SLICE = "slice";

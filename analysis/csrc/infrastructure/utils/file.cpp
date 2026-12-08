@@ -24,6 +24,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cctype>
 #include <cerrno>
 #include <cstdio>
 #include <cstdlib>
@@ -820,6 +821,50 @@ std::string File::ParentPath(const std::string &path)
         return path.substr(0, 1);
     }
     return path.substr(0, pos);
+}
+
+uint64_t File::GetSliceNum(const std::string &path)
+{
+    const std::string baseName = BaseName(path);
+    std::string::size_type end = baseName.size();
+    while (end > 0 && std::isdigit(static_cast<unsigned char>(baseName[end - 1])) == 0)
+    {
+        --end;
+    }
+    std::string::size_type begin = end;
+    while (begin > 0 && std::isdigit(static_cast<unsigned char>(baseName[begin - 1])) != 0)
+    {
+        --begin;
+    }
+    if (begin == end)
+    {
+        return 0;
+    }
+    uint64_t sliceNum = 0;
+    if (StrToU64(sliceNum, baseName.substr(begin, end - begin)) != ANALYSIS_OK)
+    {
+        return 0;
+    }
+    return sliceNum;
+}
+
+std::vector<std::string> File::GetOriginDataBySliceNum(const std::string &path,
+                                                       const std::vector<std::string> &prePatterns,
+                                                       const std::vector<std::string> &sufFilters)
+{
+    auto files = GetOriginData(path, prePatterns, sufFilters);
+    std::sort(files.begin(), files.end(),
+              [](const std::string &lhs, const std::string &rhs)
+              {
+                  const auto lhsSlice = GetSliceNum(lhs);
+                  const auto rhsSlice = GetSliceNum(rhs);
+                  if (lhsSlice != rhsSlice)
+                  {
+                      return lhsSlice < rhsSlice;
+                  }
+                  return BaseName(lhs) < BaseName(rhs);
+              });
+    return files;
 }
 
 }  // namespace Utils

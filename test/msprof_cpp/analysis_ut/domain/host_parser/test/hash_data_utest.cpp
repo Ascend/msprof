@@ -24,7 +24,8 @@
 using namespace Analysis::Utils;
 using namespace Analysis::Domain::Host::Cann;
 
-const std::string TEST_FILE = "./unaging.additional.hash_dic.slice_0";
+const std::string TEST_DIR = "./hash_data_utest";
+const std::string TEST_FILE = File::PathJoin({TEST_DIR, "unaging.additional.hash_dic.slice_0"});
 
 class HashDataUTest : public testing::Test {
 protected:
@@ -32,6 +33,7 @@ protected:
     static void SetUpTestCase()
     {
         // 创建test_file文件
+        File::CreateDir(TEST_DIR);
         FileWriter fw(TEST_FILE);
         // AssignAdd和AssignAdd:t1均为合法数据
         fw.WriteText("836640106292564866:AssignAdd\n");
@@ -46,7 +48,7 @@ protected:
     // 所有测试用例之后执行
     static void TearDownTestCase()
     {
-        File::DeleteFile("unaging.additional.hash_dic.slice_0");  // 删除test_file文件
+        File::RemoveDir(TEST_DIR, 0);  // 删除test_file文件
     }
 };
 
@@ -59,7 +61,7 @@ TEST_F(HashDataUTest, LoadShouldReturnFalseWhenFileNotExist)
 
 TEST_F(HashDataUTest, LoadShouldReturnTrueWhenFileIsOK)
 {
-    auto status = HashData::GetInstance().Load("./");
+    auto status = HashData::GetInstance().Load(TEST_DIR);
     EXPECT_TRUE(status);
     HashData::GetInstance().Clear();
 }
@@ -73,7 +75,7 @@ TEST_F(HashDataUTest, GetShouldReturnNumWhenNoHashInDict)
 
 TEST_F(HashDataUTest, GetShouldReturnStrWhenHashInDictWithoutDelimiter)
 {
-    HashData::GetInstance().Load("./");
+    HashData::GetInstance().Load(TEST_DIR);
     std::string expectRes = "AssignAdd";
     auto str = HashData::GetInstance().Get(836640106292564866);
     EXPECT_STREQ(str.c_str(), expectRes.c_str());
@@ -82,7 +84,7 @@ TEST_F(HashDataUTest, GetShouldReturnStrWhenHashInDictWithoutDelimiter)
 
 TEST_F(HashDataUTest, GetShouldReturnStrWhenHashInDict)
 {
-    HashData::GetInstance().Load("./");
+    HashData::GetInstance().Load(TEST_DIR);
     std::string expectRes = "AssignAdd:t1";
     auto str = HashData::GetInstance().Get(836640106292564867);
     EXPECT_STREQ(str.c_str(), expectRes.c_str());
@@ -91,7 +93,7 @@ TEST_F(HashDataUTest, GetShouldReturnStrWhenHashInDict)
 
 TEST_F(HashDataUTest, GetAllShouldReturn2ValidResInFile)
 {
-    HashData::GetInstance().Load("./");
+    HashData::GetInstance().Load(TEST_DIR);
     int expectResSize = 4;
     EXPECT_EQ(expectResSize, HashData::GetInstance().GetAll().size());
     HashData::GetInstance().Clear();

@@ -34,6 +34,7 @@ namespace Utils
 {
 using CHAR_PTR = char *;
 constexpr int ACCURACY_THREE = 3;
+constexpr int ACCURACY_SIX = 6;
 constexpr double NS_TO_S = 1000.0 * 1000.0 * 1000.0;  // 1s = 10^9ns
 std::string Join(const std::vector<std::string> &str, const std::string &delimiter);
 std::vector<std::string> Split(const std::string &str, const std::string &delimiter, const int &splitPosition = -1);

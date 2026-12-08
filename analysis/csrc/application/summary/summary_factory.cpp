@@ -26,6 +26,7 @@
 #include "analysis/csrc/application/summary/dvpp_summary_assembler.h"
 #include "analysis/csrc/application/summary/fusion_op_assembler.h"
 #include "analysis/csrc/application/summary/hbm_summary_assembler.h"
+#include "analysis/csrc/application/summary/host_network_usage_assembler.h"
 #include "analysis/csrc/application/summary/l2_cache_summary_assembler.h"
 #include "analysis/csrc/application/summary/llc_summary_assembler.h"
 #include "analysis/csrc/application/summary/npu_memory_assembler.h"
@@ -34,6 +35,7 @@
 #include "analysis/csrc/application/summary/npu_op_mem_summary_assembler.h"
 #include "analysis/csrc/application/summary/op_statistic_assembler.h"
 #include "analysis/csrc/application/summary/op_summary_assembler.h"
+#include "analysis/csrc/application/summary/os_runtime_statistic_assembler.h"
 #include "analysis/csrc/application/summary/page_fault_assembler.h"
 #include "analysis/csrc/application/summary/pcie_summary_assembler.h"
 #include "analysis/csrc/application/summary/soc_pmu_summary_assembler.h"
@@ -91,6 +93,10 @@ std::unordered_map<std::string, AssemblerCreator> SummaryFactory::assemblerTable
      { MAKE_SHARED0_NO_OPERATION(assembler, SocPmuSummaryAssembler, PROCESSOR_NAME_SOC_PMU, profPath); }},
     {PROCESSOR_NAME_LLC, [](const std::string& profPath, std::shared_ptr<SummaryAssembler>& assembler)
      { MAKE_SHARED0_NO_OPERATION(assembler, LlcSummaryAssembler, PROCESSOR_NAME_LLC, profPath); }},
+    {PROCESSOR_NAME_NETWORK_USAGE, [](const std::string& profPath, std::shared_ptr<SummaryAssembler>& assembler)
+     { MAKE_SHARED0_NO_OPERATION(assembler, HostNetworkUsageAssembler, PROCESSOR_NAME_NETWORK_USAGE, profPath); }},
+    {PROCESSOR_NAME_OSRT_API, [](const std::string& profPath, std::shared_ptr<SummaryAssembler>& assembler)
+     { MAKE_SHARED0_NO_OPERATION(assembler, OsRuntimeStatisticAssembler, PROCESSOR_NAME_OSRT_API, profPath); }},
 };
 
 std::shared_ptr<SummaryAssembler> SummaryFactory::GetAssemblerByName(const std::string& processName,

@@ -91,7 +91,6 @@ class Context : public Utils::Singleton<Context>
     // 获取ai_core_num
     uint16_t GetAiCoreNum(uint16_t deviceId, const std::string &profPath);
     uint64_t GetTotalMem(uint16_t deviceId, const std::string &profPath);
-    uint64_t GetNetCardTotalSpeed(uint16_t deviceId, const std::string &profPath);
     bool IsLevel0(const std::string &profPath);
     // 获取cann version的major version和minor version
     std::vector<uint16_t> GetCannVersion(uint16_t deviceId, const std::string &profPath);
@@ -107,6 +106,8 @@ class Context : public Utils::Singleton<Context>
     static bool IsChipV6(uint16_t platformVersion);
     // 校验 mix 算子的 context_id 是否记为 0 的芯片（V4_1_0 / V1_1_1 / V1_1_2 / V1_1_3，即 chipId 5/7/8/11）
     static bool IsMixContextIdZeroChip(uint16_t platformVersion);
+    // 获取 info.json 中每张网卡的速率（Mbits/s），跳过未采集到速率的网卡
+    bool GetNetCardSpeeds(std::map<std::string, double> &speeds, uint16_t deviceId, const std::string &profPath);
 
    private:
     // 返回引用，避免每次查询都深拷贝整份 device json（实测单次约 38us）。

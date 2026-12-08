@@ -31,6 +31,9 @@ aux_source_directory(${TOP_DIR}/analysis/csrc/domain/services/parser/qos SOURCES
 aux_source_directory(${TOP_DIR}/analysis/csrc/domain/services/parser/dvpp SOURCES)
 aux_source_directory(${TOP_DIR}/analysis/csrc/domain/services/parser/host SOURCES)
 aux_source_directory(${TOP_DIR}/analysis/csrc/domain/services/parser/host/cann SOURCES)
+aux_source_directory(${TOP_DIR}/analysis/csrc/domain/services/parser/host/system SOURCES)
+# host system parsers read the pid and collection start through the shared context
+aux_source_directory(${TOP_DIR}/analysis/csrc/domain/services/environment SOURCES)
 aux_source_directory(${TOP_DIR}/analysis/csrc/domain/services/parser/log SOURCES)
 aux_source_directory(${TOP_DIR}/analysis/csrc/domain/services/parser/parser_item SOURCES)
 aux_source_directory(${TOP_DIR}/analysis/csrc/domain/services/parser/pmu SOURCES)

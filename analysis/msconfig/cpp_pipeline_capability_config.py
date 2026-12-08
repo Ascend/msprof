@@ -100,11 +100,18 @@ COMMAND_CAPABILITIES = {
 # STATIC_OP_MEM remains disabled in both native entry points.
 HOST_FTRACE_TAG = "HOST_FTRACE"
 HOST_PMU_TAG = "HOST_PMU"
+# host 系统采样数据：host 解析阶段由 C++ parser 直接落中间库
+HOST_NETWORK_USAGE_TAG = "HOST_NETWORK_USAGE"
+HOST_SYSCALL_TAG = "HOST_SYSCALL"
+HOST_PTHREAD_TAG = "HOST_PTHREAD"
 
 V4_HOST_TAGS = frozenset(
     {
         HOST_FTRACE_TAG,
         HOST_PMU_TAG,
+        HOST_NETWORK_USAGE_TAG,
+        HOST_SYSCALL_TAG,
+        HOST_PTHREAD_TAG,
         DataTag.API_EVENT.name,
         DataTag.HASH_DICT.name,
         DataTag.TASK_TRACK.name,
@@ -156,6 +163,9 @@ V6_HOST_TAGS = frozenset(
     {
         HOST_FTRACE_TAG,
         HOST_PMU_TAG,
+        HOST_NETWORK_USAGE_TAG,
+        HOST_SYSCALL_TAG,
+        HOST_PTHREAD_TAG,
         DataTag.API_EVENT.name,
         DataTag.HASH_DICT.name,
         DataTag.TASK_TRACK.name,

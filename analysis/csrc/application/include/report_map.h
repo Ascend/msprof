@@ -93,6 +93,8 @@ const std::vector<std::pair<std::string, std::string>> SUMMARY_JSON_NODE_KEYS{
     {"llc_read_write", PROCESSOR_NAME_LLC},
     {"soc_pmu", PROCESSOR_NAME_SOC_PMU},
     {"l2_cache", PROCESSOR_NAME_L2_CACHE},
+    {"host_network_usage", PROCESSOR_NAME_NETWORK_USAGE},
+    {"os_runtime_statistic", PROCESSOR_NAME_OSRT_API},
 };
 
 // The key in the reports config and the DB savers it exports, it keeps the export order. The saver name is the

@@ -211,7 +211,9 @@ reports\_sample\_config.json文件默认保存在`${INSTALL_DIR}/tools/profiler/
         "page_fault": true,
         "aicpu": true,
         "dp": true,
-        "aicpu_mi": true
+        "aicpu_mi": true,
+        "host_network_usage": true,
+        "os_runtime_statistic": true
     },
     "db_process": {
         "ascend_hardware": true,

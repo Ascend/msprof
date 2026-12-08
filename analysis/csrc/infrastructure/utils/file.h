@@ -59,6 +59,7 @@ class File
     static std::string PathJoin(const std::vector<std::string> &paths);
     static std::string BaseName(const std::string &path);
     static std::string ParentPath(const std::string &path);
+    static uint64_t GetSliceNum(const std::string &path);
     static std::vector<std::string> GetFilesWithPrefix(const std::string &path, const std::string &prefix);
     static std::vector<std::string> FilterFileWithSuffix(const std::vector<std::string> &files,
                                                          const std::string &suffix);
@@ -75,6 +76,16 @@ class File
      */
     static std::vector<std::string> GetOriginData(const std::string &path, const std::vector<std::string> &prePatterns,
                                                   const std::vector<std::string> &sufFilters);
+    /**
+     * @brief 按切片号升序获取数据文件，切片号相同时按文件名排序
+     * @param path 数据目录
+     * @param prePatterns 用于匹配的前缀列表
+     * @param sufFilters 用于筛选的后缀列表
+     * @return 按切片号升序排列的文件列表
+     */
+    static std::vector<std::string> GetOriginDataBySliceNum(const std::string &path,
+                                                            const std::vector<std::string> &prePatterns,
+                                                            const std::vector<std::string> &sufFilters);
     static bool Access(const std::string &path, const int &mode);
     static bool Exist(const std::string &path);
     static bool IsSoftLink(const std::string &path);

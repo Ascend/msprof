@@ -32,28 +32,28 @@ namespace Application
 {
 namespace
 {
-const std::vector<std::string> DATA_ASSEMBLE_LIST{
-    PROCESSOR_OP_SUMMARY,
-    PROCESSOR_NAME_COMM_STATISTIC,
-    PROCESSOR_NAME_OP_STATISTIC,
-    PROCESSOR_NAME_NPU_MEM,
-    PROCESSOR_NAME_NPU_MODULE_MEM,
-    PROCESSOR_NAME_NPU_OP_MEM_SUMMARY,
-    PROCESSOR_NAME_NPU_OP_MEM_REC_SUMMARY,
-    PROCESSOR_NAME_API,
-    PROCESSOR_NAME_FUSION_OP,
-    PROCESSOR_TASK_TIME_SUMMARY,
-    PROCESSOR_NAME_STEP_TRACE,
-    PROCESSOR_NAME_PAGE_FAULT,
-    PROCESSOR_NAME_AICPU,
-    PROCESSOR_NAME_HBM,
-    PROCESSOR_NAME_PCIE,
-    PROCESSOR_NAME_UB,
-    PROCESSOR_NAME_LLC,
-    PROCESSOR_NAME_SOC_PMU,
-    PROCESSOR_NAME_L2_CACHE,
-    PROCESSOR_NAME_DVPP,
-};
+const std::vector<std::string> DATA_ASSEMBLE_LIST{PROCESSOR_OP_SUMMARY,
+                                                  PROCESSOR_NAME_COMM_STATISTIC,
+                                                  PROCESSOR_NAME_OP_STATISTIC,
+                                                  PROCESSOR_NAME_NPU_MEM,
+                                                  PROCESSOR_NAME_NPU_MODULE_MEM,
+                                                  PROCESSOR_NAME_NPU_OP_MEM_SUMMARY,
+                                                  PROCESSOR_NAME_NPU_OP_MEM_REC_SUMMARY,
+                                                  PROCESSOR_NAME_API,
+                                                  PROCESSOR_NAME_FUSION_OP,
+                                                  PROCESSOR_TASK_TIME_SUMMARY,
+                                                  PROCESSOR_NAME_STEP_TRACE,
+                                                  PROCESSOR_NAME_PAGE_FAULT,
+                                                  PROCESSOR_NAME_AICPU,
+                                                  PROCESSOR_NAME_HBM,
+                                                  PROCESSOR_NAME_PCIE,
+                                                  PROCESSOR_NAME_UB,
+                                                  PROCESSOR_NAME_LLC,
+                                                  PROCESSOR_NAME_SOC_PMU,
+                                                  PROCESSOR_NAME_L2_CACHE,
+                                                  PROCESSOR_NAME_DVPP,
+                                                  PROCESSOR_NAME_NETWORK_USAGE,
+                                                  PROCESSOR_NAME_OSRT_API};
 
 const std::unordered_map<std::string, std::string> SUMMARY_DELIVERABLES{
     {"op_summary", PROCESSOR_OP_SUMMARY},
@@ -78,6 +78,8 @@ const std::unordered_map<std::string, std::string> SUMMARY_DELIVERABLES{
     {"llc_read_write", PROCESSOR_NAME_LLC},
     {"soc_pmu", PROCESSOR_NAME_SOC_PMU},
     {"l2_cache", PROCESSOR_NAME_L2_CACHE},
+    {"host_network_usage", PROCESSOR_NAME_NETWORK_USAGE},
+    {"os_runtime_statistic", PROCESSOR_NAME_OSRT_API},
 };
 
 }  // namespace

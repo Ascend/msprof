@@ -731,23 +731,42 @@ uint64_t Context::GetTotalMem(uint16_t deviceId, const std::string &profPath)
     return info.at("memoryTotal");
 }
 
-uint64_t Context::GetNetCardTotalSpeed(uint16_t deviceId, const std::string &profPath)
+bool Context::GetNetCardSpeeds(std::map<std::string, double> &speeds, uint16_t deviceId, const std::string &profPath)
 {
+    speeds.clear();
     const auto &info = GetInfoByDeviceId(deviceId, profPath);
-    // 这里如果没有host目录 会去取到device的数据 本质上依赖外层路径校验
     if (info.empty())
     {
         ERROR("info is empty, input path %, deviceId %", profPath, deviceId);
-        return 0;
+        return false;
     }
-    uint64_t totalSpeed = 0;
-    // 负数不计数；用引用遍历，避免每个网卡都拷贝一份 json
-    for (const auto &netCard : info.at("netCard"))
+    const auto netCard = info.find("netCard");
+    if (netCard == info.end() || !netCard->is_array())
     {
-        auto speed = netCard.value("speed", 0);
-        totalSpeed += (speed < 0) ? 0 : static_cast<uint64_t>(speed);
+        WARN("No netCard information in info, input path %, deviceId %", profPath, deviceId);
+        return false;
     }
-    return totalSpeed;
+    // 负数表示未采集到速率，不参与统计
+    for (const auto &card : *netCard)
+    {
+        if (!card.is_object())
+        {
+            continue;
+        }
+        const auto name = card.find("netCardName");
+        const auto speed = card.find("speed");
+        if (name == card.end() || !name->is_string() || speed == card.end() || !speed->is_number())
+        {
+            continue;
+        }
+        const double value = speed->get<double>();
+        if (value < 0)
+        {
+            continue;
+        }
+        speeds[name->get<std::string>()] = value;
+    }
+    return true;
 }
 
 bool Context::IsLevel0(const std::string &profPath)
