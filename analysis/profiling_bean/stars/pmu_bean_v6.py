@@ -32,9 +32,9 @@ class PmuBeanV6(StructDecoder):
         self._task_id = StarsCommon.set_unique_task_id(filed[2], filed[3])
         self._total_cycle = filed[4]
         self._ctx_type = filed[5]
-        self._mix = int(bin(filed[6] & 2)[2:3])
-        self._mst = int(bin(filed[6] & 1)[2:3])
-        self._ov_flag = bin(filed[6] & 4)[2:3]
+        self._mix = (filed[6] >> 1) & 1
+        self._mst = filed[6] & 1
+        self._ov_flag = (filed[6] >> 2) & 1
         self._core_type = filed[8] & 1
         self._core_id = filed[9]
         self._sub_block_id = filed[11]
