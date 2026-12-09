@@ -16,6 +16,7 @@
 
 import argparse
 import logging
+import re
 import sys
 from pathlib import Path
 from collections import defaultdict
@@ -26,6 +27,7 @@ logging.basicConfig(level=logging.DEBUG, format='[%(asctime)s] [%(levelname)s]:%
 
 REQUIRED_FIELDS = ['name', 'start', 'duration', 'rankId', 'pid', 'tid']
 NUMERIC_FIELDS = ['rankId', 'pid', 'tid']
+FIELD_MARKER = re.compile(r'(?<!\S)([A-Za-z_]\w*):')
 
 
 def parse_line(line: str) -> dict:
@@ -33,10 +35,8 @@ def parse_line(line: str) -> dict:
     if not original_line:
         return {}
 
-    result = {}
-    for item in (part.strip() for part in original_line.split() if ':' in part):
-        key, value = item.split(':', 1)
-        result[key.strip()] = value.strip()
+    parts = FIELD_MARKER.split(original_line)
+    result = {key: value.strip() for key, value in zip(parts[1::2], parts[2::2])}
 
     if not all(field in result for field in REQUIRED_FIELDS):
         logging.error("Line does not contain all required fields: %s", original_line)
