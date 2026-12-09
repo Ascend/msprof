@@ -21,6 +21,7 @@ import subprocess  # nosec B404
 import signal
 import time
 import platform
+import sys
 
 logging.basicConfig(level=logging.DEBUG, format='[%(asctime)s] [%(levelname)s]:%(message)s')
 
@@ -45,7 +46,8 @@ def gil_trace_record_start(pid_list=None, duration=-1):
         logging.warning("pid_list must be a list of integers, reset to default value None")
         pid_list = None
 
-    GilTraceRecord.start(pid_list, duration)
+    if not GilTraceRecord.start(pid_list, duration):
+        return False
     logging.info("Start gil trace record for pid %s", pid_list)
     return True
 
@@ -77,8 +79,10 @@ class GilTraceRecord:
             )
             logging.info("sysTrace_cli record process return code: %s", result.returncode)
             logging.info("sysTrace_cli record process stderr: %s", result.stderr)
+            return result.returncode == 0
         except Exception as e:
             logging.error("Failed to start sysTrace_cli record: %s", e)
+            return False
 
     @classmethod
     def stop(cls):
@@ -100,10 +104,11 @@ class GilTraceRecord:
 def main(cmd_args):
     signal.signal(signal.SIGTERM, on_exit)
     try:
-        gil_trace_record_start(cmd_args.pid, cmd_args.duration)
+        if not gil_trace_record_start(cmd_args.pid, cmd_args.duration):
+            return 1
     except KeyboardInterrupt:
         gil_trace_record_stop()
-        return
+        return 0
     if cmd_args.duration <= 0:
         logging.warning('Duration equals -1, start long term record')
         default_sleep_time = 1
@@ -115,6 +120,7 @@ def main(cmd_args):
     else:
         time.sleep(cmd_args.duration)
     gil_trace_record_stop()
+    return 0
 
 
 def parse_pid_list(pid_str):
@@ -144,4 +150,4 @@ if __name__ == "__main__":
     )
 
     args = parser.parse_args()
-    main(args)
+    sys.exit(main(args))
