@@ -49,3 +49,6 @@ DEFAULT_OPTS = ""
 EXPORT_DB_TEXT_OPTS = (
     "--ascendcl=on --model-execution=on --runtime-api=on --task-time=on --ai-core=on --aicpu=on"
 )
+
+# level0 通信分析场景：仅采集通信大算子级信息（无 task 明细）
+LEVEL0_COMM_ANALYZE_OPTS = "--task-time=l0"
