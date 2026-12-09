@@ -35,7 +35,7 @@
 # 依赖：lcov >= 2.0、genhtml；diff 时还需要 lcov_cobertura、diff-cover
 #
 # 每次运行会清掉上次的报告和 *.gcda，再重新编译/跑 UT 并采集。
-# 采集范围：各 *_utest.dir 下的 analysis/csrc（不含 UT 源码）。
+# 采集范围：utobj_*.dir、utfile_*.dir 和 *_utest.dir 下的 analysis/csrc。
 # 增量范围：analysis/csrc 整棵树（含多层子目录）。
 # 报告：
 #   全量  test/build_llt/output/cpp_coverage/result
@@ -43,7 +43,7 @@
 #         test/build_llt/output/cpp_coverage/incremental.json
 
 set -e
-CUR_DIR=$(dirname $(readlink -f $0))
+CUR_DIR=$(dirname "$(readlink -f "$0")")
 TOP_DIR=$(readlink -f "${CUR_DIR}/..")
 # Resolve the build dir so find(1) can search it. On WSL, test/build_llt is often
 # a symlink onto ext4; find starting at the 9p path does not recurse into it.
@@ -95,35 +95,24 @@ LCOV_IGN="--ignore-errors unused,negative,mismatch,deprecated,version,empty,inco
 # analysis/csrc is never rewritten.
 OMIT_LINES='^[[:blank:]]*(INFO|ERROR|WARN|DEBUG|PRINT_|MAKE_SHARED)'
 
-# Trees that are not project code. Collection is scoped to analysis/csrc under
-# each *_utest.dir, so UT sources (test/, fake_process/, ...) are not in scope.
+# Coverage can include headers outside the object file's source directory.
 EXCLUDE_PATTERNS=(
     '*/usr/include/*'  # system headers (libstdc++, python3.x, ...)
     '*opensource*'     # vendored json / rapidjson
 )
 
-generate_coverage(){
-    echo "********************** Generate $2 Coverage Start.************************"
-    local info=${COV_DIR}/lcov_$2.info
-    lcov -c -d $1 -o ${info} $LCOV_IGN $LCOV_RC --omit-lines "${OMIT_LINES}"
-    for pattern in "${EXCLUDE_PATTERNS[@]}" ; do
-        lcov -r ${info} "${pattern}" -o ${info} $LCOV_IGN $LCOV_RC
-    done
-    echo "********************** Generate $2 Coverage Stop.*************************"
-}
-
-# CMake records product coverage under
-#   <name>_utest.dir/<absolute-source-path>/analysis/csrc/*.gcda
-discover_targets(){
-    test_obj=()
-    test_root=()
-    for dir in $(find "${BUILD_DIR}" -name "*_utest.dir" -type d | sort) ; do
-        csrc=$(find "${dir}" -type d -path "*/analysis/csrc" -print -quit)
-        [ -n "${csrc}" ] || continue
-        find "${csrc}" -name '*.gcda' -print -quit | grep -q . || continue
-        test_obj+=("$(basename ${dir} .dir)")
-        test_root+=("${csrc}")
-    done
+# Each shared object's counters are already accumulated across its UT executables.
+# Capture its directory once. Separately compiled copies have distinct counters.
+discover_coverage_dirs() {
+    local target csrc
+    while IFS= read -r -d '' target; do
+        while IFS= read -r -d '' csrc; do
+            if [ -n "$(find "${csrc}" -type f -name '*.gcda' -print -quit)" ]; then
+                printf '%s\0' "${csrc}"
+            fi
+        done < <(find "${target}" -type d -path '*/analysis/csrc' -print0 -prune)
+    done < <(find "${BUILD_DIR}" -type d \
+        \( -name 'utobj_*.dir' -o -name 'utfile_*.dir' -o -name '*_utest.dir' \) -print0 -prune)
 }
 
 clean_previous_coverage() {
@@ -142,35 +131,37 @@ check_lcov_version
 clean_previous_coverage
 
 echo "building and running the UTs (MODE=${UT_MODE})"
-bash ${CUR_DIR}/execute_cpp_test_case.sh "${UT_MODE}"
-discover_targets
+bash "${CUR_DIR}/execute_cpp_test_case.sh" "${UT_MODE}"
 
-if [ ${#test_obj[@]} -eq 0 ] ; then
+coverage_dirs=()
+while IFS= read -r -d '' coverage_dir; do
+    coverage_dirs+=(-d "${coverage_dir}")
+done < <(discover_coverage_dirs | sort -zu)
+
+if [ ${#coverage_dirs[@]} -eq 0 ]; then
     echo "ERROR: no coverage data found under ${BUILD_DIR} after running the UTs" >&2
     exit 1
 fi
-echo "targets with coverage data (${#test_obj[@]}): ${test_obj[@]}"
-
-str_test=""
-for i in "${!test_obj[@]}" ; do
-    str_test=${str_test}"-a ${COV_DIR}/lcov_${test_obj[$i]}.info "
-    generate_coverage "${test_root[$i]}" "${test_obj[$i]}"
-done
-
-echo "${str_test}"
-lcov ${str_test} -o ${COV_DIR}/ut_report.info $LCOV_IGN $LCOV_RC
-genhtml ${COV_DIR}/ut_report.info -o ${COV_DIR}/result --branch-coverage $LCOV_IGN
+echo "directories with coverage data: $((${#coverage_dirs[@]} / 2))"
+coverage_info="${COV_DIR}/ut_report.info"
+lcov -c "${coverage_dirs[@]}" -o "${coverage_info}" $LCOV_IGN $LCOV_RC --omit-lines "${OMIT_LINES}"
+lcov -r "${coverage_info}" "${EXCLUDE_PATTERNS[@]}" -o "${coverage_info}" $LCOV_IGN $LCOV_RC
+if ! grep -q '^SF:' "${coverage_info}"; then
+    echo "ERROR: no source records in ${coverage_info}" >&2
+    exit 1
+fi
+genhtml "${coverage_info}" -o "${COV_DIR}/result" --branch-coverage $LCOV_IGN
 echo "full report: ${COV_DIR}/result"
 
 if [ "${DO_DIFF}" -eq 1 ]; then
-    lcov_cobertura ${COV_DIR}/ut_report.info -o ${COV_DIR}/coverage.xml
+    lcov_cobertura "${coverage_info}" -o "${COV_DIR}/coverage.xml"
     (
         cd "${TOP_DIR}"
-        diff-cover ${COV_DIR}/coverage.xml \
+        diff-cover "${COV_DIR}/coverage.xml" \
             --compare-branch="${DIFF_BASE}" \
             --include 'analysis/csrc/**' \
-            --html-report ${COV_DIR}/result/ut_incremental_coverage_report.html \
-            --json-report ${COV_DIR}/incremental.json \
+            --html-report "${COV_DIR}/result/ut_incremental_coverage_report.html" \
+            --json-report "${COV_DIR}/incremental.json" \
             --fail-under="${FAIL_UNDER}"
     )
     echo "cpp incremental vs ${DIFF_BASE} (fail-under ${FAIL_UNDER}%): ${COV_DIR}/result/ut_incremental_coverage_report.html"

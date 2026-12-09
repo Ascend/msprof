@@ -1,21 +1,21 @@
-aux_source_directory(${TOP_DIR}/analysis/csrc/infrastructure/data_inventory DEVICE_TASK_SOURCE)
-aux_source_directory(${TOP_DIR}/analysis/csrc/domain/entities/hal DEVICE_TASK_SOURCE)
-aux_source_directory(${TOP_DIR}/analysis/csrc/domain/services/init DEVICE_TASK_SOURCE)
-aux_source_directory(${TOP_DIR}/analysis/csrc/infrastructure/process DEVICE_TASK_SOURCE)
-aux_source_directory(${TOP_DIR}/analysis/csrc/infrastructure/utils DEVICE_TASK_SOURCE)
+list(APPEND DEVICE_TASK_SOURCE $<TARGET_OBJECTS:utobj_analysis_csrc_infrastructure_data_inventory>)
+list(APPEND DEVICE_TASK_SOURCE $<TARGET_OBJECTS:utobj_analysis_csrc_domain_entities_hal>)
+list(APPEND DEVICE_TASK_SOURCE $<TARGET_OBJECTS:utobj_analysis_csrc_domain_services_init>)
+list(APPEND DEVICE_TASK_SOURCE $<TARGET_OBJECTS:utobj_analysis_csrc_infrastructure_process>)
+list(APPEND DEVICE_TASK_SOURCE $<TARGET_OBJECTS:utobj_analysis_csrc_infrastructure_utils>)
 
 aux_source_directory(${TOP_DIR}/test/msprof_cpp/analysis_ut/domain/init/test DEVICE_TASK_SOURCE)
-aux_source_directory(${TOP_DIR}/test/msprof_cpp/analysis_ut/stubs/dfx DEVICE_TASK_SOURCE)
+list(APPEND DEVICE_TASK_SOURCE $<TARGET_OBJECTS:utobj_test_msprof_cpp_analysis_ut_stubs_dfx>)
 
 add_executable(device_init_utest
     ${DEVICE_TASK_SOURCE}
-    ${TOP_DIR}/analysis/csrc/domain/services/device_context/cpu_info.cpp
-    ${TOP_DIR}/analysis/csrc/domain/services/device_context/device_context.cpp
-    ${TOP_DIR}/analysis/csrc/domain/services/device_context/device_info.cpp
-    ${TOP_DIR}/analysis/csrc/domain/services/device_context/load_start_log.cpp
-    ${TOP_DIR}/analysis/csrc/domain/services/device_context/sample_info.cpp
-    ${TOP_DIR}/analysis/csrc/domain/services/device_context/single_device.cpp
-    ${TOP_DIR}/analysis/csrc/domain/services/device_context/start_info.cpp
+    $<TARGET_OBJECTS:utfile_analysis_csrc_domain_services_device_context_cpu_info_cpp>
+    $<TARGET_OBJECTS:utfile_analysis_csrc_domain_services_device_context_device_context_cpp>
+    $<TARGET_OBJECTS:utfile_analysis_csrc_domain_services_device_context_device_info_cpp>
+    $<TARGET_OBJECTS:utfile_analysis_csrc_domain_services_device_context_load_start_log_cpp>
+    $<TARGET_OBJECTS:utfile_analysis_csrc_domain_services_device_context_sample_info_cpp>
+    $<TARGET_OBJECTS:utfile_analysis_csrc_domain_services_device_context_single_device_cpp>
+    $<TARGET_OBJECTS:utfile_analysis_csrc_domain_services_device_context_start_info_cpp>
 )
 
 run_test(device_init_utest)

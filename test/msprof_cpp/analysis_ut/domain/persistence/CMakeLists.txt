@@ -1,40 +1,36 @@
-aux_source_directory(${TOP_DIR}/analysis/csrc/infrastructure/utils DEVICE_PERSISTENCE_SOURCE)
-aux_source_directory(${TOP_DIR}/analysis/csrc/infrastructure/data_inventory DEVICE_PERSISTENCE_SOURCE)
-aux_source_directory(${TOP_DIR}/analysis/csrc/domain/entities/hal DEVICE_PERSISTENCE_SOURCE)
-aux_source_directory(${TOP_DIR}/analysis/csrc/domain/entities/step_trace DEVICE_PERSISTENCE_SOURCE)
-aux_source_directory(${TOP_DIR}/analysis/csrc/domain/services/modeling/step_trace DEVICE_PERSISTENCE_SOURCE)
-aux_source_directory(${TOP_DIR}/analysis/csrc/domain/services/modeling/batch_id DEVICE_PERSISTENCE_SOURCE)
-aux_source_directory(${TOP_DIR}/analysis/csrc/domain/entities/metric DEVICE_PERSISTENCE_SOURCE)
-aux_source_directory(${TOP_DIR}/analysis/csrc/infrastructure/process DEVICE_PERSISTENCE_SOURCE)
-aux_source_directory(${TOP_DIR}/analysis/csrc/infrastructure/db DEVICE_PERSISTENCE_SOURCE)
-aux_source_directory(${TOP_DIR}/analysis/csrc/domain/services/constant DEVICE_PERSISTENCE_SOURCE)
-aux_source_directory(${TOP_DIR}/analysis/csrc/domain/services/persistence/device DEVICE_PERSISTENCE_SOURCE)
-aux_source_directory(${TOP_DIR}/analysis/csrc/domain/services/environment DEVICE_PERSISTENCE_SOURCE)
-aux_source_directory(${TOP_DIR}/analysis/csrc/domain/services/association/calculator/metric DEVICE_PERSISTENCE_SOURCE)
-aux_source_directory(${TOP_DIR}/analysis/csrc/domain/services/association/calculator/ DEVICE_PERSISTENCE_SOURCE)
-aux_source_directory(${TOP_DIR}/analysis/csrc/domain/services/association/calculator/metric/metric_calculator_group
-        DEVICE_PERSISTENCE_SOURCE)
-aux_source_directory(${TOP_DIR}/analysis/csrc/domain/services/parser/track DEVICE_PERSISTENCE_SOURCE)
-aux_source_directory(${TOP_DIR}/analysis/csrc/domain/services/parser DEVICE_PERSISTENCE_SOURCE)
-aux_source_directory(${TOP_DIR}/analysis/csrc/domain/services/parser/freq DEVICE_PERSISTENCE_SOURCE)
-aux_source_directory(${TOP_DIR}/analysis/csrc/domain/services/calculator/l2_cache DEVICE_PERSISTENCE_SOURCE)
-aux_source_directory(${TOP_DIR}/analysis/csrc/domain/services/l2_cache DEVICE_PERSISTENCE_SOURCE)
-aux_source_directory(${TOP_DIR}/analysis/csrc/domain/services/parser/l2_cache DEVICE_PERSISTENCE_SOURCE)
-aux_source_directory(${TOP_DIR}/analysis/csrc/domain/services/device_context DEVICE_PERSISTENCE_SOURCE)
-aux_source_directory(${TOP_DIR}/analysis/csrc/domain/services/parser/hbm DEVICE_PERSISTENCE_SOURCE)
-aux_source_directory(${TOP_DIR}/analysis/csrc/domain/services/parser/netdev_stats DEVICE_PERSISTENCE_SOURCE)
+list(APPEND DEVICE_PERSISTENCE_SOURCE $<TARGET_OBJECTS:utobj_analysis_csrc_infrastructure_utils>)
+list(APPEND DEVICE_PERSISTENCE_SOURCE $<TARGET_OBJECTS:utobj_analysis_csrc_infrastructure_data_inventory>)
+list(APPEND DEVICE_PERSISTENCE_SOURCE $<TARGET_OBJECTS:utobj_analysis_csrc_domain_entities_hal>)
+list(APPEND DEVICE_PERSISTENCE_SOURCE $<TARGET_OBJECTS:utobj_analysis_csrc_domain_services_modeling_step_trace>)
+list(APPEND DEVICE_PERSISTENCE_SOURCE $<TARGET_OBJECTS:utobj_analysis_csrc_domain_services_modeling_batch_id>)
+list(APPEND DEVICE_PERSISTENCE_SOURCE $<TARGET_OBJECTS:utobj_analysis_csrc_domain_entities_metric>)
+list(APPEND DEVICE_PERSISTENCE_SOURCE $<TARGET_OBJECTS:utobj_analysis_csrc_infrastructure_process>)
+list(APPEND DEVICE_PERSISTENCE_SOURCE $<TARGET_OBJECTS:utobj_analysis_csrc_infrastructure_db>)
+list(APPEND DEVICE_PERSISTENCE_SOURCE $<TARGET_OBJECTS:utobj_analysis_csrc_domain_services_persistence_device>)
+list(APPEND DEVICE_PERSISTENCE_SOURCE $<TARGET_OBJECTS:utobj_analysis_csrc_domain_services_environment>)
+list(APPEND DEVICE_PERSISTENCE_SOURCE $<TARGET_OBJECTS:utobj_analysis_csrc_domain_services_association_calculator_metric>)
+list(APPEND DEVICE_PERSISTENCE_SOURCE $<TARGET_OBJECTS:utobj_analysis_csrc_domain_services_association_calculator>)
+list(APPEND DEVICE_PERSISTENCE_SOURCE $<TARGET_OBJECTS:utobj_analysis_csrc_domain_services_parser_track>)
+list(APPEND DEVICE_PERSISTENCE_SOURCE $<TARGET_OBJECTS:utobj_analysis_csrc_domain_services_parser>)
+list(APPEND DEVICE_PERSISTENCE_SOURCE $<TARGET_OBJECTS:utobj_analysis_csrc_domain_services_parser_freq>)
+list(APPEND DEVICE_PERSISTENCE_SOURCE $<TARGET_OBJECTS:utobj_analysis_csrc_domain_services_calculator_l2_cache>)
+list(APPEND DEVICE_PERSISTENCE_SOURCE $<TARGET_OBJECTS:utobj_analysis_csrc_domain_services_l2_cache>)
+list(APPEND DEVICE_PERSISTENCE_SOURCE $<TARGET_OBJECTS:utobj_analysis_csrc_domain_services_parser_l2_cache>)
+list(APPEND DEVICE_PERSISTENCE_SOURCE $<TARGET_OBJECTS:utobj_analysis_csrc_domain_services_device_context>)
+list(APPEND DEVICE_PERSISTENCE_SOURCE $<TARGET_OBJECTS:utobj_analysis_csrc_domain_services_parser_hbm>)
+list(APPEND DEVICE_PERSISTENCE_SOURCE $<TARGET_OBJECTS:utobj_analysis_csrc_domain_services_parser_netdev_stats>)
 
 list(APPEND DEVICE_PERSISTENCE_SOURCE
-    ${TOP_DIR}/analysis/csrc/domain/services/parser/log/stars_soc_profile_parser.cpp
-    ${TOP_DIR}/analysis/csrc/domain/services/parser/parser_item/low_power_parser_item.cpp
+    $<TARGET_OBJECTS:utfile_analysis_csrc_domain_services_parser_log_stars_soc_profile_parser_cpp>
+    $<TARGET_OBJECTS:utfile_analysis_csrc_domain_services_parser_parser_item_low_power_parser_item_cpp>
 )
 
-aux_source_directory(${TOP_DIR}/test/msprof_cpp/analysis_ut/stubs/dfx DEVICE_PERSISTENCE_SOURCE)
+list(APPEND DEVICE_PERSISTENCE_SOURCE $<TARGET_OBJECTS:utobj_test_msprof_cpp_analysis_ut_stubs_dfx>)
 aux_source_directory(${TOP_DIR}/test/msprof_cpp/analysis_ut/domain/persistence/test DEVICE_PERSISTENCE_SOURCE)
 
 add_executable(device_persistence_utest
     ${DEVICE_PERSISTENCE_SOURCE}
-    ${TOP_DIR}/analysis/csrc/domain/services/persistence/host/number_mapping.cpp
+    $<TARGET_OBJECTS:utfile_analysis_csrc_domain_services_persistence_host_number_mapping_cpp>
 )
 target_link_libraries(device_persistence_utest PRIVATE
     c_sec_static

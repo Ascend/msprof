@@ -55,6 +55,7 @@ MindStudio Profiler（msProf）面向昇腾训练与推理场景，解析 CANN �
 | ---------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- | ---------------------------------------- |
 | 实现功能、修复缺陷、重构、补测试                           | [msprof-dev](.agents/skills/msprof-dev/SKILL.md)                                                                       | 变更完成、受影响验证通过、未覆盖项已说明 |
 | 新增或修改解析器、数据标签、字段、DB 表、CSV/Timeline 导出 | [msprof-dev](.agents/skills/msprof-dev/SKILL.md)                                                                       | 链路各环节和输出契约已核对，回归证据完整 |
+| 新增/修改 C++ UT、UT CMake，或排查 UT 编译变慢/重复编译 | [msprof-ut](.agents/skills/msprof-ut/SKILL.md)                                                                         | 无重复编译回归、编译量与用例数符合预期   |
 | 创建、更新或准备 PR                                        | [gitcode-pr](.agents/skills/gitcode-pr/SKILL.md)                                                                       | PR 已创建/更新并回读，正文与证据一致     |
 | 检视 PR、查看待检视                                        | [msprof-review](.agents/skills/msprof-review/SKILL.md)                                                                 | 检视结论已交付或发布并回读               |
 | 分析或处理检视意见                                         | [msprof-review-feedback](.agents/skills/msprof-review-feedback/SKILL.md)                                               | 每条意见有结论、证据和处理状态           |
@@ -112,6 +113,7 @@ Python 解析的主要职责链为：入口与调度 → 原始记录解析 → 
 | SQLite 存取、表结构、数据关联和指标计算 | `analysis/msmodel/`、`analysis/mscalculate/`                                            | `test/msprof_python/ut/testcase/model/`、`mscalculate/`、`sqlite/`           |
 | Timeline、Summary、分析建议             | `analysis/viewer/`、`analysis/analyzer/`、`analysis/tuning/`、`analysis/host_prof/` | `test/msprof_python/ut/testcase/` 下对应目录                                     |
 | C++ 解析、关联、持久化、导出            | `analysis/csrc/domain/`、`application/`、`infrastructure/`、`interface/`            | `test/msprof_cpp/analysis_ut/` 下对应模块及其 `CMakeLists.txt`                 |
+| C++ UT 用例与 UT CMake（共享 OBJECT 库） | `test/msprof_cpp/analysis_ut/`（模块 `CMakeLists.txt`、`native_topology_sources.cmake`）、`scripts/execute_cpp_test_case.sh` | `test/msprof_cpp/analysis_ut/` 对应模块；按 [msprof-ut](.agents/skills/msprof-ut/SKILL.md) 的编译量与用例口径 |
 | Host 分析、GIL 追踪、函数监控           | `misc/host_analyzer/`、`misc/gil_tracer/`、`misc/function_monitor/` 及各自 README     | `test/misc_python/ut/testcase/`；按工具补充验证                                  |
 | 编译、打包、安装、CI                    | `build.py`、`build/`、`cmake/superbuild/`、`scripts/`、`.gitcode/workflows/`      | 对应构建、包内容和安装验证                                                         |
 | NPU 端到端行为、示例                    | `test/st/`、`samples/`                                                                  | 对应硬件和软件环境中的具体用例                                                     |
@@ -300,6 +302,7 @@ CLAUDE.md                          # Claude Code 适配器，导入 AGENTS.md
 │   └── line-mapping.md            # 行内评论行号映射
 └── skills/
     ├── msprof-dev/                # 端到端开发闭环
+    ├── msprof-ut/                 # C++ UT 增量开发与共享 OBJECT 库验收
     ├── msprof-review/             # PR 代码检视
     ├── msprof-review-feedback/    # 检视意见分析、修复和回复
     ├── gitcode-pr/                # PR 创建与更新

@@ -33,6 +33,7 @@
 │   └── line-mapping.md        # 行内评论行号映射
 └── skills/
     ├── msprof-dev/
+    ├── msprof-ut/
     ├── msprof-review/
     ├── msprof-review-feedback/
     ├── gitcode-pr/
@@ -51,6 +52,7 @@
 | Skill | 触发场景 | 主要产出 |
 | --- | --- | --- |
 | [`msprof-dev`](skills/msprof-dev/SKILL.md) | “实现 xxx”“修复 xxx”“重构”“补测试”“按方案完成修改并验证” | 代码变更、回归测试、验证证据、提交/PR 交接 |
+| [`msprof-ut`](skills/msprof-ut/SKILL.md) | “新增 UT 用例”“改 UT CMake”“UT 编译变慢/重复编译”“ut_use_sources” | 共享 OBJECT 库改法、编译量与用例数验收、文档版本副本 |
 
 ### 2.2 PR、CI 与检视
 
