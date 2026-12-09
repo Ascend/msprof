@@ -359,7 +359,7 @@ msprof\_\*.json下的“Ascend Hardware”层级中的部分算子为SIMT算子�
 | Batch Id         | 对应任务的Batch ID。                                         |
 | Subtask Id       | 对应任务的Subtask ID。                                       |
 | connection_id    | CANN层API向NPU算子下发时二者关联的标识。                     |
-| Grid Dim         | 体现SIMT编程模型的线程块网络（Grid）中启用的线程块个数，同一时刻一个AIV核只执行一个线程块任务。 |
+| Grid Dim         | 体现SIMT编程模型的线程块网格（Grid）中启用的线程块个数，同一时刻一个AIV核只执行一个线程块任务。 |
 | Block Dim        | 体现SIMT编程模型的线程块（Thread Block）启用的线程个数，一个线程块最多可以启用2048个线程。 |
 <!-- end id9 -->
 
@@ -2399,80 +2399,6 @@ pcie\_\*.csv文件内容格式示例如下：
 |Mode|模式，包含：<br>&#8226; Tx_p_avg(MB/s)：发送端PCIe Post数据传输带宽，单位MB/s。Tx表示发送端，Rx表示接收端。<br>&#8226; Tx_np_avg(MB/s)：发送端PCIe Non-Post数据传输带宽，单位MB/s。<br>&#8226; Tx_cpl_avg(MB/s)：发送端接收写请求的完成数据包，单位MB/s。<br>&#8226; Tx_latency_avg(us)：发送端PCIe Non-Post模式下的传输时延，单位us。<br>&#8226; Rx_p_avg(MB/s)：接收端PCIe Post数据传输带宽，单位MB/s。<br>&#8226; Rx_np_avg(MB/s)：接收端PCIe Non-Post数据传输带宽，单位MB/s。<br>&#8226; Rx_cpl_avg(MB/s)：接收端接收写请求的完成数据包，单位MB/s。|
 |Min、Max、Avg|最小值、最大值、平均值。|
 <!-- end id61 -->
-
-<!-- npu="950,A3,910b" id56 -->
-#### biu\_group/aic\_core\_group/aiv\_core\_group（AI Core和AI Vector的带宽和延时）<a name="ZH-CN_TOPIC_0000002477463238"></a>
-
-AI Core和AI Vector的带宽和延时数据无summary信息，timeline信息在msprof\_\*.json文件的biu\_group、aic\_core\_group、aiv\_core\_group层级展示。
-
-**产品支持情况<a name="zh-cn_topic_0000001797600917_section91616487538"></a>**
-
-<!-- npu="950" id1 -->
-- Ascend 950PR&950DT系列产品：支持
-<!-- end id1 -->
-<!-- npu="A3" id2 -->
-- Atlas A3系列产品：支持
-<!-- end id2 -->
-<!-- npu="910b" id3 -->
-- Atlas A2系列产品：支持
-<!-- end id3 -->
-<!-- npu="310b" id4 -->
-- Atlas 200I/500 A2推理产品：不支持
-<!-- end id4 -->
-<!-- npu="310p" id5 -->
-- Atlas推理系列产品：不支持
-<!-- end id5 -->
-<!-- npu="910" id6 -->
-- Atlas训练系列产品：不支持
-<!-- end id6 -->
-
-**msprof\_\*.json文件的biu\_group、aic\_core\_group、aiv\_core\_group层级数据说明<a name="zh-cn_topic_0000001797600917_section432932191111"></a>**
-
-以Atlas A3系列产品和Atlas A2系列产品数据为例。
-
-**图 1**  biu\_group<a name="zh-cn_topic_0000001797600917_fig13198121214588"></a>
-![](../figures/biu_group.png "biu_group")
-
-**图 2**  aic\_core\_group<a name="zh-cn_topic_0000001797600917_fig14725302476"></a>
-![](../figures/aic_core_group.png "aic_core_group")
-
-**图 3**  aiv\_core\_group<a name="zh-cn_topic_0000001797600917_fig1994919116471"></a>
-![](../figures/aiv_core_group.png "aiv_core_group")
-
-**表 1**  字段说明（biu_group）
-
-| 字段名          | 字段含义                          |
-| --------------- | --------------------------------- |
-| Bandwidth Read  | BIU总线接口单元读取指令时的带宽。 |
-| Bandwidth Write | BIU总线接口单元写入指令时的带宽。 |
-| Latency Read    | BIU总线接口单元读取指令时的时延。 |
-| Latency Write   | BIU总线接口单元写入指令时的时延。 |
-
-<!-- npu="950" id13 -->
-> [!NOTE]
->
-> 以上biu_group层级为Atlas A3系列产品和Atlas A2系列产品数据，对于Ascend 950PR&950DT系列产品，则为Biu Perf层级（BIU指令流水），下层则是以Group{id}-{核id}的维度进行分组，例如Group0-aiv0，分组下的字段和biu_group层级一致。
-<!-- end id13 -->
-
-**表 2**  字段说明（aic_core_group）
-
-| 字段名 | 字段含义                                                  |
-| ------ | --------------------------------------------------------- |
-| Cube   | 矩阵类运算指令在本采样周期内的cycle数和占比。             |
-| Mte1   | L1->L0A/L0B搬运类指令在本采样周期内的cycle数和占比。      |
-| Mte2   | 片上内存->AICORE搬运类指令在本采样周期内的cycle数和占比。 |
-| Mte3   | AICORE->片上内存搬运类指令在本采样周期内的cycle数和占比。 |
-
-**表 3**  字段说明（aiv_core_group）
-
-| 字段名 | 字段含义                                                  |
-| ------ | --------------------------------------------------------- |
-| Mte1   | L1->L0A/L0B搬运类指令在本采样周期内的cycle数和占比。      |
-| Mte2   | 片上内存->AICORE搬运类指令在本采样周期内的cycle数和占比。 |
-| Mte3   | AICORE->片上内存搬运类指令在本采样周期内的cycle数和占比。 |
-| Scalar | 标量类运算指令在本采样周期内的cycle数和占比。             |
-| Vector | 向量类运算指令在本采样周期内的cycle数和占比。             |
-<!-- end id56 -->
 
 <!-- npu="A3,910b,310b" id62 -->
 #### Acc PMU（加速器带宽及并发信息）<a name="ZH-CN_TOPIC_0000002509383203"></a>

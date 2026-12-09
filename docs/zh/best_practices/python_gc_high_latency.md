@@ -31,7 +31,7 @@
        gc_detect_threshold=1,    # 打开 GC 检测选项，并设置 GC 检测阈值为 1ms
    )
 
-   # 添加Profiling采集基础配置参数，详细参数介绍可参考下文的参数说明
+   # 添加Profiling采集基础配置参数
    with torch_npu.profiler.profile(
        activities=[
            torch_npu.profiler.ProfilerActivity.CPU,
@@ -64,7 +64,7 @@
 
    实验结果：
 
-  ![Python GC Train Case](../figures/profiler_case_gc_count.png)
+   ![Python GC Train Case](../figures/profiler_case_gc_count.png)
 
 3. 手动关闭Python GC。
 

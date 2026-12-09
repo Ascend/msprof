@@ -28,7 +28,7 @@
 
 在[PyTorch训练模型迁移调优指南 > NPU亲和适配优化](https://gitcode.com/Ascend/ModelZoo-PyTorch/blob/master/PyTorch/docs/zh/performance_tuning/performance_tuning_methods/npu_affinity_opt/README.md)中，已经列举了较多的优化方法和思路，可以从类似方案中进行学习了解。
 
-针对当前的问题，已有“Nonzero算子替换”案例。参考官网资料，构造相关的用例进行简单试验。
+针对当前的问题，已有“NonZero算子替换”案例。参考官网资料，构造相关的用例进行简单试验。
 
 ```python
 import torch
@@ -37,7 +37,7 @@ import torch_npu
 
 def nonzero_ori():
     shape = (1024, )
-    mask= torch.randint(-1, 2, shape).npu()
+    mask = torch.randint(-1, 2, shape).npu()
     gt_inds = torch.randint(-1, 2, shape).npu()
     tensor_a = torch.ones(shape).float().npu()
     mask_inds = torch.nonzero(gt_inds > 0, as_tuple=False).squeeze(1)
@@ -49,7 +49,7 @@ def nonzero_new():
     gt_inds = torch.randint(-1, 2, shape).npu()
     tensor_a = torch.ones(shape).float().npu()
 
-    # --- 优化点：完全消除 nonzero ---
+    # --- 优化点：完全消除 NonZero ---
     # 直接生成 0/1 掩码（float类型），替代索引提取
     # 这里的 (gt_inds > 0) 会生成 BoolTensor，.float() 将其转为 0.0 和 1.0
     float_mask = (gt_inds > 0).float()
@@ -76,7 +76,7 @@ def run():
 
 ## 5. 问题根因
 
-nonzero算子是深度学习框架中常用的索引类算子，核心功能是返回输入张量中非零元素的坐标索引，并按行优先顺序输出结果，这是一个典型的访存密集型操作，对昇腾达芬奇架构不友好。因此，核心的替换思路就在于避免大量的访存操作。
+NonZero算子是深度学习框架中常用的索引类算子，核心功能是返回输入张量中非零元素的坐标索引，并按行优先顺序输出结果，这是一个典型的访存密集型操作，对昇腾达芬奇架构不友好。因此，核心的替换思路就在于避免大量的访存操作。
 
 ## 6. 定位方法总结
 

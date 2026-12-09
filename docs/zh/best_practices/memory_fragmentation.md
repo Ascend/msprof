@@ -37,7 +37,7 @@ with torch_npu.profiler.profile(
 
 各参数说明：
 
-- `profile_memory=True`：开启内存数据采集。采集完成后会在 `output_dir` 下生成 `operator_memory.csv`，记录每个算子执行时的 `allocated`、`reserved`、`active` 等内存指标。
+- `profile_memory=True`：开启内存数据采集。采集完成后会在 `output_dir` 下的 `<hostname>_<pid>_<时间戳>_ascend_pt/ASCEND_PROFILER_OUTPUT/` 目录中生成 `operator_memory.csv`，记录每个算子执行时的 `allocated`、`reserved`、`active` 等内存指标。
 - `with_stack=True`：记录内存申请的调用栈，便于回溯内存申请来源。
 - `schedule`：需保证 `active` 覆盖多个连续推理 step，以便观察 `allocated` 和 `reserved` 的跨 step 变化趋势。
 

@@ -20,10 +20,10 @@ source /usr/local/Ascend/cann/set_env.sh
 
 ### 1.3 验证工具可用性
 
-执行以下命令确认msProf工具版本正常。
+执行以下命令，若输出不报错，且能显示帮助信息，则表明msProf工具可用。
 
 ```bash
-msprof --version
+msprof --help
 ```
 
 同时验证NPU设备状态，确保设备可正常使用。
@@ -34,7 +34,7 @@ npu-smi info
 
 ### 1.4 准备ResNet50训练脚本
 
-请参照《[msProf 快速入门：准备模型训练代码](https://gitcode.com/Ascend/msprof/blob/master/docs/zh/quick_start/msprof_quick_start.md#221-准备模型训练代码)》，在已配置好Python依赖和CANN环境的Linux终端中执行该节命令，生成`~/train.py`，然后返回本文继续采集。
+请参照《[msProf 快速入门：准备模型训练代码](../quick_start/msprof_quick_start.md#221-准备模型训练代码)》，在已配置好Python依赖和CANN环境的Linux终端中执行该节命令，生成`~/train.py`，然后返回本文继续采集。
 
 该示例使用随机数据训练2个epoch，仅用于生成性能数据。脚本默认自动选择空闲NPU；如需指定设备，请按照快速入门中的说明修改设备编号。
 

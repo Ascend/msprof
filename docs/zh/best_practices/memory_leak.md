@@ -23,7 +23,7 @@
 ```python
 with torch_npu.profiler.profile(
     activities=[torch_npu.profiler.ProfilerActivity.CPU, torch_npu.profiler.ProfilerActivity.NPU],
-    schedule=torch_npu.profiler.schedule(wait=1, warmup=1, active=10, repeat=1),
+    schedule=torch_npu.profiler.schedule(wait=0, warmup=1, active=2, repeat=1),
     on_trace_ready=torch_npu.profiler.tensorboard_trace_handler(output_dir),
     profile_memory=True,
     with_stack=True,

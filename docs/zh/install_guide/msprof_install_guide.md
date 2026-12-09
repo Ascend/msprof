@@ -70,15 +70,15 @@ python3 build.py test
 
 1. 执行以下命令为run包添加可执行权限：
 
-   ```shell
+   ```bash
    cd ~/msprof/artifacts
-   chmod +x mindstudio-profiler_<version>_{arch}.run
+   chmod +x mindstudio-profiler_{version}_{arch}.run
    ```
 
 2. 执行安装命令。
 
-   ```shell
-   ./mindstudio-profiler_<version>_{arch}.run --install
+   ```bash
+   ./mindstudio-profiler_{version}_{arch}.run --install
    ```
 
    安装命令支持`--install-path`等参数，具体请参见[安装run包参数说明](#61-安装run包参数说明)。
@@ -144,8 +144,8 @@ msProf工具run包的安装命令可配置如下参数。
 
 | 参数              | 可选/必选 | 说明                                                         |
 | ----------------- | --------- | ------------------------------------------------------------ |
-| --install         | 可选      | 安装软件包。可配置--install-path参数指定软件的安装路径；不配置--install-path参数时，则直接安装到默认路径下。 |
-| --uninstall       | 可选      | 卸载软件包。可配置--install-path参数指定软件安装时的路径；不配置--install-path参数时，则直接卸载默认路径下的msProf。 |
-| --install-path    | 可选      | 安装路径。路径须指定到cann目录，如果用户未指定安装路径，则软件会安装到默认路径下，默认安装路径如下：<br>&#8226; root用户：`/usr/local/Ascend/cann`<br>&#8226; 非root用户：`${HOME}/Ascend/cann`，${HOME}为当前用户的家目录。 |
+| --install         | 可选      | 安装软件包，安装路径请参见--install-path参数说明。           |
+| --uninstall       | 可选      | 卸载软件包，卸载路径请参见--install-path参数说明。           |
+| --install-path    | 可选      | 安装、卸载路径，必须指定到CANN安装目录，例如：`/usr/local/Ascend/cann-9.0.0`。<br/>未配置本参数时：<br/>&#8226; 优先使用环境变量`ASCEND_HOME_PATH`指向的CANN目录，须先使能CANN环境变量。<br/>&#8226; 未设置`ASCEND_HOME_PATH`环境变量时，默认安装、卸载路径为：`${HOME}/Ascend/cann`。root用户时，`${HOME}`为`/usr/local`；非root用户时，`${HOME}`为当前用户的家目录。 |
 | --install-for-all | 可选      | 安装时，允许其他用户具有安装用户组的权限。当安装携带该参数时，支持其他用户使用msProf运行业务，但该参数存在安全风险，请谨慎使用。 |
 | --help            | 可选      | 查看帮助信息。                                               |

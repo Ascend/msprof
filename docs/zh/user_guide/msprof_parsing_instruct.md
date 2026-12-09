@@ -25,9 +25,9 @@ msprof --export=on --output=/home/profiler_data/PROF_XXX
 
 1. 安装配套版本的CANN Toolkit开发套件包和ops算子包并配置CANN环境变量，具体请参见[CANN快速安装](https://www.hiascend.com/zh/cann/download)。
 
-    Ascend EP场景下 msProf 工具路径为：`${INSTALL_DIR}/tools/profiler/bin`，其中 `${INSTALL_DIR}` 请替换为 CANN 软件安装后文件存储路径。若安装的 Toolkit 软件包，以 root 安装举例，则安装后文件存储路径为：`/usr/local/Ascend/cann`。
+    Ascend EP场景下msProf工具路径为：`${INSTALL_DIR}/tools/profiler/bin`，其中 `${INSTALL_DIR}` 请替换为CANN软件安装后文件存储路径。若安装的是Toolkit软件包，以root安装举例，则安装后文件存储路径为：`/usr/local/Ascend/cann`。
 
-    Ascend RC场景下，设备上不直接执行解析，需要将采集到的 `PROF_XXX` 目录拷贝到安装了 Toolkit 软件包的环境中进行解析。
+    Ascend RC场景下，设备上不直接执行解析，需要将采集到的 `PROF_XXX` 目录拷贝到安装了Toolkit软件包的环境中进行解析。
 
 2. 设置Python相关环境变量。
 
@@ -39,12 +39,13 @@ msprof --export=on --output=/home/profiler_data/PROF_XXX
     export LD_LIBRARY_PATH=/usr/local/python3.7.5/lib:$LD_LIBRARY_PATH
     ```
 
-> [!NOTE]
->上述环境变量只在当前窗口生效，用户可以将上述命令写入~/.bashrc文件，使其永久生效，操作如下：
->
->1. 以安装用户在任意目录下执行`vi ~/.bashrc`，在该文件最后添加上述内容。
->2. 执行`:wq!`命令保存文件并退出。
->3. 执行`source ~/.bashrc`使环境变量生效。
+    > [!NOTE]
+    >
+    > 上述环境变量只在当前窗口生效，用户可以将上述命令写入~/.bashrc文件，使其永久生效，操作如下：
+    >
+    > 1. 以安装用户在任意目录下执行`vi ~/.bashrc`，在该文件最后添加上述内容。
+    > 2. 执行`:wq!`命令保存文件并退出。
+    > 3. 执行`source ~/.bashrc`使环境变量生效。
 
 **约束**
 
@@ -153,7 +154,7 @@ msprof --export=on --output=/home/profiler_data/PROF_XXX
 msprof --export=on --output=/home/profiler_data/PROF_XXX --reports=${INSTALL_DIR}/tools/profiler/profiler_tool/analysis/msconfig/reports_sample_config.json
 ```
 
-`${INSTALL_DIR}` 请替换为 CANN 软件安装后文件存储路径。若安装的 Toolkit 软件包，以 root 安装举例，则安装后文件存储路径为：`/usr/local/Ascend/cann`。
+`${INSTALL_DIR}` 请替换为CANN软件安装后文件存储路径。若安装的是Toolkit软件包，以root安装举例，则安装后文件存储路径为：`/usr/local/Ascend/cann`。
 
 > [!NOTE]
 >
@@ -166,93 +167,86 @@ reports\_sample\_config.json文件默认保存在`${INSTALL_DIR}/tools/profiler/
 
 ```json
 {
-    "json_process": {
-        "ascend": true,
-        "acc_pmu": true,
-        "cann": true,
-        "ddr": true,
-        "stars_chip_trans": true,
-        "hbm": true,
-        "communication": true,
-        "hccs": true,
-        "os_runtime_api": true,
-        "network_usage": true,
-        "disk_usage": true,
-        "memory_usage": true,
-        "cpu_usage": true,
-        "msproftx": true,
-        "npu_mem": true,
-        "overlap_analyse": true,
-        "pcie": true,
-        "sio": true,
-        "stars_soc": true,
-        "step_trace": true,
-        "freq": true,
-        "llc": true,
-        "nic": true,
-        "roce": true,
-        "qos": true,
-        "device_tx": true,
-        "ccu": true,
-        "biu_perf": true,
-        "ub": true,
-        "block_detail": true
-    },
-    "csv_process": {
-        "op_summary": true,
-        "comm_statistic": true,
-        "op_statistic": true,
-        "npu_memory": true,
-        "npu_module_memory": true,
-        "api_statistic": true,
-        "fusion_op": true,
-        "task_time": true,
-        "step_trace": true,
-        "page_fault": true,
-        "aicpu": true,
-        "dp": true,
-        "aicpu_mi": true,
-        "host_network_usage": true,
-        "os_runtime_statistic": true
-    },
-    "db_process": {
-        "ascend_hardware": true,
-        "cann_api": true,
-        "osrt_api": true,
-        "hccl": true,
-        "ccu": true,
-        "dpu": true,
-        "overlap_analysis": true,
-        "ddr": true,
-        "hbm": true,
-        "llc": true,
-        "npu_mem": true,
-        "sio": true,
-        "hccs": true,
-        "pcie": true,
-        "nic": true,
-        "roce": true,
-        "netdev_stats": true,
-        "qos": true,
-        "ub": true,
-        "soc": true,
-        "acc_pmu": true,
-        "aicore_freq": true,
-        "sample_pmu": true,
-        "cpu_usage": true,
-        "cpu_freq": true,
-        "host_pmu": true,
-        "disk_usage": true,
-        "network_usage": true,
-        "mem_usage": true,
-        "host_info": true,
-        "npu_info": true,
-        "session_time_info": true,
-        "host_platform": true,
-        "msproftx": true,
-        "ftrace": true,
-        "meta_data": true
-    }
+  "json_process": {
+    "ascend": true,
+    "acc_pmu": true,
+    "cann": true,
+    "ddr": true,
+    "stars_chip_trans": true,
+    "hbm": true,
+    "communication": true,
+    "hccs": true,
+    "os_runtime_api": true,
+    "network_usage": true,
+    "disk_usage": true,
+    "memory_usage": true,
+    "cpu_usage": true,
+    "msproftx": true,
+    "npu_mem": true,
+    "overlap_analyse": true,
+    "pcie": true,
+    "sio": true,
+    "stars_soc": true,
+    "step_trace": true,
+    "freq": true,
+    "llc": true,
+    "nic": true,
+    "roce": true,
+    "qos": true,
+    "device_tx": true,
+    "ccu": true,
+    "biu_perf": true,
+    "ub": true,
+    "block_detail": true
+  },
+  "csv_process": {
+    "op_summary": true,
+    "comm_statistic": true,
+    "op_statistic": true,
+    "npu_memory": true,
+    "npu_module_memory": true,
+    "api_statistic": true,
+    "fusion_op": true,
+    "task_time": true,
+    "step_trace": true,
+    "page_fault": true,
+    "aicpu": true,
+    "dp": true,
+    "aicpu_mi": true
+  },
+  "db_process": {
+    "ascend_hardware": true,
+    "cann_api": true,
+    "osrt_api": true,
+    "hccl": true,
+    "ccu": true,
+    "dpu": true,
+    "overlap_analysis": true,
+    "ddr": true,
+    "hbm": true,
+    "llc": true,
+    "npu_mem": true,
+    "sio": true,
+    "hccs": true,
+    "pcie": true,
+    "nic": true,
+    "roce": true,
+    "netdev_stats": true,
+    "qos": true,
+    "ub": true,
+    "soc": true,
+    "acc_pmu": true,
+    "aicore_freq": true,
+    "sample_pmu": true,
+    "cpu_usage": true,
+    "cpu_freq": true,
+    "host_pmu": true,
+    "disk_usage": true,
+    "network_usage": true,
+    "mem_usage": true,
+    "msproftx": true,
+    "ftrace": true
+  }
 }
 ```
 
@@ -616,7 +610,7 @@ msprof --analyze=on --output=/home/profiler_data/PROF_XXX
 1. 以Toolkit软件包的运行用户登录开发环境。
 2. 切换至msprof.py脚本所在目录。
 
-    `${INSTALL_DIR}/tools/profiler/profiler_tool/analysis/msprof`，其中 `${INSTALL_DIR}` 请替换为 CANN 软件安装后文件存储路径。若安装的 Toolkit 软件包，以 root 安装举例，则安装后文件存储路径为：`/usr/local/Ascend/cann`。
+    `${INSTALL_DIR}/tools/profiler/profiler_tool/analysis/msprof`，其中`${INSTALL_DIR}`请替换为CANN软件安装后文件存储路径。若安装的是Toolkit软件包，以root安装举例，则安装后文件存储路径为：`/usr/local/Ascend/cann`。
 
 3. 设置解析通信类数据，指定/home/profiler\_data/PROF\_XXX目录为性能数据文件目录，执行解析命令。
 
@@ -706,7 +700,7 @@ msProf解析工具任务执行过程中，按照配置的日志级别输出日�
 
 msProf解析工具输出日志可通过${INSTALL_DIR}/tools/profiler/profiler_tool/analysis/msconfig/msprof_config.json中的log.level字段配置。
 
-${INSTALL_DIR}请替换为CANN软件安装后文件存储路径，若安装的Toolkit软件包，以root安装举例，则安装后文件存储路径为：/usr/local/Ascend/cann。
+${INSTALL_DIR}请替换为CANN软件安装后文件存储路径，若安装的是Toolkit软件包，以root安装举例，则安装后文件存储路径为：/usr/local/Ascend/cann。
 
 log.level字段取值范围：
 
