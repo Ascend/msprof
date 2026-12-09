@@ -111,7 +111,7 @@ class PerformanceMonitor:
         self.evt_list = []
         self.pid_list = pid_list or [0]
         self.cpu_list = cpu_list or [-1]
-        self.current_tid = threading.get_native_id()
+        self._active = threading.local()
         self.logger = MonitorLogger.get_logger()
         self.monitor_enabled = True
 
@@ -123,45 +123,59 @@ class PerformanceMonitor:
             self.logger.error(f"Failed to import kperf module: {e}")
             self.monitor_enabled = False
 
-    def start(self) -> None:
+    def start(self) -> bool:
         try:
-            if not self.monitor_enabled:
-                return
-            if self.current_tid not in self.THREAD_MAP:
+            if not self.monitor_enabled or getattr(self._active, 'enabled', False):
+                return False
+            current_tid = threading.get_native_id()
+            if current_tid not in self.THREAD_MAP:
                 pmu_attr = self._kperf.PmuAttr(evtList=self.evt_list, pidList=self.pid_list, cpuList=self.cpu_list)
                 pd = self._kperf.open(self._kperf.PmuTaskType.COUNTING, pmu_attr)
 
                 if pd in (-1, None):
-                    self.logger.error(f"Failed to open kperf PMU for TID {self.current_tid}: {self._kperf.error()}")
+                    self.logger.error(f"Failed to open kperf PMU for TID {current_tid}: {self._kperf.error()}")
                     self.monitor_enabled = False
-                    return
+                    return False
 
-                self.THREAD_MAP[self.current_tid] = pd
+                self.THREAD_MAP[current_tid] = pd
             else:
-                pd = self.THREAD_MAP[self.current_tid]
+                pd = self.THREAD_MAP[current_tid]
 
             if self.monitor_enabled:
                 self._kperf.enable(pd)
-                self._kperf.read(pd)
+                try:
+                    self._kperf.read(pd)
+                except Exception:
+                    self._kperf.disable(pd)
+                    raise
+                self._active.enabled = True
+                return True
 
         except Exception as e:
-            self.logger.error(f"Failed to enable kperf PMU for TID {self.current_tid}: {e}")
+            self.logger.error(f"Failed to enable kperf PMU for TID {threading.get_native_id()}: {e}")
             self.monitor_enabled = False
+        return False
 
-    def stop_and_get_perf_info(self) -> str:
+    def stop_and_get_perf_info(self, *, collect=True) -> str:
         perf_info = ''
-        if self.monitor_enabled:
+        current_tid = threading.get_native_id()
+        if getattr(self._active, 'enabled', False):
             event_counts = defaultdict(int)
-            if self.current_tid in self.THREAD_MAP:
+            if current_tid in self.THREAD_MAP:
+                pd = self.THREAD_MAP[current_tid]
                 try:
-                    pd = self.THREAD_MAP[self.current_tid]
-                    data_iter = self._kperf.read(pd)
-                    for data in data_iter:
-                        event_counts[data.evt] += data.count
-                    self._kperf.disable(pd)
+                    if collect:
+                        data_iter = self._kperf.read(pd)
+                        for data in data_iter:
+                            event_counts[data.evt] += data.count
                 except Exception as e:
-                    self.logger.error(f"Failed to read kperf PMU data for PID {self.current_tid}: {e}")
-                    return perf_info
+                    self.logger.error(f"Failed to read kperf PMU data for TID {current_tid}: {e}")
+                finally:
+                    try:
+                        self._kperf.disable(pd)
+                    except Exception as e:
+                        self.logger.error(f"Failed to disable kperf PMU for TID {current_tid}: {e}")
+                    self._active.enabled = False
             perf_info = ';'.join(f"event-{evt}:{count}" for evt, count in event_counts.items())
         return perf_info
 
@@ -191,13 +205,14 @@ class FunctionMonitorContext:
         self.rank_id = get_rank_id()
         self.threshold_ms = threshold_ms or self.THRESHOLD_MS
         self.start_time = 0
+        self._owns_perf_monitor = False
 
     def __enter__(self):
         if not ENABLE_FUNCTION_MONITOR:
             return self
         self.start_time = get_current_time_us()
         if ENABLE_LIBKPERF:
-            perf_monitor.start()
+            self._owns_perf_monitor = perf_monitor.start()
         return self
 
     def __exit__(self, exc_type, exc_val, exc_tb):
@@ -205,8 +220,9 @@ class FunctionMonitorContext:
             return
         end_time = get_current_time_us()
         duration_us = end_time - self.start_time
-        if duration_us / self.US_TO_MS >= self.threshold_ms:
-            perf_info = perf_monitor.stop_and_get_perf_info() if ENABLE_LIBKPERF else ''
+        should_log = duration_us / self.US_TO_MS >= self.threshold_ms
+        perf_info = perf_monitor.stop_and_get_perf_info(collect=should_log) if self._owns_perf_monitor else ''
+        if should_log:
             self.logger.info(
                 f"name:{self.func_name} start:{self.start_time} duration:{duration_us} "
                 f"rankId:{self.rank_id} pid:{os.getpid()} pname:{self.process_name} "

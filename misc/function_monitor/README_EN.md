@@ -16,7 +16,7 @@ To address this issue, the Function Monitor tool is developed by integrating the
 
 + This tool is supported only in the **PyTorch** framework. Other AI frameworks are not supported.
 + When you set the `ENABLE_LIBKPERF` environment variable to `True` and collect CPU PMU metrics, ensure that the current user has root privileges.
-+ You can use the `@function_monitor` decorator and `FunctionMonitorContext` context manager provided in `function_monitor.py` **together** in different functions or code blocks to collect data. However, you **must not stack them within the same function or code block**. If a function is already decorated with `@function_monitor` and you use `FunctionMonitorContext` inside it, **data collection may become abnormal**.
++ For nested monitoring intervals in the same thread, the outermost interval owns the PMU collection. Inner intervals still log durations that meet the threshold, but do not report separate PMU metrics. Different threads collect independently.
 
 ## Preparations
 

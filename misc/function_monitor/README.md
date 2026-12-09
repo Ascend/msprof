@@ -18,7 +18,7 @@
 
 + 仅支持在 **PyTorch** 框架下使用，其他 AI 框架暂不支持。
 + 当设置 **ENABLE_LIBKPERF** 环境变量为 True，采集 CPU PMU 指标时，需要确保当前用户为 root 或具有 root 权限。
-+ function_monitor.py 中提供的 `@function_monitor` 装饰器与 `FunctionMonitorContext` 上下文管理器可**同时使用**，分别在不同函数或代码块中采集数据，但**不可在同一函数或代码块内叠加使用**，若某函数已被 `@function_monitor` 装饰，再在该函数内部使用 `FunctionMonitorContext` 上下文管理器，**可能导致数据采集异常**。
++ 同一线程中的监控区间嵌套时，最外层区间负责 PMU 采集；内层区间仍记录满足阈值的耗时，但不单独输出 PMU 指标。不同线程分别采集。
 
 ## 使用前准备
 
