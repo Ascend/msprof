@@ -359,7 +359,7 @@ msprof\_\*.json下的“Ascend Hardware”层级中的部分算子为SIMT算子�
 | Batch Id         | 对应任务的Batch ID。                                         |
 | Subtask Id       | 对应任务的Subtask ID。                                       |
 | connection_id    | CANN层API向NPU算子下发时二者关联的标识。                     |
-| Grid Dim         | 体现SIMT编程模型的线程块网络（Grid）中启用的线程块个数，同一时刻一个AIV核只执行一个线程块任务。 |
+| Grid Dim         | 体现SIMT编程模型的线程块网格（Grid）中启用的线程块个数，同一时刻一个AIV核只执行一个线程块任务。 |
 | Block Dim        | 体现SIMT编程模型的线程块（Thread Block）启用的线程个数，一个线程块最多可以启用2048个线程。 |
 <!-- end id9 -->
 

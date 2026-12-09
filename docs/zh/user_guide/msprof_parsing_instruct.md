@@ -25,9 +25,9 @@ msprof --export=on --output=/home/profiler_data/PROF_XXX
 
 1. 安装配套版本的CANN Toolkit开发套件包和ops算子包并配置CANN环境变量，具体请参见[CANN快速安装](https://www.hiascend.com/zh/cann/download)。
 
-    Ascend EP场景下 msProf 工具路径为：`${INSTALL_DIR}/tools/profiler/bin`，其中 `${INSTALL_DIR}` 请替换为 CANN 软件安装后文件存储路径。若安装的是 Toolkit 软件包，以 root 安装举例，则安装后文件存储路径为：`/usr/local/Ascend/cann`。
+    Ascend EP场景下msProf工具路径为：`${INSTALL_DIR}/tools/profiler/bin`，其中`${INSTALL_DIR}`请替换为CANN软件安装后文件存储路径。若安装的是Toolkit软件包，以root安装举例，则安装后文件存储路径为：`/usr/local/Ascend/cann`。
 
-    Ascend RC场景下，设备上不直接执行解析，需要将采集到的 `PROF_XXX` 目录拷贝到安装了 Toolkit 软件包的环境中进行解析。
+    Ascend RC场景下，设备上不直接执行解析，需要将采集到的`PROF_XXX`目录拷贝到安装了Toolkit软件包的环境中进行解析。
 
 2. 设置Python相关环境变量。
 
@@ -153,7 +153,7 @@ msprof --export=on --output=/home/profiler_data/PROF_XXX
 msprof --export=on --output=/home/profiler_data/PROF_XXX --reports=${INSTALL_DIR}/tools/profiler/profiler_tool/analysis/msconfig/reports_sample_config.json
 ```
 
-`${INSTALL_DIR}` 请替换为 CANN 软件安装后文件存储路径。若安装的 Toolkit 软件包，以 root 安装举例，则安装后文件存储路径为：`/usr/local/Ascend/cann`。
+`${INSTALL_DIR}`请替换为CANN软件安装后文件存储路径。若安装的是Toolkit软件包，以root安装举例，则安装后文件存储路径为：`/usr/local/Ascend/cann`。
 
 > [!NOTE]
 >
@@ -516,7 +516,7 @@ msprof --analyze=on --output=/home/profiler_data/PROF_XXX
 1. 以Toolkit软件包的运行用户登录开发环境。
 2. 切换至msprof.py脚本所在目录。
 
-    `${INSTALL_DIR}/tools/profiler/profiler_tool/analysis/msprof`，其中 `${INSTALL_DIR}` 请替换为 CANN 软件安装后文件存储路径。若安装的 Toolkit 软件包，以 root 安装举例，则安装后文件存储路径为：`/usr/local/Ascend/cann`。
+    `${INSTALL_DIR}/tools/profiler/profiler_tool/analysis/msprof`，其中`${INSTALL_DIR}`请替换为 CANN 软件安装后文件存储路径。若安装的是Toolkit软件包，以root安装举例，则安装后文件存储路径为：`/usr/local/Ascend/cann`。
 
 3. 设置解析通信类数据，指定/home/profiler\_data/PROF\_XXX目录为性能数据文件目录，执行解析命令。
 

@@ -466,7 +466,7 @@ task数据，呈现所有硬件执行的算子信息。
 |attrInfo|INTEGER|算子的attr信息，用来映射算子shape，算子自定义的参数等，STRING_IDS(attrInfo)|
 |opState|INTEGER|算子的动静态信息，dynamic表示动态算子，static表示静态算子，N/A表示该场景或该算子不识别，STRING_IDS(opState)|
 |hf32Eligible|INTEGER|标识是否使用HF32精度标记，YES表示使用，NO表示未使用，N/A表示该场景或该算子不识别，STRING_IDS(hf32Eligible)|
-|gridDim|INTEGER|体现SIMT线程模型的线程块网络（Grid）中启用的线程块个数，同一时刻一个AIV核只执行一个线程块任务。仅Ascend 950PR&950DT系列产品支持该字段。STRING_IDS(gridDim)|
+|gridDim|INTEGER|体现SIMT线程模型的线程块网格（Grid）中启用的线程块个数，同一时刻一个AIV核只执行一个线程块任务。仅Ascend 950PR&950DT系列产品支持该字段。STRING_IDS(gridDim)|
 |blockDim|INTEGER|体现SIMT线程模型的线程块（Thread Block）启用的线程个数，一个线程块最多可以启用2048个线程。仅Ascend 950PR&950DT系列产品支持该字段。STRING_IDS(blockDim)|
 
 ## COMMUNICATION\_TASK\_INFO
