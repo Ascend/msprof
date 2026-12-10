@@ -14,8 +14,12 @@
 # MERCHANTABILITY OR FIT FOR A PARTICULAR PURPOSE.
 # See the Mulan PSL v2 for more details.
 # -------------------------------------------------------------------------
+import io
+import json
+import os
+import shutil
+import tempfile
 import unittest
-from unittest import mock
 from datetime import datetime
 from datetime import timezone
 from unittest import mock
@@ -199,6 +203,145 @@ class TestFileSliceHelper(unittest.TestCase):
                         return_value="abc_0_1_1_slice_0_20230905200300"):
             self.assertEqual(FileSliceHelper.make_export_file_name(params),
                             "abc_0_1_1_slice_0_20230905200300.csv")
+
+    def test_estimate_json_size_matches_json_dumps_across_chunk_sizes(self):
+        self.assertEqual(FileSliceHelper.estimate_json_size([]), len(json.dumps([])))
+        sample = [
+            {'name': 'process_name', 'pid': 1, 'tid': 0, 'ph': 'M', 'args': {'name': 'Ascend'}},
+            {'name': 'op_a', 'pid': 1, 'tid': 2, 'ts': 123.45, 'dur': 6.7, 'args': {'k': 'v', 'n': [1, 2]}},
+            {'name': 'op_unicode_中文', 'pid': 1, 'tid': 3, 'ts': 200.0, 'flag': True, 'extra': None},
+        ] * 4
+        expected = len(json.dumps(sample))
+        for chunk_size in (1, 2, 3, 5, 12, 100):
+            self.assertEqual(FileSliceHelper.estimate_json_size(sample, chunk_size=chunk_size), expected)
+
+    def test_dump_json_sequences_streaming_matches_json_dumps_byte_for_byte(self):
+        header = [
+            {'name': 'process_name', 'pid': 1, 'tid': 0, 'ph': 'M'},
+            {'name': 'thread_name', 'pid': 1, 'tid': 2, 'ph': 'M'},
+        ]
+        body = [{'name': f'ev_{idx}', 'pid': 1, 'tid': 2, 'ts': idx, 'ph': 'X'} for idx in range(7)]
+        for seqs, expected_list in (
+            (([], []), []),
+            ((header, []), header),
+            (([], body), body),
+            ((header, body), header + body),
+        ):
+            expected_raw = json.dumps(expected_list)
+            for chunk_size in (1, 2, 3, 5, 50):
+                buf = io.StringIO()
+                FileSliceHelper.dump_json_sequences(seqs, buf, chunk_size=chunk_size)
+                self.assertEqual(buf.getvalue(), expected_raw)
+
+    def test_dump_json_sequences_rejects_invalid_sequences_before_writing(self):
+        for bad_input in ("abc", {"a": 1}, ([{"a": 1}], "abc"), ({"a": 1},)):
+            buf = io.StringIO()
+            with self.assertRaises(TypeError):
+                FileSliceHelper.dump_json_sequences(bad_input, buf)
+            self.assertEqual(buf.getvalue(), "")
+
+    def test_dump_json_to_file_handles_list_and_non_list_payloads(self):
+        for payload in (1, {'status': 0, 'items': [1, 2]}, [], [{'a': 1}, {'b': 2}, {'c': 3}]):
+            buf = io.StringIO()
+            FileSliceHelper.dump_json_to_file(payload, buf, chunk_size=2)
+            self.assertEqual(buf.getvalue(), json.dumps(payload))
+
+    def test_create_json_streams_header_and_data_to_real_file_byte_exact(self):
+        tmp_dir = tempfile.mkdtemp()
+        try:
+            out_path = os.path.join(tmp_dir, 'streamed.json')
+            header = [{'name': 'process_name', 'pid': 1, 'tid': 0, 'ph': 'M'}]
+            data = [{'name': f'op_{idx}', 'pid': 1, 'tid': 1, 'ts': idx} for idx in range(7)]
+            helper = FileSliceHelper(PARAMS_TIMELINE, header, data)
+            real_dumps = json.dumps
+            with mock.patch.object(FileSliceHelper, 'JSON_STREAM_CHUNK_SIZE', 2), \
+                    mock.patch(NAMESPACE + '.json.dumps', wraps=real_dumps) as mock_dumps:
+                helper._create_json(out_path)
+            self.assertEqual([len(call.args[0]) for call in mock_dumps.call_args_list], [1, 2, 2, 2, 1])
+            with open(out_path, 'r') as fr:
+                content = fr.read()
+            self.assertEqual(content, json.dumps(header + data))
+            self.assertEqual(json.loads(content), header + data)
+        finally:
+            shutil.rmtree(tmp_dir)
+
+    def test_json_streaming_resolves_chunk_size_dynamically_and_handles_invalid_values(self):
+        items = [{'name': f'op_{idx}', 'ts': idx} for idx in range(5)]
+        expected_raw = json.dumps(items)
+        expected_size = len(expected_raw)
+        real_dumps = json.dumps
+
+        # Dynamic class constant resolution when chunk_size is omitted or None.
+        with mock.patch.object(FileSliceHelper, 'JSON_STREAM_CHUNK_SIZE', 2):
+            for explicit_arg in ((), (None,)):
+                with mock.patch(NAMESPACE + '.json.dumps', wraps=real_dumps) as mock_dumps:
+                    size = FileSliceHelper.estimate_json_size(items, *explicit_arg)
+                self.assertEqual(size, expected_size)
+                self.assertEqual([len(call.args[0]) for call in mock_dumps.call_args_list], [2, 2, 1])
+
+                buf = io.StringIO()
+                with mock.patch(NAMESPACE + '.json.dumps', wraps=real_dumps) as mock_dumps:
+                    FileSliceHelper.dump_json_sequences((items,), buf, *explicit_arg)
+                self.assertEqual(buf.getvalue(), expected_raw)
+                self.assertEqual([len(call.args[0]) for call in mock_dumps.call_args_list], [2, 2, 1])
+
+                buf = io.StringIO()
+                with mock.patch(NAMESPACE + '.json.dumps', wraps=real_dumps) as mock_dumps:
+                    FileSliceHelper.dump_json_to_file(items, buf, *explicit_arg)
+                self.assertEqual(buf.getvalue(), expected_raw)
+                self.assertEqual([len(call.args[0]) for call in mock_dumps.call_args_list], [2, 2, 1])
+
+            # Invalid explicit chunk_size values fall back to FileSliceHelper.JSON_STREAM_CHUNK_SIZE.
+            for bad_chunk in (0, -3, True, False, '2', 1.5):
+                with mock.patch(NAMESPACE + '.json.dumps', wraps=real_dumps) as mock_dumps:
+                    self.assertEqual(FileSliceHelper.estimate_json_size(items, chunk_size=bad_chunk), expected_size)
+                self.assertEqual([len(call.args[0]) for call in mock_dumps.call_args_list], [2, 2, 1])
+
+                buf = io.StringIO()
+                with mock.patch(NAMESPACE + '.json.dumps', wraps=real_dumps) as mock_dumps:
+                    FileSliceHelper.dump_json_to_file(items, buf, chunk_size=bad_chunk)
+                self.assertEqual(buf.getvalue(), expected_raw)
+                self.assertEqual([len(call.args[0]) for call in mock_dumps.call_args_list], [2, 2, 1])
+
+        # Invalid class constant falls back safely to a positive default (4096).
+        for bad_default in (None, 0, -4, True, False, 'bad', 2.5):
+            with mock.patch.object(FileSliceHelper, 'JSON_STREAM_CHUNK_SIZE', bad_default):
+                with mock.patch(NAMESPACE + '.json.dumps', wraps=real_dumps) as mock_dumps:
+                    self.assertEqual(FileSliceHelper.estimate_json_size(items), expected_size)
+                self.assertEqual([len(call.args[0]) for call in mock_dumps.call_args_list], [5])
+
+                buf = io.StringIO()
+                with mock.patch(NAMESPACE + '.json.dumps', wraps=real_dumps) as mock_dumps:
+                    FileSliceHelper.dump_json_to_file(items, buf, chunk_size=None)
+                self.assertEqual(buf.getvalue(), expected_raw)
+                self.assertEqual([len(call.args[0]) for call in mock_dumps.call_args_list], [5])
+
+    def test_pretreat_json_data_handles_missing_args_and_name(self):
+        json_data = [
+            {'name': 'acl@event', 'ph': 'X'},
+            {'name': 'acl@dup', 'args': {'connection_id': 7}, 'ph': 'X'},
+            {'name': 'acl@dup2', 'args': {'connection_id': 7}, 'ph': 'X'},
+            {'ph': 'X'},
+        ]
+        helper = FileSliceHelper(PARAMS_TIMELINE, [], [])
+        helper._pretreat_json_data(json_data)
+        self.assertEqual(len(helper.data_list), 3)
+        self.assertEqual(helper.data_list[0], {'name': 'acl@event', 'ph': 'X'})
+        self.assertEqual(helper.data_list[1], {'name': 'acl@dup', 'args': {'connection_id': 7}, 'ph': 'X'})
+        self.assertEqual(helper.data_list[2], {'ph': 'X'})
+
+    def test_create_json_removes_partial_file_on_serialization_error(self):
+        tmp_dir = tempfile.mkdtemp()
+        try:
+            target = os.path.join(tmp_dir, 'broken.json')
+            helper = FileSliceHelper(PARAMS_TIMELINE, [{'ph': 'M', 'name': 'meta'}], [{'bad': object()}])
+            with mock.patch('common_func.file_slice_helper.logging.error') as mock_err:
+                helper._create_json(target)
+            self.assertEqual(mock_err.call_count, 1)
+            self.assertFalse(os.path.exists(target))
+        finally:
+            shutil.rmtree(tmp_dir)
+
 
 if __name__ == '__main__':
     unittest.main()

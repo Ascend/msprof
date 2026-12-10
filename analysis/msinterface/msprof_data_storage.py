@@ -45,7 +45,7 @@ class MsprofDataStorage:
     DATA_TO_FILE = 1024 * 1024
     DEFAULT_SETTING = FileSliceHelper.DEFAULT_SLICE_SETTING
     SETTING = None
-    DEFAULT_SLICE_SIZE = 200 * 1024 * 1024  # MB
+    DEFAULT_SLICE_SIZE = 200 * 1024 * 1024  # 200 MB in bytes
     MAX_JSON_FILE_SIZE = Constant.MAX_READ_FILE_BYTES
 
     def __init__(self: any) -> None:
@@ -63,11 +63,16 @@ class MsprofDataStorage:
         if not setting:
             setting = MsprofDataStorage().read_slice_config()
             MsprofDataStorage.SETTING = setting
-        slice_switch, limit_size, method = setting
-        data_size = os.path.getsize(trace_file)
+        slice_switch, limit_size, _ = setting
         if slice_switch == 'off':
             return
-        if data_size < limit_size or data_size < MsprofDataStorage.DEFAULT_SLICE_SIZE:
+        data_size = os.path.getsize(trace_file)
+        limit_size_bytes = (
+            limit_size * MsprofDataStorage.DATA_TO_FILE
+            if isinstance(limit_size, int) and not isinstance(limit_size, bool) and limit_size >= 200
+            else 0
+        )
+        if (limit_size_bytes and data_size <= limit_size_bytes) or data_size < MsprofDataStorage.DEFAULT_SLICE_SIZE:
             warn(
                 MsProfCommonConstant.COMMON_FILE_NAME,
                 "Data can be sliced only when the data size "
@@ -78,9 +83,12 @@ class MsprofDataStorage:
         device_count = PathManager.get_device_count(params.get(StrConstant.PARAM_EXPORT_DUMP_FOLDER))
         with FileOpen(trace_file, 'r', MsprofDataStorage.MAX_JSON_FILE_SIZE) as fr:
             data = json.load(fr.file_reader)
-        sliced_timeline_data = MsprofDataStorage().slice_data_list(data, device_count, data_size)
-        MsprofDataStorage.write_json_files(sliced_timeline_data, params, False)
-        os.remove(trace_file)
+        is_sliced, slices = MsprofDataStorage().slice_data_list(data, device_count, data_size)
+        if not is_sliced:
+            return
+        error_code, _ = MsprofDataStorage.write_json_files((is_sliced, slices), params, False)
+        if error_code == NumberConstant.SUCCESS:
+            os.remove(trace_file)
 
     @staticmethod
     def export_timeline_data_to_json(timeline_data: json, params: dict) -> str:
@@ -120,15 +128,18 @@ class MsprofDataStorage:
         if is_clear:
             MsprofDataStorage.clear_timeline_dir(params)
         data_path = []
-        for slice_time in range(len(json_data[1])):
+        for slice_time, slice_content in enumerate(json_data[1]):
             timeline_file_path = FileSliceHelper.make_export_file_name(params, slice_time, json_data[0])
             if os.path.exists(timeline_file_path):
                 os.remove(timeline_file_path)
             try:
                 with FdOpen(timeline_file_path) as trace_file:
-                    trace_file.write(json.dumps(json_data[1][slice_time]))
+                    FileSliceHelper.dump_json_to_file(slice_content, trace_file)
                     data_path.append(timeline_file_path)
             except (OSError, SystemError, ValueError, TypeError, RuntimeError) as err:
+                for written_path in data_path:
+                    FileSliceHelper.remove_file_if_exists(written_path)
+                FileSliceHelper.remove_file_if_exists(timeline_file_path)
                 logging.error(str(err), exc_info=Constant.TRACE_BACK_SWITCH)
                 return NumberConstant.ERROR, err
         return NumberConstant.SUCCESS, data_path
@@ -195,10 +206,10 @@ class MsprofDataStorage:
         judge loading time level
         :return: slice times in range [1,10,30]
         """
-        time_level_list = [i.value for i in LoadingTimeLevel]
+        time_level_list = tuple(level.value for level in LoadingTimeLevel)
         for index, level in enumerate(time_level_list):
             if line_level < level:
-                return time_level_list[index - 1] if index > 0 else time_level_list[index]
+                return time_level_list[index - 1] if index > 0 else level
         return LoadingTimeLevel.BAD_LEVEL.value
 
     def init_params(self: any, data_list: list) -> None:
@@ -214,7 +225,8 @@ class MsprofDataStorage:
     def slice_data_list(self: any, data_list: list, device_count: int = 1, data_size: int = 0) -> tuple:
         """
         split data to slices
-        return: tuple (slice count, slice data)
+        :return: tuple (is_sliced, slices) where is_sliced is bool and slices is a list of
+            sliced payloads (or a single-element list containing the unsliced full data when is_sliced is False)
         """
         try:
             self.init_params(data_list)
@@ -227,22 +239,41 @@ class MsprofDataStorage:
             MsprofDataStorage.SETTING = setting
         slice_switch, limit_size, method = setting
         if slice_switch == 'off':
-            return False, [self.timeline_head + data_list]
+            return False, [self.timeline_head + self.data_list]
         slice_count = self.get_slice_times(limit_size, method, device_count, data_size)
-        if not slice_count:
-            return False, [self.timeline_head + data_list]
-        slice_point = len(data_list) // slice_count
+        total_count = len(self.data_list)
+        if slice_count <= 1 or total_count <= 1:
+            return False, [self.timeline_head + self.data_list]
+        effective_slice_count = min(slice_count, total_count)
+        base_size, remainder = divmod(total_count, effective_slice_count)
         slice_data = []
-        for i in range(slice_count):
-            slice_data.append(self.timeline_head + data_list[i * slice_point : (i + 1) * slice_point])
+        start = 0
+        for i in range(effective_slice_count):
+            end = start + base_size + (1 if i < remainder else 0)
+            slice_data.append(self.timeline_head + self.data_list[start:end])
+            start = end
         return True, slice_data
 
     def set_tid(self: any):
+        pid_key = StrConstant.TRACE_HEADER_PID
+        tid_key = StrConstant.TRACE_HEADER_TID
+        pid_tid_pairs = set()
         for data in self.data_list:
-            pid = str(data.get(StrConstant.TRACE_HEADER_PID, ''))
-            tid = str(data.get(StrConstant.TRACE_HEADER_TID, ''))
-            if pid and tid:
-                self.tid_set.add('{}-{}'.format(pid, tid))
+            pid = data.get(pid_key, '')
+            tid = data.get(tid_key, '')
+            if pid != '' and tid != '':
+                try:
+                    pid_tid_pairs.add((pid, tid))
+                except TypeError:
+                    pid_str = str(pid)
+                    tid_str = str(tid)
+                    if pid_str and tid_str:
+                        self.tid_set.add(f'{pid_str}-{tid_str}')
+        for pid, tid in pid_tid_pairs:
+            pid_str = str(pid)
+            tid_str = str(tid)
+            if pid_str and tid_str:
+                self.tid_set.add(f'{pid_str}-{tid_str}')
 
     def read_slice_config(self: any) -> tuple:
         """
@@ -256,44 +287,67 @@ class MsprofDataStorage:
 
     def get_slice_times(self: any, limit_size: int = 0, method: int = 0, device_count: int = 1, data_size: int = 0):
         """
-        read the configuration file
+        Calculate slice count from configured size limit or loading-time strategy.
         :return: slice times: int
         """
         list_length = len(self.data_list)
-        str_length = data_size if data_size else len(json.dumps(self.data_list))
-        # str_length / (list_length * 80) simplify formula
-        coefficient = math.ceil(str_length / list_length / 80) if list_length else 0
-        # If an exception occurs, continue the calculation logic.
-        try:
-            if isinstance(limit_size, int) and limit_size >= 200:
-                str_size_of_mb = str_length // self.DATA_TO_FILE
-                return 1 + str_size_of_mb // limit_size if str_size_of_mb > limit_size else 0
-        except (TypeError, ValueError) as err:
-            logging.warning(str(err), exc_info=Constant.TRACE_BACK_SWITCH)
+        has_size_limit = isinstance(limit_size, int) and not isinstance(limit_size, bool) and limit_size >= 200
         row_line_level = len(self.tid_set)
-        formula = MsprofDataStorage._calculate_loading_time(row_line_level, list_length * coefficient)
-        # if only host or one device dir
-        time_level = self._get_time_level(formula * (1 + device_count // 2))
-        slice_time = 2
+        device_scale = 1 + device_count // 2
         slice_method = LoadingTimeLevel.BAD_LEVEL.value
         if method == TimeLineSliceStrategy.LOADING_TIME_PRIORITY.value:
             slice_method = LoadingTimeLevel.FINE_LEVEL.value
-        try:
-            while time_level >= slice_method:
-                if slice_time > list_length:
-                    return 0
-                slice_length = math.ceil(list_length / slice_time)
-                formula = MsprofDataStorage._calculate_loading_time(row_line_level, slice_length * coefficient)
-                time_level = self._get_time_level(formula * (1 + device_count // 2))
-                slice_time += 1
-        except ZeroDivisionError as err:
-            logging.error(err, exc_info=Constant.TRACE_BACK_SWITCH)
+
+        if not has_size_limit:
+            if list_length < 2:
+                return 0
+            min_base_formula = MsprofDataStorage._calculate_loading_time(row_line_level, 0)
+            if self._get_time_level(min_base_formula * device_scale) >= slice_method:
+                return 0
+
+        str_length = data_size if data_size else FileSliceHelper.estimate_json_size(self.data_list)
+        if has_size_limit:
+            limit_bytes = limit_size * self.DATA_TO_FILE
+            header_bytes = FileSliceHelper.estimate_json_size(self.timeline_head) if self.timeline_head else 0
+            total_bytes = data_size if data_size else str_length + header_bytes
+            if total_bytes <= limit_bytes:
+                return 0
+            body_bytes = max(0, total_bytes - header_bytes)
+            body_budget = limit_bytes - header_bytes
+            if body_budget <= 0:
+                return list_length
+            return max(2, (body_bytes + body_budget - 1) // body_budget)
+
+        # str_length / (list_length * 80) simplify formula
+        coefficient = math.ceil(str_length / list_length / 80) if list_length else 0
+        total_formula = MsprofDataStorage._calculate_loading_time(row_line_level, list_length * coefficient)
+        if self._get_time_level(total_formula * device_scale) < slice_method:
             return 0
-        return slice_time - 1 if slice_time > 2 else 0
+
+        # O(1) feasibility check at the finest possible slice granularity (1 record per slice).
+        min_slice_formula = MsprofDataStorage._calculate_loading_time(row_line_level, coefficient)
+        if self._get_time_level(min_slice_formula * device_scale) >= slice_method:
+            return 0
+
+        low = 2
+        high = list_length
+        while low < high:
+            mid = (low + high) // 2
+            slice_length = (list_length + mid - 1) // mid
+            formula = MsprofDataStorage._calculate_loading_time(row_line_level, slice_length * coefficient)
+            if self._get_time_level(formula * device_scale) < slice_method:
+                high = mid
+            else:
+                low = mid + 1
+        return low
 
     def _update_timeline_head(self: any) -> None:
-        while self.data_list:
-            if self.data_list[0].get('ph', '') == "M":
-                self.timeline_head.append(self.data_list.pop(0))
+        head_end = 0
+        for item in self.data_list:
+            if item.get('ph', '') == "M":
+                head_end += 1
             else:
                 break
+        if head_end:
+            self.timeline_head.extend(self.data_list[:head_end])
+            del self.data_list[:head_end]
