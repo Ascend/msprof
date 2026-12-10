@@ -25,7 +25,7 @@ test/st/
 │   ├── markers.py              #   marker 规则与派生（single_card/multi_card/exclusive）
 │   ├── options.py              #   采集开关单一来源（替代 16 份重复开关串）
 │   └── reporting.py            #   覆盖矩阵汇总
-├── cases/                      # pytest 用例（12 文件 / 27 item）
+├── cases/                      # pytest 用例（13 文件 / 28 item）
 │   ├── l0/                     #   冒烟门禁
 │   └── l1/                     #   集成/回归
 ├── checkers/                   # 交付件校验（由 src/l*_test_*.py 迁移，保留断言语义）
@@ -135,7 +135,7 @@ python3 -m pip install -r requirements.txt           # 首次准备环境
 
 ```bash
 cd test/st
-python -m pytest --collect-only -q -m "l0 or l1"     # 结构自检（27 item）
+python -m pytest --collect-only -q -m "l0 or l1"     # 结构自检（28 item）
 python -m pytest cases/l0 -m l0 -n 8                 # 冒烟并行
 python -m pytest "cases/l1/test_ai_core_metrics.py::test_ai_core_metrics[sample-memory]"
 python -m pytest -m cpu_only                          # 无需 NPU
