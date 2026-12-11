@@ -40,3 +40,8 @@
   export TMPDIR=/path/to/tmpdir
   ./mindstudio-profiler_26.0.0_aarch64.run --install
   ```
+
+- **Q: 在vLLM Ascend推理场景下，用vLLM Ascend Profiler采集数据时性能开销较大（超过 10%），该怎么处理？**
+- A：这个问题，主要是因为Profiling数据采集线程会和推理线程争抢CPU核心。可以从以下两方面处理：
+  - 改用msProf的动态Profiler，attach到指定进程上采集数据，具体用法可参考《[msProf动态采集性能数据](https://gitcode.com/cann/oam-tools/blob/master/docs/zh/user_guide/profiling/msprof_cmd/dynamically.md)》。
+  - 给Profiling数据采集线程绑核，让该线程固定运行在指定的其他CPU核心上，不再和推理线程抢占资源。具体操作可参考《[Host诊断调优工具](https://gitcode.com/Ascend/msprof/blob/master/misc/host_analyzer/README.md)》。
