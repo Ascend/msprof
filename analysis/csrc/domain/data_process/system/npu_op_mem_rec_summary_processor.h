@@ -55,8 +55,7 @@ class NpuOpMemRecSummaryProcessor : public DataProcessor
     static OriDataFormat LoadData(const DBInfo &npuOpMemRecDB);
     std::vector<NpuOpMemRecSummaryData> FormatData(const OriDataFormat &oriData,
                                                    const Utils::ProfTimeRecord &timeRecord,
-                                                   const Utils::SyscntConversionParams &params,
-                                                   uint16_t deviceId) const;
+                                                   const Utils::SyscntConversionParams &params) const;
 };
 
 }  // namespace Domain

@@ -28,6 +28,24 @@ using namespace Analysis::Domain::Environment;
 using namespace Analysis::Utils;
 using namespace Analysis::Common;
 
+namespace
+{
+uint16_t GetDeviceId(const std::string &deviceType)
+{
+    const auto separator = deviceType.find(':');
+    if (separator != std::string::npos)
+    {
+        uint16_t deviceId;
+        if (StrToU16(deviceId, deviceType.substr(separator + 1)) == ANALYSIS_OK)
+        {
+            return deviceId;
+        }
+    }
+    WARN("Failed to parse device ID from device type: %.", deviceType);
+    return UINT16_MAX;
+}
+}  // namespace
+
 NpuOpMemSummaryProcessor::NpuOpMemSummaryProcessor(const std::string &profPath) : DataProcessor(profPath) {}
 
 NpuOpMemSummaryProcessor::OriDataFormat NpuOpMemSummaryProcessor::LoadData(const DBInfo &npuOpMemDB)
@@ -46,8 +64,7 @@ NpuOpMemSummaryProcessor::OriDataFormat NpuOpMemSummaryProcessor::LoadData(const
 
 std::vector<NpuOpMemSummaryData> NpuOpMemSummaryProcessor::FormatData(const OriDataFormat &oriData,
                                                                       const Utils::ProfTimeRecord &timeRecord,
-                                                                      const Utils::SyscntConversionParams &params,
-                                                                      uint16_t deviceId) const
+                                                                      const Utils::SyscntConversionParams &params) const
 {
     std::vector<NpuOpMemSummaryData> formatData;
     if (!Reserve(formatData, oriData.size()))
@@ -63,7 +80,7 @@ std::vector<NpuOpMemSummaryData> NpuOpMemSummaryProcessor::FormatData(const OriD
         std::tie(data.name, data.size, allocationTime, duration, data.allocationTotalAllocated,
                  data.allocationTotalReserved, data.releaseTotalAllocated, data.releaseTotalReserved, data.deviceType) =
             row;
-        data.deviceId = deviceId;
+        data.deviceId = GetDeviceId(data.deviceType);
         HPFloat allocationTimestamp{GetTimeFromSyscnt(static_cast<uint64_t>(allocationTime), params)};
         data.allocationTime = GetLocalTime(allocationTimestamp, timeRecord).Uint64();
         data.duration = GetDurTimeFromSyscnt(static_cast<uint64_t>(duration), params).Uint64();
@@ -105,8 +122,7 @@ bool NpuOpMemSummaryProcessor::Process(DataInventory &dataInventory)
         WARN("No NpuOpMem data in %.", dbPath);
         return true;
     }
-    const uint16_t deviceId = Utils::GetDeviceIdByDevicePath(profPath_);
-    std::vector<NpuOpMemSummaryData> processedData = FormatData(oriData, timeRecord, params, deviceId);
+    std::vector<NpuOpMemSummaryData> processedData = FormatData(oriData, timeRecord, params);
     if (processedData.empty())
     {
         ERROR("Format NpuOpMem summary data failed, profPath is %.", profPath_);

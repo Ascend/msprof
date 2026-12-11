@@ -37,7 +37,8 @@ const std::string PROF0 = File::PathJoin({NPU_OP_MEM_REC_DIR, "./PROF_0"});
 const std::string TABLE_NAME = "NpuOpMemRec";
 // 与 NpuOpMemRec 表结构一致：component, timestamp, total_reserve_memory, total_allocate_memory, device_type
 using OriDataFormat = std::vector<std::tuple<std::string, double, uint64_t, uint64_t, std::string>>;
-const OriDataFormat DATA_A{{"GE", 7686603804672, 623706112, 262144, "NPU:1"}};
+const OriDataFormat DATA_A{{"GE", 7686603804672, 623706112, 262144, "NPU:1"},
+                           {"GE", 7686603805000, 311853056, 131072, "NPU:3"}};
 }  // namespace
 
 class NpuOpMemRecSummaryProcessorUTest : public testing::Test
@@ -48,6 +49,7 @@ class NpuOpMemRecSummaryProcessorUTest : public testing::Test
         GlobalMockObject::verify();
         EXPECT_TRUE(File::CreateDir(NPU_OP_MEM_REC_DIR));
         EXPECT_TRUE(File::CreateDir(PROF0));
+        EXPECT_TRUE(File::CreateDir(File::PathJoin({PROF0, DEVICE_PREFIX + "1"})));
         EXPECT_TRUE(File::CreateDir(File::PathJoin({PROF0, HOST})));
         EXPECT_TRUE(File::CreateDir(File::PathJoin({PROF0, HOST, SQLITE})));
         CreateNpuOpMemRec(File::PathJoin({PROF0, HOST, SQLITE, DB_SUFFIX}), DATA_A);
@@ -83,6 +85,11 @@ TEST_F(NpuOpMemRecSummaryProcessorUTest, TestRunShouldReturnTrueWhenProcessorRun
     auto processor = NpuOpMemRecSummaryProcessor(PROF0);
     DataInventory dataInventory;
     EXPECT_TRUE(processor.Run(dataInventory, PROCESSOR_NAME_NPU_OP_MEM_REC_SUMMARY));
+    auto data = dataInventory.GetPtr<std::vector<NpuOpMemRecSummaryData>>();
+    ASSERT_NE(data, nullptr);
+    ASSERT_EQ(data->size(), 2UL);
+    EXPECT_EQ((*data)[0].deviceId, 1);
+    EXPECT_EQ((*data)[1].deviceId, 3);
 }
 
 TEST_F(NpuOpMemRecSummaryProcessorUTest, TestRunShouldReturnTrueWhenNoData)

@@ -60,7 +60,7 @@ class NpuOpMemSummaryProcessor : public DataProcessor
     bool Process(DataInventory &dataInventory) override;
     static OriDataFormat LoadData(const DBInfo &npuOpMemDB);
     std::vector<NpuOpMemSummaryData> FormatData(const OriDataFormat &oriData, const Utils::ProfTimeRecord &timeRecord,
-                                                const Utils::SyscntConversionParams &params, uint16_t deviceId) const;
+                                                const Utils::SyscntConversionParams &params) const;
 };
 
 }  // namespace Domain
