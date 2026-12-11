@@ -740,7 +740,7 @@ class ExportCommand:
         if self._try_full_cpp_pipeline(path_table):
             self._finish_cpp_output(path_table)
             return
-        run_in_subprocess(self._process_data, path_table)
+        run_in_subprocess(self._process_data, path_table, ProfilingScene().get_mode())
 
     def _finish_cpp_output(self, path_table: dict) -> None:
         """纯 C 流程没有 Python 侧汇总：按配置对 msprof json 切片，并补写 README.txt。"""
@@ -775,7 +775,8 @@ class ExportCommand:
         )
         return try_full_cpp_pipeline(request)
 
-    def _process_data(self, path_table: dict):
+    def _process_data(self, path_table: dict, export_mode: ExportMode):
+        ProfilingScene().set_mode(export_mode)
         if not path_table.get(StrConstant.HOST_PATH) and not path_table.get(StrConstant.DEVICE_PATH):
             warn(self.FILE_NAME, 'Can not find any host or device path in dir("%s"). ' % self.collection_path)
             return
