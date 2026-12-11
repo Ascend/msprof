@@ -147,26 +147,30 @@ class HostNetworkUsagePresenter(HostProfPresenterBase):
         calculate usage then insert to db
         """
         total_bytes = 0
+        total_speed = Decimal(0)
         intf_num = 0
-        intf = ""
         for intf, stat in curr_data.items():
             if intf not in last_data:
+                continue
+            intf_speed = self.speeds.get(intf)
+            if not intf_speed:
                 continue
             rx_delta = stat.rxbytes - last_data[intf].rxbytes
             tx_delta = stat.txbytes - last_data[intf].txbytes
             if rx_delta < 0 or tx_delta < 0:
                 continue
             total_bytes += rx_delta + tx_delta
+            total_speed += Decimal(str(intf_speed))
             intf_num += 1
 
-        if intf_num == 0:
+        if intf_num == 0 or total_speed <= 0:
             return
 
         avg_bytes = Decimal(total_bytes) / intf_num
         time_duration = float(curr_timestamp) - float(last_timestamp)
         speed = avg_bytes / Decimal(time_duration) if time_duration else 0
-        usage = speed * NumberConstant.PERCENTAGE / self.speeds.get(intf)
-        usage = usage.quantize(NumberConstant.USAGE_PLACES) if intf else 0
+        usage = speed * intf_num * NumberConstant.PERCENTAGE / total_speed
+        usage = usage.quantize(NumberConstant.USAGE_PLACES)
         transit_speed = float(speed) * intf_num / NumberConstant.KILOBYTE
         self.cur_model.insert_single_data(
             [
