@@ -592,19 +592,33 @@ class TestExportCommand(unittest.TestCase):
     def test_test_process_test_when_command_type_is_summary(self):
         args_dic = {"collection_path": "test", "iteration_id": 3, "model_id": 1, "iteration_count": 1}
         args = Namespace(**args_dic)
+        original_mode = ProfilingScene().get_mode()
+        self.addCleanup(ProfilingScene().set_mode, original_mode)
+
+        def run_without_inherited_mode(func, *worker_args):
+            self.assertEqual(worker_args[1], ExportMode.GRAPH_EXPORT)
+            ProfilingScene().set_mode(ExportMode.ALL_EXPORT)
+            return func(*worker_args)
+
+        def check_export_mode(*_args):
+            self.assertEqual(ProfilingScene().get_mode(), ExportMode.GRAPH_EXPORT)
+
+        ProfilingScene().set_mode(ExportMode.GRAPH_EXPORT)
         with mock.patch(NAMESPACE + '.check_path_valid'), \
                 mock.patch('common_func.data_check_manager.get_path_dir', return_value=['device_0']), \
                 mock.patch('common_func.msprof_common.check_path_valid'), \
-                mock.patch(NAMESPACE + '.ExportCommand._start_parse'), \
-                mock.patch(NAMESPACE + '.ExportCommand._start_calculate'), \
-                mock.patch(NAMESPACE + '.ExportCommand._start_view') as start_view, \
+                mock.patch(NAMESPACE + '.ExportCommand._start_parse', side_effect=check_export_mode) as start_parse, \
+                mock.patch(NAMESPACE + '.ExportCommand._start_calculate', side_effect=check_export_mode) as calculate, \
+                mock.patch(NAMESPACE + '.ExportCommand._start_view', side_effect=check_export_mode) as start_view, \
                 mock.patch.object(ExportCommand, '_try_full_cpp_pipeline', return_value=False), \
-                mock.patch(NAMESPACE + '.run_in_subprocess', side_effect=lambda func, *args: func(*args)):
+                mock.patch(NAMESPACE + '.run_in_subprocess', side_effect=run_without_inherited_mode):
             with mock.patch(PLAN_NAMESPACE + '.DataCheckManager.contain_info_json_data', return_value=True):
                 test = ExportCommand("summary", args)
                 test.list_map["devices_list"] = ["1"]
                 test.process()
                 self.assertEqual(test.valid_data_count, 1)
+                start_parse.assert_called_once()
+                calculate.assert_called_once()
                 start_view.assert_called_once()
 
     def test_process_when_command_type_is_summary_in_cluster(self):

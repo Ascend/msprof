@@ -30,9 +30,11 @@ class TestMsMultiProcess(unittest.TestCase):
         for exitcode in (0, 1, -9):
             process = mock.Mock(pid=123, exitcode=exitcode)
             with self.subTest(exitcode=exitcode), \
-                    mock.patch(NAMESPACE + '.multiprocessing.Process', return_value=process), \
+                    mock.patch(NAMESPACE + '.multiprocessing.Process', return_value=process) as process_type, \
                     mock.patch(NAMESPACE + '.warn') as warning:
                 self.assertIsNone(run_in_subprocess(int, '1'))
+                process_type.assert_called_once_with(target=int, args=('1',))
+                process.start.assert_called_once_with()
                 process.join.assert_called_once_with()
                 if exitcode == 0:
                     warning.assert_not_called()

@@ -746,7 +746,7 @@ class ExportCommand:
             if self.command_type in (MsProfCommonConstant.TIMELINE, MsProfCommonConstant.SUMMARY):
                 MsprofOutputSummary(path_table["collection_path"], self.export_format).write_readme()
             return
-        run_in_subprocess(self._process_data, path_table)
+        run_in_subprocess(self._process_data, path_table, ProfilingScene().get_mode())
 
     def _try_full_cpp_pipeline(self, path_table: dict) -> bool:
         if not path_table.get(StrConstant.HOST_PATH) and not path_table.get(StrConstant.DEVICE_PATH):
@@ -766,7 +766,8 @@ class ExportCommand:
         )
         return try_full_cpp_pipeline(request)
 
-    def _process_data(self, path_table: dict):
+    def _process_data(self, path_table: dict, export_mode: ExportMode):
+        ProfilingScene().set_mode(export_mode)
         if not path_table.get(StrConstant.HOST_PATH) and not path_table.get(StrConstant.DEVICE_PATH):
             warn(self.FILE_NAME, 'Can not find any host or device path in dir("%s"). ' % self.collection_path)
             return
