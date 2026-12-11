@@ -523,27 +523,6 @@ TEST_F(ContextUTest, TestGetProfTimeRecordInfoShouldReturnDefaultValueWhenstartC
     EXPECT_EQ(res.endTimeNs, 0);
 }
 
-TEST_F(ContextUTest, TestGetProfTimeRecordInfoShouldReturnDefaultValueWhenTimeInvalid)
-{
-    EXPECT_TRUE(File::DeleteFile(File::PathJoin(std::vector<std::string>{CONTEXT_DIR, TEST_DIR, HOST, START_INFO})));
-    // start.info
-    nlohmann::json startInfo = {
-        {"collectionTimeEnd", ""},    {"clockMonotonicRaw", "8719641548578"},
-        {"collectionTimeBegin", "1"}, {"collectionDateBegin", "2023-11-25 09:03:04.544664"},
-        {"collectionDateEnd", ""},
-    };
-    FileWriter startInfoWriter(File::PathJoin(std::vector<std::string>{CONTEXT_DIR, TEST_DIR, HOST, START_INFO}));
-    startInfoWriter.WriteText(startInfo.dump());
-
-    EXPECT_TRUE(Context::GetInstance().Load({File::PathJoin(std::vector<std::string>{CONTEXT_DIR, TEST_DIR})}));
-    ProfTimeRecord res;
-    EXPECT_FALSE(Context::GetInstance().GetProfTimeRecordInfo(
-        res, {File::PathJoin(std::vector<std::string>{CONTEXT_DIR, TEST_DIR})}));
-    EXPECT_EQ(res.baseTimeNs, UINT64_MAX);
-    EXPECT_EQ(res.startTimeNs, UINT64_MAX);
-    EXPECT_EQ(res.endTimeNs, 0);
-}
-
 TEST_F(ContextUTest, TestGetProfTimeRecordInfoShouldReturnFalseWhenNoHostAndDevice)
 {
     EXPECT_TRUE(File::RemoveDir(File::PathJoin(std::vector<std::string>{CONTEXT_DIR, TEST_DIR, HOST}), 0));
@@ -567,6 +546,61 @@ TEST_F(ContextUTest, TestGetProfTimeRecordInfoShouldReturnRightValueWhenSuccess)
     EXPECT_EQ(res.baseTimeNs, expectBaseTime);
     EXPECT_EQ(res.startTimeNs, expectStartTime);
     EXPECT_EQ(res.endTimeNs, expectEndTime);
+}
+
+TEST_F(ContextUTest, TestGetProfTimeRecordInfoShouldClampBaseTimeWhenBaseTimeLaterThanStartTime)
+{
+    // os 时间基准异常时 baseTimeNs 可能大于 startTimeNs。
+    // 此时不再报错，而是取二者较小值，保证 GetLocalTime 中 startTimeNs - baseTimeNs 不回绕。
+    const auto profPath = File::PathJoin(std::vector<std::string>{CONTEXT_DIR, TEST_DIR});
+    for (const auto &scope : {std::string(HOST), DEVICE_PREFIX + "0"})
+    {
+        EXPECT_TRUE(File::DeleteFile(File::PathJoin(std::vector<std::string>{profPath, scope, START_INFO})));
+        // collectionTimeBegin = 1us -> startTimeNs = 1000ns，远小于 baseTimeNs
+        nlohmann::json startInfo = {
+            {"collectionTimeEnd", ""},
+            {"clockMonotonicRaw", "8719641548578"},
+            {"collectionTimeBegin", "1"},
+            {"collectionDateBegin", "2023-11-25 09:03:04.544664"},
+            {"collectionDateEnd", ""},
+        };
+        FileWriter writer(File::PathJoin(std::vector<std::string>{profPath, scope, START_INFO}));
+        writer.WriteText(startInfo.dump());
+    }
+    EXPECT_TRUE(Context::GetInstance().Load({profPath}));
+    ProfTimeRecord res;
+    EXPECT_TRUE(Context::GetInstance().GetProfTimeRecordInfo(res, {profPath}));
+    const uint64_t expectStartTime = 1 * MILLI_SECOND;
+    // baseTimeNs 被钳制为 startTimeNs，二者相等
+    EXPECT_EQ(res.startTimeNs, expectStartTime);
+    EXPECT_EQ(res.baseTimeNs, expectStartTime);
+    // endTime 未提供时按默认时长推导，仍应大于 startTime
+    EXPECT_GT(res.endTimeNs, res.startTimeNs);
+    // 关键：钳制后本地时间基准不为负（若未钳制，无符号减法会回绕成极大值）
+    EXPECT_EQ(res.startTimeNs - res.baseTimeNs, 0U);
+}
+
+TEST_F(ContextUTest, TestGetProfTimeRecordInfoShouldClampBaseTimeForDeviceWhenHostMissing)
+{
+    // host 缺失时回退到 device 的 time log，同样需要钳制 baseTimeNs。
+    EXPECT_TRUE(File::RemoveDir(File::PathJoin(std::vector<std::string>{CONTEXT_DIR, TEST_DIR, HOST}), 0));
+    const auto profPath = File::PathJoin(std::vector<std::string>{CONTEXT_DIR, TEST_DIR});
+    const auto devicePath = File::PathJoin(std::vector<std::string>{profPath, DEVICE_PREFIX + "0"});
+    EXPECT_TRUE(File::DeleteFile(File::PathJoin(std::vector<std::string>{devicePath, START_INFO})));
+    nlohmann::json startInfo = {
+        {"collectionTimeEnd", ""},
+        {"clockMonotonicRaw", "5000000000"},
+        {"collectionTimeBegin", "1"},
+        {"collectionDateBegin", "2023-11-25 09:03:04.544664"},
+        {"collectionDateEnd", ""},
+    };
+    FileWriter writer(File::PathJoin(std::vector<std::string>{devicePath, START_INFO}));
+    writer.WriteText(startInfo.dump());
+    EXPECT_TRUE(Context::GetInstance().Load({profPath}));
+    ProfTimeRecord res;
+    EXPECT_TRUE(Context::GetInstance().GetProfTimeRecordInfo(res, {profPath}));
+    EXPECT_EQ(res.baseTimeNs, 1 * MILLI_SECOND);
+    EXPECT_EQ(res.startTimeNs, 1 * MILLI_SECOND);
 }
 
 TEST_F(ContextUTest, TestGetProfTimeRecordInfoShouldUseDefaultEndTimeWhenNoEndInfo)

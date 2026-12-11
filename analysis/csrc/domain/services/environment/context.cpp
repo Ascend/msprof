@@ -397,16 +397,11 @@ bool Context::GetProfTimeRecordInfo(Utils::ProfTimeRecord &record, const std::st
         ERROR("BaseTime to uint64_t failed. Prof path is %, device id is %.", profPath, deviceId);
         return false;
     }
-    // 先判断时间之间的大小关系，确保后续计算时整数不回绕
-    if ((startTimeUs * MILLI_SECOND < baseTimeNs))
-    {
-        ERROR("The value of startTimeUs and baseTimeNs is invalid. Path is %, device id is %.", profPath, deviceId);
-        return false;
-    }
+    // os时间基准异常时，可能存在baseTimeNs更大的情况，取二者小值
     // startInfo endInfo 里的 collectionTime的单位是us，需要转换成ns
     record.startTimeNs = startTimeUs * MILLI_SECOND;
     record.endTimeNs = endTimeUs * MILLI_SECOND;
-    record.baseTimeNs = baseTimeNs;
+    record.baseTimeNs = (startTimeUs * MILLI_SECOND < baseTimeNs) ? startTimeUs * MILLI_SECOND : baseTimeNs;
     return true;
 }
 
