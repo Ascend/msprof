@@ -2,9 +2,9 @@
 
 ## 1. Background
 
-In distributed training scenarios for large PyTorch models, the [`DataLoader` and `pin_memory`](https://docs.pytorch.org/docs/2.12/data.html#torch.utils.data.DataLoader) modules use a multithreaded producer-consumer model and rely on pthread mutexes (`pthread_mutex_t`) to protect concurrent access to shared queues.
+In foundation model distributed training scenarios using PyTorch, the [`DataLoader` and `pin_memory`](https://docs.pytorch.org/docs/2.12/data.html#torch.utils.data.DataLoader) modules use a multithreaded producer-consumer model and rely on pthread mutexes (`pthread_mutex_t`) to protect concurrent access to shared queues.
 
-The training runs on a multi-NPU server, with a data loading thread pool configured with 16 worker threads. The main thread retrieves data from the queue and feeds it to the NPU for computation. As the batch size increases and data preprocessing becomes more complex, training performance degrades.
+The training runs on a multi-rank NPU server, with a data loading thread pool configured with 16 worker threads. The main thread retrieves data from the queue and feeds it to the NPU for computation. As the batch size increases and data preprocessing becomes more complex, training performance degrades.
 
 ## 2. Source
 
@@ -26,8 +26,8 @@ The issue can be consistently reproduced.
 
 3. Application-level symptoms:
 
-   - Logs show that actual data preprocessing accounts for only 40% of thread execution time, with the remaining time spent waiting.
-   - Increasing the number of worker threads to 32 does not improve performance and instead causes further degradation.
+   - Logs show that actual data preprocessing accounts for only 40% of thread execution duration, with the remaining time spent waiting.
+   - Increasing the number of worker threads to 32 does not improve performance and instead degrades it further.
 
 For details, see the following figure.
 
@@ -46,11 +46,11 @@ For details, see the following figure.
    - Run `strace -tt -T -e futex -p <pid>` to track `futex` system calls.
    - A large number of `futex(FUTEX_WAIT)` calls are observed, with individual wait durations exceeding 10 ms.
 
-3. Use MSOSRT to collect the execution time of system library functions.
+3. Use MSOSRT to collect the execution duration of system library functions.
 
    OSRT stands for OS Runtime Libraries Trace. Its core capability is to collect and trace calls to various user-space library function APIs based on Linux system runtime libraries.
 
-   MindStudio OSRT (MSOSRT) is an OSRT tool provided by MindStudio. It focuses on performance analysis by specifically collecting typical APIs with long execution time in the Linux C standard library and POSIX thread (`pthread`) library, particularly functions such as `read`, `ioctl`, and `pthread_mutex_lock` that may cause user processes to enter a blocking wait state. By collecting the execution time and distribution of these function calls, MSOSRT helps developers quickly locate and analyze the root causes of process blocking.
+   MindStudio OSRT (MSOSRT) is an OSRT tool provided by MindStudio. It focuses on performance analysis by specifically collecting typical APIs with long execution duration in the Linux C standard library and POSIX thread (`pthread`) library, particularly functions such as `read`, `ioctl`, and `pthread_mutex_lock` that may cause user processes to enter a blocking wait state. By collecting the execution duration and distribution of these function calls, MSOSRT helps developers quickly locate and analyze the root causes of process blocking.
 
    Repository: [MSOSRT](https://gitcode.com/Ascend/mstt/tree/poc/profiler/msprof_analyze/osrt_trace)
 

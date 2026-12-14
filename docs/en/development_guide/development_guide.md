@@ -76,7 +76,7 @@ msProf has a built-in [devcontainer](https://containers.dev/) development enviro
 | `Build: Release Mode` | `Ctrl+Shift+B` | One-click Release build (equivalent to `bash build/build.sh`) |
 | `Build: Debug Mode` | — | Debug compilation (with debug symbols) |
 | `Test: Run Unit Tests` | — | Runs C++ and Python unit tests |
-| `Clean: All Workspace` | — | Cleans all build artifacts (build/CMakeFiles, prefix/, output/, test/build_llt/, etc.) |
+| `Clean: All Workspace` | — | Cleans all build artifacts, including build/CMakeFiles, prefix/, output/, and test/build_llt/. |
 
 **Intelligent code navigation:**
 
@@ -113,9 +113,9 @@ bash scripts/download_thirdparty.sh
 
 ### 4.3 Building the Runfile
 
-The compilation command of the msProf tool runfile can be configured with the following parameters.
+The msProf runfile build command uses the following command-line options.
 
-| Parameter | Optional/Required | Description |
+| Option | Optional/Required | Description |
 | --- | --- | --- |
 | `--build_type` | Optional | Type of the runfile to compile. Valid values:<br>&#8226; `Release`: Compiles a software package for production environment deployment.<br>&#8226; `Debug`: Compiles a software package for development and debugging (only the Debug software package of the **parse** part is supported).<br>The default value is `Release`. |
 | `--mode` | Optional | Method for compiling the runfile. Valid values:<br>&#8226; `all`: Compiles a software package that includes the msProf collection and parsing functions.<br>&#8226; `collector`: Compiles a software package that includes only the msProf collection function.<br>&#8226; `analysis`: Compiles a software package that includes only the msProf parsing function.<br>The default value is `analysis`. |

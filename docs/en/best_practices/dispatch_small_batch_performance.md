@@ -2,7 +2,7 @@
 
 ## 1. Background
 
-During NPU workload execution, the execution time is longer than expected. Analysis of the collected profile data confirms that task dispatch is slow and overall hardware utilization is low, indicating an urgent need to identify the issue and optimize performance.
+During NPU workload execution, the execution duration is longer than expected. Analysis of the collected profile data confirms that task dispatch is slow and overall hardware utilization is low, indicating an urgent need to identify the issue and optimize performance.
 
 ## 2. Source
 
@@ -24,7 +24,7 @@ However, the current connections are vertical, meaning that each operator is exe
 
 ![](../figures/small_batch-pipeline.png)
 
-We also checked the overall memory usage of the workload and found that it was only 15 GB, while the NPU has 64 GB of memory. This indicates that the workload can fully support a larger batch size, thereby increasing the computation workload of individual operators. By increasing operator execution time, hardware resource utilization can be improved to achieve a more efficient dispatch pattern and avoid resource waste.
+We also checked the overall memory usage of the workload and found that it was only 15 GB, while the NPU has 64 GB of memory. This indicates that the workload can fully support a larger batch size, thereby increasing the computation workload of individual operators. By increasing operator execution duration, hardware resource utilization can be improved to achieve a more efficient dispatch pattern and avoid resource waste.
 
 ![](../figures/small_batch-memory.png)
 

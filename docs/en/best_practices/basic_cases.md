@@ -1,17 +1,18 @@
-# ResNet50 Inference Model Performance Analysis
+# ResNet50 Training Model Performance Analysis
 
-This use case uses a ResNet50 inference model as an example to demonstrate how to use the MindStudio Profiler (msProf) provided by Huawei Ascend MindStudio to collect and parse profile data and identify performance bottlenecks.
+This use case uses a ResNet50 training model as an example to demonstrate how to use the msProf performance analysis tool provided by Huawei Ascend MindStudio to collect and parse profile data and identify performance bottlenecks.
 
 ## 1. Prerequisites
 
 ### 1.1 Environment Requirements
 
 - The Ascend NPU driver and CANN software (including the Toolkit and ops packages) are installed. For details, see [CANN Quick Installation](https://www.hiascend.com/en/cann/download).
+- PyTorch, torch_npu, and torchvision versions compatible with CANN are installed. For container environment setup and dependency installation, see the [msProf Quick Start](../quick_start/msprof_quick_start.md#21-environment-setup-mandatory).
 - The MindStudio Insight visualization and analysis tool is installed. For details, see the [MindStudio download](https://www.hiascend.com/en/developer/software/mindstudio/download) page on the Ascend community website.
 
 ### 1.2 Configuring Environment Variables
 
-Run the following command to configure the CANN environment variables (using CANN 9.1.0 as an example).
+Run the following command in the Linux environment where the training script runs to configure the CANN environment variables. Adjust the paths according to the actual installation location.
 
 ```bash
 source /usr/local/Ascend/cann/set_env.sh
@@ -19,42 +20,44 @@ source /usr/local/Ascend/cann/set_env.sh
 
 ### 1.3 Verifying Tool Availability
 
-Run the following command to verify the installed version of msProf.
+Run the following command. If the command completes without errors and displays help information, the msProf tool is available.
 
 ```bash
-msprof --version
+msprof --help
 ```
 
-Also verify the NPU device status to ensure that the NPU is functioning properly.
+Also verify the NPU device status to ensure that the devices are available.
 
 ```bash
 npu-smi info
 ```
 
-### 1.4 Preparing the ResNet50 Inference Script
+### 1.4 Preparing the ResNet50 Training Script
 
-Ensure that the `resnet50_infer.py` inference script can run properly on an Ascend NPU. The script must include model loading, data preprocessing, and inference execution logic.
+Follow the [msProf Quick Start: Preparing Model Training Code](../quick_start/msprof_quick_start.md#221-preparing-the-model-training-code) to run the commands in that section in a Linux terminal with the required Python dependencies and CANN environment configured. This generates `~/train.py`; then return to this document for data collection.
+
+The example uses random data to train for two epochs and is intended only to generate profile data. The script automatically selects an idle NPU by default. To specify a device, modify the device ID as described in the quick start guide.
 
 ## 2. Using the Tool
 
 ### 2.1 Collecting Profile Data
 
-Use the msProf command-line tool to collect performance data for the inference model.
+Use the msProf command-line tool to collect profile data for the training model.
 
 ```bash
-msprof --output="./prof_data" --task-time=l1 python3 resnet50_infer.py
+msprof --output="./prof_data" --task-time=l1 python3 "${HOME}/train.py"
 ```
 
 | Option | Description |
-| --- | --- |
-| `--output` | Storage path of the performance data. The default value is the directory where the AI task file resides. |
+|------|------|
+| `--output` | Storage path of the profile data. The default value is the current directory. |
 | `--task-time` | Data collection level. The default value is l0. |
 
-The command produces the following output.
+After the command runs, it prints the training loss and collection and parsing progress. The following is an example. The actual logs, loss values, and directory names vary depending on the version and runtime environment.
 
 ![Figure 1](../figures/msprof_collection_result.png)
 
-**Examples of other common commands**
+**Examples of Other Common Commands**:
 
 ```bash
 # Run a Python script with arguments
@@ -63,22 +66,22 @@ msprof --output=/home/projects/output python3 /home/projects/MyApp/out/sample_ru
 # Pass a binary executable
 msprof --output=/home/projects/output /home/projects/MyApp/out/main
 
-# Pass a binary executable and its parameters
+# Pass a binary executable and its arguments
 msprof --output=/home/projects/output /home/projects/MyApp/out/main parameter1 parameter2
 
-# Pass a shell script and its parameters
+# Pass a shell script and its arguments
 msprof --output=/home/projects/output /home/projects/MyApp/out/sample_run.sh param1 param2
 ```
 
 ### 2.2 Parsing Profile Data
 
-After collection is complete, run the following command to parse the performance data and generate a report for performance analysis.
+The collection command parses and exports profile data automatically by default. If the required reports have already been generated, proceed directly to section 2.3. To parse or export the data separately, run the following command:
 
 ```bash
 msprof --export=on --output="./prof_data"
 ```
 
-After parsing, a `PROF_XXX` directory (or an `OPPROF` directory, depending on the collection mode) is generated in the directory specified by `--output`. The directory contains the automatically parsed profile data.
+During collection, a `PROF_*` directory is generated under `./prof_data`, and the parsed and exported results are stored in that directory. `PROF_XXX` in this document represents the actual directory name generated by this collection and must be replaced when you run commands. Files such as CSV and Timeline JSON files are stored in the `mindstudio_profiler_output` directory. The actual deliverables depend on the collected content and export options.
 
 ### 2.3 Viewing Profile Data
 
@@ -90,10 +93,8 @@ After parsing, a `PROF_XXX` directory (or an `OPPROF` directory, depending on th
 
     ![Figure 2](../figures/prof_data_structure.png)
 
-    For details about the formats and deliverables of the collected and parsed data, see *[Profile Data File Reference](../user_guide/profile_data_file_references.md)*.
+    For details about the collected and parsed data formats and deliverables, see [Profile Data File Reference](../user_guide/profile_data_file_references.md).
 
 2. Use MindStudio Insight for visual analysis.
 
-    Go to the `PROF_XXX/mindstudio_profiler_output` directory and import the performance data into the MindStudio Insight tool for visual analysis. MindStudio Insight provides multiple visualization options, including timeline view, communication analysis, and computation duration visualization, helping users quickly locate performance bottlenecks.
-
-    For details, see *[MindStudio Insight System Tuning](https://gitcode.com/Ascend/msinsight/blob/master/docs/en/user_guide/system_tuning/system_tuning_overview.md)*.
+    Copy the `./prof_data/PROF_XXX` directory to a local environment with MindStudio Insight installed and import the directory into the tool for visual analysis. MindStudio Insight provides multiple visualization options, including timeline view, communication analysis, and computation duration, helping users quickly locate performance bottlenecks.

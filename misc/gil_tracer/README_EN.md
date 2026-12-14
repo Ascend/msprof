@@ -10,7 +10,7 @@ To address this issue, the GIL Tracer tool is developed by integrating openEuler
 
   1. Collect Python GIL data using either the command line or APIs.
   2. Process the collected GIL data and convert it into Chrome Trace JSON format.
-  3. Import the data together with Profiler data into [MindStudio Insight](https://gitcode.com/Ascend/msinsight/blob/master/docs/en/user_guide/overview.md) for visualization. For Profiler data collection, see [msProf Performance Data Collection](https://www.hiascend.com/document/detail/en/CANNCommunityEdition/latest/devaids/Profiling/atlasprofiling_16_0010.html).
+  3. Import the data together with Profiler data into [MindStudio Insight](https://gitcode.com/Ascend/msinsight/blob/26.3.0/docs/en/user_guide/overview.md) for visualization. For Profiler data collection, see [msProf Performance Data Collection](https://gitcode.com/cann/oam-tools/blob/9.3.0/docs/en/user_guide/profiling/README.md).
 
 ## Preparations
 
@@ -44,10 +44,10 @@ python gil_trace_record.py [--pid <PID>] [--duration <duration>]
 
 **Command-line Options**
 
-| Option| Mandatory (Yes/No)| Description|
+| Option | Required/Optional | Description |
 | --- | --- | --- |
-| --pid | No| Specifies the list of process PIDs for GIL data collection. Multiple PIDs are separated by commas. Default value: `None` (collects all Python processes running on the NPU).|
-| --duration | No| Specifies the data collection duration, in seconds (s). Default value: `-1` (collects continuously until manually stopped using `Ctrl+C`).|
+| --pid | Optional | Specifies the list of process PIDs for GIL data collection. Multiple PIDs are separated by commas. Default value: `None` (collects all Python processes running on the NPU). |
+| --duration | Optional | Specifies the data collection duration, in seconds (s). Default value: `-1` (collects continuously until manually stopped using `Ctrl+C`). |
 
 **Examples**
 
@@ -116,10 +116,10 @@ def train():
 
 **Parameters**
 
-| Parameter    | Mandatory (Yes/No)| Description                                                        |
+| Parameter | Required/Optional | Description |
 | -------- | --------- | ------------------------------------------------------------ |
-| pid_list | No     | Specifies the list of process PIDs for GIL data collection. Default value: `None` (collects all Python processes running on the NPU).|
-| duration | No     | Specifies the data collection duration, in seconds (s). Default value: `-1` (collects continuously until you manually call `gil_trace_record_stop()`).|
+| pid_list | Optional | Specifies the list of process PIDs for GIL data collection. Default value: `None` (collects all Python processes running on the NPU). |
+| duration | Optional | Specifies the data collection duration, in seconds (s). Default value: `-1` (collects continuously until you manually call `gil_trace_record_stop()`). |
 
 **Output Description**
 
@@ -139,10 +139,10 @@ python gil_trace_convert.py --input <input_file> --output <output_file>
 
 **Command-line Options**
 
-| Option| Mandatory (Yes/No)| Description|
+| Option | Required/Optional | Description |
 | --- | --- | --- |
-| --input | Yes| Specifies the path to the input GIL data file, including the file name.|
-| --output | Yes| Specifies the path for the output Chrome Trace JSON file, including the file name.|
+| --input | Required | Specifies the path to the input GIL data file, including the file name. |
+| --output | Required | Specifies the path for the output Chrome Trace JSON file, including the file name. |
 
 **Example**
 

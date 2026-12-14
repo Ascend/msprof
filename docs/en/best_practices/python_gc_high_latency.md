@@ -29,7 +29,7 @@ The issue can be reproduced consistently. Long-running analysis shows that the t
        gc_detect_threshold=1,    # Enable the GC detection option and set the GC detection threshold to 1 ms.
    )
    
-   # Add the basic profiling configuration parameters. For details, see the parameter descriptions below.
+   # Add the basic profiling configuration parameters.
    with torch_npu.profiler.profile(
        activities=[
            torch_npu.profiler.ProfilerActivity.CPU,
@@ -96,7 +96,7 @@ It is important to note that GC is a compute-intensive operation that can incur 
 
 ## 6. Troubleshooting Methodology Summary
 
-For this scenario, first use the Ascend PyTorch Profiler to collect model profile data and check whether GC events occur in the timeline. If a GC event is present, analyze its trigger conditions, impact, and duration, and adjust the Python GC thresholds to reduce the frequency of GC events.
+For this scenario, first use the Ascend PyTorch Profiler to collect and analyze model profile data, and check whether GC events occur in the timeline. If a GC event is present, analyze its trigger conditions, impact, and duration, and adjust the Python GC thresholds to reduce the frequency of GC events.
 
 ## 7. Suggestions for Tool Improvement
 

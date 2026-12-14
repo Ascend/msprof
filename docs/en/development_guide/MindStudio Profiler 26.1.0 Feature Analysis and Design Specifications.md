@@ -35,7 +35,7 @@ DFX design:
 
 ---
 
-Feature 3: Statistics and presentation of DPU operator execution time
+Feature 3: Statistics and presentation of DPU operator execution duration
 
 Usage Restriction: 950PR&950DT form factor, using DPU for computation
 
@@ -220,7 +220,7 @@ DFX design:
 | D/U-Die bandwidth data collection use case | The 950PR&950DT CANN software package is correctly installed. | Execute the business application through msprof: msprof --output=* ./main [args] | 1. PROF performance data is collected, and a message indicating automatic parsing completion is printed.<br />2. Timeline data is generated, and the newly added lane can display the D/U-Die bandwidth bar chart. |
 | Fusion Task presentation use case | The 950PR&950DT CANN software package is correctly installed. | Execute the business application through msprof: msprof --output=* ./main [args] | 1. PROF performance data is collected, and a message indicating automatic parsing completion is printed.<br />2. Timeline data is generated, and the fusion task duration information can be displayed under Ascend Hardware. |
 | DPU operator duration statistics and presentation capability use case | The 950PR&950DT CANN software package is correctly installed. | Execute the business application through msprof: msprof --output=* ./main [args] | 1. PROF performance data is collected, and a message indicating automatic parsing completion is printed.<br />2. Timeline data is generated, and the duration of DPU tasks can be displayed under the newly added CANN: DPU. |
-| msprof command line supports the reports parameter use case | The 950PR&950DT CANN software package is correctly installed.<br />The built-in reports_sample_config.json (only `ascend: true` is configured, and all others are false). | Execute the business application through msprof: msprof --output=* ./main [args] --reports="reports_sample_config.json" | 1. PROF performance data is collected, and a message indicating automatic parsing completion is printed.<br />2. Timeline data is generated, and only the AscendHardware lane is displayed. |
+| msprof command line supports the reports parameter use case | The 950PR&950DT CANN software package is correctly installed.<br />The built-in reports_sample_config.json (only `ascend: true` is configured, and all others are false). | Execute the business application through msprof: msprof --output=* ./main [args] --reports="reports_sample_config.json" | 1. PROF performance data is collected, and a message indicating automatic parsing completion is printed.<br />2. Timeline data is generated, and only the Ascend Hardware lane is displayed. |
 | msprof command line supports parsing and exporting DB by default | The 950PR&950DT CANN software package is correctly installed. | Execute the business application through msprof: msprof --output=* ./main [args] | 1. PROF performance data is collected, and a message indicating automatic parsing completion is printed.<br />2. The generated deliverables include DB files. |
 | | | | |
 

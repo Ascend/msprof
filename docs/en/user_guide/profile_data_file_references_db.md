@@ -997,7 +997,7 @@ There is no enable or disable option for this table. It is generated automatical
 |SCHEMA_VERSION_MINOR|Minor version number, such as `0`. When the column or type is changed, compatibility issues occur.|
 |SCHEMA_VERSION_MICRO|Micro version number, such as `2`. The version number changes when the table is updated. There is no compatibility issue.|
 |ftrace|The value `1` indicates that ftrace artifacts were found. This marker is omitted when there are no ftrace artifacts.|
-|ftrace_events_complete|The value `1` indicates that accepted event tables, indexes, and referenced strings were written; it does not imply complete capture. This marker is omitted when there are no exportable events or no ftrace artifacts. If all events are filtered out, only `ftrace=1` remains and event tables are not generated.|
+|ftrace_events_complete|The value `1` indicates that filtered event tables, indexes, and referenced strings were written; it does not imply complete capture. This marker is omitted when there are no exportable events or no ftrace artifacts. If all events are filtered out, only `ftrace=1` remains and event tables are not generated.|
 
 ## `GENERIC_EVENT_SOURCES`
 
@@ -1010,7 +1010,7 @@ There is no enable or disable option for this table. It is generated during the 
 |Field|Type|Description|
 |--|--|--|
 |sourceId|INTEGER|Event source ID, which serves as the primary key.|
-|nameId|INTEGER|Ftrace subsystem name, which maps to `STRING_IDS.id`.|
+|nameId|INTEGER|ftrace subsystem name, which maps to `STRING_IDS.id`.|
 |timeSourceId|INTEGER|Clock source, which maps to `ENUM_GENERIC_EVENT_SOURCE.id`.|
 |sourceGroupId|INTEGER|Source group, which maps to `ENUM_GENERIC_EVENT_GROUP.id`.|
 |data|TEXT|Extended source information stored as JSON text.|

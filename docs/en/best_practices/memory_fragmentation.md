@@ -2,7 +2,7 @@
 
 ## 1. Background
 
-In service-based inference scenarios, device memory usage does not necessarily increase sharply over a short period. Instead, it may gradually increase over an extended period. Such issues may be caused by memory leaks at the code level or by the accumulation of memory fragmentation on the framework side or the GE side.
+In inference serving scenarios, device memory usage does not necessarily increase sharply over a short period. Instead, it may gradually increase over an extended period. Such issues may be caused by memory leaks at the code level or by the accumulation of memory fragmentation on the framework side or the GE side.
 
 This case summarizes the process of locating the "gradually increasing device memory usage" issue based on `torch_npu.profiler` data.
 
@@ -36,7 +36,7 @@ with torch_npu.profiler.profile(
 
 Parameters:
 
-- `profile_memory=True`: Enables memory data collection. After collection is complete, `operator_memory.csv` is generated under `output_dir`, recording memory metrics such as `allocated`, `reserved`, and `active` for each operator execution.
+- `profile_memory=True`: Enables memory data collection. After collection is complete, `operator_memory.csv` is generated in `<hostname>_<pid>_<timestamp>_ascend_pt/ASCEND_PROFILER_OUTPUT/` under `output_dir`, recording memory metrics such as `allocated`, `reserved`, and `active` for each operator execution.
 - `with_stack=True`: Records the call stack for memory allocations to facilitate tracing the source of memory allocations.
 - `schedule`: Ensure that `active` covers multiple consecutive inference steps so that changes in `allocated` and `reserved` across steps can be observed.
 

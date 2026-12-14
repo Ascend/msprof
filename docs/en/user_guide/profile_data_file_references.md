@@ -108,11 +108,12 @@ The mappings include:
 - `async_task_queue`: mappings from enqueue to dequeue at the application layer.
 - `HostToDevice`: dispatch and execution mappings from CANN-layer nodes (operators) to NPU operators on Ascend Hardware (`host to device`).
 - `HostToDevice`: dispatch and execution mappings from CANN-layer nodes (operators) to communication operators on Ascend Hardware (`host to device`).
+- `HostToDevice(*)`: dispatch and execution mapping from a host-side CANN-layer API to an operator executed on the device. `*` represents different connection scenarios; currently, only Graph is supported.
 - `fwdbwd`: mappings from forward APIs to backward APIs.
 
 > [!NOTE]
 >
-> - Due to the error between the software-measured Ascend AI Processor frequency and the actual frequency, as well as the time synchronization error between the Host and the Device, lower-layer operators may be misaligned and thus fail to be connected.
+> - Due to the error between the software-measured Ascend AI Processor frequency and the actual frequency, as well as the time synchronization error between the host and the device, lower-layer operators may be misaligned and thus fail to be connected.
 > - Whether the relationship between layers is displayed depends on the data collected in the current scenario.
 
 **Figure 2** Operator mapping relationship<a name="en-us_topic_0000001751419248_fig490591821019"></a>
@@ -288,7 +289,7 @@ The following example shows the voltage transformation characteristic curve.
 <!-- npu="950" id7 -->
 **DPU Data Analysis<a name="en-us_topic_0000001751419248_section5199345011"></a>**
 
-The **DPU** track in `msprof_*.json` displays the execution time of operators under DPU.
+The **DPU** track in `msprof_*.json` displays the execution duration of operators under DPU.
 
 Supported Products:
 
@@ -430,7 +431,7 @@ The **Task Duration** field specifies the operator duration. You can sort operat
 > - Atlas A2 products and Atlas A3 products: When the input matrices a and b of a MatMul operator satisfy the following conditions: the inner axis is greater than 1000, the theoretical MAC computation time is greater than 50 us, and the inner axis size is not 516B-aligned, the MatMul is converted into a MIX operator. In this case, the number of MatMul operators in `op_summary.csv` decreases, and the Task Type changes from the original AI_Core to `MIX_AIC`.
 <!-- end id33 -->
 >
-> - For some operators, the execution time is too long, causing the metric-related data to be inaccurate and no longer meaningful. Such data is uniformly set to `N/A` and is not presented.
+> - For some operators, the execution duration is too long, causing the metric-related data to be inaccurate and no longer meaningful. Such data is uniformly set to `N/A` and is not presented.
 >
 > - Because operators with the Task Type of communication typically contain a series of communication tasks, and each communication task has its own identifiers such as Task ID and Stream ID, these are not displayed here. Therefore, the Task ID and Stream ID of such operators are `N/A`.
 >
@@ -458,7 +459,7 @@ The content of the `op_summary_*.csv` file varies depending on the msProf collec
 |OP State|Dynamic and static information about an operator. The value `dynamic` indicates a dynamic operator, and the value `static` indicates a static operator. Communication operators do not have this state, so `N/A` is displayed. This field is reported only when `--task-time` is `l1`. If `--task-time` is `l0`, `N/A` is displayed.|
 |Task Type|Type of the accelerator that executes the task. Valid values include: `AI_CORE`, `AI_VECTOR_CORE`, `AI_CPU, CCU`, and `DPU`. If `task_time` is set to `l0`, this field is not collected and `N/A` is displayed.|
 |Task Start Time(us)|Task start time (μs).|
-|Task Duration(us)|Task duration, including the time spent scheduling the task to the accelerator, execution time on the accelerator, and the completion response time (μs).|
+|Task Duration(us)|Task duration, including the time spent scheduling the task to the accelerator, execution duration on the accelerator, and the completion response time (μs).|
 |Task Wait Time(us)|The time interval between the end of the previous task and the start of the current task (μs).|
 |Block Num|Number of task blocks, which corresponds to the number of cores used during task execution. If `task_time` is set to `l0`, this field is not collected and `0` is displayed.|
 |HF32 Eligible|Indicates whether the HF32 precision flag is enabled. `YES` indicates enabled, while `NO` indicates disabled. This field is reported only when `--task-time=l1`. It displays as `N/A` when `--task-time=l0`.|
@@ -470,8 +471,8 @@ The content of the `op_summary_*.csv` file varies depending on the msProf collec
 |Output Data Types|Output data type of the operator. If `task_time` is set to `l0`, this field is not collected and `N/A` is displayed.|
 |Output Formats|Output format of the operator. If `task_time` is set to `l0`, this field is not collected and `N/A` is displayed.|
 |Context ID|Context ID, which identifies a small operator of a subtask. If no small operator exists, `N/A` is displayed.|
-|aiv_time(us)|Theoretical execution duration of a task on the AI Vector Core when all blocks are scheduled simultaneously and each block has an equal execution duration (μs). Typically, the scheduling start time varies slightly across different blocks. Therefore, the value of this field is slightly less than the actual task execution time on the AI Vector Core. The field is populated when `--task-time` is set to `l1` and `--aic-mode` is set to `task-based`.|
-|aicore_time(us)|Theoretical execution time of the Task on the AI Core when all Blocks are scheduled simultaneously and each Block has the same execution duration, in us. Generally, different Blocks start scheduling at slightly different times, so the value of this field is slightly less than the actual execution time of the Task on the AI Core.<br>This data is inaccurate and not recommended for reference when the AI Core frequency changes (for example, during manual frequency adjustment, dynamic frequency adjustment when power consumption exceeds the threshold, and on Atlas 300V/Atlas 300I Pro products).<br>For the specific frequency change points of Atlas 200I/500 A2 inference products, Atlas A2 products, Atlas A3 products, and 950PR&950DT products, see [Viewing the AI Core Frequency](#en-us_topic_0000001751419248_section9194165318231).<br>Generated when --task-time=l1 and --aic-mode=task-based are set.|
+|aiv_time(us)|Theoretical execution duration of a task on the AI Vector Core when all blocks are scheduled simultaneously and each block has an equal execution duration (μs). Typically, the scheduling start time varies slightly across different blocks. Therefore, the value of this field is slightly less than the actual task execution duration on the AI Vector Core. The field is populated when `--task-time` is set to `l1` and `--aic-mode` is set to `task-based`.|
+|aicore_time(us)|Theoretical execution duration of the Task on the AI Core when all Blocks are scheduled simultaneously and each Block has the same execution duration, in us. Generally, different Blocks start scheduling at slightly different times, so the value of this field is slightly less than the actual execution duration of the Task on the AI Core.<br>This data is inaccurate and not recommended for reference when the AI Core frequency changes (for example, during manual frequency adjustment, dynamic frequency adjustment when power consumption exceeds the threshold, and on Atlas 300V/Atlas 300I Pro products).<br>For the specific frequency change points of Atlas 200I/500 A2 inference products, Atlas A2 products, Atlas A3 products, and 950PR&950DT products, see [Viewing the AI Core Frequency](#en-us_topic_0000001751419248_section9194165318231).<br>Generated when --task-time=l1 and --aic-mode=task-based are set.|
 |total_cycles|Total number of cycles executed by the Task on the AI Core, accumulated from the execution cycle counts of all Blocks.<br>Generated when --task-time=l1 and --aic-mode=task-based are set.<br>For Atlas 200I/500 A2 inference products, Atlas A2 products, Atlas A3 products, and 950PR&950DT products, this field is split into aic_total_cycles (total number of cycles executed by the Task on the AI Cube Core) and aiv_total_cycles (total number of cycles executed by the Task on the AI Vector Core).|
 |Register value|Value of the custom register whose data is to be collected. This field is determined by custom registers specified in the `--aic-metrics` option.|
 
@@ -481,13 +482,13 @@ The following fields are generated when `--task-time` is set to `l1` and `--aic-
 
 |Field|Description|
 |--|--|
-|*_vec_time(us)|Execution time of vec-type instructions (vector operation instructions), in us. Atlas 200I/500 A2 inference products do not support this field, and the default value N/A is assigned.|
+|*_vec_time(us)|Execution duration of vec-type instructions (vector operation instructions), in us. Atlas 200I/500 A2 inference products do not support this field, and the default value N/A is assigned.|
 |*_vec_ratio|Ratio of the cycle count of vec-type instructions (vector operation instructions) to the total cycle count. Atlas 200I/500 A2 inference products do not support this field, and the default value N/A is assigned.|
 |*_mac_time(us)|Time taken to execute Cube instructions (μs).|
 |*_mac_ratio|Ratio of cycles taken to execute Cube instructions to the total cycles.|
 |*_scalar_time(us)|Time taken to execute Scalar instructions (μs).|
 |*_scalar_ratio|Ratio of cycles taken to execute Scalar instructions to the total cycles.|
-|aic_fixpipe_time(us)|Execution time of fixpipe-type instructions (L0C->OUT/L1 data movement instructions), in us. Atlas 200I/500 A2 inference products, Atlas training products, and Atlas inference products do not support this field.|
+|aic_fixpipe_time(us)|Execution duration of fixpipe-type instructions (L0C->OUT/L1 data movement instructions), in us. Atlas 200I/500 A2 inference products, Atlas training products, and Atlas inference products do not support this field.|
 |aic_fixpipe_ratio|Ratio of the cycle count of fixpipe-type instructions (L0C->OUT/L1 data movement instructions) to the total cycle count. Atlas 200I/500 A2 inference products, Atlas training products, and Atlas inference products do not support this field.|
 |*_mte1_time(us)|Time taken to execute MTE1 instructions (L1-to-L0A/L0B transfer) (μs).|
 |*_mte1_ratio|Ratio of cycles taken to execute MTE1 instructions (L1-to-L0A/L0B transfer) to the total cycles.|
@@ -496,7 +497,7 @@ The following fields are generated when `--task-time` is set to `l1` and `--aic-
 |*_mte3_time(us)|Time taken to execute MTE3 instructions (AI Core-to-DDR transfer) (μs).|
 |*_mte3_ratio|Ratio of cycles taken to execute MTE3 instructions (AI Core-to-DDR transfer) to the total cycles.|
 |*_icache_miss_rate|iCache is the L2 cache dedicated to instructions. A high `icache_miss_rate` value indicates low instruction-read efficiency for the AI Core.|
-|memory_bound|Memory bound used to identify memory bottlenecks during AI Core operator execution. It is calculated as: `mte2_ratio/max(mac_ratio, vec_ratio)`. A value less than 1 indicates no memory bottleneck. A value greater than 1 indicates that the AI Core spends most of its task execution time on memory transfers rather than computation. Higher values signify more severe memory bottlenecks.|
+|memory_bound|Memory bound used to identify memory bottlenecks during AI Core operator execution. It is calculated as: `mte2_ratio/max(mac_ratio, vec_ratio)`. A value less than 1 indicates no memory bottleneck. A value greater than 1 indicates that the AI Core spends most of its task execution duration on memory transfers rather than computation. Higher values signify more severe memory bottlenecks.|
 |cube_utilization(%)|Utilization of cube operators, indicating whether the number of operations performed by cube operators per unit time reaches the theoretical upper limit. The closer to 100%, the closer to the theoretical upper limit. Calculation formula: `cube_utilization = total_cycles / (freq * core_num * task_duration)`.|
 
 > [!NOTE]
@@ -664,7 +665,7 @@ Supported Products:
 |mte3_exe_ratio|Ratio of cycles taken to execute MTE3 instructions (AI Core-to-DDR transfer) to the total cycles.|
 |fixpipe_exe_time(us)|Time taken to execute fixpipe instructions (L0C-to-OUT/L1 transfer) (μs).|
 |fixpipe_exe_ratio|Ratio of cycles taken to execute fixpipe instructions (L0C-to-OUT/L1 transfer) to the total cycles.|
-|memory_bound|Memory bound used to identify memory bottlenecks during AI Core operator execution. It is calculated as: `mte2_ratio/max(mac_ratio, vec_ratio)`. A value less than 1 indicates no memory bottleneck. A value greater than 1 indicates that the AI Core spends most of its task execution time on memory transfers rather than computation. Higher values signify more severe memory bottlenecks.|
+|memory_bound|Memory bound used to identify memory bottlenecks during AI Core operator execution. It is calculated as: `mte2_ratio/max(mac_ratio, vec_ratio)`. A value less than 1 indicates no memory bottleneck. A value greater than 1 indicates that the AI Core spends most of its task execution duration on memory transfers rather than computation. Higher values signify more severe memory bottlenecks.|
 |cube_utilization(%)|Utilization of cube operators, indicating whether the number of operations performed by cube operators per unit time reaches the theoretical upper limit. The closer the value is to 100%, the closer it is to the theoretical upper limit. Calculation formula: `cube_utilization = total_cycles / (freq * core_num * task_duration)`.|
 
 Supported Products: Atlas 200I/500 A2 inference products
@@ -901,7 +902,7 @@ Timeline information of the task scheduler profile data is displayed on the **As
 
 **Task Scheduler Data in msprof_*.json<a name="en-us_topic_0000001679380154_section11622953115117"></a>**
 
-The task scheduler data in `msprof_*.json` is displayed across various streams on the **Ascend Hardware** track. By recording the execution time of each task across different accelerators, you can intuitively identify bottlenecks in task scheduling.
+The task scheduler data in `msprof_*.json` is displayed across various streams on the **Ascend Hardware** track. By recording the execution duration of each task across different accelerators, you can intuitively identify bottlenecks in task scheduling.
 
 The following example shows the task scheduler data in `msprof_*.json`.
 
@@ -949,7 +950,7 @@ By identifying the top-consuming operators in a task, you can determine if an op
 |kernel_type|Kernel type, including `KERNEL_AICORE` and `KERNEL_AICPU`|
 |stream_id|Stream ID of the task|
 |task_id|Task ID|
-|task_time(us)|Task duration, including scheduling time to the accelerator, execution time on the accelerator, and response end time (μs)|
+|task_time(us)|Task duration, including scheduling time to the accelerator, execution duration on the accelerator, and response end time (μs)|
 |task_start(us)|Task start time (μs)|
 |task_stop(us)|Task end time (μs)|
 
@@ -1109,10 +1110,10 @@ In multi-rank, multi-server, and cluster scenarios, ranks communicating with eac
 |Self Time|Execution duration of the current instruction (ms).|
 |model id|Model ID.|
 |**Information about large communication operators**||
-|rank_size|Total number of ranks in each communication domain.|
+|rank_size|Total number of ranks in each communication group.|
 |connection_id|ID of the connection between a CANN API and an NPU operator when the former is delivered to the latter.|
 |data_type|Data type.|
-|alg_type|Algorithm type in each phase of communication operators. Supported types include: `MESH`, `RING`, `NB`, `HD`, `NHR`, `PIPELINE`, `PAIRWISE`, and `STAR`.|
+|alg_type|Algorithm type in each phase of communication operators. Supported types include: `MESH`, `RING`, `NB`, `HD`, `NHR`, `PIPELINE`, and `PAIRWISE`. For details, see [HCCL_ALGO](https://gitcode.com/cann/hccl/blob/9.3.0/docs/en/user_guide/hccl_env/HCCL_ALGO.md).|
 |count|Data transmission count.|
 |relay|Whether the communication operator undergoes track borrowing. Displays yes (track borrowing occurred) or no (no track borrowing occurred). Supported models:<br>Atlas A2 products: only displays no, meaningless<br>Atlas A3 products|
 |retry|Whether the communication operator undergoes re-execution. Displays yes (re-execution occurred) or no (no re-execution occurred). Supported models:<br>Atlas A2 products<br>Atlas A3 products|
@@ -1366,7 +1367,7 @@ The following example shows the content format of `npu_module_mem_*.csv`.
 
 Data augmentation information is generated only in training scenarios and only the summary data file `dp_*.csv` is generated.
 
-The `dp_*.csv` file can be generated when data preprocessing offload is enabled in the TensorFlow training scenario (that is, the `enable_data_pre_proc` switch is set to `True`). For details, see the "[Training Iteration Loop Offload](https://gitcode.com/cann/tensorflow/blob/master/docs/en/tfadapter_1/migration/performance_tuning/iteration_offload.md)" section in the *TensorFlow 1.15 Model Migration Guide*.
+The `dp_*.csv` file can be generated when data preprocessing offload is enabled in the TensorFlow training scenario (that is, the `enable_data_pre_proc` switch is set to `True`). For details, see the "[Training Iteration Loop Offload](https://gitcode.com/cann/tensorflow/blob/9.3.0/docs/en/tfadapter_1/migration/performance_tuning/iteration_offload.md)" section in the *TensorFlow 1.15 Model Migration Guide*.
 
 **Supported Products<a name="en-us_topic_0000001752181593_section91616487538"></a>**
 

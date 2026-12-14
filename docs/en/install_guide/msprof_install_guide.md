@@ -26,8 +26,8 @@ If you need to use the features of the latest code, or modify the source code to
 
 Source builds must use the standard MindStudio build environment.
 
-- For daily development or when using released images, see *[MindStudio Tool Development Environment Installation Guide](https://gitcode.com/Ascend/msot/blob/master/docs/en/common/dev_env_setup.md)*.
-- To reproduce the environment from a base operating system, perform source build verification, or unit test verification, you must refer to *[MindStudio Unified Build Image Creation Guide](https://gitcode.com/Ascend/msot/blob/master/docs/en/common/docker_image_build_guide.md)* and build the environment image locally from the openEuler base image.
+- For daily development or when using released images, see *[MindStudio Tool Development Environment Installation Guide](https://gitcode.com/Ascend/msot/blob/26.3.0/docs/en/common/dev_env_setup.md)*.
+- To reproduce the environment from a base operating system, perform source build verification, or unit test verification, you must refer to *[MindStudio Unified Build Image Creation Guide](https://gitcode.com/Ascend/msot/blob/26.3.0/docs/en/common/docker_image_build_guide.md)* and build the environment image locally from the openEuler base image.
 
 The source build and unit test commands described later in this document are all executed in the container of the specified image or the container of the environment image built on site. The CANN software package version, GCC version, and Python version are subject to the unified image creation guide, and this repository does not maintain them separately.
 
@@ -37,7 +37,7 @@ After entering the interactive container shell opened by `ctr_in.py`, run the fo
 
 ```bash
 cd ~
-git clone https://gitcode.com/Ascend/msprof.git -b master
+git clone https://gitcode.com/Ascend/msprof.git -b 26.3.0
 ```
 
 #### 2.3.2 Building
@@ -68,15 +68,15 @@ The generated whl package is packaged into the runfile, so you can install the r
 
 1. Run the following command to make the runfile executable:
 
-   ```shell
+   ```bash
    cd ~/msprof/artifacts
-   chmod +x mindstudio-profiler_<version>_{arch}.run
+   chmod +x mindstudio-profiler_{version}_{arch}.run
    ```
 
 2. Run the installation command.
 
-   ```shell
-   ./mindstudio-profiler_<version>_{arch}.run --install
+   ```bash
+   ./mindstudio-profiler_{version}_{arch}.run --install
    ```
 
    The installation command supports parameters such as `--install-path`. For details, see [Command-line Options for Installing a Runfile](#61-command-line-options-for-installing-a-runfile).
@@ -132,7 +132,7 @@ To uninstall the tool, perform the following steps:
 
 Upgrades follow the "uninstall first, then install" process. Simply run the installation command. The tool will automatically remove the previous version and guide you through the upgrade process.
 
-msProf is integrated into CANN. When upgrading, consider the version compatibility between MindStudio and CANN. For details, see *[Release Notes](https://gitcode.com/Ascend/release-management/blob/master/MindStudio/master/release_notes_en.md)*.
+msProf is integrated into CANN. When upgrading, consider the version compatibility between MindStudio and CANN. For details, see *[Release Notes](https://gitcode.com/Ascend/release-management/blob/master/MindStudio/26.3.0/release_notes_en.md)*.
 
 ## 6. Appendixes
 
@@ -142,8 +142,8 @@ The following table describes the command-line options for installing a runfile 
 
 | Option             | Mandatory (Yes/No)| Description                                                        |
 | ----------------- | --------- | ------------------------------------------------------------ |
-| --install         | No     | Installs the software package. You can use the `--install-path` option to specify the software installation path. If the `--install-path` option is not specified, the software is installed in the default path.|
-| --uninstall       | No     | Uninstalls the software package. You can use the `--install-path` option to specify the software installation path. If the `--install-path` option is not specified, the software is uninstalled from the default path.|
-| --install-path    | No     | Specifies the installation path. The path must point to the `cann` directory. If this option is not specified, the software is installed in the default path. Default installation paths are as follows:<br>&#8226; root user: `/usr/local/Ascend/cann`<br>&#8226; Non-root user: `${HOME}/Ascend/cann`, where `${HOME}` indicates the home directory of the current user.|
+| --install         | No     | Installs the software package. For the installation path, see the `--install-path` option description.|
+| --uninstall       | No     | Uninstalls the software package. For the uninstallation path, see the `--install-path` option description.|
+| --install-path    | No     | Specifies the installation and uninstallation path. The path must be a CANN installation directory, for example, `/usr/local/Ascend/cann-9.0.0`.<br/>If this option is not specified:<br/>&#8226; The tool preferentially uses the CANN directory pointed to by the `ASCEND_HOME_PATH` environment variable, which must be enabled first.<br/>&#8226; If `ASCEND_HOME_PATH` is not set, the default installation and uninstallation path is `${HOME}/Ascend/cann`. For the root user, `${HOME}` is `/usr/local`; for non-root users, `${HOME}` is the current user's home directory.|
 | --install-for-all | No     | Allows other users to have the permission of the installation user group during installation. If this option is specified during installation, other users can use msProf to run services. However, this option has security risks. Exercise caution when using this option.|
 | --help            | No     | Displays help information.                                              |

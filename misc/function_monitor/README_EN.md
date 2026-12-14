@@ -10,7 +10,7 @@ To address this issue, the Function Monitor tool is developed by integrating the
 
 1. Use a Python decorator or `with` statement to collect function execution duration and CPU PMU metrics. The tool supports data filtering based on execution duration thresholds and persistently writes the collected results to log files.
 2. Post-process the collected log files and convert them to Chrome Trace Json format.
-3. Import them into [MindStudio Insight](https://gitcode.com/Ascend/msinsight/blob/master/docs/en/user_guide/overview.md) for visualization, and analyze the relationship between function execution time and CPU PMU metrics.
+3. Import them into [MindStudio Insight](https://gitcode.com/Ascend/msinsight/blob/26.3.0/docs/en/user_guide/overview.md) for visualization, and analyze the relationship between function execution duration and CPU PMU metrics.
 
 ## Precautions
 
@@ -27,7 +27,7 @@ To address this issue, the Function Monitor tool is developed by integrating the
 
 You can collect data using either a Python function decorator or `with` statement. The following table describes the configuration of environment variables applicable to both methods.
 
-| Environment Variable | Mandatory (Yes/No) | Description |
+| Environment Variable | Required/Optional | Description |
 | --- | --- | --- |
 | ENABLE_FUNCTION_MONITOR | Optional | Specifies whether to enable Function Monitor function monitoring collection. It can be set to `True` or `False`. To enable function monitoring collection, it must be set to `True`. The default value is `False`, indicating that it is disabled. |
 | ENABLE_LIBKPERF | Optional | Specifies whether to use `libkperf` to collect CPU PMU metrics. It can be set to `True` or `False`. The default value is `False`, indicating that it is disabled. |
@@ -45,11 +45,11 @@ The `@function_monitor` decorator provided in `function_monitor.py` embeds data 
 
 **Parameters**
 
-| Parameter | Mandatory (Yes/No) | Description |
+| Parameter | Required/Optional | Description |
 | --- | --- | --- |
-| func_name | No | Specifies the name of the function to be monitored. If omitted, the tool uses the name of the decorated function by default. |
-| process_name | No | Specifies the name of the process to be monitored. If omitted, the tool uses the current process name by default. |
-| threshold_ms | No | Specifies the execution duration threshold for data collection in milliseconds (ms). The tool records functions in the log file only when their execution duration exceeds this threshold. Default value: `1`. |
+| func_name | Optional | Specifies the name of the function to be monitored. If omitted, the tool uses the name of the decorated function by default. |
+| process_name | Optional | Specifies the name of the process to be monitored. If omitted, the tool uses the current process name by default. |
+| threshold_ms | Optional | Specifies the execution duration threshold for data collection in milliseconds (ms). The tool records functions in the log file only when their execution duration exceeds this threshold. Default value: `1`. |
 
 **Example**
 
@@ -112,11 +112,11 @@ The `function_monitor.py` script also provides the `FunctionMonitorContext` cont
 
 **Parameters**
 
-| Parameter | Mandatory (Yes/No) | Description |
+| Parameter | Required/Optional | Description |
 | --- | --- | --- |
 | func_name | Required | Sets the name of the function whose data is to be collected. |
 | process_name | Optional | Sets the name of the process whose data is to be collected. If not specified, it defaults to the current process name. |
-| threshold_ms | Optional | Sets the execution time threshold for data collection. Only when the function execution time exceeds this threshold will it be recorded in the log file. The unit is ms. If not specified, it defaults to `1`. |
+| threshold_ms | Optional | Sets the execution duration threshold for data collection. Only when the function execution duration exceeds this threshold will it be recorded in the log file. The unit is ms. If not specified, it defaults to `1`. |
 
 **Example**
 
@@ -185,7 +185,7 @@ python log2trace.py --input <input_file> --output <output_file>
 
 **Command-line Options**
 
-| Option | Mandatory (Yes/No) | Description |
+| Option | Required/Optional | Description |
 | --- | --- | --- |
 | --input | Required | Specifies the path of the input function_monitor collection log file, which must point to the file name. |
 | --output | Optional | Specifies the path of the output Chrome Trace Json file, which must point to the file name. If not specified, a file with the same name as the input file but with the suffix `_trace.json` is generated in the current directory by default. |

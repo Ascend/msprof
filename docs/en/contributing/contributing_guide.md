@@ -104,7 +104,7 @@ bash scripts/execute_cpp_test_case.sh analysis
 
 #### C++ Code Coverage
 
-Prerequisites: lcov >= 2.0 and genhtml. Measuring incremental diff coverage also requires lcov_cobertura and diff-cover.
+Prerequisites: `lcov >= 2.0` and `genhtml`. Measuring incremental diff coverage also requires `lcov_cobertura` and `diff-cover`.
 
 Environment variables:
 
@@ -158,7 +158,7 @@ bash scripts/execute_py_test_case.sh
 
 #### Python Code Coverage
 
-Prerequisites: coverage and pytest. Measuring incremental diff coverage also requires diff-cover.
+Prerequisites: `coverage` and `pytest`. Measuring incremental diff coverage also requires `diff-cover`.
 
 Environment variables:
 

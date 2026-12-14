@@ -512,7 +512,7 @@ The following examples show the directory structure of the generated profile dat
 
 > [!NOTE]
 >
-> This function outputs tuning suggestions after parsing with the `msprof` tool and is no longer evolving. For more functions that analyze performance data and output tuning suggestions, see [msprof-analyze](https://gitcode.com/Ascend/msprof-analyze/blob/master/docs/en/quick_start/msprof-analyze_quick_start.md).
+> This function outputs tuning suggestions after parsing with the `msprof` tool and is no longer evolving. For more functions that analyze performance data and output tuning suggestions, see [msprof-analyze](https://gitcode.com/Ascend/msprof-analyze/blob/26.3.0/docs/en/quick_start/msprof-analyze_quick_start.md).
 
 **Supported Products<a name="en-us_topic_0000002441319698_section5889102116569"></a>**
 
@@ -573,7 +573,7 @@ In cluster or multi-rank communication scenarios, performance tuning suggestions
 
     The analysis suggestions are as follows:
 
-    1. Execution time ratios of the three link types.
+    1. Execution duration ratios of the three link types.
     2. Specific status of each link type:
         1. Average link information: Includes total transmission duration, average bandwidth, and average large packet transmission rate. Tuning suggestions are provided based on this information.
         2. Slowest link information: If the link bandwidth is less than 20% of the average bandwidth, the tool outputs information regarding the slowest link, including transmission duration, transmission size, transmission bandwidth, bandwidth usage, and large packet ratio. Tuning suggestions are provided based on this information.

@@ -226,9 +226,9 @@ PROF_XXX
 
 ##### 2.2.3.1 `op_statistic_*.csv`
 
-Aggregates profile data by operator type, including key metrics such as the total execution time and number of calls for each operator type. The fields may vary depending on the product version and collection parameters. The following example is for reference only.
+Aggregates profile data by operator type, including key metrics such as the total execution duration and number of calls for each operator type. The fields may vary depending on the product version and collection parameters. The following example is for reference only.
 
-You can sort the data by `Total Time(us)` in descending order and focus first on operator types with a high proportion of the total execution time to evaluate their optimization potential.
+You can sort the data by `Total Time(us)` in descending order and focus first on operator types with a high proportion of the total execution duration to evaluate their optimization potential.
 
 ![op_statistic CSV file example](../figures/en-us_image_0000002534398593.png)
 <div style="text-align: center;">
@@ -257,7 +257,7 @@ You can sort the data by `Task Duration(us)` in descending order to locate long-
 Perform operations in this section in a local environment with MindStudio Insight installed. Windows or macOS with a graphical user interface is recommended.
 
 1. **Installing the tool**: If the tool is not installed, download and install it from the Ascend Community [MindStudio Download](https://www.hiascend.com/en/developer/software/mindstudio/download) page.
-2. **Getting familiar with the tool**: For basic usage, see [MindStudio Insight System Tuning Quick Start](https://gitcode.com/Ascend/msinsight/blob/master/docs/en/quick_start/system_tuning_quick_start.md).
+2. **Getting familiar with the tool**: For basic usage, see [MindStudio Insight System Tuning Quick Start](https://gitcode.com/Ascend/msinsight/blob/26.3.0/docs/en/quick_start/system_tuning_quick_start.md).
 
 #### 2.3.2 Loading msProf Collected Data
 
@@ -281,7 +281,7 @@ Perform operations in this section in a local environment with MindStudio Insigh
 
 The **Timeline** view in MindStudio Insight mainly consists of the following three functional areas:
 
-* **Area 1 (CANN track)**: Displays the execution time of key interfaces in the software stack, such as **ACL** and **Runtime**.
+* **Area 1 (CANN track)**: Displays the execution duration of key interfaces in the software stack, such as **ACL** and **Runtime**.
 * **Area 2 (NPU device track)**: Displays the execution sequence of each stream on **Ascend Hardware**, iteration traces, and processor system-level data.
 * **Area 3 (Details panel)**: Displays detailed properties of the selected object. Click any colored block in the timeline to view complete information about the corresponding operator or API.
 
@@ -292,10 +292,10 @@ The **Timeline** view in MindStudio Insight mainly consists of the following thr
 
 The preceding visual views can be used to efficiently perform the following performance analysis tasks:
 
-* **Locating bottlenecks**: Quickly identify APIs, operators, and task flows with abnormal execution time.
+* **Locating bottlenecks**: Quickly identify APIs, operators, and task flows with abnormal execution duration.
 * **Analyzing dispatch relationships**: Use `HostToDevice` connections to visually analyze scheduling dependencies and timing alignment between host-side and device-side tasks.
 
-For more advanced operations and analysis methods, see [MindStudio Insight System Tuning Guide](https://gitcode.com/Ascend/msinsight/blob/master/docs/en/user_guide/system_tuning/system_tuning_overview.md).
+For more advanced operations and analysis methods, see [MindStudio Insight System Tuning Guide](https://gitcode.com/Ascend/msinsight/blob/26.3.0/docs/en/user_guide/system_tuning/system_tuning_overview.md).
 
 ## 3. Solutions for Intranet Environments Without Public Network Access
 

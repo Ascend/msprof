@@ -201,7 +201,7 @@ By default, the `reports_sample_config.json` file is stored in the `${INSTALL_DI
 }
 ```
 
-The above are the switches for controlling the corresponding performance data, which can be configured as enabled (`true`) or disabled (`false` or by deleting the field). The controlled performance data includes the timeline data levels of the `msprof_*.json` file (including CANN, Ascend Hardware, AI Core Freq, on-chip memory, Communication, Overlap Analysis, `NPU_MEM` levels, etc.).
+The preceding settings control the corresponding performance data. Each setting can be enabled (`true`) or disabled (`false` or by deleting the field). The controlled performance data includes the timeline data levels of the `msprof_*.json` file (including CANN, Ascend Hardware, AI Core Freq, on-chip memory, Communication, Overlap Analysis, and `NPU_MEM` levels).
 
 > [!NOTE]
 >

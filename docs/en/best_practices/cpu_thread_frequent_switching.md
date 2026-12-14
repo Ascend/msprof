@@ -53,7 +53,7 @@ The issue can be reproduced consistently.
 
    According to the results, thread scheduling overhead accounted for a relatively large proportion of total CPU time, exceeding 20%.
 
-3. Use the [ftrace_tools](https://gitcode.com/Ascend/msinsight/tree/master/scripts/ftrace_tools) tool provided by MindStudio to collect CPU scheduling events. The collection results are as follows.
+3. Use the [ftrace_tools](https://gitcode.com/Ascend/msinsight/tree/26.3.0/scripts/ftrace_tools) tool provided by MindStudio to collect CPU scheduling events. The collection results are as follows.
 
    ![ftrace_tools result](../figures/profiler_case_cpu_switch_5.png)
 
@@ -65,20 +65,20 @@ The issue can be reproduced consistently.
 
 ## 5. Root Cause
 
-A large number of background threads unrelated to model training were running on the system. These threads contended with the operator dispatch threads for CPU resources, directly causing frequent involuntary context switches on the operator dispatch threads. CPU core binding can be used to mitigate this issue.
+A large number of background threads unrelated to model training were running on the system. These threads contended with the operator dispatch threads for CPU resources, directly causing frequent involuntary context switches on the operator dispatch threads. CPU pinning can be used to mitigate this issue.
 
-1. **Identify high-load threads:** Sort processes and threads by execution time to identify those with long runtime and high CPU resource consumption, which should be prioritized for CPU core binding.
+1. **Identify high-load threads:** Sort processes and threads by execution duration to identify those with long runtime and high CPU resource consumption, which should be prioritized for CPU pinning.
 
-2. **Recommended CPU core binding for key threads:** Bind NPU-critical-path threads to dedicated CPU cores to reduce context switching and cross-core migration overhead. The threads recommended for priority CPU core binding include:
+2. **Recommended CPU pinning for key threads:** Pin NPU-critical-path threads to dedicated CPU cores to reduce context switching and cross-core migration overhead. The threads recommended for priority CPU pinning include:
 
    - `python3.11`: main process for each NPU
    - `release_thread`: resource release thread
    - `acl_thread`: operator dispatch thread
    - `hccp_connect`: inter-node communication thread
 
-3. **Precautions for binding the main process to CPU cores:** `python3.11`, as the main process, passes its CPU affinity to all child threads by default. If the main process is bound to only a single CPU core, all its child threads will be restricted to that core, resulting in severe resource contention. Therefore, the main process and its child threads should be assigned to a range of consecutive CPU cores.
+3. **Precautions for pinning the main process to CPU cores:** `python3.11`, as the main process, has its CPU affinity inherited by all child threads by default. If the main process is pinned to only a single CPU core, all its child threads will be restricted to that core, causing severe resource contention. Therefore, assign the main process and its child threads to a contiguous range of CPU cores.
 
-4. Isolate interfering processes: A large number of CSD threads were observed to have frequent context switches, and they were confirmed to be child threads of dpc (distributed file sharing system). Use the [automated CPU core binding](https://gitcode.com/Ascend/msprof/tree/master/misc/host_analyzer) tool provided by MindStudio to bind the dpc process and the training process to different CPU core ranges, thereby achieving resource isolation and preventing mutual preemption and interference.
+4. Isolate interfering processes: A large number of CSD threads were observed to have frequent context switches, and they were confirmed to be child threads of dpc (distributed file sharing system). Use the [automated CPU pinning](https://gitcode.com/Ascend/msprof/tree/26.3.0/misc/host_analyzer) tool provided by MindStudio to pin the dpc process and the training process to different CPU core ranges, thereby achieving resource isolation and preventing mutual preemption and interference.
 
 ## 6. Troubleshooting Methodology Summary
 
@@ -98,7 +98,7 @@ A large number of background threads unrelated to model training were running on
 
 4. **Verify the root cause (propose an optimization solution):**
 
-   After locating the root cause as frequent involuntary context switches caused by background threads competing for CPU resources, propose a CPU core binding optimization solution, and provide a specific list of objects to bind and precautions (the core binding range of the main process, isolation of interfering processes, and so on).
+   After locating the root cause as frequent involuntary context switches caused by background threads competing for CPU resources, propose a CPU pinning optimization solution, and provide a specific list of objects to pin and precautions, including the CPU pinning range of the main process and isolation of interfering processes.
 
 ## 7. Suggestions for Tool Improvement
 
@@ -109,9 +109,9 @@ A large number of background threads unrelated to model training were running on
    - Automatically calculate the ratio of "voluntary vs. involuntary" context switches for each thread and flag abnormal threads.
    - Provide a "scheduling latency hotspot" timeline view that highlights the periods during which critical threads, such as `acl_thread`, do not obtain CPU time for an extended period.
 
-2. **Develop an auxiliary decision-making tool for CPU core binding optimization:**
+2. **Develop an auxiliary decision-making tool for CPU pinning optimization:**
 
-   It is recommended to develop an auxiliary tool that can automatically generate a CPU core binding proposal based on the collected scheduling data.
+   It is recommended to develop an auxiliary tool that can automatically generate a CPU pinning proposal based on the collected scheduling data.
 
 3. **Provide integrated framework- and system-level trace capabilities:**
 

@@ -16,14 +16,14 @@ After preliminary service troubleshooting, it was confirmed that the service had
 
 To accurately identify the triggering scenarios, switching frequency, overhead, and abnormal threads associated with frequent thread switching, system scheduling monitoring tools, kernel scheduling probes, and service performance profiling tools were used for dedicated data analysis. The complete troubleshooting process is as follows:
 
-1. Full scheduling collection.
-Use the official ftrace collection tool to collect kernel scheduling data. For tool details, see [ftrace_tools tool](https://gitcode.com/Ascend/msinsight/tree/master/scripts/ftrace_tools).
+1. Collect complete scheduling data.
+Use the official ftrace collection tool to collect kernel scheduling data. For tool details, see [ftrace_tools tool](https://gitcode.com/Ascend/msinsight/tree/26.3.0/scripts/ftrace_tools).
 2. Joint data analysis.
 Cross-reference and correlate thread context-switching data with the service Profiler's profile data, CPU utilization data, task throughput data, and latency fluctuation data to identify the relationship between periods of degraded service performance and periods of frequent thread switching, distinguishing normal scheduling-related context switches from abnormal high-frequency switching.
 
-   The data required for joint analysis is collected, stored, and aligned as follows.
+   The following describes how to collect, store, and align the data required for joint analysis.
 
-   Collect service Profiling data: use MindStudio Profiler with `--host-sys=cpu` to enable host-side CPU utilization and frequency collection, so that the Profiling data contains time-series CPU utilization.
+   Collect service profiling data: use MindStudio Profiler with `--host-sys=cpu` to enable host-side CPU utilization and frequency collection, so that the profiling data contains time-series CPU utilization.
 
    ```bash
    msprof --output=./output --application="python3 train.py" --host-sys=cpu
@@ -35,7 +35,7 @@ Cross-reference and correlate thread context-switching data with the service Pro
    sudo python trace_record.py --record_time=30 --cpu=0-15 --output=trace.dat
    ```
 
-   Align the timelines: pass the Profiling output directory through `--profiling_data`; for multi-device scenarios, use the parent directory that contains all devices. `trace_convert.py` reads `start_info` and `end_info` from that directory and converts ftrace timestamps onto the Profiling timeline.
+   Align the timelines: pass the profiling output directory through `--profiling_data`; for multi-rank scenarios, use the parent directory that contains all ranks. `trace_convert.py` reads `start_info` and `end_info` from that directory and converts ftrace timestamps onto the profiling timeline.
 
    ```bash
    python trace_convert.py \
@@ -45,13 +45,13 @@ Cross-reference and correlate thread context-switching data with the service Pro
      --profiling_data=./output
    ```
 
-   Overlay the views: import the Profiling data into MindStudio Insight first, then import `ftrace_data.db` into the same project. The CPU utilization curve is then shown on the same timeline, and task throughput and latency fluctuation can be evaluated against the Profiling iteration and operator timeline, correlating each period with the thread switch points in the Process Scheduling and CPU Scheduling views.
+   Overlay the views: import the profiling data into MindStudio Insight first, then import `ftrace_data.db` into the same project. The CPU utilization curve is then shown on the same timeline, and task throughput and latency fluctuation can be evaluated against the profiling iteration and operator timeline, correlating each period with the thread switch points in the Process Scheduling and CPU Scheduling views.
 3. Abnormal site locking.
 Accurately identify abnormal behaviors through multi-dimensional data analysis. The service process contains numerous lightweight, short-lived threads that undergo frequent wakeups, sleeps, preemptions, and CPU yields. The number of context switches per second far exceeds reasonable thresholds, driving up kernel scheduling overhead and repeatedly interrupting continuous task execution. This severely compresses effective computation time and fragments task execution, ultimately isolating the core abnormal threads and scheduling logic driving the performance issue.
 
    Use the following quantitative criteria as the baseline for "reasonable thresholds", and adjust the values according to the measured service baseline:
 
-   - More than 10000 context switches per second for a single thread indicates abnormally frequent switching.
+   - More than 10,000 context switches per second for a single thread indicates abnormally frequent switching.
    - An involuntary switch ratio (`cs_involuntary_count` / `cs_count`) above 50% indicates severe preemption.
    - A thread whose `runnable_us` accounts for a clearly high proportion of the sum of `running_us`, `sleeping_us`, and `runnable_us` is bottlenecked by scheduling latency.
 
@@ -82,7 +82,7 @@ Accurately identify abnormal behaviors through multi-dimensional data analysis. 
 
 1. **Inherent system scheduling characteristics**: To ensure fair multitasking, Linux uses preemptive scheduling based on time slices. Thread context-switching overhead is therefore inherent in highly concurrent multithreaded scenarios, and this overhead can be continuously amplified in scenarios involving a large number of short-duration tasks.
 2. **Service thread design defect (core root cause)**: The customer's multithreaded service architecture was not designed appropriately. The service creates a large number of lightweight, short-duration worker threads whose tasks execute for extremely short periods and frequently terminate and restart, or whose threads remain in a continuous "wake-up, execute, sleep" cycle. In addition, no batch task processing mechanism is provided, resulting in continuous kernel thread scheduling and context switching.
-3. **Inappropriate system scheduling configuration**: The default time-slice configuration, scheduling priorities, `nice` values, and scheduling policies are not adequately optimized for the workload. A large number of service threads use the standard time-sharing scheduling policy, resulting in uncoordinated thread preemption under high concurrency and exacerbating frequent switching. In addition, CPU affinity is not configured for the threads, resulting in frequent cross-core scheduling and further increasing switching overhead.
+3. **Inappropriate system scheduling configuration**: The default time-slice configuration, scheduling priorities, `nice` values, and scheduling policies are not adequately optimized for the workload. A large number of service threads use the standard time-sharing scheduling policy, resulting in uncoordinated thread preemption under high concurrency and exacerbating frequent switching. In addition, the threads are not pinned to CPU cores, resulting in frequent cross-core scheduling and further increasing switching overhead.
 4. **Cascading performance impact**: Extremely frequent thread context switching significantly increases kernel scheduling overhead, causing substantial CPU resources to be consumed by ineffective operations such as context saving and restoration, scheduling queue traversal, and thread state transitions. This severely reduces CPU resources available for effective service computation and disrupts task execution continuity, causing latency fluctuations, reduced throughput, low effective compute resource utilization, and failure to meet overall performance targets.
 
 ## 5. Methodology Summary
@@ -98,22 +98,22 @@ For scenarios in which a service deployed on Linux exhibits high scheduling over
 
 For the three types of root causes in section 4, apply the following measures. For each measure, first establish a baseline with the same ftrace collection and `trace_analyze.py` statistics, then collect again with the same settings after the change, and compare `cs_count`, the involuntary switch ratio, `running_us`, and `runnable_us` to evaluate the gain.
 
-1. Thread CPU affinity binding (root cause 3).
-   - Binding targets: the three high-frequency thread classes for data preprocessing, operator dispatch, and task scheduling.
+1. Thread CPU pinning (root cause 3).
+   - CPU pinning targets: the three high-frequency thread classes for data preprocessing, operator dispatch, and task scheduling.
    - CPU core ranges: plan according to the actual core count. Use a dedicated core range for each thread class, and avoid overlap with IRQ handling cores and NPU polling cores. In multi-NUMA scenarios, constrain the memory node as well to avoid cross-node access.
    - Process-level commands, which apply to the whole process:
 
      ```bash
      # NUMA-aware: bind both CPU and memory to node 0
      numactl --cpunodebind=0 --membind=0 <start command>
-     # Bind by CPU number only
+     # Pin by CPU number only
      taskset -c 0-15 <start command>
      ```
 
-   - Per-thread binding: `taskset` and `numactl` act on a process. To give each thread class its own core range, bind by thread ID, or set it in code with `pthread_setaffinity_np`.
+   - Per-thread CPU pinning: `taskset` and `numactl` act on a process. To give each thread class its own core range, pin threads by thread ID, or set the CPU affinity in code with `pthread_setaffinity_np`.
 
      ```bash
-     # Bind by thread ID; <tid> can be found in the thread table of the trace
+     # Pin by thread ID; <tid> can be found in the thread table of the trace
      taskset -pc 0-15 <tid>
      ```
 
@@ -155,5 +155,5 @@ Currently, the kernel scheduling troubleshooting tools can comprehensively colle
 1. **Adding service-module attribution**: Thread names and thread IDs are already covered by the `comm` and `tid` fields in the trace, which correspond to the `thread_name` and `tid` columns of the `thread` table, and are directly visible in scheduling logs and visualization results, so no new capability is needed there. The trace cannot express which service module a thread belongs to, however, so adding a service module identifier is recommended to group threads by function such as data processing, operator dispatch, and task scheduling. This enables rapid identification of abnormal functional threads without manual code tracing.
 2. **Adding the missing scheduling statistics**: `trace_analyze.py` already provides per-thread switching frequency, the `cs_count` column of `task_summary_by_pid`, and global switching hotspot aggregation through `task_summary_by_comm`. The following dimensions are still not provided and are recommended:
    - Proportion of short-lived threads: count the threads whose `running_us` is below a configured threshold and their proportion of all threads, to quantify the "large number of lightweight, short-lived threads" described in root cause 2.
-   - Cross-core switch count: count the CPU migrations of a single thread within the collection window, to quantify the "frequent cross-core scheduling" described in root cause 3 and to serve as a before-and-after metric for affinity tuning.
+   - Cross-core switch count: count the CPU migrations of a single thread within the collection window, to quantify the "frequent cross-core scheduling" described in root cause 3 and to serve as a before-and-after metric for CPU pinning optimization.
 3. **Adding scheduling threshold alerts**: Allow users to configure thresholds for thread switching frequency and kernel scheduling overhead, automatically identify abnormal scenarios such as frequent thread switching and scheduling storms, and flag potential performance risks to support routine service performance monitoring and early issue detection.

@@ -12,7 +12,7 @@ Symptoms: Reproducible consistently. After Version B has been running for approx
 
 **Time**: 4.10 (approximately 1 day)
 
-**Current status and analysis**: Version B encounters an OOM after 471 steps. Profile data collected during the second execution step of both versions has been obtained, and the memory behavior of a single step needs to be compared between the two versions.
+**Status and analysis**: Version B encounters an OOM after 471 steps. Profile data collected during the second execution step of both versions has been obtained, and the memory behavior of a single step needs to be compared between the two versions.
 
 **Collection configuration**
 
@@ -21,7 +21,7 @@ When using `torch_npu.profiler` to collect memory data, enable the following key
 ```python
 with torch_npu.profiler.profile(
     activities=[torch_npu.profiler.ProfilerActivity.CPU, torch_npu.profiler.ProfilerActivity.NPU],
-    schedule=torch_npu.profiler.schedule(wait=1, warmup=1, active=10, repeat=1),
+    schedule=torch_npu.profiler.schedule(wait=0, warmup=1, active=2, repeat=1),
     on_trace_ready=torch_npu.profiler.tensorboard_trace_handler(output_dir),
     profile_memory=True,
     with_stack=True,
@@ -49,7 +49,7 @@ First, examine the `memory_record.csv` files for the two versions and compare th
 
 Analysis conclusions:
 
-- The `allocated` increase for a single step on Version A is only 0.09 MB, which is a normal minor fluctuation. The memory is essentially fully released after the step ends.
+- The `allocated` increase for a single step on Version A is only 0.09 MB, which is a normal minor fluctuation. The memory is fully released after the step ends.
 - The net increase in `allocated` for a single step on Version B is approximately 47 MB, indicating that some memory is not released within a single step. This is a **typical characteristic of a memory leak**.
 - If approximately 47 MB is leaked per step, approximately 22 GB will accumulate after 471 steps, which is sufficient to cause an OOM.
 
@@ -57,7 +57,7 @@ Analysis conclusions:
 
 **Time**: 4.10 (completed in parallel with Step 1)
 
-**Current status and analysis**: A leak of approximately 47 MB has been identified in a single step. It is necessary to confirm whether the leak accumulates linearly across steps.
+**Status and analysis**: A leak of approximately 47 MB has been identified in a single step. It is necessary to confirm whether the leak accumulates linearly across steps.
 
 **Actions**: Expand the `active` coverage of profiling, continuously collect profile data for 20 steps, and observe the cross-step trend of `allocated`.
 
@@ -70,7 +70,7 @@ Analysis conclusions:
 
 **Time**: 4.11 (approximately 1 day)
 
-**Current status and analysis**: After confirming that the leak continues to accumulate, it is necessary to identify the specific operator or code path causing the leak.
+**Status and analysis**: After confirming that the leak continues to accumulate, it is necessary to identify the specific operator or code path causing the leak.
 
 **Actions**: Analyze the memory allocation and release records of each operator in `operator_memory.csv`, and use the call stacks recorded with `with_stack=True` to identify operators whose allocated memory is not released.
 

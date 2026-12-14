@@ -2,14 +2,14 @@
 
 This chapter provides performance tuning cases for typical performance tuning scenarios, including the following cases:
 
-**Basic Cases**
+**Basic cases**
 
-- [ResNet50 Inference Model Performance Analysis](basic_cases.md)
+- [ResNet50 Training Model Performance Analysis](basic_cases.md)
 
-**Host Side**
+**Host side**
 
-- Model Code
-  - [Optimizing Operators with Long Execution Time](code_high_latency_function.md)
+- Model code
+  - [Optimizing Operators with Long Execution Duration](code_high_latency_function.md)
   - [Dispatch Performance Below Expectations](dispatch_small_batch_performance.md)
   - [High Latency in Operator Compilation](operator_compilation_latency.md)
   - [Frequent Calls to Synchronous APIs](sync_api_frequent_call.md)

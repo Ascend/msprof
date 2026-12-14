@@ -1113,7 +1113,7 @@ msprof\_\*.json文件Communication层数据如下图所示。
 |rank_size|表示每个通信域的总卡数。|
 |connection_id|CANN层API向NPU算子下发时二者关联的标识。|
 |data_type|数据类型。|
-|alg_type|通信算子各阶段的算法类型，包含：MESH、RING、NB、HD、NHR、PIPELINE、PAIRWISE、STAR等。|
+|alg_type|通信算子各阶段的算法类型，包含：MESH、RING、NB、HD、NHR、PIPELINE、PAIRWISE等，这些算法的详细介绍请参见《[HCCL_ALGO](https://gitcode.com/cann/hccl/blob/9.3.0/docs/zh/user_guide/hccl_env/HCCL_ALGO.md)》。|
 |count|数据传输的数量。|
 |relay|通信算子是否发生借轨。显示为yes（表示发生了借轨）或no（表示没有发生借轨）。支持型号：<br>Atlas A2系列产品：仅显示为no，无意义<br>Atlas A3系列产品|
 |retry|通信算子是否发生重执行。显示为yes（表示发生了重执行）或no（表示没有发生重执行）。支持型号：<br>Atlas A2系列产品<br>Atlas A3系列产品|

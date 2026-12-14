@@ -2,14 +2,14 @@
 
 ## 1. Background
 
-In a foundation-model training scenario, distributed training is performed on 8 Atlas A2 products, with approximately 70B model parameters. During training, the execution time of a single step is found to far exceed expectations, and a communication bottleneck is suspected. The specific cause needs to be located using profiling tools.
+In a foundation model training scenario, distributed training is performed on 8 Atlas A2 products, with approximately 70B model parameters. During training, the execution duration of a single step is found to far exceed expectations, and a communication bottleneck is suspected. The specific cause needs to be located using profiling tools.
 
 ## 2. Symptoms
 
-The issue can be reproduced consistently. During 8-rank training, communication accounts for more than 40% of the execution time of a single step, and the execution time of the `AllReduce` operator fluctuates significantly. In some steps, communication takes 2 to 3 times as long as in others. Single-rank inference performs normally, ruling out a computation bottleneck.
+The issue can be reproduced consistently. During 8-rank training, communication accounts for more than 40% of the execution duration of a single step, and the execution duration of the `AllReduce` operator fluctuates significantly. In some steps, communication takes 2 to 3 times as long as in others. Single-rank inference performs normally, ruling out a computation bottleneck.
 
 <div align="center"><img src="../figures/profiler_case_align_symptom.png" /></div>
-<div align="center"><b>Figure 1: Step execution time breakdown for 8-rank training (compute vs. communication)</b></div>
+<div align="center"><b>Figure 1: Step execution duration breakdown for 8-rank training (compute vs. communication)</b></div>
 
 > Compute time remains stable at approximately 320 ms, while communication time fluctuates significantly between 195 ms and 410 ms, indicating an anomaly in the communication path.
 
@@ -22,21 +22,24 @@ Use `torch_npu.profiler` to collect profile data for a complete training step an
 **Collection configuration**
 
 ```python
+experimental_config = torch_npu.profiler._ExperimentalConfig(
+    profiler_level=torch_npu.profiler.ProfilerLevel.Level1
+)
 with torch_npu.profiler.profile(
     activities=[torch_npu.profiler.ProfilerActivity.CPU, torch_npu.profiler.ProfilerActivity.NPU],
     schedule=torch_npu.profiler.schedule(wait=1, warmup=1, active=5, repeat=1),
     on_trace_ready=torch_npu.profiler.tensorboard_trace_handler(output_dir),
-    profile_level=torch_npu.profiler.ProfilerLevel.Level1,
     with_stack=True,
+    experimental_config=experimental_config
 ):
     ...
 ```
 
 **Parameters**
 
-- `profile_level`: Specify `ProfilerLevel.Level1` to collect complete data for HCCL communication operators, including communication time, communication volume, and fine-grained information about internal operator subtasks (such as `memcpy`). The default `Level0` collects only computation operators and does not include communication details.
+- `profile_level`: Specify `ProfilerLevel.Level1` to collect complete data for HCCL communication operators, including communication time, communication volume, and fine-grained information about internal operator subtasks (such as `memcpy`). The default `Level0` collects only compute operators and does not include communication details.
 - `with_stack=True`: Records call stacks to facilitate tracing the upstream source of misaligned tensors.
-- `schedule`: Ensure that `active` covers a sufficient number of steps. In this case, it needs to cover multiple steps to compare `AllReduce` execution time between normal and abnormal steps.
+- `schedule`: Ensure that `active` covers a sufficient number of steps. In this case, it needs to cover multiple steps to compare `AllReduce` execution duration between normal and abnormal steps.
 
 **Analysis results**
 
@@ -70,7 +73,7 @@ The call stack shows that the input tensor for this `AllReduce` is allocated by 
 <div align="center"><img src="../figures/profiler_case_align_trace.png" /></div>
 <div align="center"><b>Figure 3: Tracing the upstream source of the misaligned tensor</b></div>
 
-> Because whether the memory address returned by `torch.empty()` is aligned to 128 bytes depends on the current state of the memory allocator, the issue manifests as non-deterministic behavior: each allocation may produce a different result, and the `AllReduce` execution time fluctuates accordingly.
+> Because whether the memory address returned by `torch.empty()` is aligned to 128 bytes depends on the current state of the memory allocator, the issue manifests as non-deterministic behavior: each allocation may produce a different result, and the `AllReduce` execution duration fluctuates accordingly.
 
 ## 4. Root Cause
 
@@ -93,8 +96,8 @@ This is a framework adaptation issue. The user did not consider the alignment co
 
 ## 6. Methodology Summary
 
-1. When communication accounts for a high proportion of execution time, first use profiling to determine whether the issue is bandwidth-related or caused by additional overhead inside an operator.
-2. If the `AllReduce` execution time fluctuates significantly and an additional `memcpy` operation is present in the timeline, prioritize checking whether the tensor address is aligned.
+1. When communication accounts for a high proportion of execution duration, first use profiling to determine whether the issue is bandwidth-related or caused by additional overhead inside an operator.
+2. If the `AllReduce` execution duration fluctuates significantly and an additional `memcpy` operation is present in the timeline, prioritize checking whether the tensor address is aligned.
 3. Trace upward through the call stack to the upstream operator that produces the tensor and check how its memory is allocated.
 4. Alignment issues typically manifest as "randomness" (the same code behaves inconsistently depending on the state of the memory allocator).
 

@@ -2,7 +2,7 @@
 
 ## 1. Background
 
-In a foundation-model distributed training scenario, a customer performs multi-node, multi-device model training on a 3,000-NPU cluster. Performance is normal during the initial stage of training. However, when training reaches approximately step 500, saving a checkpoint causes the training step duration to suddenly increase. After 5 to 6 steps, the duration gradually returns to normal. The issue can also be reproduced on other clusters with the same configuration, affecting training efficiency.
+In a foundation model distributed training scenario, a customer performs multi-node, multi-rank model training on a 3,000-NPU cluster. Performance is normal during the initial stage of training. However, when training reaches approximately step 500, saving a checkpoint causes the training step duration to suddenly increase. After 5 to 6 steps, the duration gradually returns to normal. The issue can also be reproduced on other clusters with the same configuration, affecting training efficiency.
 
 ## 2. Source
 
@@ -98,7 +98,7 @@ For details, see the following figure.
    | Count | Number of calls to the API. |
    | Avg(us), Max(us), Min(us) | The average, maximum, and minimum duration of this API call, in us. |
 
-   As shown above, system calls such as futex, ioctl, and `pthread_mutex_unlock` have relatively high latency and require further analysis.
+   As shown above, system calls such as futex, ioctl, and `pthread_mutex_unlock` have relatively high latency and need further analysis.
 
 ## 5. Root Cause
 

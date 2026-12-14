@@ -20,7 +20,7 @@
 
 - You can use environment variables to adjust the log level and output path: `export ASCEND_GLOBAL_LOG_LEVEL=0` sets the log level, and `export ASCEND_PROCESS_LOG_PATH=/path/to/plog` specifies a custom output path.
 - When data collection fails or the host directory is empty, check the ERROR/WARNING logs in PLOG first to quickly identify the cause.
-- Reference: [Ascend Environment Variables](https://gitcode.com/cann/docs/blob/master/docs/en/env-vars/intro.md)
+- Reference: [Ascend Environment Variables](https://gitcode.com/cann/docs/blob/9.3.0/docs/en/env-vars/intro.md)
 
 - **Q: Why is the host directory empty when I use msProf to collect operator data?**
 - A: Check the PLOG error messages first. Possible causes include:
@@ -40,3 +40,8 @@
   export TMPDIR=/path/to/tmpdir
   ./mindstudio-profiler_26.0.0_aarch64.run --install
   ```
+
+- **Q: In a vLLM Ascend inference scenario, collecting data with vLLM Ascend Profiler incurs high performance overhead (over 10%). How can I address this?**
+- A: This issue mainly occurs because the profiling data collection thread competes with inference threads for CPU cores. Address it in either of the following ways:
+  - Use the msProf dynamic Profiler in attach mode to collect data from a specified process. For details, see [Dynamically Collecting Performance Data with msProf](https://gitcode.com/cann/oam-tools/blob/9.3.0/docs/en/user_guide/profiling/msprof_cmd/dynamically.md).
+  - Pin the profiling data collection thread to another CPU core so that it no longer competes with inference threads for resources. For details, see [Host Diagnostic and Tuning Tool](../../../misc/host_analyzer/README_EN.md).

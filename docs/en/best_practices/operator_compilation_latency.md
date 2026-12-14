@@ -2,7 +2,7 @@
 
 ## 1. Background
 
-During NPU workload execution, the workload execution time is longer than expected. Profiling data confirms that a significant number of operators have long compilation durations, requiring prompt troubleshooting and performance optimization.
+During NPU workload execution, the workload execution duration is longer than expected. profiling data confirms that a significant number of operators have long compilation durations, requiring prompt troubleshooting and performance optimization.
 
 ## 2. Source
 
