@@ -17,6 +17,7 @@
  */
 #include "batch_id.h"
 
+#include <algorithm>
 #include <climits>
 
 #include "analysis/csrc/infrastructure/dfx/log.h"
@@ -70,22 +71,23 @@ int ModelingComputeBatchIdBinaryAlgo(HalUniData **task, uint32_t num, uint64_t f
  * @param cursor : 下标，<=的是否有小于入参taskId，如果有，虽然时间在taskId后，但是也是翻转的任务
  * @param flipTaskId : 翻转任务标识，取 flip 的 TaskId::taskId（u32）；V6 芯片下该值承载
  *                     16bit taskId 与 streamId 的合并结果，不能按 u16 截断
+ * @param minCursor : 前一批次（含流销毁前世代）的末尾下标，回溯校准不得越过该边界
  * @return 校准后的下标
  **/
-int ModelingCalibrateBatchId(HalUniData **task, uint32_t taskNum, int cursor, uint32_t flipTaskId)
+int ModelingCalibrateBatchId(HalUniData **task, uint32_t taskNum, int cursor, uint32_t flipTaskId, int minCursor)
 {
-    if (static_cast<uint32_t>(cursor) >= taskNum)
+    if (cursor < 0 || static_cast<uint32_t>(cursor) >= taskNum)
     {
-        return 0;
+        return cursor;
     }
     // 如果taskId为0xffff表示流正常结束销毁，可以不用往前找了。
     if (flipTaskId == 0 || flipTaskId == 0xffff)
     {
         return cursor;
     }
-    while (cursor > 0)
+    while (cursor > minCursor)
     {
-        if (task[cursor]->taskId.taskId > flipTaskId)
+        if (task[cursor]->taskId.taskId >= flipTaskId)
         {
             return cursor;
         }
@@ -106,6 +108,7 @@ void ModelingComputeBatchIdBinary(HalUniData **task, uint32_t taskNum, const Hal
     HalUniData **taskTmp = task;
     uint32_t taskTmpNum = taskNum;
     int cursor = 0;
+    int prevBatchEnd = -1;
     std::vector<int> cursorArray(flipNum + 1);
     int cursorNum = 0;
 
@@ -126,9 +129,10 @@ void ModelingComputeBatchIdBinary(HalUniData **task, uint32_t taskNum, const Hal
         if (cursor >= 0)
         {
             int tmpCursor = cursor + taskTmp - task;
-            // 修正往前找一找，如果task的taskId小于flip的taskId的也是翻转的
-            tmpCursor = ModelingCalibrateBatchId(task, taskNum, tmpCursor, flip[batchId]->taskId.taskId);
+            // 修正往前找一找，仅在当前批次范围内将 taskId 小于 flipTaskId 的任务校准到下一批次
+            tmpCursor = ModelingCalibrateBatchId(task, taskNum, tmpCursor, flip[batchId]->taskId.taskId, prevBatchEnd);
             cursorArray[cursorNum] = tmpCursor;
+            prevBatchEnd = std::max(prevBatchEnd, tmpCursor);
             cursorNum++;
         }
         else

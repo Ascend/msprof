@@ -169,4 +169,80 @@ TEST(TestParser, should_return_batch_id_when_compute_need_calibrate)
     }
 }
 
+TEST(TestParser, should_not_cross_destroy_boundary_when_tail_task_id_is_small)
+{
+    HalLogData log[5] = {};
+    log[0].hd.timestamp = 10;
+    log[0].hd.taskId.taskId = 1;
+    log[1].hd.timestamp = 20;
+    log[1].hd.taskId.taskId = 2;
+    log[2].hd.timestamp = 35;
+    log[2].hd.taskId.taskId = 0;
+    log[3].hd.timestamp = 38;
+    log[3].hd.taskId.taskId = 1;
+    log[4].hd.timestamp = 50;
+    log[4].hd.taskId.taskId = 6;
+
+    HalTrackData track[2]{};
+    track[0].hd.timestamp = 30;
+    track[0].hd.taskId.taskId = 0xffff;
+    track[1].hd.timestamp = 40;
+    track[1].hd.taskId.taskId = 5;
+
+    std::vector<HalLogData*> plog;
+    for (uint32_t i = 0; i < 5; i++) {
+        plog.push_back(&log[i]);
+    }
+    std::vector<HalTrackData*> ptrack;
+    for (uint32_t i = 0; i < 2; i++) {
+        ptrack.push_back(&track[i]);
+    }
+
+    ModelingComputeBatchIdBinary(reinterpret_cast<HalUniData**>(plog.data()), plog.size(),
+                                 reinterpret_cast<HalUniData**>(ptrack.data()), ptrack.size());
+
+    uint32_t expectBatchId[5] = {0, 0, 2, 2, 2};
+    for (uint32_t i = 0; i < 5; i++) {
+        ASSERT_EQ(log[i].hd.taskId.batchId, expectBatchId[i]);
+    }
+}
+
+TEST(TestParser, should_stop_calibration_when_task_id_equals_flip_task_id)
+{
+    HalLogData log[5] = {};
+    log[0].hd.timestamp = 10;
+    log[0].hd.taskId.taskId = 1;
+    log[1].hd.timestamp = 20;
+    log[1].hd.taskId.taskId = 2;
+    log[2].hd.timestamp = 35;
+    log[2].hd.taskId.taskId = 5;
+    log[3].hd.timestamp = 38;
+    log[3].hd.taskId.taskId = 1;
+    log[4].hd.timestamp = 50;
+    log[4].hd.taskId.taskId = 6;
+
+    HalTrackData track[2]{};
+    track[0].hd.timestamp = 30;
+    track[0].hd.taskId.taskId = 0xffff;
+    track[1].hd.timestamp = 40;
+    track[1].hd.taskId.taskId = 5;
+
+    std::vector<HalLogData*> plog;
+    for (uint32_t i = 0; i < 5; i++) {
+        plog.push_back(&log[i]);
+    }
+    std::vector<HalTrackData*> ptrack;
+    for (uint32_t i = 0; i < 2; i++) {
+        ptrack.push_back(&track[i]);
+    }
+
+    ModelingComputeBatchIdBinary(reinterpret_cast<HalUniData**>(plog.data()), plog.size(),
+                                 reinterpret_cast<HalUniData**>(ptrack.data()), ptrack.size());
+
+    uint32_t expectBatchId[5] = {0, 0, 1, 2, 2};
+    for (uint32_t i = 0; i < 5; i++) {
+        ASSERT_EQ(log[i].hd.taskId.batchId, expectBatchId[i]);
+    }
+}
+
 }

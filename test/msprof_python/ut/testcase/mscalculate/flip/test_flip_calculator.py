@@ -108,3 +108,32 @@ class TestFlipCalculator(unittest.TestCase):
 
         self.assertEqual([data.batch_id for data in task_data[9:12]], [2, 2, 2])
         self.assertEqual(task_data[12].batch_id, 3)
+
+    def test_compute_batch_id_should_not_corrupt_previous_device_same_stream(self):
+        task_data = [
+            TaskTrackBean([0, '0', '0', 0, 0, 100, 0, 1, 1, 0, 1, 123456789, 0, 0, 0, 0]),  # device 0, stream 1
+            TaskTrackBean([0, '0', '0', 0, 0, 110, 0, 1, 2, 0, 1, 123456789, 0, 0, 0, 0]),  # device 0, stream 1
+            TaskTrackBean([0, '0', '0', 0, 0, 200, 1, 1, 0, 0, 1, 123456789, 0, 0, 0, 0]),  # device 1, stream 1
+            TaskTrackBean([0, '0', '0', 0, 0, 210, 1, 1, 6, 0, 1, 123456789, 0, 0, 0, 0]),  # device 1, stream 1
+        ]
+        flip_bean = TaskTrackBean([0, '0', '0', 0, 0, 205, 1, 1, 5, 1, 1, 123456789, 0, 0, 0, 0])
+        setattr(flip_bean, 'flip_num', flip_bean.batch_id)
+        flip_data = [flip_bean]
+        res = FlipCalculator.compute_batch_id(task_data, flip_data)
+        self.assertEqual(len(res), 4)
+        self.assertEqual([d.batch_id for d in res[:2]], [0, 0])
+        self.assertEqual([d.batch_id for d in res[2:]], [1, 1])
+
+    def test_compute_batch_id_should_not_cross_stream_destroy_boundary(self):
+        task_data = [
+            TaskTrackBean([0, '0', '0', 0, 0, 100, 0, 1, 1, 0, 1, 123456789, 0, 0, 0, 0]),  # batch 0 (pre-destroy)
+            TaskTrackBean([0, '0', '0', 0, 0, 120, 0, 1, 2, 0, 1, 123456789, 0, 0, 0, 0]),  # batch 1 -> calibrated to 2
+            TaskTrackBean([0, '0', '0', 0, 0, 140, 0, 1, 6, 0, 1, 123456789, 0, 0, 0, 0]),  # batch 2
+        ]
+        flip_data = [
+            TaskFlip(1, 110, 0, 65535),  # stream destroy -> batch 1
+            TaskFlip(1, 130, 5, 1),      # regular flip task_id=5 -> batch 2
+        ]
+        res = FlipCalculator.compute_batch_id(task_data, flip_data)
+        self.assertEqual(len(res), 3)
+        self.assertEqual([d.batch_id for d in res], [0, 2, 2])

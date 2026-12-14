@@ -141,3 +141,22 @@ TEST_F(FlipUTest, TestComputeBatchIdShoulSetBatchIdWhenFlipTaskIdIsNot0)
     Flip::ComputeBatchId(taskTrack, flipData);
     CheckBatchId(taskTrack, compactInfoDataNum, {0, 0, 0, 1, 1, 1, 1, 1, 2, 2, 2, 3});
 }
+
+TEST_F(FlipUTest, TestComputeBatchIdShouldNotCrossDestroyBoundaryWhenTailTaskIdIsSmall)
+{
+    const uint32_t compactInfoDataNum = 5;
+    const uint32_t flipDataNum = 2;
+    auto taskTrack = CreateData<ParserCompactInfo>(compactInfoDataNum);
+    auto flipData = CreateData<FlipTask>(flipDataNum);
+    // pre-destroy 世代尾部 taskId 较小（1, 2），不应被 destroy 后的非零 flip(taskId=5) 跨世代回溯覆盖
+    SetTaskTrack(taskTrack[0], 10, {0, 1, 0x00000001, 1});
+    SetTaskTrack(taskTrack[1], 20, {0, 1, 0x00000002, 1});
+    *flipData[0] = {0, 1, 3, 65535, 30};  // stream destroy
+    SetTaskTrack(taskTrack[2], 35, {0, 1, 0x00000000, 1});
+    SetTaskTrack(taskTrack[3], 38, {0, 1, 0x00000001, 1});
+    *flipData[1] = {0, 1, 5, 1, 40};  // post-destroy 非零 flip
+    SetTaskTrack(taskTrack[4], 50, {0, 1, 0x00000006, 1});
+
+    Flip::ComputeBatchId(taskTrack, flipData);
+    CheckBatchId(taskTrack, compactInfoDataNum, {0, 0, 2, 2, 2});
+}

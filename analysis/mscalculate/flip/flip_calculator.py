@@ -108,10 +108,13 @@ class FlipCalculator:
         # Because tasks in multi-threads will apply for task id 0 simultaneously,
         # the flip may not get the task_id 0, we should search backward to calibrate the task
         # which task id is less than flip's task_id, and set these tasks the next batch id.
+        flip_device_id = getattr(flip, "device_id", 0)
         task_index_backward = task_index - 1
         while (
             task_index_backward >= 0
+            and getattr(task_data[task_index_backward], "device_id", 0) == flip_device_id
             and task_data[task_index_backward].stream_id == flip.stream_id
+            and task_data[task_index_backward].batch_id == batch_id - 1
             and task_data[task_index_backward].task_id < flip.task_id
         ):
             if isinstance(task_data[task_index_backward], tuple):

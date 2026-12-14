@@ -176,7 +176,8 @@ void Flip::CalibrateFlipTaskIdNotZero(std::vector<std::shared_ptr<ParserCompactI
     // Because tasks in multi-threads will apply for task id 0 simultaneously,
     // the flip may not get the task_id 0, we should search backward to calibrate the task
     // which task id is less than flip's task_id, and set these tasks the next batch id.
-    while (taskIdx >= 1 && GetTaskId(*taskTrack[taskIdx - 1]) < flip->taskId)
+    while (taskIdx >= 1 && GetBatchId(*taskTrack[taskIdx - 1]) == batchId - 1 &&
+           GetTaskId(*taskTrack[taskIdx - 1]) < flip->taskId)
     {
         SetBatchId(*taskTrack[taskIdx - 1], batchId);
         --taskIdx;
