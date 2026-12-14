@@ -22,6 +22,9 @@
 - When data collection fails or the host directory is empty, check the ERROR/WARNING logs in PLOG first to quickly identify the cause.
 - Reference: [Ascend Environment Variables](https://gitcode.com/cann/docs/blob/master/docs/en/env-vars/intro.md)
 
+- **Q: On Ascend 950PR&950DT products, msprof collection succeeds but PLOG occasionally reports `There is jfc event and it must be acked, jfc_comp=xxx, comp=xxx`. Does this affect Profiling data?**
+- A: In the PLOG message, `xxx` is a placeholder for values that can vary at runtime. This issue is caused by the destruction order of internal UB components. The PLOG error does not affect functionality; Profiling data can still be parsed and validated normally. It will be fixed in a future release.
+
 - **Q: Why is the host directory empty when I use msProf to collect operator data?**
 - A: Check the PLOG error messages first. Possible causes include:
   - Insufficient drive space
