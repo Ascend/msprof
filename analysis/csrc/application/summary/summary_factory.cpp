@@ -23,9 +23,11 @@
 #include "analysis/csrc/application/summary/aicpu_assembler.h"
 #include "analysis/csrc/application/summary/api_statistic_assembler.h"
 #include "analysis/csrc/application/summary/comm_statistic_assembler.h"
+#include "analysis/csrc/application/summary/ddr_summary_assembler.h"
 #include "analysis/csrc/application/summary/dvpp_summary_assembler.h"
 #include "analysis/csrc/application/summary/fusion_op_assembler.h"
 #include "analysis/csrc/application/summary/hbm_summary_assembler.h"
+#include "analysis/csrc/application/summary/hccs_summary_assembler.h"
 #include "analysis/csrc/application/summary/host_network_usage_assembler.h"
 #include "analysis/csrc/application/summary/l2_cache_summary_assembler.h"
 #include "analysis/csrc/application/summary/llc_summary_assembler.h"
@@ -81,6 +83,10 @@ std::unordered_map<std::string, AssemblerCreator> SummaryFactory::assemblerTable
      { MAKE_SHARED0_NO_OPERATION(assembler, AicpuAssembler, PROCESSOR_NAME_AICPU, profPath); }},
     {PROCESSOR_NAME_HBM, [](const std::string& profPath, std::shared_ptr<SummaryAssembler>& assembler)
      { MAKE_SHARED0_NO_OPERATION(assembler, HbmSummaryAssembler, PROCESSOR_NAME_HBM, profPath); }},
+    {PROCESSOR_NAME_DDR, [](const std::string& profPath, std::shared_ptr<SummaryAssembler>& assembler)
+     { MAKE_SHARED0_NO_OPERATION(assembler, DdrSummaryAssembler, PROCESSOR_NAME_DDR, profPath); }},
+    {PROCESSOR_NAME_HCCS, [](const std::string& profPath, std::shared_ptr<SummaryAssembler>& assembler)
+     { MAKE_SHARED0_NO_OPERATION(assembler, HccsSummaryAssembler, PROCESSOR_NAME_HCCS, profPath); }},
     {PROCESSOR_NAME_PCIE, [](const std::string& profPath, std::shared_ptr<SummaryAssembler>& assembler)
      { MAKE_SHARED0_NO_OPERATION(assembler, PcieSummaryAssembler, PROCESSOR_NAME_PCIE, profPath); }},
     {PROCESSOR_NAME_DVPP, [](const std::string& profPath, std::shared_ptr<SummaryAssembler>& assembler)

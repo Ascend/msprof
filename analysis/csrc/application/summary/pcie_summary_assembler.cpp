@@ -20,22 +20,13 @@
 
 #include "analysis/csrc/application/summary/summary_constant.h"
 #include "analysis/csrc/domain/entities/viewer_data/system/include/pcie_data.h"
-#include "analysis/csrc/infrastructure/utils/utils.h"
+#include "analysis/csrc/infrastructure/utils/file.h"
 
 namespace Analysis
 {
 namespace Application
 {
 using namespace Analysis::Domain;
-namespace
-{
-std::string FormatMetric(double value)
-{
-    auto text = Utils::DoubleToStr(value, 3);
-    // Python CSV serializes integral bandwidth and latency values as floats.
-    return text.find('.') == std::string::npos ? text + ".0" : text;
-}
-}  // namespace
 
 PcieSummaryAssembler::PcieSummaryAssembler(const std::string& name, const std::string& profPath)
     : SummaryAssembler(name, profPath)
@@ -60,8 +51,8 @@ uint8_t PcieSummaryAssembler::AssembleData(Infra::DataInventory& dataInventory)
         const auto append = [&batch, &consumer, &fileName, &item](const std::string& mode,
                                                                   const PCIeSummaryMetric& metric, double divisor)
         {
-            batch.push_back({std::to_string(item.deviceId), mode, FormatMetric(metric.min / divisor),
-                             FormatMetric(metric.max / divisor), FormatMetric(metric.avg / divisor)});
+            batch.push_back({std::to_string(item.deviceId), mode, FormatFloatForCsv(metric.min / divisor),
+                             FormatFloatForCsv(metric.max / divisor), FormatFloatForCsv(metric.avg / divisor)});
             if (batch.size() >= CSV_ROW_BATCH)
             {
                 consumer.AppendCsv(fileName, batch);

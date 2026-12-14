@@ -31,17 +31,6 @@ struct HccsData : public BasicData
     double txThroughput = 0;  // MB/s
     double rxThroughput = 0;  // MB/s
 };
-
-struct HccsSummaryData
-{
-    uint16_t deviceId = UINT16_MAX;
-    double txMaxThroughput = 0;  // 最大带宽（MB/s）
-    double txMinThroughput = 0;  // 最小带宽（MB/s）
-    double txAvgThroughput = 0;  // 平均带宽（MB/s）
-    double rxMaxThroughput = 0;
-    double rxMinThroughput = 0;
-    double rxAvgThroughput = 0;
-};
 }  // namespace Domain
 }  // namespace Analysis
 

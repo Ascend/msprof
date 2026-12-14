@@ -119,17 +119,15 @@ class TestCppPipelineDecider(unittest.TestCase):
                     self.assertTrue(result.can_run_in_cpp, result.issues)
                     self.assertEqual(result.issues, ())
 
-    def test_pcie_keeps_fallback_for_unsupported_requests(self):
+    def test_pcie_summary_csv_keeps_fallback_for_unsupported_data_tags(self):
+        tags = frozenset({DataTag.PCIE.name, DataTag.MEMORY_OP.name})
+        request = replace(self.request, command_type="summary", export_format="csv")
         for chip in (ChipModel.CHIP_V4_1_0, ChipModel.CHIP_V6_1_0):
-            for tags, export_format, reason in (
-                    ({DataTag.PCIE.name}, "json", "EXPORT_FORMAT_UNSUPPORTED"),
-                    ({DataTag.PCIE.name, DataTag.MEMORY_OP.name}, "csv", "DATA_TAG_UNSUPPORTED")):
-                with self.subTest(chip=chip, tags=tags, export_format=export_format):
-                    path_facts = replace(self.path_facts, chip_model=chip, raw_tags=frozenset(tags))
-                    request = replace(self.request, command_type="summary", export_format=export_format)
-                    result = self.decide(request, facts=replace(self.facts, result_paths=(path_facts,)))
-                    self.assertFalse(result.can_run_in_cpp)
-                    self.assertIn(reason, self.reason_codes(result))
+            with self.subTest(chip=chip):
+                path_facts = replace(self.path_facts, chip_model=chip, raw_tags=tags)
+                result = self.decide(request, facts=replace(self.facts, result_paths=(path_facts,)))
+                self.assertFalse(result.can_run_in_cpp)
+                self.assertIn("DATA_TAG_UNSUPPORTED", self.reason_codes(result))
 
     def test_llc_is_supported_by_native_pipeline_for_all_commands(self):
         for chip in (ChipModel.CHIP_V4_1_0, ChipModel.CHIP_V6_1_0):

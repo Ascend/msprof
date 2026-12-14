@@ -37,10 +37,8 @@ class HCCSProcessor : public DataProcessor
 
    private:
     bool Process(DataInventory &dataInventory) override;
-    bool ProcessSingleDevice(const std::string &devicePath, std::vector<HccsData> &allProcessedData,
-                             std::vector<HccsSummaryData> &allSummaryData);
+    bool ProcessSingleDevice(const std::string &devicePath, std::vector<HccsData> &allProcessedData);
     std::vector<HccsData> ProcessData(const DBInfo &hccsDB, LocaltimeContext &localtimeContext);
-    HccsSummaryData ProcessSummaryData(const uint16_t &deviceId, const DBInfo &hccsDB);
     OriHccsData LoadData(const DBInfo &hccsDB);
     std::vector<HccsData> FormatData(const OriHccsData &oriData, const LocaltimeContext &localtimeContext);
 };

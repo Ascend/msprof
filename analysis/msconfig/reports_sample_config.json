@@ -39,6 +39,8 @@
     "npu_module_memory": true,
     "operator_memory": true,
     "memory_record": true,
+    "ddr": true,
+    "hccs": true,
     "api_statistic": true,
     "fusion_op": true,
     "task_time": true,

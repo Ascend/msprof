@@ -37,8 +37,10 @@
 #include "analysis/csrc/domain/entities/viewer_data/ai_task/include/op_statistic_data.h"
 #include "analysis/csrc/domain/entities/viewer_data/ai_task/include/step_trace_data.h"
 #include "analysis/csrc/domain/entities/viewer_data/ai_task/include/task_info_data.h"
+#include "analysis/csrc/domain/entities/viewer_data/system/include/ddr_data.h"
 #include "analysis/csrc/domain/entities/viewer_data/system/include/dvpp_data.h"
 #include "analysis/csrc/domain/entities/viewer_data/system/include/hbm_data.h"
+#include "analysis/csrc/domain/entities/viewer_data/system/include/hccs_data.h"
 #include "analysis/csrc/domain/entities/viewer_data/system/include/host_usage_data.h"
 #include "analysis/csrc/domain/entities/viewer_data/system/include/llc_data.h"
 #include "analysis/csrc/domain/entities/viewer_data/system/include/npu_mem_data.h"
@@ -92,6 +94,8 @@ REGISTER_TOPO_NODE_SEQUENCE(typeid(void), TOPO_NODE(SUMMARY_GENERATION, PROCESSO
 REGISTER_TOPO_NODE_DEPENDENT_DATA(TOPO_NODE(SUMMARY_GENERATION, PROCESSOR_NAME_AICPU), std::vector<AicpuSummaryData>,
                                   std::vector<AicpuDpData>, std::vector<AicpuMiData>);
 REGISTER_SIMPLE_SUMMARY_NODE(PROCESSOR_NAME_HBM, std::vector<HbmSummaryData>, PROCESSOR_NAME_HBM);
+REGISTER_SIMPLE_SUMMARY_NODE(PROCESSOR_NAME_DDR, std::vector<DDRData>, PROCESSOR_NAME_DDR);
+REGISTER_SIMPLE_SUMMARY_NODE(PROCESSOR_NAME_HCCS, std::vector<HccsData>, PROCESSOR_NAME_HCCS);
 REGISTER_SIMPLE_SUMMARY_NODE(PROCESSOR_NAME_PCIE, std::vector<PCIeSummaryData>, PROCESSOR_NAME_PCIE);
 REGISTER_SIMPLE_SUMMARY_NODE(PROCESSOR_NAME_DVPP, std::vector<DvppReportData>, PROCESSOR_NAME_DVPP);
 REGISTER_SIMPLE_SUMMARY_NODE(PROCESSOR_NAME_UB, std::vector<UbData>, PROCESSOR_NAME_UB);

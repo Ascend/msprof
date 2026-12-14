@@ -87,6 +87,8 @@ const std::vector<std::pair<std::string, std::string>> SUMMARY_JSON_NODE_KEYS{
     {"dp", PROCESSOR_NAME_AICPU},
     {"aicpu_mi", PROCESSOR_NAME_AICPU},
     {"hbm", PROCESSOR_NAME_HBM},
+    {"ddr", PROCESSOR_NAME_DDR},
+    {"hccs", PROCESSOR_NAME_HCCS},
     {"pcie", PROCESSOR_NAME_PCIE},
     {"dvpp", PROCESSOR_NAME_DVPP},
     {"ub", PROCESSOR_NAME_UB},

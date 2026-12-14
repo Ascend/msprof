@@ -138,6 +138,20 @@ class SystemDataCheckManager(DataCheckManager):
         return cls.check_data_exist(result_dir, file_name_manager.get_pcie_compiles(), device_id=device_id)
 
     @classmethod
+    def contain_ddr_summary_data(cls: any, result_dir: str, device_id: any = None) -> bool:
+        """Return whether Python should export DDR Summary when native export does not take over."""
+        if cls.check_export_with_so():
+            return False
+        return cls.contain_ddr_data(result_dir, device_id=device_id)
+
+    @classmethod
+    def contain_hccs_summary_data(cls: any, result_dir: str, device_id: any = None) -> bool:
+        """Return whether Python should export HCCS Summary when native export does not take over."""
+        if cls.check_export_with_so():
+            return False
+        return cls.contain_hccs_data(result_dir, device_id=device_id)
+
+    @classmethod
     def contain_pcie_summary_data(cls: any, result_dir: str, device_id: any = None) -> bool:
         """Return whether Python should export PCIe Summary when native export does not take over."""
         if cls.check_export_with_so():

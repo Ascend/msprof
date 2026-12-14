@@ -167,9 +167,9 @@ class ExportCommand:
             {'export_type': ExportDataType.SYS_MEM, 'handler': SystemDataCheckManager.contains_sys_memory_data},
             {'export_type': ExportDataType.PROCESS_MEM, 'handler': SystemDataCheckManager.contains_pid_memory_data},
             {'export_type': ExportDataType.HBM, 'handler': SystemDataCheckManager.contain_hbm_summary_data},
-            {'export_type': ExportDataType.DDR, 'handler': SystemDataCheckManager.contain_ddr_data},
+            {'export_type': ExportDataType.DDR, 'handler': SystemDataCheckManager.contain_ddr_summary_data},
             {'export_type': ExportDataType.PCIE, 'handler': SystemDataCheckManager.contain_pcie_summary_data},
-            {'export_type': ExportDataType.HCCS, 'handler': SystemDataCheckManager.contain_hccs_data},
+            {'export_type': ExportDataType.HCCS, 'handler': SystemDataCheckManager.contain_hccs_summary_data},
             {'export_type': ExportDataType.DVPP, 'handler': SystemDataCheckManager.contain_dvpp_data},
             {'export_type': ExportDataType.NIC, 'handler': SystemDataCheckManager.contain_nic_data},
             {'export_type': ExportDataType.ROCE, 'handler': SystemDataCheckManager.contain_roce_data},
@@ -433,12 +433,6 @@ class ExportCommand:
         devices = InfoConfReader().get_device_list()
         device = int(devices[0]) if devices else 0
         for item in export_map:
-            if (
-                self.command_type == MsProfCommonConstant.SUMMARY
-                and self.export_format == StrConstant.EXPORT_JSON
-                and item['export_type'] == ExportDataType.PCIE
-            ):
-                item = dict(item, handler=SystemDataCheckManager.contain_pcie_data)
             if item['handler'](result_dir, device):
                 self.list_map.get('export_type_list').append(item)
         # msprof will always be exported

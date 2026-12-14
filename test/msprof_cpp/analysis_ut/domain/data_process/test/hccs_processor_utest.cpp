@@ -39,12 +39,11 @@ const std::string PROF_DIR = File::PathJoin({HCCS_DIR, "./PROF_0"});
 const std::string TABLE_NAME = "HCCSEventsData";
 // device_id, timestamp, txthroughput, rxthroughput
 using HccsDataFormat = std::vector<std::tuple<uint32_t, double, double, double>>;
-using SummaryData = std::vector<std::tuple<uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t>>;
 const HccsDataFormat HCCS_DATA = {
-    {1, 331124176903000, 280146.575, 0},
-    {1, 331124196902780, 280146.903, 0},
-    {1, 331124216902500, 280146.937, 0},
-    {1, 331124236902500, 280146.26, 0},
+    {0, 331124176903000, 280146.575, 10.125},
+    {0, 331124196902780, 280146.903, 20.25},
+    {0, 331124216902500, 280146.937, 30.375},
+    {0, 331124236902500, 280146.26, 40.5},
 };
 }  // namespace
 class HCCSProcessorUTest : public testing::Test
@@ -91,7 +90,12 @@ TEST_F(HCCSProcessorUTest, TestRunShouldReturnTrueWhenRunSuccess)
 {
     auto processor = HCCSProcessor(PROF_DIR);
     DataInventory dataInventory;
-    EXPECT_TRUE(processor.Run(dataInventory, PROCESSOR_NAME_HCCS));
+    ASSERT_TRUE(processor.Run(dataInventory, PROCESSOR_NAME_HCCS));
+    const auto data = dataInventory.GetPtr<std::vector<HccsData>>();
+    ASSERT_NE(nullptr, data);
+    ASSERT_EQ(HCCS_DATA.size(), data->size());
+    EXPECT_DOUBLE_EQ(280146.575, data->front().txThroughput);
+    EXPECT_DOUBLE_EQ(10.125, data->front().rxThroughput);
 }
 
 TEST_F(HCCSProcessorUTest, TestRunShouldReturnFalseWhenProcessorFail)
@@ -135,14 +139,4 @@ TEST_F(HCCSProcessorUTest, TestFormatDataShouldReturnFalseWhenProcessDataFailed)
     MOCKER_CPP(&Utils::GetDeviceIdByDevicePath).stubs().will(returnValue(static_cast<uint16_t>(UINT16_MAX)));
     EXPECT_FALSE(processor.Run(dataInventory, PROCESSOR_NAME_HCCS));
     MOCKER_CPP(&Utils::GetDeviceIdByDevicePath).reset();
-}
-
-TEST_F(HCCSProcessorUTest, TestFormatDataShouldReturnFalseWhenProcessSummaryDataFailed)
-{
-    auto processor = HCCSProcessor(PROF_DIR);
-    DataInventory dataInventory;
-    // 取到的数据为空
-    MOCKER_CPP(&SummaryData::empty).stubs().will(returnValue(true));
-    EXPECT_FALSE(processor.Run(dataInventory, PROCESSOR_NAME_HCCS));
-    MOCKER_CPP(&SummaryData::empty).reset();
 }

@@ -17,6 +17,8 @@
  */
 #include "analysis/csrc/domain/data_process/system/ddr_processor.h"
 
+#include <algorithm>
+
 #include "analysis/csrc/domain/services/environment/context.h"
 
 namespace Analysis
@@ -123,6 +125,7 @@ bool DDRProcessor::Process(DataInventory& dataInventory)
     bool flag = true;
     std::vector<DDRData> res;
     auto deviceList = File::GetFilesWithPrefix(profPath_, DEVICE_PREFIX);
+    std::sort(deviceList.begin(), deviceList.end());
     for (const auto& devicePath : deviceList)
     {
         flag = ProcessOneDevice(devicePath, res) && flag;

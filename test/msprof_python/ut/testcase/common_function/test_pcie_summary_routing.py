@@ -27,38 +27,37 @@ from msinterface.msprof_export import ExportCommand, ExportDataType
 
 
 class TestPcieSummaryRouting(unittest.TestCase):
-    def test_summary_format_selects_native_csv_or_python_json(self):
-        pcie_entry = next(entry for entry in ExportCommand.EXPORT_HANDLE_MAP[MsProfCommonConstant.SUMMARY]
-                          if entry['export_type'] == ExportDataType.PCIE)
-        for export_format in (StrConstant.EXPORT_JSON, StrConstant.EXPORT_CSV):
-            command = ExportCommand.__new__(ExportCommand)
-            command.command_type = MsProfCommonConstant.SUMMARY
-            command.export_format = export_format
-            command.reports_path = ''
-            command.list_map = {}
-            with self.subTest(export_format=export_format), mock.patch.object(
-                ExportCommand, 'EXPORT_HANDLE_MAP', {MsProfCommonConstant.SUMMARY: [pcie_entry]}
-            ), mock.patch.object(ExportSummaryScene, 'is_cpp_enable', return_value=True), mock.patch.object(
-                SystemDataCheckManager, 'check_export_with_so', return_value=True
-            ), mock.patch.object(SystemDataCheckManager, 'check_data_exist', return_value=True), mock.patch.object(
-                InfoConfReader(), 'get_device_list', return_value=[0]
-            ), mock.patch.object(command, '_view_host'), mock.patch.object(
-                command, '_view_devices', side_effect=lambda _: command._add_export_type('device_0')
-            ), mock.patch('msinterface.msprof_export.export_summary') as native_export, mock.patch(
-                'msinterface.msprof_export.MsprofOutputSummary'
-            ) as output:
-                command._start_summary_view({'collection_path': 'PROF_test'})
-                if export_format == StrConstant.EXPORT_JSON:
-                    native_export.assert_not_called()
-                    self.assertEqual(len(command.list_map['export_type_list']), 1)
-                    self.assertEqual(command.list_map['export_type_list'][0]['handler'],
-                                     SystemDataCheckManager.contain_pcie_data)
-                else:
-                    native_export.assert_called_once_with('PROF_test', '')
-                    self.assertEqual(command.list_map['export_type_list'], [])
-                output.assert_called_once_with('PROF_test', export_format)
-                output.return_value.export.assert_called_once_with(MsProfCommonConstant.SUMMARY)
-                self.assertEqual(pcie_entry['handler'], SystemDataCheckManager.contain_pcie_summary_data)
+    def test_summary_csv_uses_native_export(self):
+        for report in ('pcie', 'ddr', 'hccs'):
+            with self.subTest(report=report):
+                self._check_summary_csv(report)
+
+    def _check_summary_csv(self, report):
+        entry_type = getattr(ExportDataType, report.upper())
+        summary_entry = next(entry for entry in ExportCommand.EXPORT_HANDLE_MAP[MsProfCommonConstant.SUMMARY]
+                             if entry['export_type'] == entry_type)
+        command = ExportCommand.__new__(ExportCommand)
+        command.command_type = MsProfCommonConstant.SUMMARY
+        command.export_format = StrConstant.EXPORT_CSV
+        command.reports_path = ''
+        command.list_map = {}
+        with mock.patch.object(
+            ExportCommand, 'EXPORT_HANDLE_MAP', {MsProfCommonConstant.SUMMARY: [summary_entry]}
+        ), mock.patch.object(ExportSummaryScene, 'is_cpp_enable', return_value=True), mock.patch.object(
+            SystemDataCheckManager, 'check_export_with_so', return_value=True
+        ), mock.patch.object(SystemDataCheckManager, 'check_data_exist', return_value=True), mock.patch.object(
+            InfoConfReader(), 'get_device_list', return_value=[0]
+        ), mock.patch.object(command, '_view_host'), mock.patch.object(
+            command, '_view_devices', side_effect=lambda _: command._add_export_type('device_0')
+        ), mock.patch('msinterface.msprof_export.export_summary') as native_export, mock.patch(
+            'msinterface.msprof_export.MsprofOutputSummary'
+        ) as output:
+            command._start_summary_view({'collection_path': 'PROF_test'})
+            native_export.assert_called_once_with('PROF_test', '')
+            self.assertEqual(command.list_map['export_type_list'], [])
+            output.assert_called_once_with('PROF_test', StrConstant.EXPORT_CSV)
+            output.return_value.export.assert_called_once_with(MsProfCommonConstant.SUMMARY)
+            self.assertEqual(summary_entry['handler'], getattr(SystemDataCheckManager, f'contain_{report}_summary_data'))
 
     def test_native_summary_keeps_timeline_data_check(self):
         manager = SystemDataCheckManager

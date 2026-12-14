@@ -24,6 +24,7 @@
 #include "analysis/csrc/application/deliverable_consumer.h"
 #include "analysis/csrc/application/summary/summary_constant.h"
 #include "analysis/csrc/infrastructure/data_inventory/include/data_inventory.h"
+#include "analysis/csrc/infrastructure/utils/utils.h"
 
 namespace Analysis
 {
@@ -74,6 +75,13 @@ class SummaryAssembler
     }
 
    protected:
+    static std::string FormatFloatForCsv(double value)
+    {
+        auto text = Utils::DoubleToStr(value, 3);
+        // Keep the decimal suffix on integral values for Python CSV compatibility.
+        return text.find('.') == std::string::npos ? text + ".0" : text;
+    }
+
     std::string processorName_;
     std::string profPath_;
     std::vector<std::vector<std::string>> res_;

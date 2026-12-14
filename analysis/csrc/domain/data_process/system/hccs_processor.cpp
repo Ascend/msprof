@@ -17,6 +17,8 @@
  */
 #include "analysis/csrc/domain/data_process/system/hccs_processor.h"
 
+#include <algorithm>
+
 #include "analysis/csrc/domain/services/environment/context.h"
 
 namespace Analysis
@@ -33,14 +35,13 @@ bool HCCSProcessor::Process(DataInventory &dataInventory)
 {
     bool flag = true;
     std::vector<HccsData> allProcessedData;
-    std::vector<HccsSummaryData> allSummaryData;
     auto deviceList = File::GetFilesWithPrefix(profPath_, DEVICE_PREFIX);
+    std::sort(deviceList.begin(), deviceList.end());
     for (const auto &devicePath : deviceList)
     {
-        flag = ProcessSingleDevice(devicePath, allProcessedData, allSummaryData) && flag;
+        flag = ProcessSingleDevice(devicePath, allProcessedData) && flag;
     }
-    if (!SaveToDataInventory<HccsData>(std::move(allProcessedData), dataInventory, PROCESSOR_NAME_HCCS) ||
-        !SaveToDataInventory<HccsSummaryData>(std::move(allSummaryData), dataInventory, PROCESSOR_NAME_HCCS))
+    if (!SaveToDataInventory<HccsData>(std::move(allProcessedData), dataInventory, PROCESSOR_NAME_HCCS))
     {
         flag = false;
         ERROR("Save HCCS Data To DataInventory failed, profPath is %.", profPath_);
@@ -48,8 +49,7 @@ bool HCCSProcessor::Process(DataInventory &dataInventory)
     return flag;
 }
 
-bool HCCSProcessor::ProcessSingleDevice(const std::string &devicePath, std::vector<HccsData> &allProcessedData,
-                                        std::vector<HccsSummaryData> &allSummaryData)
+bool HCCSProcessor::ProcessSingleDevice(const std::string &devicePath, std::vector<HccsData> &allProcessedData)
 {
     LocaltimeContext localtimeContext;
     localtimeContext.deviceId = GetDeviceIdByDevicePath(devicePath);
@@ -92,14 +92,6 @@ bool HCCSProcessor::ProcessSingleDevice(const std::string &devicePath, std::vect
     }
     FilterDataByStartTime(processedData, localtimeContext.timeRecord.startTimeNs, PROCESSOR_NAME_HCCS);
     allProcessedData.insert(allProcessedData.end(), processedData.begin(), processedData.end());
-
-    auto summaryData = ProcessSummaryData(localtimeContext.deviceId, hccsDB);
-    if (summaryData.deviceId == UINT16_MAX)
-    {
-        ERROR("Process HCCS summary data error, dbPath is %.", dbPath);
-        return false;
-    }
-    allSummaryData.push_back(summaryData);
     return true;
 }
 
@@ -120,28 +112,6 @@ std::vector<HccsData> HCCSProcessor::ProcessData(const DBInfo &hccsDB, Localtime
         return {};
     }
     return FormatData(oriData, localtimeContext);
-}
-
-HccsSummaryData HCCSProcessor::ProcessSummaryData(const uint16_t &deviceId, const DBInfo &hccsDB)
-{
-    HccsSummaryData processedData;
-    std::vector<std::tuple<uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t>> summaryData;
-    std::string sql{
-        "SELECT MAX(txthroughput), MIN(txthroughput), AVG(txthroughput), MAX(rxthroughput),"
-        "MIN(rxthroughput), AVG(rxthroughput) FROM " +
-        hccsDB.tableName};
-    if (!hccsDB.dbRunner->QueryData(sql, summaryData) || summaryData.empty())
-    {
-        ERROR("Failed to obtain throughput data from the % table, profPath is %, deviceId is %", hccsDB.tableName,
-              profPath_, deviceId);
-        return processedData;
-    }
-    processedData.deviceId = deviceId;
-    // 这里vector已经判断过是否为空，所以可以取固定的索引
-    std::tie(processedData.rxMaxThroughput, processedData.rxMinThroughput, processedData.rxAvgThroughput,
-             processedData.txMaxThroughput, processedData.txMinThroughput, processedData.txAvgThroughput) =
-        summaryData.at(0);
-    return processedData;
 }
 
 OriHccsData HCCSProcessor::LoadData(const DBInfo &hccsDB)
