@@ -115,7 +115,7 @@ V4_HOST_TAGS = frozenset(
         DataTag.CCU_TASK.name,
         DataTag.CCU_WAIT_SIGNAL.name,
         DataTag.CCU_GROUP.name,
-        DataTag.MEMORY_OP.name,
+        # DataTag.MEMORY_OP.name,
     }
 )
 
@@ -160,7 +160,7 @@ V6_HOST_TAGS = frozenset(
         DataTag.CCU_TASK.name,
         DataTag.CCU_WAIT_SIGNAL.name,
         DataTag.CCU_GROUP.name,
-        DataTag.MEMORY_OP.name,
+        # DataTag.MEMORY_OP.name,
     }
 )
 
@@ -171,7 +171,7 @@ V6_DEVICE_TAGS = frozenset(
         DataTag.FFTS_PMU.name,
         DataTag.FREQ.name,
         DataTag.AICPU_ADD_INFO.name,
-        DataTag.UB.name,
+        # DataTag.UB.name,
         # DataTag.LLC.name,  # LLC summary 尚未实现 C++ 导出，回退混合流程。
         # DataTag.PCIE.name,  # PCIe summary 尚未实现 C++ 导出，回退混合流程。
         DataTag.HBM.name,
