@@ -477,8 +477,11 @@ class TestCollectionFactsCollector(unittest.TestCase):
 
         os.mkdir(os.path.join(self.data_path, "other_ftrace"))
         self._write_raw("other_ftrace/raw.bin")
+        facts = self.collector.collect(request)
+        self.assertEqual(facts.result_paths[0].raw_tags, frozenset({"HOST_FTRACE"}))
+        self.assertEqual(facts.result_paths[0].unknown_raw_files, ("other_ftrace",))
         result = decider.decide(request)
-        self.assertIn("UNKNOWN_RAW_DATA", {issue.reason_code for issue in result.issues})
+        self.assertTrue(result.can_run_in_cpp, result.issues)
 
     def test_nonempty_host_pmu_directory_is_admitted_for_db_export(self):
         os.mkdir(os.path.join(self.data_path, "pmu"))
@@ -505,14 +508,29 @@ class TestCollectionFactsCollector(unittest.TestCase):
         self.assertEqual(facts.result_paths[0].raw_tags, frozenset())
         self.assertEqual(facts.result_paths[0].unknown_raw_files, ())
 
-    def test_pmu_directory_is_not_admitted_for_device_data(self):
+    def test_pmu_directory_is_not_tagged_as_host_pmu_for_device_data(self):
         os.mkdir(os.path.join(self.data_path, "pmu"))
         self._write_raw("pmu/host_pmu_all.data")
-        result = CppPipelineDecider(collector=self.collector, runtime_probe=StubRuntimeProbe()).decide(
-            self._request(command_type="db")
-        )
+        request = self._request(command_type="db")
+        facts = self.collector.collect(request)
+        self.assertEqual(facts.result_paths[0].raw_tags, frozenset())
+        self.assertEqual(facts.result_paths[0].unknown_raw_files, ("pmu",))
+        result = CppPipelineDecider(collector=self.collector, runtime_probe=StubRuntimeProbe()).decide(request)
+        self.assertTrue(result.can_run_in_cpp, result.issues)
+
+    def test_untagged_raw_files_are_logged_and_ignored_without_blocking_cpp(self):
+        self._write_raw("stars_soc.data.0.slice_0")
+        self._write_raw("aging.compact.memcpy_ext_info.slice_0")
+        decider = CppPipelineDecider(collector=self.collector, runtime_probe=StubRuntimeProbe())
+        with self.assertLogs(level="WARNING") as logs:
+            result = decider.decide(self._request())
+        self.assertTrue(result.can_run_in_cpp, result.issues)
+        self.assertTrue(any("aging.compact.memcpy_ext_info.slice_0" in msg for msg in logs.output))
+
+        self._write_raw("aicore.data.0.slice_0")
+        result = decider.decide(self._request())
         self.assertFalse(result.can_run_in_cpp)
-        self.assertIn("UNKNOWN_RAW_DATA", {issue.reason_code for issue in result.issues})
+        self.assertEqual([issue.reason_code for issue in result.issues], ["DATA_TAG_UNSUPPORTED"])
 
     def test_unknown_data_and_invalid_metadata_are_reported(self):
         self._write_raw("unknown.raw")
@@ -521,7 +539,7 @@ class TestCollectionFactsCollector(unittest.TestCase):
         facts = self.collector.collect(self._request())
         self.assertEqual(facts.result_paths[0].unknown_raw_files, ("unknown.raw",))
         result = CppPipelineDecider(collector=self.collector, runtime_probe=StubRuntimeProbe()).decide(self._request())
-        self.assertIn("UNKNOWN_RAW_DATA", {issue.reason_code for issue in result.issues})
+        self.assertNotIn("UNKNOWN_RAW_DATA", {issue.reason_code for issue in result.issues})
         self.assertIn("METADATA_MISSING", {issue.reason_code for issue in facts.issues})
         invalid_facts = self.collector.collect(self._request("/missing"))
         self.assertIn("RESULT_PATH_INVALID", {issue.reason_code for issue in invalid_facts.issues})

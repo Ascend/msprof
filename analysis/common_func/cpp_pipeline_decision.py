@@ -193,7 +193,6 @@ class RuntimeProbe:
 
 class CollectionFactsCollector:
     ANALYSIS_VERSION = InfoConfReader().ANALYSIS_VERSION
-    IGNORED_UNTAGGED_PATTERNS = ("stream_sq_info", "memmng_info")
     ALL_EXPORT_DRIVER_VERSION = InfoConfReader().ALL_EXPORT_VERSION
     SAMPLE_BASED = StrConstant.AIC_SAMPLE_BASED_MODE
     TASK_BASED = StrConstant.AIC_TASK_BASED_MODE
@@ -636,21 +635,13 @@ class CppPipelineDecider:
                 )
             )
         self._check_profiling_scene(path_facts, issues)
-        # Files without a FileDispatch tag (for example stream_sq_info) are ignored
-        # by the parsing flow and must not reject otherwise supported data.
-        unknown_files = [
-            name
-            for name in path_facts.unknown_raw_files
-            if not any(pattern in name for pattern in CollectionFactsCollector.IGNORED_UNTAGGED_PATTERNS)
-        ]
-        if unknown_files:
-            issues.append(
-                DecisionIssue(
-                    DecisionDimension.DATA,
-                    "UNKNOWN_RAW_DATA",
-                    "Non-empty raw files cannot be mapped to a known data tag.",
-                    {"path": path_facts.path, "files": unknown_files},
-                )
+        # Files without a FileDispatch / host-system / ftrace / host-pmu tag are ignored
+        # by the Python parsing flow as well and must not reject the full C pipeline.
+        if path_facts.unknown_raw_files:
+            logging.warning(
+                "Ignoring untagged raw files in %s during full C pipeline decision: %s",
+                path_facts.path,
+                ", ".join(path_facts.unknown_raw_files),
             )
         if supported_tags_by_position is None:
             return
