@@ -57,7 +57,7 @@ MEMCPY_INFO_FORMAT GenerateMemcpyInfoDataMap(const std::shared_ptr<const std::ve
 }
 
 AscendHardwareAssembler::AscendHardwareAssembler()
-    : JsonAssembler(PROCESS_TASK, {{MSPROF_JSON_FILE, FileCategory::MSPROF}})
+    : StreamTitlesAssembler(PROCESS_TASK, {{MSPROF_JSON_FILE, FileCategory::MSPROF}})
 {
 }
 
@@ -272,7 +272,7 @@ void AscendHardwareAssembler::GenerateTaskTrace(const std::vector<AscendTaskData
         FlowCategory category = taskTypeName == MODEL_EXECUTE_TASK_TYPE ? FlowCategory::GRAPH : FlowCategory::DEFAULT;
         formatPid = GetDevicePid(pidMap, data.deviceId, profPath, layer.sortIndex);
         uint32_t tid = GetPhysicStreamId(data.streamId);
-        pidTidSet_.insert({formatPid, tid});
+        RecordStreamLane({formatPid, tid}, {data.deviceId, data.streamId});
         const uint64_t aicPreprocessingStage = GetPreprocessingStage(blockDetailsMap, data, 0);
         const uint64_t aivPreprocessingStage = GetPreprocessingStage(blockDetailsMap, data, 1);
         if (data.taskType == Analysis::Common::KERNEL_SIMT_TASK_TYPE)
@@ -317,7 +317,7 @@ void AscendHardwareAssembler::GenerateKfcTrace(const std::vector<KfcTurnData> &k
         formatPid = GetDevicePid(pidMap, datum.deviceId, profPath, layer.sortIndex);
         uint32_t formatTid = GetPhysicStreamId(datum.streamId);
         // 存储pid，tid组合的最小集
-        pidTidSet_.insert({formatPid, formatTid});
+        RecordStreamLane({formatPid, formatTid}, {datum.deviceId, datum.streamId});
         std::shared_ptr<KfcTurnTraceEvent> event;
         MAKE_SHARED_RETURN_VOID(event, KfcTurnTraceEvent, formatPid, formatTid,
                                 static_cast<double>(datum.duration) / Analysis::Common::NS_TO_US,
@@ -351,7 +351,7 @@ void AscendHardwareAssembler::GenerateMemcpyAsyncTrace(DataInventory &dataInvent
         formatPid = GetDevicePid(pidMap, data.deviceId, profPath, layer.sortIndex);
         uint32_t tid = GetPhysicStreamId(data.streamId);
         // 存储pid，tid组合的最小集
-        pidTidSet_.insert({formatPid, tid});
+        RecordStreamLane({formatPid, tid}, {data.deviceId, data.streamId});
         std::shared_ptr<MemcpyAsyncEvent> event;
         // 计算拷贝数据量和带宽
         if (showFlag)
@@ -430,6 +430,7 @@ uint8_t AscendHardwareAssembler::AssembleData(DataInventory &dataInventory, cons
         WARN("Can't get task data from dataInventory");
         return DATA_NOT_EXIST;
     }
+    ClearStreamLanes();
     std::unordered_map<uint16_t, uint32_t> devicePid;
     auto layer = GetLayerInfo(PROCESS_TASK);
     if (taskData != nullptr)
@@ -447,7 +448,11 @@ uint8_t AscendHardwareAssembler::AssembleData(DataInventory &dataInventory, cons
     {
         GenerateKfcTrace(*kfcTurnData, profPath, layer, devicePid);
     }
-    GenerateTaskMetaData(devicePid, layer, events_, pidTidSet_);
+    GenerateHWMetaData(devicePid, layer, events_);
+    if (!WriteStreamTitles(dataInventory))
+    {
+        return ASSEMBLE_FAILED;
+    }
     if (events_.empty())
     {
         ERROR("Can't Generate any Ascend process data");

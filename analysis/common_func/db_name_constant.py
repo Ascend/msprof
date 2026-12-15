@@ -265,6 +265,7 @@ class DBNameConstant(metaclass=ABCMeta):
     # msproftx
     TABLE_MSPROFTX = "MsprofTx"
     TABLE_MSPROFTX_EX = "MsprofTxEx"
+    TABLE_MSTX_RESOURCE_NAME = "MstxResourceName"
 
     # stars
     TABLE_PCIE_DATA = "PcieData"

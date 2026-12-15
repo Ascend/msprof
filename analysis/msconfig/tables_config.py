@@ -791,6 +791,18 @@ class TablesConfig(MetaConfig):
             ('domain', 'TEXT', 'null'),
             ('message', 'TEXT, null'),
         ],
+        'MstxResourceNameMap': [
+            ('pid', 'INTEGER, null'),
+            ('tid', 'INTEGER, null'),  # Caller TID. An OS thread name targets resource_id.
+            ('resource_type', 'INTEGER, null'),
+            ('identifier_kind', 'INTEGER, null'),
+            ('resource_id', 'TEXT, null'),
+            ('domain_hash', 'TEXT, null'),
+            ('name', 'TEXT, null'),
+            ('timestamp', 'INTEGER, null'),
+            ('device_id', 'INTEGER, null'),
+            ('stream_id', 'INTEGER, null'),
+        ],
         'SioMap': [
             ('acc_id', 'INTEGER, null'),
             ('req_rx', 'NUMERIC, null'),

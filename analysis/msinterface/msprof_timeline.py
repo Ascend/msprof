@@ -26,10 +26,12 @@ from common_func.info_conf_reader import InfoConfReader
 from common_func.ms_constant.number_constant import NumberConstant
 from common_func.ms_constant.str_constant import StrConstant
 from common_func.msprof_iteration import MsprofIteration
+from common_func.path_manager import PathManager
 from common_func.singleton import singleton
 from common_func.trace_view_header_constant import TraceViewHeaderConstant
 from common_func.trace_view_manager import TraceViewManager
 from common_func.profiling_scene import ProfilingScene
+from msmodel.msproftx.msproftx_model import MstxResourceNameModel
 from profiling_bean.db_dto.step_trace_dto import IterationRange
 from viewer.association.host_connect_device import HostToDevice
 from viewer.training.step_trace_viewer import StepTraceViewer
@@ -42,12 +44,15 @@ class MsprofTimeline:
     """
 
     FILE_NAME = os.path.basename(__file__)
+    # (resource_type, identifier_kind) for names without a dedicated timeline track.
+    _HOST_RESOURCE_TYPES = {(2, 0): "Device", (4, 1): "Event", (5, 0): "Category", (7, 1): "Context"}
 
     def __init__(self: any) -> None:
         self._iter_range = None
         self._model_id = NumberConstant.DEFAULT_MODEL_ID
         self._result_dir = None
-        self._export_data_list = []
+        self._resource_name_host = None
+        self.init_export_data()
         self._iteration_time = (float('-inf'), float('inf'))
         self._default_sort_index = TraceViewHeaderConstant.DEFAULT_LAYER_SORT_START
         self.connect_list = {}
@@ -141,8 +146,101 @@ class MsprofTimeline:
             and layer_info.general_layer == TraceViewHeaderConstant.GENERAL_LAYER_CPU
         )
 
-    def init_export_data(self: any) -> None:
+    def init_export_data(self, result_dir=None) -> None:
         self._export_data_list = []
+        self._lane_streams = {}
+        self._stream_owners = {}
+        self._titles = {}
+        self._pending_tx = []
+        self._is_host = not result_dir or os.path.basename(result_dir) == PathManager.HOST
+        if result_dir and self._is_host:
+            # Host export covers the whole capture, independent of the last device's iteration.
+            self._iteration_time = (float('-inf'), float('inf'))
+
+        # Only the name indexes are shared by the host and devices of one capture.
+        host = PathManager.get_host_result_dir(result_dir) if result_dir else None
+        if host and host == self._resource_name_host:
+            return
+        self._thread_names = {}
+        self._host_resource_names = []
+        self._stream_names = {}
+        if host:
+            self._index_resource_names(MstxResourceNameModel.load(host))
+        self._resource_name_host = host
+
+    def _index_resource_names(self, rows):
+        # Rows are ordered by timestamp and rowid. A reused stream ID cannot identify a unique handle.
+        for pid, tid, kind, identifier_kind, identifier, domain_hash, name, timestamp, device_id, stream_id in rows:
+            if not name:
+                continue
+            if kind == 1 and identifier_kind == 0 and identifier.isdecimal():
+                self._thread_names[pid, int(identifier)] = name
+            elif kind == 3 and identifier_kind == 1 and device_id is not None and stream_id is not None:
+                key = pid, device_id, stream_id
+                previous = self._stream_names.get(key)
+                self._stream_names[key] = (
+                    (identifier, name) if not previous or previous[0] == identifier else (None, None)
+                )
+            elif (kind, identifier_kind) in self._HOST_RESOURCE_TYPES:
+                resource_type = self._HOST_RESOURCE_TYPES[kind, identifier_kind]
+                self._host_resource_names.append((pid, tid, resource_type, identifier, domain_hash, name, timestamp))
+
+    def get_host_tx_names(self):
+        return self._thread_names, self._host_resource_names if self._is_host else []
+
+    def _add_stream_events(self, events):
+        # Capture titles and physical stream IDs as the filtered events enter the combined timeline.
+        for event in events:
+            if event["pid"] not in self._stream_owners:
+                self._export_data_list.append(event)
+                continue
+            lane = event["pid"], event.get("tid")
+            if event["ph"] == "M" and event["name"] == "thread_name":
+                titles = self._titles.setdefault(lane, [])
+                titles.append(event)
+                if len(titles) > 1:
+                    continue
+            elif event["ph"] == "X":
+                args = event.get("args", {})
+                stream = args.get("Physic Stream Id", args.get("Stream Id"))
+                if stream is not None and self._lane_streams.setdefault(lane, stream) != stream:
+                    self._lane_streams[lane] = None
+            self._export_data_list.append(event)
+
+    def _finish_stream_names(self):
+        for lane, stream in self._lane_streams.items():
+            pid, device = self._stream_owners[lane[0]]
+            record = self._stream_names.get((pid, device, stream))
+            if record and record[1]:
+                self._set_lane_name(lane, record[1])
+        # Unnamed or ambiguous tracks keep every producer's default title.
+        for titles in self._titles.values():
+            self._export_data_list.extend(titles[1:])
+        self._titles.clear()
+        self._lane_streams.clear()
+
+    def _set_lane_name(self, lane, name):
+        titles = self._titles.pop(lane, None)
+        if not titles:
+            self._export_data_list.extend(TraceViewManager.metadata_event([["thread_name", *lane, name]]))
+            return
+        # Update every producer's header, including those only retained in standalone TX.
+        for title in titles:
+            title["args"]["name"] = name
+
+    def defer_device_tx(self, events, params):
+        if not self._stream_owners or not events:
+            return False
+        self._pending_tx.append((events, params))
+        return True
+
+    def pending_exports(self):
+        # TX-only exports do not pass through export_all_data.
+        if self._pending_tx:
+            self._finish_stream_names()
+        pending = self._pending_tx.copy()
+        self._pending_tx.clear()
+        return pending
 
     def add_export_data(self: any, export_data: json, data_type: str) -> None:
         """
@@ -166,7 +264,10 @@ class MsprofTimeline:
                         or self.is_in_iteration(value, start_time, end_time),
                         export_data,
                     )
-                self._export_data_list.extend(export_data)
+                if self._stream_owners and data_type in ("task_time", "msprof_tx"):
+                    self._add_stream_events(export_data)
+                else:
+                    self._export_data_list.extend(export_data)
         except (TypeError, ValueError) as err:
             logging.error(err, exc_info=Constant.TRACE_BACK_SWITCH)
             error(self.FILE_NAME, err)
@@ -195,8 +296,17 @@ class MsprofTimeline:
                 # get the msprof timeline layer info
                 layer_info = self.get_layer_info(process_name)
                 format_pid = TraceViewManager.get_format_pid(pid, layer_info)
+                if self._stream_names and process_name == TraceViewHeaderConstant.PROCESS_TASK:
+                    # Check the original ID before packing can alias another device in the low five bits.
+                    device = InfoConfReader().get_device_id()
+                    if device and device.isdecimal() and int(device) < (1 << TraceViewManager.INDEX_OFFSET):
+                        self._stream_owners[format_pid] = pid, int(device)
                 for value in json_data:
                     self.modify_timeline_info(process_name, layer_info, format_pid, value)
+                    if process_name == TraceViewHeaderConstant.PROCESS_API and value.get("name") == "thread_name":
+                        name = self._thread_names.get((pid, value["tid"]))
+                        if name:
+                            value["args"]["name"] = name
                 json_list.extend(json_data)
                 json_list.extend(self.get_layer_label_and_sort(format_pid, layer_info))
 
@@ -205,6 +315,7 @@ class MsprofTimeline:
         get bulk data
         :return: json for timeline
         """
+        self._finish_stream_names()
         data = EmptyClass()
         if not ProfilingScene().is_all_export():
             data = StepTraceViewer.get_one_iter_timeline_data(self._result_dir, self._iter_range)

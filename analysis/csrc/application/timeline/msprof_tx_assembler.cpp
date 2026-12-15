@@ -31,6 +31,33 @@ using namespace Analysis::Infra;
 using namespace Analysis::Utils;
 using namespace Analysis::Common;
 
+namespace
+{
+// Resource timestamps are absolute nanoseconds from the runtime, not host cycle counts.
+class ResourceNameEvent : public DurationEvent
+{
+   public:
+    ResourceNameEvent(uint32_t pid, const MstxResourceMark& mark)
+        : DurationEvent(pid, mark.tid, 0, DivideByPowersOfTenWithPrecision(mark.timestamp),
+                        "MSTX " + mark.type + ": " + mark.name),
+          mark_(mark)
+    {
+    }
+
+   private:
+    void ProcessArgs(JsonWriter& ostream) override
+    {
+        ostream["event_type"] << std::string("resource_name");
+        ostream["resource_type"] << mark_.type;
+        ostream["resource_id"] << mark_.identifier;
+        ostream["domain_hash"] << mark_.domainHash;
+        ostream["resource_name"] << mark_.name;
+    }
+
+    MstxResourceMark mark_;
+};
+}  // namespace
+
 std::string GetEventTypeStr(uint16_t eventType)
 {
     for (const auto& node : MSTX_EVENT_TYPE_TABLE)
@@ -77,11 +104,11 @@ void MsprofTxAssembler::GenerateTxExConnectionTrace(const MsprofTxHostData& data
 
 void MsprofTxAssembler::GenerateTxTrace(const std::vector<MsprofTxHostData>& txData, uint32_t pid)
 {
-    std::string eventTypeStr;
+    auto& tids = threadIds_[pid];
     for (const auto& data : txData)
     {
-        eventTypeStr = GetEventTypeStr(data.eventType);
-        hPidTidSet_.insert({pid, data.tid});
+        const auto eventTypeStr = GetEventTypeStr(data.eventType);
+        tids.insert(data.tid);
         if (data.connectionId == DEFAULT_CONNECTION_ID_MSTX)
         {  // tx数据没有connectionId
             std::shared_ptr<MsprofTxTraceEvent> tx;
@@ -104,7 +131,8 @@ void MsprofTxAssembler::GenerateTxTrace(const std::vector<MsprofTxHostData>& txD
     }
 }
 
-void MsprofTxAssembler::GenerateHMetaDataEvent(const LayerInfo& layer, uint32_t pid)
+void MsprofTxAssembler::GenerateHMetaDataEvent(const LayerInfo& layer, uint32_t pid, const std::set<uint32_t>& tids,
+                                               const MstxResourceNameData* names)
 {
     std::shared_ptr<MetaDataNameEvent> processName;
     MAKE_SHARED_RETURN_VOID(processName, MetaDataNameEvent, pid, DEFAULT_TID, META_DATA_PROCESS_NAME, layer.component);
@@ -116,16 +144,15 @@ void MsprofTxAssembler::GenerateHMetaDataEvent(const LayerInfo& layer, uint32_t 
     std::shared_ptr<MetaDataIndexEvent> proIndex;
     MAKE_SHARED_RETURN_VOID(proIndex, MetaDataIndexEvent, pid, DEFAULT_TID, META_DATA_PROCESS_INDEX, layer.sortIndex);
     events_.push_back(proIndex);
-    std::string thName;
-    for (const auto& it : hPidTidSet_)
+    for (const auto tid : tids)
     {
-        thName = "Thread " + std::to_string(it.second);
+        const auto* name = names ? names->FindThreadName(pid >> HIGH_BIT_OFFSET, tid) : nullptr;
+        const auto label = name ? *name : "Thread " + std::to_string(tid);
         std::shared_ptr<MetaDataNameEvent> threadName;
-        MAKE_SHARED_RETURN_VOID(threadName, MetaDataNameEvent, it.first, it.second, META_DATA_THREAD_NAME, thName);
+        MAKE_SHARED_RETURN_VOID(threadName, MetaDataNameEvent, pid, tid, META_DATA_THREAD_NAME, label);
         events_.push_back(threadName);
         std::shared_ptr<MetaDataIndexEvent> threadIndex;
-        MAKE_SHARED_RETURN_VOID(threadIndex, MetaDataIndexEvent, it.first, it.second, META_DATA_THREAD_INDEX,
-                                it.second);
+        MAKE_SHARED_RETURN_VOID(threadIndex, MetaDataIndexEvent, pid, tid, META_DATA_THREAD_INDEX, tid);
         events_.push_back(threadIndex);
     }
 }
@@ -133,18 +160,36 @@ void MsprofTxAssembler::GenerateHMetaDataEvent(const LayerInfo& layer, uint32_t 
 uint8_t MsprofTxAssembler::AssembleData(DataInventory& dataInventory, const std::string& profPath)
 {
     auto txData = dataInventory.GetPtr<std::vector<MsprofTxHostData>>();
-    if (txData == nullptr)
+    const auto names = dataInventory.GetPtr<MstxResourceNameData>();
+    const bool hasTx = txData && !txData->empty();
+    const bool hasMarks = names && !names->Marks().empty();
+    if (!hasTx && !hasMarks)
     {
-        WARN("Can't get msprof_host_tx data from dataInventory");
         return DATA_NOT_EXIST;
     }
     auto hostLayer = GetLayerInfo(PROCESS_MSPROFTX);
-    auto traceName = Context::GetInstance().GetPidNameFromInfoJson(HOST_ID, profPath);
-    hostLayer.component = traceName;
-    auto pid = Context::GetInstance().GetPidFromInfoJson(HOST_ID, profPath);
-    auto formatPid = JsonAssembler::GetFormatPid(pid, hostLayer.sortIndex);
-    GenerateTxTrace(*txData, formatPid);
-    GenerateHMetaDataEvent(hostLayer, formatPid);
+    hostLayer.component = Context::GetInstance().GetPidNameFromInfoJson(HOST_ID, profPath);
+    threadIds_.clear();
+    if (hasTx)
+    {
+        const auto pid = Context::GetInstance().GetPidFromInfoJson(HOST_ID, profPath);
+        GenerateTxTrace(*txData, GetFormatPid(pid, hostLayer.sortIndex));
+    }
+    if (hasMarks)
+    {
+        for (const auto& mark : names->Marks())
+        {
+            const auto pid = GetFormatPid(mark.pid, hostLayer.sortIndex);
+            threadIds_[pid].insert(mark.tid);
+            std::shared_ptr<ResourceNameEvent> event;
+            MAKE_SHARED_RETURN_VALUE(event, ResourceNameEvent, ASSEMBLE_FAILED, pid, mark);
+            events_.push_back(event);
+        }
+    }
+    for (const auto& process : threadIds_)
+    {
+        GenerateHMetaDataEvent(hostLayer, process.first, process.second, names.get());
+    }
     if (events_.empty())
     {
         ERROR("Can't Generate any msprof tx process data");

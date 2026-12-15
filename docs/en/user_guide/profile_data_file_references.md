@@ -846,16 +846,77 @@ As shown in [Figure 2](#en-us_topic_0000001798418925_fig912175631213), the mspro
 - Area 2: displays underlying NPU data, which contains the duration records of msproftx instrumentation and delivery to the device.
 - Area 3: displays details about each operator and API in a timeline. The details are displayed when you click the timeline.
 
+**Viewing Custom MSTX Resource Names in the Timeline<a name="mstx-resource-names"></a>**
+
+Call the MSTX naming APIs in your application to identify threads and streams by name in the timeline. You can also see when the application named other resources, such as events.
+
+Use versions of MSTX and the profiling tool that support resource naming. For collection with the msprof command, set `--msproftx=on`. For collection with AscendCL, include `ACL_PROF_MSPROFTX` in the `dataTypeConfig` argument to `aclprofCreateConfig`.
+
+Include `mstx/ms_tools_ext.h` in your application and call the following APIs during collection to name an OS thread, a stream, and an event. `threadId` is the thread ID (TID) of the target thread in the current process. `stream` and `event` are valid AscendCL handles.
+
+```cpp
+mstxNameOsThreadA(threadId, "input-worker");
+mstxNameRtStreamA(stream, "staging-stream");
+mstxNameRtStreamA(stream, "input-stream");
+mstxNameRtEventA(event, "input-ready");
+```
+
+After collection, run the following command to [parse and export the profile data](msprof_parsing_instruct.md#parsing-and-exporting-profile-data). Replace the example path with your collection directory.
+
+```bash
+msprof --export=on --output=/home/profiler_data/PROF_XXX --type=text
+```
+
+The `--type=text` option exports timeline data in JSON format. In the `mindstudio_profiler_output` directory, open `msprof_*.json` for the full timeline or `msprof_tx_*.json` for the msproftx subset. Table 2 shows how resource names appear in both files.
+
+**Table 2** MSTX naming APIs and their effects on the timeline
+
+|Resource|Naming API|Timeline display|
+|--|--|--|
+|OS thread|`mstxNameOsThreadA`|Track label of the target host thread|
+|Stream|`mstxNameRtStreamA`|Track label of the corresponding NPU stream|
+|Category in the default domain|`mstxNameCategoryA`|`MSTX Category: name` mark|
+|Category in a specified domain|`mstxDomainNameCategoryA`|`MSTX Category: name` mark|
+|Context|`mstxNameRtContextA`|`MSTX Context: name` mark|
+|Event|`mstxNameRtEventA`|`MSTX Event: name` mark|
+|Device|`mstxNameRtDeviceA`|`MSTX Device: name` mark|
+
+In `chrome://tracing`, click **Load** and open the exported `msprof_tx_*.json` file. [Figure 3](#mstx-track-names) shows data collected on an Ascend 910B2. The labels on the left identify the host thread `input-worker` and NPU stream `input-stream`. On the right, `Copy to NPU` and `Copy to host` are MSTX ranges that the application recorded for data transfers.
+
+Naming a thread or stream only updates its existing tracks in the file. In this example, the application names the same stream `staging-stream` and then `input-stream`. The track displays the last recorded name. Tracks without a unique match keep their default labels.
+
+**Figure 3** Custom thread and stream names<a name="mstx-track-names"></a>
+
+![Host thread input-worker and NPU stream input-stream](../figures/mstx_track_names.png)
+
+Each call that names a category, context, event, or device adds a zero-duration mark to the calling host thread at the time of the call.
+
+Enter `input-ready` in the search box in the upper right and click the right arrow to select the `MSTX Event: input-ready` mark. See **Args** in the details pane below ([Figure 4](#mstx-event-name)). Table 3 describes the corresponding JSON fields.
+
+**Figure 4** Details of an event naming mark<a name="mstx-event-name"></a>
+
+![Name and arguments of the MSTX Event: input-ready mark](../figures/mstx_event_name.png)
+
+**Table 3** Fields in the `args` object of a resource naming mark in JSON
+
+|Field|Type|Description|Example from Figure 4|
+|--|--|--|--|
+|`event_type`|String|Type of mark. Always `resource_name` for resource naming marks.|`"resource_name"`|
+|`resource_type`|String|Type of resource. Possible values are `Category`, `Context`, `Event`, and `Device`.|`"Event"`|
+|`resource_name`|String|Name passed to the naming API.|`"input-ready"`|
+|`resource_id`|String|Category or device ID, or context or event handle, in decimal notation. Handle values can vary between runs.|`"187650421257336"`|
+|`domain_hash`|String|Domain hash in decimal notation. Use it to distinguish categories with the same ID in different domains.|`"6438267842827357177"`|
+
 **msprof_tx Summary Data<a name="en-us_topic_0000001798418925_section15813213018"></a>**
 
 The msprof_tx summary data file is `msprof_tx_*.csv`.
 
 The following example shows the content format of `msprof_tx_*.csv`.
 
-**Figure 3**  msprof_tx summary data<a name="en-us_topic_0000001798418925_fig52151315519"></a>
+**Figure 5**  msprof_tx summary data<a name="en-us_topic_0000001798418925_fig52151315519"></a>
 ![](../figures/msprof_tx_summary_data.png "msprof_tx summary data")
 
-**Table 2** Field description
+**Table 4** Field description
 
 |Field|Description|
 |--|--|

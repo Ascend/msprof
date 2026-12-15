@@ -43,8 +43,6 @@ class JsonAssembler
                           const std::string &profPath, uint32_t index);
     void GenerateHWMetaData(const std::unordered_map<uint16_t, uint32_t> &pidMap, const struct LayerInfo &layerInfo,
                             JsonEventSink &res);
-    void GenerateTaskMetaData(const std::unordered_map<uint16_t, uint32_t> &pidMap, const struct LayerInfo &layer,
-                              JsonEventSink &res, std::set<std::pair<uint32_t, uint32_t>> &pidTidSet);
     static uint32_t GetFormatPid(uint32_t pid, uint32_t index, uint32_t deviceId = HOST_PID);
     static uint32_t GetDeviceIdFromPid(uint32_t pid);
     static uint32_t GetDisplaySortIndex(const struct LayerInfo &layerInfo);

@@ -17,14 +17,14 @@
 #ifndef ANALYSIS_APPLICATION_DEVICE_TX_ASSEMBLER_H
 #define ANALYSIS_APPLICATION_DEVICE_TX_ASSEMBLER_H
 
-#include "analysis/csrc/application/timeline/json_assembler.h"
+#include "analysis/csrc/application/timeline/stream_titles_assembler.h"
 #include "analysis/csrc/domain/entities/viewer_data/ai_task/include/ascend_task_data.h"
 
 namespace Analysis
 {
 namespace Application
 {
-class DeviceTxAssembler : public JsonAssembler
+class DeviceTxAssembler : public StreamTitlesAssembler
 {
    public:
     DeviceTxAssembler();
@@ -36,7 +36,6 @@ class DeviceTxAssembler : public JsonAssembler
     void GenerateTxConnectionTrace(const MsprofTxDeviceData &data, uint32_t formatPid);
 
    private:
-    std::set<std::pair<uint32_t, uint32_t>> dPidTidSet_;
     std::unordered_map<uint64_t, std::string> h2dMessage_;
 };
 

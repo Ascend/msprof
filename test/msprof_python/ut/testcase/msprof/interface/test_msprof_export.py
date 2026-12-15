@@ -614,6 +614,101 @@ class TestExportCommand(unittest.TestCase):
             test.list_map = {'export_type_list': ['acl'], 'devices_list': [1]}
             test._handle_export("")
 
+    def test_device_mstx_timeline_shares_final_stream_labels(self):
+        from msinterface.msprof_data_storage import MsprofDataStorage
+        from msinterface.msprof_export_data import MsProfExportDataUtils
+        from msinterface.msprof_timeline import MsprofTimeline
+
+        def task_events(*lanes):
+            events = [{'name': 'process_name', 'ph': 'M', 'pid': 123, 'tid': 0, 'args': {'name': 'Task Scheduler'}}]
+            for track, stream in lanes:
+                events.extend([
+                    {'name': 'thread_name', 'ph': 'M', 'pid': 123, 'tid': track, 'args': {'name': f'Stream {track}'}},
+                    {'name': 'task', 'ph': 'X', 'pid': 123, 'tid': track, 'ts': 10, 'dur': 1,
+                     'args': {'Physic Stream Id': stream}},
+                ])
+            return events
+
+        outputs = {}
+
+        def write_json(events, params):
+            outputs[params[StrConstant.PARAM_DATA_TYPE]] = json.loads(json.dumps(events))
+            return '{"status": 0}'
+
+        handlers = {
+            'task_time': '_get_task_time_data',
+            'msprof_tx': '_get_msproftx_data',
+            'msprof': '_get_bulk_data',
+        }
+        command = ExportCommand('timeline', Namespace(collection_path='test', iteration_id=3, model_id=1))
+        timeline = MsprofTimeline()
+        self.addCleanup(timeline.init_export_data)
+        names = [
+            (123, 99, 3, 1, '1000', '0', 'copy stream', 20, 0, 9),
+            (123, 99, 3, 1, '1001', '0', 'second stream', 21, 0, 10),
+        ]
+        export_data = 'msinterface.msprof_export_data'
+        overlap_viewer = mock.Mock()
+        overlap_viewer.get_timeline_data.return_value = []
+
+        def run_export(*types):
+            outputs.clear()
+            with mock.patch('msinterface.msprof_timeline.MstxResourceNameModel.load', return_value=names):
+                timeline.init_export_data('test/device_0')
+            command.list_map = {'export_type_list': [{'export_type': kind} for kind in types], 'devices_list': [0]}
+            with mock.patch.object(MsProfExportDataUtils, 'init_cfg_finished', True), \
+                    mock.patch.object(MsProfExportDataUtils, '_get_configs_with_data_type',
+                                      side_effect=lambda kind: {'handler': handlers[kind]}), \
+                    mock.patch.object(MsProfExportDataUtils, '_get_task_time_data',
+                                      return_value=task_events((9, 9), (10, 11))), \
+                    mock.patch(export_data + '.MsprofTxViewer.get_device_timeline_data',
+                               return_value=task_events((9, 9), (10, 10))), \
+                    mock.patch(export_data + '.PipelineOverlapViewer', return_value=overlap_viewer), \
+                    mock.patch.object(MsprofDataStorage, 'export_timeline_data_to_json', side_effect=write_json), \
+                    mock.patch.object(ProfilingScene(), 'is_all_export', return_value=True), \
+                    mock.patch.object(InfoConfReader(), 'get_device_id', return_value='0'), \
+                    mock.patch.object(timeline, '_iteration_time', (0, float('inf'))):
+                command._handle_export('test/device_0')
+            self.assertEqual([9, 10], [event['tid'] for event in outputs['msprof_tx'] if event['ph'] == 'X'])
+
+        def labels(report):
+            return {event['tid']: event['args']['name'] for event in outputs[report] if event['name'] == 'thread_name'}
+
+        run_export(ExportDataType.TASK_TIME, ExportDataType.MSPROF_TX, ExportDataType.MSPROF)
+        self.assertEqual(['task_time', 'msprof', 'msprof_tx'], list(outputs))
+        self.assertEqual({9: 'copy stream', 10: 'Stream 10'}, labels('msprof'))
+        self.assertEqual(labels('msprof'), labels('msprof_tx'))
+
+        # The main file may be listed before either producer.
+        run_export(ExportDataType.MSPROF, ExportDataType.MSPROF_TX, ExportDataType.TASK_TIME)
+        self.assertEqual({9: 'copy stream', 10: 'Stream 10'}, labels('msprof'))
+        self.assertEqual(labels('msprof'), labels('msprof_tx'))
+
+        run_export(ExportDataType.MSPROF_TX)
+        self.assertEqual(['msprof_tx'], list(outputs))
+        self.assertEqual({9: 'copy stream', 10: 'second stream'}, labels('msprof_tx'))
+
+        # A failed combined report must not discard the already collected standalone data.
+        overlap_viewer.get_timeline_data.side_effect = ProfException(ProfException.PROF_INVALID_DATA_ERROR)
+        run_export(ExportDataType.TASK_TIME, ExportDataType.MSPROF_TX, ExportDataType.MSPROF)
+        self.assertEqual(['task_time', 'msprof_tx'], list(outputs))
+        self.assertEqual({9: 'copy stream', 10: 'Stream 10'}, labels('msprof_tx'))
+
+    def test_deferred_tx_write_failure_is_reported_once_and_stops_remaining_writes(self):
+        from msinterface.msprof_data_storage import MsprofDataStorage
+        from msinterface.msprof_timeline import MsprofTimeline
+
+        command = ExportCommand('timeline', Namespace(collection_path='capture'))
+        command.list_map = {'export_type_list': []}
+        failure = ProfException(ProfException.PROF_INVALID_DATA_ERROR)
+        pending = [([{'pid': 123}], {'device_id': device}) for device in (0, 1)]
+        with mock.patch.object(MsprofTimeline(), 'pending_exports', return_value=pending), \
+                mock.patch.object(MsprofDataStorage, 'export_timeline_data_to_json', side_effect=failure) as write, \
+                mock.patch.object(command, '_report_export_exception') as report:
+            command._handle_export('capture/device_0')
+        write.assert_called_once_with(*pending[0])
+        report.assert_called_once_with(failure, 'capture/device_0')
+
     def test_handle_export_set_clear_mode_false(self):
         args_dic = {"collection_path": "test", "iteration_id": 3, "model_id": 1, "clear_mode": False}
         args = Namespace(**args_dic)
@@ -1007,6 +1102,25 @@ class TestExportCommand(unittest.TestCase):
 
         # 两个 pass 各跑一次 host 视图，device 视图因 reports 被跳过
         self.assertEqual([call.args[0] for call in view_data.call_args_list], ['test/host', 'test/host'])
+
+    def test_timeline_reloads_names_when_reexporting_the_same_capture(self):
+        from msinterface.msprof_timeline import MsprofTimeline
+
+        command = ExportCommand('timeline', Namespace(collection_path='capture'))
+        paths = {'collection_path': 'capture', 'host': 'capture/host', 'device': ['capture/device_0']}
+        timeline = MsprofTimeline()
+        self.addCleanup(timeline.init_export_data)
+        with mock.patch.object(command, '_view_data', side_effect=timeline.init_export_data), \
+                mock.patch.object(command, '_check_export_timeline_with_so', return_value=False), \
+                mock.patch(NAMESPACE + '.MsprofOutputSummary') as summary, \
+                mock.patch('msinterface.msprof_timeline.MstxResourceNameModel.load', return_value=[]) as load:
+            command._start_view(paths)
+            summary.return_value.export.side_effect = ProfException(ProfException.PROF_INVALID_DATA_ERROR)
+            with self.assertRaises(ProfException):
+                command._start_view(paths)
+            summary.return_value.export.side_effect = None
+            command._start_view(paths)
+        self.assertEqual([mock.call(os.path.realpath('capture/host'))] * 3, load.call_args_list)
 
     def test_start_view_should_export_host_view_when_timeline_stays_in_python(self):
         command = ExportCommand(MsProfCommonConstant.TIMELINE, Namespace(collection_path="test", export_format=None))

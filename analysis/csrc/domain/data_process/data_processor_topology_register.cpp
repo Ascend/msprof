@@ -34,6 +34,7 @@
 #include "analysis/csrc/domain/data_process/ai_task/model_name_processor.h"
 #include "analysis/csrc/domain/data_process/ai_task/msproftx_device_processor.h"
 #include "analysis/csrc/domain/data_process/ai_task/msproftx_host_processor.h"
+#include "analysis/csrc/domain/data_process/ai_task/mstx_resource_name_processor.h"
 #include "analysis/csrc/domain/data_process/ai_task/op_statistic_processor.h"
 #include "analysis/csrc/domain/data_process/ai_task/overlap_analysis_processor.h"
 #include "analysis/csrc/domain/data_process/ai_task/step_trace_processor.h"
@@ -116,6 +117,9 @@ REGISTER_PROCESSOR(MsprofTxDeviceProcessor, PROCESSOR_NAME_DEVICE_TX, true,
                              TOPO_NODE(DEVICE_PERSISTENCE, "AicpuPersistence")));
 
 REGISTER_PROCESSOR(MsprofTxHostProcessor, PROCESSOR_NAME_MSTX, true, TOPO_DEPS());
+
+REGISTER_PROCESSOR_WITH_DATA(MstxResourceNameProcessor, PROCESSOR_NAME_MSTX_RESOURCE_NAME, false,
+                             TOPO_DEPS(TOPO_NODE(DATA_PROCESSING, PROCESSOR_NAME_HASH)), StreamMap);
 
 REGISTER_PROCESSOR(StepTraceProcessor, PROCESSOR_NAME_STEP_TRACE, true,
                    TOPO_DEPS(TOPO_NODE(DEVICE_PERSISTENCE, "TracePersistence")));

@@ -25,7 +25,6 @@ from common_func.ms_constant.number_constant import NumberConstant
 from common_func.msvp_constant import MsvpConstant
 from common_func.trace_view_header_constant import TraceViewHeaderConstant
 from common_func.trace_view_manager import TraceViewManager
-from common_func.utils import Utils
 from common_func.ms_constant.str_constant import StrConstant
 from common_func.msvp_common import format_high_precision_for_csv
 from msmodel.msproftx.msproftx_model import MsprofTxModel, MsprofTxExModel
@@ -67,36 +66,17 @@ class MsprofTxViewer:
         return header
 
     @staticmethod
-    def get_time_timeline_header(msproftx_datas: tuple) -> list:
-        """
-        to get sequence chrome trace json header
-        :return: header of trace data list
-        """
-        pid_values = set()
-        tid_values = set()
-        json_tid_data = InfoConfReader().get_json_tid_data()
-        for msproftx_data in msproftx_datas:
-            pid_values.add(msproftx_data.pid)
-            tid_values.add(msproftx_data.tid)
-        meta_data = Utils.generator_to_list(
-            ["process_name", pid_value, json_tid_data, TraceViewHeaderConstant.PROCESS_MSPROFTX]
-            for pid_value in pid_values
-        )
-        meta_data.extend(
-            Utils.generator_to_list(
-                ["thread_name", pid_value, tid_value, "Thread {}".format(tid_value)]
-                for tid_value in tid_values
-                for pid_value in pid_values
-            )
-        )
-        meta_data.extend(
-            Utils.generator_to_list(
-                ["thread_sort_index", pid_value, tid_value, tid_value]
-                for tid_value in tid_values
-                for pid_value in pid_values
-            )
-        )
+    def get_time_timeline_header(msproftx_datas, thread_names=None, resource_names=()) -> list:
+        """Emit headers only for threads with TX events or resource naming marks."""
+        observed = {(data.pid, data.tid) for data in msproftx_datas}
+        observed.update((pid, tid) for pid, tid, *_ in resource_names)
+        pids = {pid for pid, _ in observed}
+        names = thread_names or {}
 
+        json_tid_data = InfoConfReader().get_json_tid_data()
+        meta_data = [["process_name", pid, json_tid_data, TraceViewHeaderConstant.PROCESS_MSPROFTX] for pid in pids]
+        meta_data.extend(["thread_name", pid, tid, names.get((pid, tid)) or f"Thread {tid}"] for pid, tid in observed)
+        meta_data.extend(["thread_sort_index", pid, tid, tid] for pid, tid in observed)
         return meta_data
 
     @staticmethod
@@ -157,6 +137,26 @@ class MsprofTxViewer:
             ]
             trace_data.append(trace_data_msproftx_ex)
         return trace_data
+
+    @staticmethod
+    def format_resource_name_data(resource_names):
+        # The naming record stores absolute nanoseconds, unlike the host counter used by marks.
+        for pid, tid, resource_type, resource_id, domain_hash, name, timestamp in resource_names:
+            args = {
+                "event_type": "resource_name",
+                "resource_type": resource_type,
+                "resource_name": name,
+                "resource_id": resource_id,
+                "domain_hash": domain_hash,
+            }
+            yield [
+                f"MSTX {resource_type}: {name}",
+                pid,
+                tid,
+                InfoConfReader().format_absolute_ns_to_us(timestamp),
+                0,
+                args,
+            ]
 
     @staticmethod
     def format_tx_summary_data(summary_data: list) -> list:
@@ -302,7 +302,7 @@ class MsprofTxViewer:
         summary_data.sort(key=lambda x: x[6])
         return self.configs.get('headers'), summary_data, len(summary_data)
 
-    def get_timeline_data(self: any) -> any:
+    def get_timeline_data(self: any, thread_names=None, resource_names=()) -> any:
         """
         to get timeline data
         :return:timeline data
@@ -316,7 +316,7 @@ class MsprofTxViewer:
             self.params.get('project'), DBNameConstant.DB_MSPROFTX, [DBNameConstant.TABLE_MSPROFTX_EX]
         ) as msproftx_ex_model:
             msproftx_ex_data = msproftx_ex_model.get_timeline_data()
-        if not msproftx_data and not msproftx_ex_data:
+        if not msproftx_data and not msproftx_ex_data and not resource_names:
             return []
 
         # add mark_id message to dict
@@ -324,11 +324,11 @@ class MsprofTxViewer:
             MsprofTxViewer.mark_id_message_dict[data.mark_id] = data.message
 
         tx_trace_data = self.format_tx_timeline_data(msproftx_data)
-        msproftx_ex_trace_data = self.format_tx_ex_timeline_data(msproftx_ex_data)
-        _trace = TraceViewManager.time_graph_trace(
-            TraceViewHeaderConstant.TOP_DOWN_TIME_GRAPH_HEAD, tx_trace_data + msproftx_ex_trace_data
-        )
-        result = TraceViewManager.metadata_event(self.get_time_timeline_header(msproftx_data + msproftx_ex_data))
+        tx_trace_data.extend(self.format_tx_ex_timeline_data(msproftx_ex_data))
+        tx_trace_data.extend(self.format_resource_name_data(resource_names))
+        _trace = TraceViewManager.time_graph_trace(TraceViewHeaderConstant.TOP_DOWN_TIME_GRAPH_HEAD, tx_trace_data)
+        headers = self.get_time_timeline_header(msproftx_data + msproftx_ex_data, thread_names, resource_names)
+        result = TraceViewManager.metadata_event(headers)
         result.extend(_trace)
         return result
 

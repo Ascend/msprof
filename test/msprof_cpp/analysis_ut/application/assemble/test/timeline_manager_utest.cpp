@@ -17,8 +17,10 @@
  */
 
 #include <algorithm>
+#include <map>
 #include <memory>
 #include <stdexcept>
+#include <tuple>
 #include <typeindex>
 #include <utility>
 
@@ -27,12 +29,23 @@
 #include "nlohmann/json.hpp"
 
 #include "analysis/csrc/application/deliverable_consumer.h"
+#include "analysis/csrc/application/include/report_map.h"
+#include "analysis/csrc/application/timeline/ascend_hardware_assembler.h"
+#include "analysis/csrc/application/timeline/cann_assembler.h"
+#include "analysis/csrc/application/timeline/device_tx_assembler.h"
 #include "analysis/csrc/application/timeline/json_constant.h"
+#include "analysis/csrc/application/timeline/msprof_tx_assembler.h"
 #include "analysis/csrc/application/timeline/timeline_factory.h"
 #include "analysis/csrc/application/timeline/timeline_manager.h"
-#include "analysis/csrc/application/include/report_map.h"
+#include "analysis/csrc/domain/data_process/ai_task/hash_init_processor.h"
+#include "analysis/csrc/domain/data_process/ai_task/mstx_resource_name_processor.h"
+#include "analysis/csrc/domain/entities/json_trace/include/meta_data_event.h"
+#include "analysis/csrc/domain/entities/viewer_data/ai_task/include/api_data.h"
 #include "analysis/csrc/domain/entities/viewer_data/ai_task/include/msprof_tx_host_data.h"
+#include "analysis/csrc/domain/entities/viewer_data/ai_task/include/mstx_resource_name_data.h"
+#include "analysis/csrc/domain/services/environment/context.h"
 #include "analysis/csrc/infrastructure/context/include/context.h"
+#include "analysis/csrc/infrastructure/db/include/db_runner.h"
 #include "analysis/csrc/infrastructure/dfx/error_code.h"
 #include "analysis/csrc/infrastructure/process/include/process_control.h"
 #include "analysis/csrc/infrastructure/process/include/topo_callback_process.h"
@@ -45,6 +58,12 @@ using namespace Analysis::Infra;
 namespace
 {
 const std::string PROF_PATH = "./timeline_test/PROF_0";
+
+template <typename T, typename U>
+bool HasInput(const std::vector<T>& inputs, const U& value)
+{
+    return std::find(inputs.begin(), inputs.end(), value) != inputs.end();
+}
 
 class TopologyRegistryGuard
 {
@@ -73,6 +92,8 @@ TEST(TimelineManagerUTest, ShouldBuildSelectedNodesWithPreAndPostDump)
     RuntimeProcessCollection processes;
     TopoGraphBuilder builder;
     ASSERT_TRUE(builder.Build(context, roots, processes));
+    const auto& keys = builder.GetRuntimeNodeKeys();
+    EXPECT_EQ(keys.count({TopoNodeStage::DATA_PROCESSING, PROCESSOR_NAME_MSTX_RESOURCE_NAME, "export"}), 0U);
 
     RuntimeProcessCollection::const_iterator pre = processes.end();
     RuntimeProcessCollection::const_iterator timeline = processes.end();
@@ -116,6 +137,37 @@ TEST(TimelineManagerUTest, ShouldBuildOnlySelectedReports)
     TimelineManager::GetTopologyRoots({"ascend"}, roots);
     ASSERT_EQ(roots.size(), 2UL);
     EXPECT_EQ(roots.front(), (TopoNodeId{TopoNodeStage::TIMELINE_EXPORT, PROCESS_TASK}));
+}
+
+TEST(TimelineManagerUTest, ResourceNamesAreOnlyInputToTheSelectedAssemblers)
+{
+    TopoBuildContext context;
+    context.scopeContexts["export"] = std::make_shared<Analysis::Infra::Context>();
+    context.scopeInventories["export"] = std::make_shared<DataInventory>();
+    TimelineManager::GetTopologyRoots({"ascend", "device_tx", "cann", "msproftx"}, context.selectedExportRoots);
+    // The unified pipeline passes the selected reports separately from the graph entry point.
+    const TopoNodeId post{TopoNodeStage::FLOW_CONTROL, TIMELINE_POST_DUMP, "export"};
+    RuntimeProcessCollection graph;
+    TopoGraphBuilder builder;
+    ASSERT_TRUE(builder.Build(context, {post}, graph));
+    const auto& keys = builder.GetRuntimeNodeKeys();
+    const auto names = keys.at({TopoNodeStage::DATA_PROCESSING, PROCESSOR_NAME_MSTX_RESOURCE_NAME, "export"});
+    EXPECT_FALSE(graph.at(names).mandatory);
+    // The reader must wait for the map and keep it alive until it has indexed the names.
+    EXPECT_TRUE(HasInput(graph.at(names).processDependence,
+                         keys.at({TopoNodeStage::DATA_PROCESSING, PROCESSOR_NAME_HASH, "export"})));
+    EXPECT_TRUE(HasInput(graph.at(names).paramTypes, typeid(StreamMap)));
+    for (const auto& layer : {PROCESS_TASK, PROCESS_DEVICE_TX, PROCESS_API, PROCESS_MSPROFTX})
+    {
+        SCOPED_TRACE(layer);
+        const auto key = keys.at({TopoNodeStage::TIMELINE_EXPORT, layer, "export"});
+        EXPECT_FALSE(HasInput(graph.at(key).completionDependence, names));
+        EXPECT_TRUE(HasInput(graph.at(key).processDependence, names));
+        EXPECT_TRUE(HasInput(graph.at(key).paramTypes, typeid(MstxResourceNameData)));
+    }
+    // Stream titles are written by the two assemblers themselves, so no extra writer node may reappear.
+    EXPECT_EQ(keys.count({TopoNodeStage::TIMELINE_EXPORT, "TIMELINE:STREAM_NAME", "export"}), 0U);
+    EXPECT_TRUE(graph.at(keys.at(post)).paramTypes.empty());
 }
 
 TEST(TimelineManagerUTest, PreDumpShouldOnlyWaitForMsprofTxHostData)
@@ -289,6 +341,386 @@ TEST(TimelineManagerUTest, ShouldNotCreateJsonWhenNoAssemblerWritesEvents)
     const std::vector<std::string> files = File::GetOriginData(outputPath, {MSPROF_JSON_FILE}, {});
     EXPECT_TRUE(files.empty());
     EXPECT_TRUE(File::RemoveDir(basePath, 0));
+}
+
+class TimelineResourceNamesUTest : public testing::Test
+{
+   protected:
+    using NameRow = std::tuple<int, int, int, int, std::string, std::string, std::string, uint64_t, int, int>;
+    const std::string profPath = "./PROF_timeline_resource_names";
+    const std::string output = File::PathJoin({profPath, Analysis::Common::OUTPUT_PATH});
+    const std::string dbPath = File::PathJoin({profPath, "host", "sqlite", "msproftx.db"});
+
+    void SetUp() override
+    {
+        const auto host = File::PathJoin({profPath, "host"});
+        const auto sqlite = File::PathJoin({host, "sqlite"});
+        ASSERT_TRUE(File::CreateDir(profPath));
+        ASSERT_TRUE(File::CreateDir(host));
+        ASSERT_TRUE(File::CreateDir(sqlite));
+        ASSERT_TRUE(File::CreateDir(output));
+        MOCKER_CPP(&Analysis::Domain::Environment::Context::GetPidFromInfoJson).stubs().will(returnValue(123U));
+    }
+
+    void TearDown() override
+    {
+        GlobalMockObject::verify();
+        File::RemoveDir(profPath, 0);
+    }
+
+    template <typename T>
+    static bool InjectStreamActivity(DataInventory& inventory, T activity, uint32_t streamId)
+    {
+        activity.deviceId = 0;
+        activity.streamId = streamId;
+        activity.timestamp = 1000;
+        activity.duration = 300;
+        return inventory.Inject(std::make_shared<std::vector<T>>(1, activity));
+    }
+
+    void StoreNames(const std::vector<NameRow>& rows)
+    {
+        const std::string table = "MstxResourceName";
+        DBRunner db(dbPath);
+        ASSERT_TRUE(db.CreateTable(table, {{"pid", "INTEGER"},
+                                           {"tid", "INTEGER"},
+                                           {"resource_type", "INTEGER"},
+                                           {"identifier_kind", "INTEGER"},
+                                           {"resource_id", "TEXT"},
+                                           {"domain_hash", "TEXT"},
+                                           {"name", "TEXT"},
+                                           {"timestamp", "INTEGER"},
+                                           {"device_id", "INTEGER"},
+                                           {"stream_id", "INTEGER"}}));
+        ASSERT_TRUE(db.InsertData(table, rows));
+    }
+
+    void CheckStreamExport(const std::string& report, uint32_t streamId, const std::string& expectedTitle)
+    {
+        const bool deviceTx = report == "device_tx";
+        SCOPED_TRACE(report);
+        TopoBuildContext context;
+        context.profPath = profPath;
+        context.scopeContexts["export"] = std::make_shared<Analysis::Infra::Context>();
+        auto inventory = std::make_shared<DataInventory>();
+        context.scopeInventories["export"] = inventory;
+        std::vector<TopoNodeId> roots;
+        TimelineManager::GetTopologyRoots({report}, roots);
+        RuntimeProcessCollection graph;
+        TopoGraphBuilder builder;
+        ASSERT_TRUE(builder.Build(context, roots, graph));
+        const auto& keys = builder.GetRuntimeNodeKeys();
+        const auto& other = deviceTx ? PROCESS_TASK : PROCESS_DEVICE_TX;
+        EXPECT_EQ(keys.count({TopoNodeStage::TIMELINE_EXPORT, other, "export"}), 0U);
+
+        // Supply device activity, but let the real processors load the stream map and names from SQLite.
+        AscendTaskData task;
+        task.hostType = "KERNEL_AICORE";
+        ASSERT_TRUE(deviceTx ? InjectStreamActivity(*inventory, MsprofTxDeviceData{}, streamId)
+                             : InjectStreamActivity(*inventory, task, streamId));
+        for (auto& node : graph)
+        {
+            auto& process = node.second;
+            if (process.stage == TopoNodeStage::DATA_PROCESSING &&
+                process.processName != PROCESSOR_NAME_HASH && process.processName != PROCESSOR_NAME_MSTX_RESOURCE_NAME)
+            {
+                process.creator = []() -> std::unique_ptr<Process>
+                {
+                    return std::unique_ptr<Process>(new TopoCallbackProcess([](DataInventory&) { return true; }));
+                };
+            }
+        }
+        ProcessControl executor(graph);
+        ASSERT_TRUE(executor.ExecuteProcess());
+        const auto reader = keys.at({TopoNodeStage::DATA_PROCESSING, PROCESSOR_NAME_MSTX_RESOURCE_NAME, "export"});
+        EXPECT_EQ(executor.GetRuntimeResults().at(reader).state, RuntimeProcessState::SUCCEEDED);
+        const auto files = File::GetOriginData(output, {MSPROF_JSON_FILE}, {});
+        ASSERT_EQ(files.size(), deviceTx ? 2U : 1U);
+        EXPECT_EQ(File::GetOriginData(output, {MSPROF_TX_FILE}, {}).size(), deviceTx ? 1U : 0U);
+        for (const auto& file : files)
+        {
+            nlohmann::json events;
+            ASSERT_EQ(FileReader(file).ReadJson(events), Analysis::ANALYSIS_OK);
+            std::vector<std::string> labels;
+            for (const auto& event : events)
+            {
+                if (event.at("name") == META_DATA_THREAD_NAME)
+                {
+                    labels.push_back(event.at("args").at("name").get<std::string>());
+                }
+            }
+            EXPECT_EQ(labels, std::vector<std::string>{expectedTitle});
+            ASSERT_TRUE(File::DeleteFile(file));
+        }
+    }
+};
+
+TEST_F(TimelineResourceNamesUTest, WritesNamingCallsWithoutOrdinaryTxInBothTimelines)
+{
+    const uint64_t timeNs = 1717575960208020758ULL;
+    const std::string handle = "18446744073709551615";
+    const std::vector<NameRow> rows{
+        {123, 99, 5, 0, "42", "17", "default category", timeNs, -1, -1},
+        {123, 99, 5, 0, "42", handle, "other domain", timeNs, -1, -1},
+        {123, 99, 7, 1, handle, "17", "context", timeNs, -1, -1},
+        {123, 99, 4, 1, handle, "17", "process_name", timeNs, -1, -1},
+        {123, 99, 2, 0, "0", "17", "accelerator", timeNs, -1, -1},
+        {123, 99, 2, 0, "0", "17", "renamed", timeNs + 1, -1, -1},
+    };
+    ASSERT_NO_FATAL_FAILURE(StoreNames(rows));
+    // Exercise the selected Host graph with valid clock metadata but no MsprofTx or MsprofTxEx table.
+    MOCKER_CPP(&Analysis::Domain::Environment::Context::GetProfTimeRecordInfo).stubs().will(returnValue(true));
+    MOCKER_CPP(&Analysis::Domain::Environment::Context::GetSyscntConversionParams).stubs().will(returnValue(true));
+    TopoBuildContext context;
+    context.profPath = profPath;
+    context.scopeContexts["export"] = std::make_shared<Analysis::Infra::Context>();
+    context.scopeInventories["export"] = std::make_shared<DataInventory>();
+    std::vector<TopoNodeId> roots;
+    TimelineManager::GetTopologyRoots({"msproftx"}, roots);
+    RuntimeProcessCollection graph;
+    TopoGraphBuilder builder;
+    ASSERT_TRUE(builder.Build(context, roots, graph));
+    ProcessControl executor(graph);
+    ASSERT_TRUE(executor.ExecuteProcess());
+
+    const auto files = File::GetOriginData(output, {MSPROF_JSON_FILE}, {});
+    ASSERT_EQ(files.size(), 2U);
+    ASSERT_EQ(File::GetOriginData(output, {MSPROF_TX_FILE}, {}).size(), 1U);
+    const uint32_t pid = (123U << HIGH_BIT_OFFSET) | (LAYER_FRAMEWORK_SORT << MIDDLE_BIT_OFFSET) | HOST_PID;
+    const std::vector<std::string> types{"Category", "Category", "Context", "Event", "Device", "Device"};
+    for (const auto& file : files)
+    {
+        nlohmann::json events;
+        ASSERT_EQ(FileReader(file).ReadJson(events), Analysis::ANALYSIS_OK);
+        size_t index = 0;
+        size_t titles = 0;
+        for (const auto& event : events)
+        {
+            EXPECT_EQ(event.at("pid"), pid);
+            if (event.at("name") == META_DATA_THREAD_NAME)
+            {
+                EXPECT_EQ(event.at("args").at("name"), "Thread 99");
+                ++titles;
+            }
+            if (event.at("ph") != "X")
+            {
+                continue;
+            }
+            ASSERT_LT(index, rows.size());
+            const auto& row = rows[index];
+            const auto& args = event.at("args");
+            EXPECT_EQ(event.at("tid"), 99);
+            EXPECT_EQ(event.at("dur"), 0);
+            EXPECT_EQ(event.at("ts"), index == 5 ? "1717575960208020.759" : "1717575960208020.758");
+            EXPECT_EQ(event.at("name"), "MSTX " + types[index] + ": " + std::get<6>(row));
+            EXPECT_EQ(args.at("event_type"), "resource_name");
+            EXPECT_EQ(args.at("resource_type"), types[index]);
+            EXPECT_EQ(args.at("resource_id"), std::get<4>(row));
+            EXPECT_EQ(args.at("domain_hash"), std::get<5>(row));
+            EXPECT_EQ(args.at("resource_name"), std::get<6>(row));
+            ++index;
+        }
+        EXPECT_EQ(index, rows.size());
+        EXPECT_EQ(titles, 1U);
+    }
+}
+
+TEST_F(TimelineResourceNamesUTest, SelectedStreamProducerWritesTitlesWithoutEnablingTheOtherReport)
+{
+    ASSERT_NO_FATAL_FAILURE(StoreNames({{123, 99, 3, 1, "4567", "0", "copy stream", 10, 0, 9}}));
+    ASSERT_NO_FATAL_FAILURE(CheckStreamExport("ascend", 9, "copy stream"));
+    ASSERT_NO_FATAL_FAILURE(CheckStreamExport("device_tx", 9, "copy stream"));
+}
+
+TEST_F(TimelineResourceNamesUTest, SelectedReportResolvesPhysicalStreamFromGeMapping)
+{
+    ASSERT_NO_FATAL_FAILURE(StoreNames({{123, 99, 3, 1, "4567", "0", "copy stream", 10, 0, 40}}));
+    DBRunner db(File::PathJoin({profPath, "host", "sqlite", "ge_logic_stream_info.db"}));
+    const std::string table = "GeLogicStreamInfo";
+    ASSERT_TRUE(db.CreateTable(table, {{"physic_stream", "INTEGER"}, {"logic_stream", "INTEGER"}}));
+    const std::vector<std::tuple<uint32_t, uint32_t>> streams{{11, 40}};
+    ASSERT_TRUE(db.InsertData(table, streams));
+
+    // Device TX must retain the map even when the Task report, another consumer of the map, is absent.
+    ASSERT_NO_FATAL_FAILURE(CheckStreamExport("device_tx", 11, "copy stream"));
+    ASSERT_NO_FATAL_FAILURE(CheckStreamExport("ascend", 11, "copy stream"));
+}
+
+TEST_F(TimelineResourceNamesUTest, BrokenNameTableFallsBackToTheDefaultStreamTitle)
+{
+    DBRunner db(dbPath);
+    ASSERT_TRUE(db.CreateTable("MstxResourceName", {{"pid", "INTEGER"}}));
+    // An unreadable name table counts as "no naming data", so the report keeps its default title instead of vanishing.
+    ASSERT_NO_FATAL_FAILURE(CheckStreamExport("device_tx", 9, "Stream 9"));
+}
+
+TEST_F(TimelineResourceNamesUTest, WritesUserNamesToMatchingTracksInMainAndMstxTimelines)
+{
+    const std::vector<NameRow> rows{
+        {123, 99, 1, 0, "12", "0", "worker", 10, -1, -1},
+        {123, 99, 3, 1, "4567", "0", "initial", 10, 0, 9},
+        {123, 99, 3, 1, "4567", "0", "copy stream", 10, 0, 9},
+        {123, 99, 3, 1, "4567", "0", "other device", 10, 1, 9},
+        {123, 99, 3, 1, "5510", "0", "first handle", 10, 0, 10},
+        {123, 99, 3, 1, "6610", "0", "reused stream ID", 11, 0, 10},
+        {123, 99, 3, 1, "5510", "0", "still ambiguous", 12, 0, 10},
+        {123, 99, 3, 1, "8901", "0", "ambiguous stream", 10, 0, 40},
+        {123, 99, 3, 1, "9012", "0", "other ambiguous stream", 10, 0, 11},
+        {123, 99, 3, 1, "9013", "0", "TX only", 10, 0, 12},
+        {124, 99, 1, 0, "12", "0", "another process", 20, -1, -1},
+        {124, 99, 3, 1, "4567", "0", "another process", 20, 0, 9},
+    };
+    ASSERT_NO_FATAL_FAILURE(StoreNames(rows));
+
+    DataInventory inventory;
+    auto api = std::make_shared<std::vector<ApiData>>(1);
+    api->front().threadId = 12;
+    api->front().timestamp = 1000;
+    api->front().end = 1100;
+    api->front().apiName = "launch";
+    ASSERT_TRUE(inventory.Inject(std::move(api)));
+
+    auto hostTx = std::make_shared<std::vector<MsprofTxHostData>>(1);
+    auto& mark = hostTx->front();
+    mark.tid = 12;
+    mark.timestamp = 1000;
+    mark.end = 1250;
+    mark.eventType = 0;
+    mark.message = "worker mark";
+    ASSERT_TRUE(inventory.Inject(std::move(hostTx)));
+
+    auto deviceTx = std::make_shared<std::vector<MsprofTxDeviceData>>();
+    for (uint32_t streamId : {9U, 10U, 11U, 12U})
+    {
+        MsprofTxDeviceData task;
+        task.deviceId = 0;
+        task.streamId = streamId;
+        task.timestamp = 1000;
+        task.duration = 200;
+        deviceTx->push_back(task);
+    }
+    ASSERT_TRUE(inventory.Inject(std::move(deviceTx)));
+
+    auto hardware = std::make_shared<std::vector<AscendTaskData>>();
+    for (uint32_t streamId : {9U, 10U, 40U})
+    {
+        AscendTaskData task;
+        task.deviceId = 0;
+        task.streamId = streamId;
+        task.timestamp = 1000;
+        task.duration = 300;
+        task.hostType = "KERNEL_AICORE";
+        hardware->push_back(task);
+    }
+    hardware->push_back(hardware->front());
+    hardware->back().deviceId = 1;
+    ASSERT_TRUE(inventory.Inject(std::move(hardware)));
+    auto streamIds = std::make_shared<StreamMap>();
+    streamIds->emplace(40, 11);
+    ASSERT_TRUE(inventory.Inject(std::move(streamIds)));
+
+    auto assemble = [&]()
+    {
+        ASSERT_TRUE(CannAssembler().Run(inventory, profPath));
+        ASSERT_TRUE(MsprofTxAssembler().Run(inventory, profPath));
+        ASSERT_TRUE(DeviceTxAssembler().Run(inventory, profPath));
+        ASSERT_TRUE(AscendHardwareAssembler().Run(inventory, profPath));
+        ASSERT_TRUE(TimelineManager::PostDumpJson());
+    };
+    ASSERT_TRUE(TimelineManager::PreDumpJson());
+    ASSERT_NO_FATAL_FAILURE(assemble());
+    const auto baselineFiles = File::GetOriginData(output, {MSPROF_TX_FILE}, {});
+    ASSERT_EQ(baselineFiles.size(), 1U);
+    nlohmann::json standaloneBaseline;
+    ASSERT_EQ(FileReader(baselineFiles.front()).ReadJson(standaloneBaseline), Analysis::ANALYSIS_OK);
+    for (const auto& file : File::GetOriginData(output, {MSPROF_JSON_FILE}, {}))
+    {
+        ASSERT_TRUE(File::DeleteFile(file));
+    }
+
+    ASSERT_TRUE(MstxResourceNameProcessor(profPath).Run(inventory, PROCESSOR_NAME_MSTX_RESOURCE_NAME));
+    const auto names = inventory.GetPtr<MstxResourceNameData>();
+    ASSERT_NE(names, nullptr);
+    const auto thread = names->FindThreadName(123, 12);
+    ASSERT_NE(thread, nullptr);
+    EXPECT_EQ(*thread, "worker");
+    EXPECT_EQ(names->FindThreadName(123, 99), nullptr);
+    EXPECT_EQ(names->FindThreadName(124, 12), nullptr);
+    EXPECT_EQ(names->FindStreamName(123, 0, 10), nullptr);
+    ASSERT_TRUE(TimelineManager::PreDumpJson());
+    ASSERT_NO_FATAL_FAILURE(assemble());
+
+    const auto files = File::GetOriginData(output, {MSPROF_JSON_FILE}, {});
+    ASSERT_EQ(files.size(), 2U);
+    const uint32_t deviceZeroPid = (123U << HIGH_BIT_OFFSET) | (LAYER_ASCEND_HW_SORT << MIDDLE_BIT_OFFSET);
+    const uint32_t deviceOnePid = deviceZeroPid | 1U;
+    const uint32_t hostPid = (123U << HIGH_BIT_OFFSET) | (LAYER_FRAMEWORK_SORT << MIDDLE_BIT_OFFSET) | HOST_PID;
+    using TrackNames = std::map<StreamTrack, std::vector<std::string>>;
+    const uint32_t cannPid = (123U << HIGH_BIT_OFFSET) | (LAYER_CANN_SORT << MIDDLE_BIT_OFFSET) | HOST_PID;
+    // Task stream 40 and Device TX stream 11 share display track 11 but have different names.
+    // Both reports must keep the default title, regardless of which report writes it first.
+    const TrackNames expectedMain{
+        {{cannPid, 12}, {"worker"}},
+        {{hostPid, 12}, {"worker"}},
+        {{deviceZeroPid, 9}, {"copy stream", "copy stream"}},
+        {{deviceZeroPid, 10}, {"Stream 10", "Stream 10"}},
+        {{deviceZeroPid, 11}, {"Stream 11", "Stream 11"}},
+        {{deviceZeroPid, 12}, {"TX only"}},
+        {{deviceOnePid, 9}, {"other device"}},
+    };
+    const TrackNames expectedMstx{
+        {{hostPid, 12}, {"worker"}},
+        {{deviceZeroPid, 9}, {"copy stream"}},
+        {{deviceZeroPid, 10}, {"Stream 10"}},
+        {{deviceZeroPid, 11}, {"Stream 11"}},
+        {{deviceZeroPid, 12}, {"TX only"}},
+    };
+    const auto withoutThreadNames = [](const nlohmann::json& events)
+    {
+        auto unchangedEvents = nlohmann::json::array();
+        for (const auto& event : events)
+        {
+            if (event.at("name") != META_DATA_THREAD_NAME)
+            {
+                unchangedEvents.push_back(event);
+            }
+        }
+        return unchangedEvents;
+    };
+    bool comparedStandalone = false;
+    for (const auto& file : files)
+    {
+        const bool standalone = File::BaseName(file).find(MSPROF_TX_FILE + "_") == 0;
+        nlohmann::json events;
+        ASSERT_EQ(FileReader(file).ReadJson(events), Analysis::ANALYSIS_OK);
+        TrackNames labels;
+        size_t durationEvents = 0;
+        for (const auto& event : events)
+        {
+            if (event.at("name") == META_DATA_THREAD_NAME)
+            {
+                labels[{event.at("pid").get<uint32_t>(), event.at("tid").get<uint32_t>()}].push_back(
+                    event.at("args").at("name").get<std::string>());
+            }
+            else if (event.at("ph") == "X")
+            {
+                ++durationEvents;
+            }
+        }
+        if (standalone)
+        {
+            EXPECT_FALSE(comparedStandalone);
+            EXPECT_EQ(labels, expectedMstx);
+            EXPECT_EQ(withoutThreadNames(events), withoutThreadNames(standaloneBaseline));
+            comparedStandalone = true;
+        }
+        else
+        {
+            EXPECT_EQ(labels, expectedMain);
+            EXPECT_EQ(durationEvents, 10U);
+        }
+    }
+    EXPECT_TRUE(comparedStandalone);
 }
 
 TEST(TimelineManagerUTest, ShouldReportUnwritableOutputWhenFirstEventsArrive)

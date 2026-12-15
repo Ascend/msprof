@@ -37,6 +37,7 @@
 #include "analysis/csrc/domain/entities/viewer_data/ai_task/include/kfc_turn_data.h"
 #include "analysis/csrc/domain/entities/viewer_data/ai_task/include/memcpy_info_data.h"
 #include "analysis/csrc/domain/entities/viewer_data/ai_task/include/msprof_tx_host_data.h"
+#include "analysis/csrc/domain/entities/viewer_data/ai_task/include/mstx_resource_name_data.h"
 #include "analysis/csrc/domain/entities/viewer_data/ai_task/include/step_trace_data.h"
 #include "analysis/csrc/domain/entities/viewer_data/ai_task/include/task_info_data.h"
 #include "analysis/csrc/domain/entities/viewer_data/system/include/acc_pmu_data.h"
@@ -78,15 +79,20 @@ REGISTER_TOPO_NODE_SEQUENCE(typeid(void), TOPO_NODE(FLOW_CONTROL, TIMELINE_PRE_D
                             TimelineManager::ResolveTimelinePreDumpDependencies, true);
 REGISTER_TOPO_NODE_DEPENDENT_DATA(TOPO_NODE(FLOW_CONTROL, TIMELINE_PRE_DUMP), std::vector<MsprofTxHostData>);
 
-REGISTER_TIMELINE_NODE_WITH_DATA(
-    PROCESS_TASK,
-    TOPO_DEPS(TOPO_NODE(FLOW_CONTROL, TIMELINE_PRE_DUMP), TOPO_NODE(DATA_PROCESSING, PROCESSOR_NAME_TASK),
-              TOPO_NODE(DATA_PROCESSING, PROCESSOR_NAME_KFC_TASK),
-              TOPO_NODE(DATA_PROCESSING, PROCESSOR_NAME_COMPUTE_TASK_INFO),
-              TOPO_NODE(DATA_PROCESSING, PROCESSOR_NAME_API), TOPO_NODE(DATA_PROCESSING, PROCESSOR_NAME_MEMCPY_INFO),
-              TOPO_NODE(DATA_PROCESSING, PROCESSOR_NAME_BLOCK_DETAIL)),
-    false, std::unordered_map<uint32_t, uint32_t>, std::vector<TaskInfoData>, std::vector<ApiData>,
-    std::vector<MemcpyInfoData>, std::vector<AscendTaskData>, std::vector<KfcTurnData>, std::vector<BlockDetailData>);
+// These four reports read the MSTX resource names, so the name reader runs first. Captures without naming data still
+// report success there, and the assembler then falls back to the default thread and stream titles.
+REGISTER_TIMELINE_NODE_WITH_DATA(PROCESS_TASK,
+                                 TOPO_DEPS(TOPO_NODE(FLOW_CONTROL, TIMELINE_PRE_DUMP),
+                                           TOPO_NODE(DATA_PROCESSING, PROCESSOR_NAME_TASK),
+                                           TOPO_NODE(DATA_PROCESSING, PROCESSOR_NAME_KFC_TASK),
+                                           TOPO_NODE(DATA_PROCESSING, PROCESSOR_NAME_COMPUTE_TASK_INFO),
+                                           TOPO_NODE(DATA_PROCESSING, PROCESSOR_NAME_API),
+                                           TOPO_NODE(DATA_PROCESSING, PROCESSOR_NAME_MEMCPY_INFO),
+                                           TOPO_NODE(DATA_PROCESSING, PROCESSOR_NAME_BLOCK_DETAIL),
+                                           TOPO_NODE(DATA_PROCESSING, PROCESSOR_NAME_MSTX_RESOURCE_NAME)),
+                                 false, std::unordered_map<uint32_t, uint32_t>, std::vector<TaskInfoData>,
+                                 std::vector<ApiData>, std::vector<MemcpyInfoData>, std::vector<AscendTaskData>,
+                                 std::vector<KfcTurnData>, std::vector<BlockDetailData>, MstxResourceNameData);
 REGISTER_TIMELINE_NODE_WITH_DATA(PROCESS_ACC_PMU,
                                  TOPO_DEPS(TOPO_NODE(FLOW_CONTROL, TIMELINE_PRE_DUMP),
                                            TOPO_NODE(DATA_PROCESSING, PROCESSOR_NAME_ACC_PMU)),
@@ -94,8 +100,9 @@ REGISTER_TIMELINE_NODE_WITH_DATA(PROCESS_ACC_PMU,
 REGISTER_TIMELINE_NODE_WITH_DATA(PROCESS_API,
                                  TOPO_DEPS(TOPO_NODE(FLOW_CONTROL, TIMELINE_PRE_DUMP),
                                            TOPO_NODE(DATA_PROCESSING, PROCESSOR_NAME_API),
-                                           TOPO_NODE(DATA_PROCESSING, PROCESSOR_NAME_TASK)),
-                                 true, std::vector<AscendTaskData>, std::vector<ApiData>);
+                                           TOPO_NODE(DATA_PROCESSING, PROCESSOR_NAME_TASK),
+                                           TOPO_NODE(DATA_PROCESSING, PROCESSOR_NAME_MSTX_RESOURCE_NAME)),
+                                 true, std::vector<AscendTaskData>, std::vector<ApiData>, MstxResourceNameData);
 REGISTER_TIMELINE_NODE_WITH_DATA(PROCESS_DDR,
                                  TOPO_DEPS(TOPO_NODE(FLOW_CONTROL, TIMELINE_PRE_DUMP),
                                            TOPO_NODE(DATA_PROCESSING, PROCESSOR_NAME_DDR)),
@@ -137,7 +144,11 @@ REGISTER_SIMPLE_TIMELINE_NODE(PROCESS_DISK_USAGE, PROCESSOR_NAME_DISK_USAGE, std
 REGISTER_SIMPLE_TIMELINE_NODE(PROCESS_MEMORY_USAGE, PROCESSOR_NAME_MEM_USAGE, std::vector<MemUsageData>);
 REGISTER_SIMPLE_TIMELINE_NODE(PROCESS_CPU_USAGE, PROCESSOR_NAME_CPU_USAGE, std::vector<CpuUsageData>);
 REGISTER_SIMPLE_TIMELINE_NODE(PROCESS_CPU_FREQUENCY, PROCESSOR_NAME_CPU_FREQ, std::vector<CpuFreqData>);
-REGISTER_SIMPLE_TIMELINE_NODE(PROCESS_MSPROFTX, PROCESSOR_NAME_MSTX, std::vector<MsprofTxHostData>);
+REGISTER_TIMELINE_NODE_WITH_DATA(PROCESS_MSPROFTX,
+                                 TOPO_DEPS(TOPO_NODE(FLOW_CONTROL, TIMELINE_PRE_DUMP),
+                                           TOPO_NODE(DATA_PROCESSING, PROCESSOR_NAME_MSTX),
+                                           TOPO_NODE(DATA_PROCESSING, PROCESSOR_NAME_MSTX_RESOURCE_NAME)),
+                                 false, std::vector<MsprofTxHostData>, MstxResourceNameData);
 REGISTER_SIMPLE_TIMELINE_NODE(PROCESS_NPU_MEM, PROCESSOR_NAME_NPU_MEM, std::vector<NpuMemData>);
 REGISTER_SIMPLE_TIMELINE_NODE(PROCESS_OVERLAP_ANALYSE, PROCESSOR_NAME_OVERLAP_ANALYSIS,
                               std::vector<OverlapAnalysisData>);
@@ -169,8 +180,10 @@ REGISTER_TIMELINE_NODE_WITH_DATA(PROCESS_LOW_POWER,
 REGISTER_TIMELINE_NODE_WITH_DATA(PROCESS_DEVICE_TX,
                                  TOPO_DEPS(TOPO_NODE(FLOW_CONTROL, TIMELINE_PRE_DUMP),
                                            TOPO_NODE(DATA_PROCESSING, PROCESSOR_NAME_DEVICE_TX),
-                                           TOPO_NODE(DATA_PROCESSING, PROCESSOR_NAME_MSTX)),
-                                 false, std::vector<MsprofTxDeviceData>, std::vector<MsprofTxHostData>);
+                                           TOPO_NODE(DATA_PROCESSING, PROCESSOR_NAME_MSTX),
+                                           TOPO_NODE(DATA_PROCESSING, PROCESSOR_NAME_MSTX_RESOURCE_NAME)),
+                                 false, std::vector<MsprofTxDeviceData>, std::vector<MsprofTxHostData>,
+                                 MstxResourceNameData);
 REGISTER_TIMELINE_NODE_WITH_DATA(PROCESS_BLOCK_DETAIL,
                                  TOPO_DEPS(TOPO_NODE(FLOW_CONTROL, TIMELINE_PRE_DUMP),
                                            TOPO_NODE(DATA_PROCESSING, PROCESSOR_NAME_BLOCK_DETAIL),
@@ -179,6 +192,7 @@ REGISTER_TIMELINE_NODE_WITH_DATA(PROCESS_BLOCK_DETAIL,
                                  false, std::vector<BlockDetailData>, std::vector<TaskInfoData>,
                                  std::vector<AscendTaskData>);
 
+// Only wait for reports selected by the caller.
 REGISTER_TOPO_NODE_SEQUENCE(typeid(void), TOPO_NODE(FLOW_CONTROL, TIMELINE_POST_DUMP), true,
                             TimelineManager::CreateTimelinePostDump(),
                             TOPO_DEPS(TOPO_NODE(FLOW_CONTROL, TIMELINE_PRE_DUMP)),

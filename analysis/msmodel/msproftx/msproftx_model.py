@@ -67,6 +67,33 @@ class MsprofTxModel(ParserModel):
         return DBManager.fetch_all_data(self.cur, all_data_sql)
 
 
+class MstxResourceNameModel(ParserModel):
+    """Store resource naming records without discarding renames."""
+
+    @classmethod
+    def load(cls, project: str) -> list:
+        model = cls(project, DBNameConstant.DB_MSPROFTX, [DBNameConstant.TABLE_MSTX_RESOURCE_NAME])
+        try:
+            if not model.check_db():
+                return []
+            return model.get_timeline_data()
+        finally:
+            model.finalize()
+
+    def flush(self, data_list: list) -> None:
+        self.insert_data_to_db(DBNameConstant.TABLE_MSTX_RESOURCE_NAME, data_list)
+
+    def get_timeline_data(self) -> list:
+        table = DBNameConstant.TABLE_MSTX_RESOURCE_NAME
+        if not DBManager.judge_table_exist(self.cur, table):
+            return []
+        sql = (
+            "select pid, tid, resource_type, identifier_kind, resource_id, domain_hash, name, timestamp, "
+            f"device_id, stream_id from `{table}` order by timestamp, rowid"  # nosec B608
+        )
+        return DBManager.fetch_all_data(self.cur, sql)
+
+
 class MsprofTxExModel(ParserModel):
     """
     db operator for msproftx ex parser

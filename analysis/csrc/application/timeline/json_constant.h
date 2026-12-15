@@ -20,6 +20,7 @@
 #include <stdint.h>
 
 #include <string>
+#include <utility>
 
 #include "analysis/csrc/infrastructure/dfx/error_code.h"
 #include "analysis/csrc/infrastructure/utils/common_constant.h"
@@ -32,6 +33,8 @@ const int DEFAULT_TID = 0;
 const uint32_t HOST_PID = 31;
 const int HIGH_BIT_OFFSET = 10;
 const int MIDDLE_BIT_OFFSET = 5;
+using StreamTrack = std::pair<uint32_t, uint32_t>;
+using DeviceStream = std::pair<uint16_t, uint32_t>;
 const std::string META_DATA_PROCESS_NAME = "process_name";
 const std::string META_DATA_PROCESS_INDEX = "process_sort_index";
 const std::string META_DATA_PROCESS_LABEL = "process_labels";

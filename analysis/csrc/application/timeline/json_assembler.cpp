@@ -120,24 +120,5 @@ void JsonAssembler::GenerateHWMetaData(const std::unordered_map<uint16_t, uint32
     }
 }
 
-void JsonAssembler::GenerateTaskMetaData(const std::unordered_map<uint16_t, uint32_t> &pidMap,
-                                         const struct LayerInfo &layer, JsonEventSink &res,
-                                         std::set<std::pair<uint32_t, uint32_t>> &pidTidSet)
-{
-    GenerateHWMetaData(pidMap, layer, res);
-
-    std::shared_ptr<MetaDataNameEvent> threadName;
-    std::shared_ptr<MetaDataIndexEvent> threadIndex;
-    for (const auto &it : pidTidSet)
-    {
-        MAKE_SHARED_RETURN_VOID(threadName, MetaDataNameEvent, it.first, it.second, META_DATA_THREAD_NAME,
-                                "Stream " + std::to_string(it.second));
-        res.push_back(threadName);
-
-        MAKE_SHARED_RETURN_VOID(threadIndex, MetaDataIndexEvent, it.first, it.second, META_DATA_THREAD_INDEX,
-                                it.second);
-        res.push_back(threadIndex);
-    }
-}
 }  // namespace Application
 }  // namespace Analysis

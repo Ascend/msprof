@@ -847,16 +847,77 @@ msproftx的timeline数据在msprof\_tx\_\*.json展示。如下所示。
 - 区域2：底层NPU数据，msproftx打点下发至Device侧的耗时记录。
 - 区域3：展示timeline中各算子、接口的详细信息。单击各个timeline时展示。
 
+**在 Timeline 中查看 MSTX 自定义资源名称<a name="mstx-resource-names"></a>**
+
+在应用程序中调用 MSTX 命名接口后，可以在 Timeline 中按名称识别线程和 Stream，也可以查看应用程序何时为 Event 等资源命名。
+
+请使用支持资源命名的 MSTX 和采集工具。使用 msprof 命令采集时，设置 `--msproftx=on`。通过 AscendCL 接口采集时，在 `aclprofCreateConfig` 的 `dataTypeConfig` 参数中启用 `ACL_PROF_MSPROFTX`。
+
+在应用程序中包含头文件 `mstx/ms_tools_ext.h`，并在采集期间调用以下接口为操作系统线程、Stream 和 Event 命名。`threadId` 是当前进程中目标线程的线程 ID（TID），`stream` 和 `event` 是已创建的 AscendCL 句柄。
+
+```cpp
+mstxNameOsThreadA(threadId, "input-worker");
+mstxNameRtStreamA(stream, "staging-stream");
+mstxNameRtStreamA(stream, "input-stream");
+mstxNameRtEventA(event, "input-ready");
+```
+
+采集完成后，可使用以下命令[解析并导出性能数据](msprof_parsing_instruct.md#解析并导出性能数据)。请将示例路径替换为实际的采集目录。
+
+```bash
+msprof --export=on --output=/home/profiler_data/PROF_XXX --type=text
+```
+
+`--type=text` 会导出 Timeline JSON 文件。在 `mindstudio_profiler_output` 目录下，选择 `msprof_*.json` 查看完整时间线，或选择 `msprof_tx_*.json` 仅查看其中的 msproftx 数据。两种文件中资源名称的展示方式见表 2。
+
+**表 2**  MSTX 命名接口及其展示效果
+
+|资源|命名接口|Timeline 中的展示效果|
+|--|--|--|
+|操作系统线程|`mstxNameOsThreadA`|目标 Host 线程的轨道名称。|
+|Stream（流）|`mstxNameRtStreamA`|对应 NPU Stream 的轨道名称。|
+|Category（默认域中的类别）|`mstxNameCategoryA`|`MSTX Category: 名称` 打点。|
+|Category（指定域中的类别）|`mstxDomainNameCategoryA`|`MSTX Category: 名称` 打点。|
+|Context（上下文）|`mstxNameRtContextA`|`MSTX Context: 名称` 打点。|
+|Event（事件）|`mstxNameRtEventA`|`MSTX Event: 名称` 打点。|
+|Device（设备）|`mstxNameRtDeviceA`|`MSTX Device: 名称` 打点。|
+
+在 `chrome://tracing` 中单击 **Load**，加载导出的 `msprof_tx_*.json`。[图 3](#mstx-track-names) 展示了在 Ascend 910B2 上采集的数据。左侧的 Host 线程名为 `input-worker`，NPU Stream 名为 `input-stream`。右侧的 `Copy to NPU` 和 `Copy to host` 是应用程序用 MSTX 标记的数据传输区间。
+
+为线程或 Stream 命名时，只有文件中已有的对应轨道会更新名称。示例中，同一个 Stream 先后被命名为 `staging-stream` 和 `input-stream`，轨道显示最后一次记录的名称。没有命名记录或无法唯一匹配资源时，轨道保留默认名称。
+
+**图 3**  自定义线程名和 Stream 名<a name="mstx-track-names"></a>
+
+![Host 线程 input-worker 和 NPU Stream input-stream 的轨道](../figures/mstx_track_names.png)
+
+为 Category、Context、Event 或 Device 命名时，每次调用都会在发起调用的 Host 线程上产生一个零时长打点。打点时间表示调用命名接口的时刻。
+
+在右上角的搜索框中输入 `input-ready`，单击右箭头选中 `MSTX Event: input-ready` 打点。在下方详情面板中查看 **Args**，如[图 4](#mstx-event-name)所示。表 3 说明了这些参数在 JSON 中的含义。
+
+**图 4**  Event 命名打点详情<a name="mstx-event-name"></a>
+
+![MSTX Event: input-ready 打点的名称和参数](../figures/mstx_event_name.png)
+
+**表 3**  JSON 中命名打点的 `args` 字段
+
+|字段名|类型|含义|图 4 中的示例值|
+|--|--|--|--|
+|`event_type`|字符串|打点类型，资源命名打点固定为 `resource_name`。|`"resource_name"`|
+|`resource_type`|字符串|资源类型，取值为 `Category`、`Context`、`Event` 或 `Device`。|`"Event"`|
+|`resource_name`|字符串|调用命名接口时指定的名称。|`"input-ready"`|
+|`resource_id`|字符串|Category 或 Device 的编号，或 Context、Event 的句柄值，以十进制表示。句柄值可能随每次运行而变化。|`"187650421257336"`|
+|`domain_hash`|字符串|资源所属域的哈希值，以十进制表示。可用于区分不同域中编号相同的 Category。|`"6438267842827357177"`|
+
 **msprof\_tx summary数据<a name="zh-cn_topic_0000001798418925_section15813213018"></a>**
 
 msprof\_tx summary数据文件为msprof\_tx\_\*.csv。
 
 msprof\_tx\_\*.csv文件内容格式示例如下：
 
-**图 3**  msprof\_tx summary数据<a name="zh-cn_topic_0000001798418925_fig52151315519"></a>
+**图 5**  msprof\_tx summary数据<a name="zh-cn_topic_0000001798418925_fig52151315519"></a>
 ![](../figures/msprof_tx-summary数据.png "msprof_tx-summary数据")
 
-**表 2**  字段说明
+**表 4**  字段说明
 
 |字段名|字段含义|
 |--|--|

@@ -18,9 +18,10 @@
 #define ANALYSIS_APPLICATION_ASCEND_ASSEMBLER_H
 
 #include <map>
+#include <set>
 #include <unordered_set>
 
-#include "analysis/csrc/application/timeline/json_assembler.h"
+#include "analysis/csrc/application/timeline/stream_titles_assembler.h"
 #include "analysis/csrc/domain/entities/viewer_data/ai_task/include/ascend_task_data.h"
 #include "analysis/csrc/domain/entities/viewer_data/ai_task/include/block_detail_data.h"
 #include "analysis/csrc/domain/entities/viewer_data/ai_task/include/kfc_turn_data.h"
@@ -134,7 +135,7 @@ class KfcTurnTraceEvent : public DurationEvent
     uint32_t taskId_;
 };
 
-class AscendHardwareAssembler : public JsonAssembler
+class AscendHardwareAssembler : public StreamTitlesAssembler
 {
    public:
     AscendHardwareAssembler();
@@ -161,7 +162,6 @@ class AscendHardwareAssembler : public JsonAssembler
     std::map<TaskId, std::string> opName_;
     std::map<TaskId, std::string> taskType_;
     std::map<TaskId, std::pair<std::string, std::string>> simtInfoMap_;
-    std::set<std::pair<uint32_t, uint32_t>> pidTidSet_;
     std::set<TaskId> ffts_;
     std::set<uint64_t> aclEvent_;
     std::vector<AscendTaskData> memcpyAsyncDeviceTasks_;

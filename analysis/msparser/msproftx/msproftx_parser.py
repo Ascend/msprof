@@ -28,7 +28,7 @@ from common_func.msvp_common import is_valid_original_data
 from common_func.path_manager import PathManager
 from common_func.utils import Utils
 from framework.offset_calculator import OffsetCalculator
-from msmodel.msproftx.msproftx_model import MsprofTxModel, MsprofTxExModel
+from msmodel.msproftx.msproftx_model import MsprofTxModel, MsprofTxExModel, MstxResourceNameModel
 from msparser.data_struct_size_constant import StructFmt
 from msparser.interface.iparser import IParser
 from profiling_bean.prof_enum.data_tag import DataTag
@@ -46,8 +46,8 @@ class MsprofTxParser(IParser, MsMultiProcess):
         NumberConstant.START_AND_END: 'start/end',
         NumberConstant.MARKER_EX: 'marker_ex',
     }
-    TX_INFO_TYPE = 0
-    TX_EX_INFO_TYPE = 1
+    STREAM_RESOURCE_TYPE = 3
+    STREAM_IDENTITY_PRESENT = 1 << 63
 
     def __init__(self: any, file_list: dict, sample_config: dict) -> None:
         super().__init__(sample_config)
@@ -56,6 +56,7 @@ class MsprofTxParser(IParser, MsMultiProcess):
         self._cur_file_list = []
         self._msproftx_data = []
         self._msproftx_ex_data_dict = {}
+        self._resource_name_data = []
 
     def parse(self: any) -> None:
         """
@@ -80,6 +81,11 @@ class MsprofTxParser(IParser, MsMultiProcess):
                 self._project_path, DBNameConstant.DB_MSPROFTX, [DBNameConstant.TABLE_MSPROFTX]
             ) as tx_model:
                 tx_model.flush(self._msproftx_data)
+        if self._resource_name_data:
+            with MstxResourceNameModel(
+                self._project_path, DBNameConstant.DB_MSPROFTX, [DBNameConstant.TABLE_MSTX_RESOURCE_NAME]
+            ) as resource_name_model:
+                resource_name_model.flush(self._resource_name_data)
         msproftx_ex_data = []
         hash_data = HashDictData(self._project_path).get_ge_hash_dict()
         if self._msproftx_ex_data_dict:
@@ -140,7 +146,7 @@ class MsprofTxParser(IParser, MsMultiProcess):
             msproftx_data = calculate.pre_process(msproftx_f.file_reader, os.path.getsize(msproftx_file))
             for chunk in Utils.chunks(msproftx_data, StructFmt.MSPROFTX_FMT_SIZE):
                 data_object = MsprofTxDecoder.decode(chunk)
-                if data_object.info_type == MsprofTxParser.TX_INFO_TYPE:
+                if data_object.info_type == MsprofTxDecoder.TX_INFO_TYPE:
                     self._msproftx_data.append(
                         (
                             data_object.process_id,
@@ -155,10 +161,40 @@ class MsprofTxParser(IParser, MsMultiProcess):
                             data_object.message,
                         )
                     )
-                elif data_object.info_type == MsprofTxParser.TX_EX_INFO_TYPE:
+                elif data_object.info_type == MsprofTxDecoder.TX_EX_INFO_TYPE:
                     mark_id = data_object.mark_id
                     if mark_id not in self._msproftx_ex_data_dict:
                         self._msproftx_ex_data_dict[mark_id] = []
                     self._msproftx_ex_data_dict[mark_id].append(data_object)
+                elif data_object.info_type == MsprofTxDecoder.RESOURCE_NAME_INFO_TYPE:
+                    if not 1 <= data_object.category <= 7 or data_object.event_type not in (0, 1):
+                        logging.warning(
+                            "Invalid resource naming type %d or identifier kind %d",
+                            data_object.category,
+                            data_object.event_type,
+                        )
+                        continue
+                    device_id, stream_id = None, None
+                    if (
+                        data_object.category == self.STREAM_RESOURCE_TYPE
+                        and data_object.event_type == 1
+                        and data_object.end_time & self.STREAM_IDENTITY_PRESENT
+                    ):
+                        device_id = (data_object.end_time >> 32) & 0x7FFFFFFF
+                        stream_id = data_object.end_time & 0xFFFFFFFF
+                    self._resource_name_data.append(
+                        (
+                            data_object.process_id,
+                            data_object.thread_id,
+                            data_object.category,
+                            data_object.event_type,
+                            str(data_object.mark_id),
+                            str(data_object.domain),
+                            data_object.message,
+                            data_object.start_time,
+                            device_id,
+                            stream_id,
+                        )
+                    )
                 else:
                     logging.error("Invalid info_type: %d", data_object.info_type)

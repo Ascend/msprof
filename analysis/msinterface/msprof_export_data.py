@@ -597,7 +597,8 @@ class MsProfExportDataUtils:
         if params.get("project").endswith('host'):
             if params.get(StrConstant.PARAM_EXPORT_TYPE) == MsProfCommonConstant.SUMMARY:
                 return MsprofTxViewer(configs, params).get_summary_data()
-            return MsprofTxViewer(configs, params).get_timeline_data()
+            thread_names, resource_names = MsprofTimeline().get_host_tx_names()
+            return MsprofTxViewer(configs, params).get_timeline_data(thread_names, resource_names)
         else:
             if params.get(StrConstant.PARAM_EXPORT_TYPE) == MsProfCommonConstant.SUMMARY:
                 return MsprofTxViewer(configs, params).get_device_summary_data()
@@ -721,6 +722,10 @@ class MsProfExportDataUtils:
             cls.add_timeline_data(params, timeline_data)
             skip_list = ["event", "api", "sio"]
             if params.get(StrConstant.PARAM_DATA_TYPE) in skip_list:
+                return json.dumps({"status": NumberConstant.SKIP})
+            if params.get(StrConstant.PARAM_DATA_TYPE) == "msprof_tx" and MsprofTimeline().defer_device_tx(
+                timeline_data, params
+            ):
                 return json.dumps({"status": NumberConstant.SKIP})
             return MsprofDataStorage().export_timeline_data_to_json(timeline_data, params)
         return json.dumps(

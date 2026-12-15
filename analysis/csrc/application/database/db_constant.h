@@ -183,6 +183,7 @@ const std::string PROCESSOR_NAME_LOW_POWER = "LOW_POWER";
 const std::string TABLE_NAME_LOW_POWER = "LOW_POWER";
 
 const std::string PROCESSOR_NAME_MSTX = "MSTX";
+const std::string PROCESSOR_NAME_MSTX_RESOURCE_NAME = "MSTX_RESOURCE_NAME";
 const std::string TABLE_NAME_MSTX = "MSTX_EVENTS";
 const std::string TABLE_NAME_MSTX_EVENT_TYPE = "ENUM_MSTX_EVENT_TYPE";
 

@@ -24,6 +24,7 @@
 #include "analysis/csrc/application/timeline/connection_id_pool.h"
 #include "analysis/csrc/domain/entities/viewer_data/ai_task/include/api_data.h"
 #include "analysis/csrc/domain/entities/viewer_data/ai_task/include/ascend_task_data.h"
+#include "analysis/csrc/domain/entities/viewer_data/ai_task/include/mstx_resource_name_data.h"
 #include "analysis/csrc/domain/services/environment/context.h"
 
 namespace Analysis
@@ -50,7 +51,8 @@ const std::unordered_map<uint16_t, std::string> LEVEL_MAP{{MSPROF_REPORT_ACL_LEV
 
 CannAssembler::CannAssembler() : JsonAssembler(PROCESS_API, {{MSPROF_JSON_FILE, FileCategory::MSPROF}}) {}
 
-void GenerateMetaData(const std::vector<ApiData> &apiData, uint32_t pid, JsonEventSink &res)
+void GenerateMetaData(const std::vector<ApiData> &apiData, uint32_t pid, uint32_t hostPid,
+                      const MstxResourceNameData *resourceNames, JsonEventSink &res)
 {
     std::set<uint32_t> tidSet;
     std::transform(apiData.begin(), apiData.end(), std::inserter(tidSet, tidSet.end()),
@@ -68,9 +70,10 @@ void GenerateMetaData(const std::vector<ApiData> &apiData, uint32_t pid, JsonEve
     for (const auto &id : tidSet)
     {
         int tid = static_cast<int>(id);
-        std::string argName{"Thread " + std::to_string(tid)};
+        const auto *name = resourceNames ? resourceNames->FindThreadName(hostPid, id) : nullptr;
+        const auto label = name ? *name : "Thread " + std::to_string(tid);
         std::shared_ptr<MetaDataNameEvent> threadName;
-        MAKE_SHARED_RETURN_VOID(threadName, MetaDataNameEvent, pid, tid, META_DATA_THREAD_NAME, argName);
+        MAKE_SHARED_RETURN_VOID(threadName, MetaDataNameEvent, pid, tid, META_DATA_THREAD_NAME, label);
         res.push_back(threadName);
         std::shared_ptr<MetaDataIndexEvent> threadIndex;
         MAKE_SHARED_RETURN_VOID(threadIndex, MetaDataIndexEvent, pid, tid, META_DATA_THREAD_INDEX, tid);
@@ -173,7 +176,8 @@ uint8_t CannAssembler::AssembleData(DataInventory &dataInventory, const std::str
     }
     auto pid = Context::GetInstance().GetPidFromInfoJson(HOST_ID, profPath);
     auto formatPid = JsonAssembler::GetFormatPid(pid, LAYER_CANN_SORT);
-    GenerateMetaData(*apiData, formatPid, events_);
+    const auto names = dataInventory.GetPtr<MstxResourceNameData>();
+    GenerateMetaData(*apiData, formatPid, pid, names.get(), events_);
     GenerateApiTrace(*apiData, events_, formatPid);
     auto memcpyAsyncConnectionIds = GetMemcpyAsyncConnectionIds(dataInventory);
     GenerateConnectionTrace(*apiData, formatPid, events_, memcpyAsyncConnectionIds);

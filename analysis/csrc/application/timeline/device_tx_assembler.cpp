@@ -37,8 +37,8 @@ void DeviceTxTraceEvent::ProcessArgs(JsonWriter &ostream)
 }
 
 DeviceTxAssembler::DeviceTxAssembler()
-    : JsonAssembler(PROCESS_MSPROFTX,
-                    {{MSPROF_JSON_FILE, FileCategory::MSPROF}, {MSPROF_TX_FILE, FileCategory::MSPROF_TX}})
+    : StreamTitlesAssembler(PROCESS_MSPROFTX,
+                            {{MSPROF_JSON_FILE, FileCategory::MSPROF}, {MSPROF_TX_FILE, FileCategory::MSPROF_TX}})
 {
 }
 
@@ -58,7 +58,7 @@ void DeviceTxAssembler::GenerateDeviceTxTrace(const std::vector<MsprofTxDeviceDa
         formatPid = GetDevicePid(pidMap, data.deviceId, profPath, layer.sortIndex);
         auto tid = data.streamId;
         // 存储pid，tid组合的最小集
-        dPidTidSet_.insert({formatPid, tid});
+        RecordStreamLane({formatPid, tid}, {data.deviceId, data.streamId});
         std::shared_ptr<DeviceTxTraceEvent> event;
         MAKE_SHARED_RETURN_VOID(
             event, DeviceTxTraceEvent, formatPid, tid, static_cast<double>(data.duration) / Analysis::Common::NS_TO_US,
@@ -99,10 +99,15 @@ uint8_t DeviceTxAssembler::AssembleData(DataInventory &dataInventory, const std:
             }
         }
     }
+    ClearStreamLanes();
     std::unordered_map<uint16_t, uint32_t> devicePid;
     auto deviceLayer = GetLayerInfo(PROCESS_TASK);
     GenerateDeviceTxTrace(*deviceTxData, profPath, deviceLayer, devicePid);
-    GenerateTaskMetaData(devicePid, deviceLayer, events_, dPidTidSet_);
+    GenerateHWMetaData(devicePid, deviceLayer, events_);
+    if (!WriteStreamTitles(dataInventory))
+    {
+        return ASSEMBLE_FAILED;
+    }
     if (events_.empty())
     {
         ERROR("Can't Generate any device tx process data");

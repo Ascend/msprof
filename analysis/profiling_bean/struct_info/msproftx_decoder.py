@@ -23,6 +23,10 @@ class MsprofTxDecoder(StructDecoder):
     class used to decode binary data
     """
 
+    TX_INFO_TYPE = 0
+    TX_EX_INFO_TYPE = 1
+    RESOURCE_NAME_INFO_TYPE = 2
+
     def __init__(self: any, *args: list) -> None:
         filed = args[0]
         self._magic = filed[0]
@@ -106,7 +110,7 @@ class MsprofTxDecoder(StructDecoder):
     def message(self: any) -> str:
         return self._message
 
-    def decode_byte(self: any, value: str) -> str:
-        zero_ind = value.find(b'\x00')
-        str_value = bytes.decode(value[0:zero_ind])
-        return str_value
+    def decode_byte(self: any, value: bytes) -> str:
+        # Only resource names can be truncated mid-character by the collector.
+        errors = 'replace' if self._info_type == self.RESOURCE_NAME_INFO_TYPE else 'strict'
+        return value.partition(b'\x00')[0].decode(errors=errors)

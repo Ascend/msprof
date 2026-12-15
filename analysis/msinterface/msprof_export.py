@@ -590,7 +590,10 @@ class ExportCommand:
         return True
 
     def _handle_export_data(self: any, params: dict) -> None:
-        result = json.loads(MsProfExportDataUtils.export_data(params))
+        self._report_export_result(MsProfExportDataUtils.export_data(params))
+
+    def _report_export_result(self, export_result: str) -> None:
+        result = json.loads(export_result)
         if result.get('status', NumberConstant.EXCEPTION) == NumberConstant.SKIP:
             return
         if result.get('status', NumberConstant.EXCEPTION) != NumberConstant.SUCCESS:
@@ -638,13 +641,7 @@ class ExportCommand:
         try:
             self._handle_export_output_data(event, result_dir)
         except ProfException as err:
-            if err.message:
-                err.callback(MsProfCommonConstant.COMMON_FILE_NAME, err.message)
-            else:
-                warn(
-                    MsProfCommonConstant.COMMON_FILE_NAME,
-                    'Analysis data in "%s" failed. Maybe the data is incomplete.' % result_dir,
-                )
+            self._report_export_exception(err, result_dir)
 
     def _handle_export_output_data(self: any, event, result_dir):
         if not self.list_map.get('devices_list', []):
@@ -657,7 +654,11 @@ class ExportCommand:
         processes = []
         export_mode = ProfilingScene().get_mode()
         try:
-            for event in self.list_map.get('export_type_list', []):
+            export_types = self.list_map.get('export_type_list', [])
+            if self.command_type == MsProfCommonConstant.TIMELINE and len(export_types) > 1:
+                # The combined timeline consumes all other producers, regardless of configuration order.
+                export_types = sorted(export_types, key=lambda item: item['export_type'] == ExportDataType.MSPROF)
+            for event in export_types:
                 if self.command_type == MsProfCommonConstant.TIMELINE:
                     self._handle_export_output_data(event, result_dir)
                     continue
@@ -669,13 +670,25 @@ class ExportCommand:
             for process in processes:
                 process.join()
         except ProfException as err:
-            if err.message:
-                err.callback(MsProfCommonConstant.COMMON_FILE_NAME, err.message)
-            else:
-                warn(
-                    MsProfCommonConstant.COMMON_FILE_NAME,
-                    'Analysis data in "%s" failed. Maybe the data is incomplete.' % result_dir,
-                )
+            self._report_export_exception(err, result_dir)
+
+        if self.command_type == MsProfCommonConstant.TIMELINE:
+            for data, params in MsprofTimeline().pending_exports():
+                try:
+                    self._report_export_result(MsprofDataStorage().export_timeline_data_to_json(data, params))
+                except ProfException as err:
+                    self._report_export_exception(err, result_dir)
+                    break
+
+    @staticmethod
+    def _report_export_exception(err: ProfException, result_dir: str) -> None:
+        if err.message:
+            err.callback(MsProfCommonConstant.COMMON_FILE_NAME, err.message)
+        else:
+            warn(
+                MsProfCommonConstant.COMMON_FILE_NAME,
+                'Analysis data in "%s" failed. Maybe the data is incomplete.' % result_dir,
+            )
 
     def _export_data(self: any, event: dict, device_id: str, result_dir: str) -> None:
         export_data_type = event.get('export_type', ExportDataType.INVALID).name.lower()
@@ -885,6 +898,8 @@ class ExportCommand:
                 self._start_all_view(path_table)
         finally:
             self.command_type = original_type
+            # Release the singleton's name indexes even if a view failed or the next export reuses the path.
+            MsprofTimeline().init_export_data()
 
     def _start_timeline_view(self, path_table: dict):
         """timeline 交付件：host 视图 + device 侧导出（C 优先）+ json 分片。"""
@@ -952,7 +967,7 @@ class ExportCommand:
         LoadInfoManager.load_info(device_path)
         self._update_list_map(device_path)
         MsprofTimeline().set_connection_list(device_path)
-        MsprofTimeline().init_export_data()
+        MsprofTimeline().init_export_data(device_path if self.command_type == MsProfCommonConstant.TIMELINE else None)
 
         self._add_export_type(device_path)
         if not self._has_data_to_export():

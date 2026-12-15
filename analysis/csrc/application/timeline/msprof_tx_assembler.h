@@ -19,6 +19,7 @@
 
 #include "analysis/csrc/application/timeline/json_assembler.h"
 #include "analysis/csrc/domain/entities/viewer_data/ai_task/include/msprof_tx_host_data.h"
+#include "analysis/csrc/domain/entities/viewer_data/ai_task/include/mstx_resource_name_data.h"
 
 namespace Analysis
 {
@@ -33,10 +34,11 @@ class MsprofTxAssembler : public JsonAssembler
     uint8_t AssembleData(DataInventory &dataInventory, const std::string &profPath) override;
     void GenerateTxTrace(const std::vector<MsprofTxHostData> &txData, uint32_t pid);
     void GenerateTxExConnectionTrace(const MsprofTxHostData &data, uint32_t pid);
-    void GenerateHMetaDataEvent(const LayerInfo &layer, uint32_t pid);
+    void GenerateHMetaDataEvent(const LayerInfo &layer, uint32_t pid, const std::set<uint32_t> &tids,
+                                const MstxResourceNameData *names);
 
    private:
-    std::set<std::pair<uint32_t, int>> hPidTidSet_;
+    std::map<uint32_t, std::set<uint32_t>> threadIds_;
 };
 
 class MsprofTxTraceEvent : public DurationEvent
