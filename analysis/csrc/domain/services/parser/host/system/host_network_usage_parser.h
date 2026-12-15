@@ -51,8 +51,6 @@ class HostNetworkUsageParser final : public BaseParser<HostNetworkUsageParser>
         uint64_t rxBytes = 0;
         uint64_t txBytes = 0;
     };
-    // NIC order follows the line order and usage takes the last iterated NIC as denominator,
-    // so keep the entries ordered here (std::map would reorder them by name).
     using CounterMap = std::vector<std::pair<std::string, InterfaceCounter>>;
 
     int ProduceData() override;

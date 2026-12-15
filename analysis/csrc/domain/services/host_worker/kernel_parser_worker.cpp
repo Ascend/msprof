@@ -26,8 +26,10 @@
 #include "analysis/csrc/domain/services/parser/host/cann/hash_data.h"
 #include "analysis/csrc/domain/services/parser/host/cann/rt_add_info_center.h"
 #include "analysis/csrc/domain/services/parser/host/cann/type_data.h"
+#include "analysis/csrc/domain/services/parser/host_pmu/include/host_pmu_counter_parser.h"
 #include "analysis/csrc/domain/services/persistence/host/hash_db_dumper.h"
 #include "analysis/csrc/domain/services/persistence/host/npu_op_mem_db_dumper.h"
+#include "analysis/csrc/domain/services/persistence/host/pmu_counter_db_dumper.h"
 #include "analysis/csrc/domain/services/persistence/host/type_info_db_dumper.h"
 #include "host_trace_worker.h"
 
@@ -74,6 +76,12 @@ int KernelParserWorker::Run(bool loadEnvironment)
         return ANALYSIS_ERROR;
     }
     DumpNpuOpMemData();
+    if (!result_)
+    {
+        return ANALYSIS_ERROR;
+    }
+    INFO("Start parse host PMU counter data");
+    DumpPmuCounterData();
     if (!result_)
     {
         return ANALYSIS_ERROR;
@@ -200,6 +208,47 @@ void KernelParserWorker::DumpNpuOpMemData()
         !lifecycleDumper.DumpData(calculationResult.operatorMemory))
     {
         ERROR("Npu op memory calculated data dump failed");
+        result_ = false;
+    }
+}
+
+void KernelParserWorker::DumpPmuCounterData()
+{
+    // The parser resolves <prof>/host/data/pmu itself, so hand it the profile root rather than the host directory
+    // every dumper here takes.
+    const std::string profPath = Utils::File::PathJoin({hostFilePath_, ".."});
+    HostPmuCounterParser parser(profPath, "HostPmuCounterParser");
+    parser.Init();
+    auto bundles = parser.ParseData<PmuCounterBundle>();
+    if (parser.GetStatus() == ParserStatus::ERROR)
+    {
+        ERROR("Host PMU counter data parse failed: %.", parser.GetError());
+        result_ = false;
+        return;
+    }
+    if (bundles.empty())
+    {
+        WARN("Empty host PMU counter data");
+        return;
+    }
+    PmuCounterMetaDBDumper metaDumper(hostFilePath_);
+    if (!metaDumper.DumpData(bundles))
+    {
+        ERROR("Host PMU counter meta dump failed");
+        result_ = false;
+        return;
+    }
+    PmuCounterDictDBDumper dictDumper(hostFilePath_);
+    if (!dictDumper.DumpData(bundles))
+    {
+        ERROR("Host PMU counter dict dump failed");
+        result_ = false;
+        return;
+    }
+    PmuCounterSampleDBDumper sampleDumper(hostFilePath_);
+    if (!sampleDumper.DumpData(bundles))
+    {
+        ERROR("Host PMU counter sample dump failed");
         result_ = false;
     }
 }

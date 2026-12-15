@@ -133,13 +133,19 @@ void HostNetworkUsageParser::AppendUsage(double currTimestamp, const CounterMap 
                                          const CounterMap &lastData)
 {
     double totalBytes = 0;
+    double totalSpeed = 0;
     size_t intfNum = 0;
-    std::string intf;
     for (const auto &item : currData)
     {
-        intf = item.first;
         const auto last = FindCounter(lastData, item.first);
         if (last == nullptr)
+        {
+            continue;
+        }
+        const auto speedItem = speeds_.find(item.first);
+        // A NIC without a usable speed cannot contribute to a usage ratio; python skips it as well, so its
+        // bytes must not enter the numerator either.
+        if (speedItem == speeds_.end() || speedItem->second <= 0)
         {
             continue;
         }
@@ -151,9 +157,10 @@ void HostNetworkUsageParser::AppendUsage(double currTimestamp, const CounterMap 
             continue;
         }
         totalBytes += static_cast<double>(rxDelta + txDelta);
+        totalSpeed += speedItem->second;
         ++intfNum;
     }
-    if (intfNum == 0)
+    if (intfNum == 0 || totalSpeed <= 0)
     {
         return;
     }
@@ -162,13 +169,9 @@ void HostNetworkUsageParser::AppendUsage(double currTimestamp, const CounterMap 
     // long double to keep a single rounding step instead of two chained double divisions.
     const long double totalWidth = static_cast<long double>(intfNum) * static_cast<long double>(duration);
     const double speed = duration == 0 ? 0 : static_cast<double>(static_cast<long double>(totalBytes) / totalWidth);
-    double usage = 0.0;
-    const auto speedItem = speeds_.find(intf);
-    if (!intf.empty() && speedItem != speeds_.end() && speedItem->second > 0)
-    {
-        usage = speed * 100.0 / speedItem->second;
-    }
-    usage = RoundToDecimalPlaces(usage, ACCURACY_SIX);
+    const double usage = RoundToDecimalPlaces(
+        speed * static_cast<double>(intfNum) * static_cast<double>(Analysis::Common::PERCENTAGE) / totalSpeed,
+        ACCURACY_SIX);
     std::shared_ptr<HostNetworkUsageRaw> record;
     MAKE_SHARED0_RETURN_VOID(record, HostNetworkUsageRaw);
     record->startTime = lastTimestamp * Analysis::Common::NANO_SECOND;

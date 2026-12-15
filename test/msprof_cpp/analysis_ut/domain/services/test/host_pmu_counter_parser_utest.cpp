@@ -18,6 +18,8 @@
 
 #include <cmath>
 #include <fstream>
+#include <memory>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -67,9 +69,18 @@ class HostPmuCounterParserUtest : public testing::Test
         ASSERT_TRUE(File::RemoveDir(TEST_ROOT, 0));
     }
 
+    // Writes under <TEST_ROOT>/host/data/pmu, the only layout the parser resolves, so every case is
+    // driven through the same chunk producer path the product uses. CreateDir is not recursive and
+    // mkdir on an existing directory is fine, so the three calls are unconditional.
     std::string WriteFile(const std::string &name, const std::string &content)
     {
-        const std::string path = File::PathJoin({TEST_ROOT, name});
+        const std::string hostDir = File::PathJoin({TEST_ROOT, "host"});
+        const std::string dataDir = File::PathJoin({hostDir, "data"});
+        const std::string pmuDir = File::PathJoin({dataDir, "pmu"});
+        File::CreateDir(hostDir);
+        File::CreateDir(dataDir);
+        File::CreateDir(pmuDir);
+        const std::string path = File::PathJoin({pmuDir, name});
         std::ofstream stream(path, std::ios::out | std::ios::trunc | std::ios::binary);
         stream << content;
         stream.close();
@@ -81,9 +92,21 @@ class HostPmuCounterParserUtest : public testing::Test
         return WriteFile(DATA_FILE, BuildFile(HEADER, info, columns, rows));
     }
 
+    // Drives the BaseParser flow and returns its single result. The path argument is what the case just
+    // wrote; the parser resolves its own directory from TEST_ROOT, so it is documentation, not input.
     static bool Parse(const std::string &path, PmuCounterBundle &bundle, std::string &errorMsg)
     {
-        return HostPmuCounterParser::ParseFile(path, bundle, errorMsg);
+        (void)path;
+        HostPmuCounterParser parser(TEST_ROOT, "HostPmuCounterParser");
+        parser.Init();
+        const std::vector<std::shared_ptr<PmuCounterBundle>> bundles = parser.ParseData<PmuCounterBundle>();
+        if (bundles.empty() || bundles[0] == nullptr)
+        {
+            errorMsg = parser.GetError();
+            return false;
+        }
+        bundle = std::move(*bundles[0]);
+        return true;
     }
 };
 
@@ -113,9 +136,22 @@ TEST_F(HostPmuCounterParserUtest, RejectsFileWithoutHeader)
     EXPECT_NE(std::string::npos, errorMsg.find("unsupported header"));
 }
 
+TEST_F(HostPmuCounterParserUtest, RejectsFileWithoutAnyLine)
+{
+    // A zero-byte file yields no line from the chunk producer, so it is reported like a file that stopped
+    // before its info line; the parse still has to fail instead of producing an empty bundle.
+    const std::string path = WriteFile(DATA_FILE, "");
+    PmuCounterBundle bundle;
+    std::string errorMsg;
+    EXPECT_FALSE(Parse(path, bundle, errorMsg));
+    EXPECT_NE(std::string::npos, errorMsg.find("missing info line"));
+}
+
 TEST_F(HostPmuCounterParserUtest, RejectsEmptyFile)
 {
-    const std::string path = WriteFile(DATA_FILE, "");
+    // A single blank line reaches the parser as one empty record, which is reported as an empty file rather
+    // than as a format mismatch.
+    const std::string path = WriteFile(DATA_FILE, "\n");
     PmuCounterBundle bundle;
     std::string errorMsg;
     EXPECT_FALSE(Parse(path, bundle, errorMsg));
@@ -344,31 +380,82 @@ TEST_F(HostPmuCounterParserUtest, IgnoresTimingLineThatDoesNotMatchAnySample)
 }
 
 // ---------------------------------------------------------------------------
-// LocateFiles
+// BaseParser flow
 // ---------------------------------------------------------------------------
 
-TEST_F(HostPmuCounterParserUtest, LocateFilesReturnsEmptyForRunWithoutPmuCollection)
+TEST_F(HostPmuCounterParserUtest, ParseDataReturnsOneBundlePerFile)
 {
-    // A run that did not enable PMU collection writes no such directory at all; that is not an error.
-    EXPECT_TRUE(HostPmuCounterParser::LocateFiles(File::PathJoin({TEST_ROOT, "missing"})).empty());
+    // Each file carries its own info line, so a second file must become a second bundle instead of
+    // being merged into the first one's counter set.
+    WriteFile("host_pmu_111.data",
+                 BuildFile(HEADER, "#pid=111 cpu=0 intervalNs=1000 anchorMonoNs=100 anchorEpochNs=200", COLUMNS, ROW));
+    WriteFile("host_pmu_222.data",
+                 BuildFile(HEADER, "#pid=222 cpu=1 intervalNs=2000 anchorMonoNs=300 anchorEpochNs=400", COLUMNS, ROW));
+
+    HostPmuCounterParser parser(TEST_ROOT, "HostPmuCounterParser");
+    parser.Init();
+    const std::vector<std::shared_ptr<PmuCounterBundle>> bundles = parser.ParseData<PmuCounterBundle>();
+    EXPECT_EQ(ParserStatus::SUCCESS, parser.GetStatus());
+    ASSERT_EQ(2UL, bundles.size());
+    std::set<int32_t> pids;
+    for (const auto &bundle : bundles)
+    {
+        ASSERT_NE(nullptr, bundle);
+        EXPECT_EQ(2UL, bundle->counters.size());
+        pids.insert(bundle->pid);
+    }
+    EXPECT_EQ(2UL, pids.size());
+    EXPECT_EQ(1UL, pids.count(111));
+    EXPECT_EQ(1UL, pids.count(222));
+    EXPECT_TRUE(parser.GetError().empty());
 }
 
-TEST_F(HostPmuCounterParserUtest, LocateFilesExcludesStatusAndTimingSidecars)
+TEST_F(HostPmuCounterParserUtest, ParseDataReportsNotExistWithoutPmuDirectory)
 {
-    const std::string hostDir = File::PathJoin({TEST_ROOT, "host"});
-    const std::string dataDir = File::PathJoin({hostDir, "data", "pmu"});
-    ASSERT_TRUE(File::CreateDir(hostDir));
-    ASSERT_TRUE(File::CreateDir(File::PathJoin({hostDir, "data"})));
-    ASSERT_TRUE(File::CreateDir(dataDir));
-    const std::string content = BuildFile(HEADER, FULL_INFO, "timestamp,cycles/sysfs", "1500,100");
-    ASSERT_TRUE(File::WriteTextAtomic(File::PathJoin({dataDir, "host_pmu_1.data"}), content));
-    ASSERT_TRUE(File::WriteTextAtomic(File::PathJoin({dataDir, "host_pmu_2.data"}), content));
-    ASSERT_TRUE(File::WriteTextAtomic(File::PathJoin({dataDir, "host_pmu_status.txt"}), "ok\n"));
-    ASSERT_TRUE(File::WriteTextAtomic(File::PathJoin({dataDir, "host_pmu_1.data.timing"}), "1500,0,1,2,3\n"));
-    const std::vector<std::string> files = HostPmuCounterParser::LocateFiles(TEST_ROOT);
-    ASSERT_EQ(2UL, files.size());
-    EXPECT_NE(std::string::npos, files[0].find("host_pmu_1.data"));
-    EXPECT_NE(std::string::npos, files[1].find("host_pmu_2.data"));
+    // A run that did not enable PMU collection must report NOT_EXIST, not an error, so the caller can
+    // keep it out of the warning path.
+    HostPmuCounterParser parser(TEST_ROOT, "HostPmuCounterParser");
+    parser.Init();
+    EXPECT_TRUE(parser.ParseData<PmuCounterBundle>().empty());
+    EXPECT_EQ(ParserStatus::NOT_EXIST, parser.GetStatus());
+}
+
+TEST_F(HostPmuCounterParserUtest, ParseDataSkipsUnreadableFileButKeepsOthers)
+{
+    // One corrupt file must not cost the whole dataset: the good file is still returned.
+    WriteFile("host_pmu_1.data", BuildFile(HEADER, FULL_INFO, COLUMNS, ROW));
+    WriteFile("host_pmu_2.data", "garbage\n");
+
+    HostPmuCounterParser parser(TEST_ROOT, "HostPmuCounterParser");
+    parser.Init();
+    const std::vector<std::shared_ptr<PmuCounterBundle>> bundles = parser.ParseData<PmuCounterBundle>();
+    EXPECT_EQ(ParserStatus::SUCCESS, parser.GetStatus());
+    ASSERT_EQ(1UL, bundles.size());
+    ASSERT_NE(nullptr, bundles[0]);
+    EXPECT_EQ(1UL, bundles[0]->samples.size());
+    EXPECT_NE(std::string::npos, parser.GetError().find("unsupported header"));
+}
+
+TEST_F(HostPmuCounterParserUtest, ParseDataIgnoresStatusAndTimingSidecars)
+{
+    // The status file and the timing sidecar share the data prefix; neither may become its own bundle,
+    // and the sidecar still has to feed the sample it belongs to.
+    WriteFile("host_pmu_1.data", BuildFile(HEADER, FULL_INFO, "timestamp,cycles/sysfs", "1500,100"));
+    WriteFile("host_pmu_1.data.timing", "1500,0,7,900,1000\n");
+    WriteFile("host_pmu_status.txt", "ok\n");
+
+    HostPmuCounterParser parser(TEST_ROOT, "HostPmuCounterParser");
+    parser.Init();
+    const std::vector<std::shared_ptr<PmuCounterBundle>> bundles = parser.ParseData<PmuCounterBundle>();
+    EXPECT_EQ(ParserStatus::SUCCESS, parser.GetStatus());
+    ASSERT_EQ(1UL, bundles.size());
+    ASSERT_NE(nullptr, bundles[0]);
+    ASSERT_EQ(1UL, bundles[0]->samples.size());
+    const PmuCounterSample &sample = bundles[0]->samples[0];
+    ASSERT_EQ(1UL, sample.rawValues.size());
+    EXPECT_EQ(7UL, sample.rawValues[0]);
+    EXPECT_EQ(900UL, sample.timeEnabled[0]);
+    EXPECT_EQ(1000UL, sample.timeRunning[0]);
 }
 }  // namespace Domain
 }  // namespace Analysis

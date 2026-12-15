@@ -41,6 +41,8 @@ class KernelParserWorker
     void DumpTypeInfoData();
     // NPU算子内存解析、计算及落盘
     void DumpNpuOpMemData();
+    // Host PMU计数器解析落盘
+    void DumpPmuCounterData();
     // 启动CANN侧数据解析及分析流程
     void LaunchTraceParser();
 

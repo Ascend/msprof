@@ -32,6 +32,8 @@ list(APPEND SOURCES $<TARGET_OBJECTS:utobj_analysis_csrc_domain_services_parser_
 list(APPEND SOURCES $<TARGET_OBJECTS:utobj_analysis_csrc_domain_services_parser_host>)
 list(APPEND SOURCES $<TARGET_OBJECTS:utobj_analysis_csrc_domain_services_parser_host_cann>)
 list(APPEND SOURCES $<TARGET_OBJECTS:utobj_analysis_csrc_domain_services_parser_host_system>)
+# KernelParserWorker dumps host PMU counters, so every target with the host worker also needs the parser
+list(APPEND SOURCES $<TARGET_OBJECTS:utobj_analysis_csrc_domain_services_parser_host_pmu>)
 # host system parsers read the pid and collection start through the shared context
 list(APPEND SOURCES $<TARGET_OBJECTS:utobj_analysis_csrc_domain_services_environment>)
 list(APPEND SOURCES $<TARGET_OBJECTS:utobj_analysis_csrc_domain_services_parser_log>)

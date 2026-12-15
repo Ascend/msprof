@@ -18,11 +18,13 @@
 #include <algorithm>
 #include <cstring>
 #include <limits>
+#include <memory>
 #include <sstream>
 #include <unordered_map>
 #include <utility>
 #include <vector>
 
+#include "analysis/csrc/domain/services/parser/host/chunk_generator.h"
 #include "analysis/csrc/infrastructure/dfx/error_code.h"
 #include "analysis/csrc/infrastructure/utils/file.h"
 #include "analysis/csrc/infrastructure/utils/utils.h"
@@ -38,7 +40,8 @@ using Utils::Trim;
 // File layout: <prof>/host/data/pmu/host_pmu_<pid|all>.data, plus a .timing sidecar holding one line
 // per valid reading: "<timestamp>,<eventIndex>,<rawValue>,<timeEnabled>,<timeRunning>".
 const char *const PMU_FILE_PREFIX = "host_pmu_";
-const char *const PMU_FILE_SUFFIX = ".data";
+// Only .data files carry samples; the timing sidecar and the collector's plain-text status file do not.
+const char *const PMU_DATA_SUFFIX = ".data";
 const char *const PMU_TIMING_SUFFIX = ".timing";
 const char *const PMU_HOST_SUB_DIR = "host/data/pmu";
 const char *const PMU_FLAT_SUB_DIR = "data/pmu";
@@ -67,59 +70,55 @@ std::string UnitOf(const std::string &name, PmuCounterSource source)
     }
     return UNIT_UNKNOWN;
 }
-}  // namespace
-
-std::vector<std::string> HostPmuCounterParser::LocateFiles(const std::string &profPath)
+std::vector<std::string> CollectDataFiles(const std::string &dirPath)
 {
-    // Same layout as ftrace: host counters live under <PROF>/host/data/pmu. The flat
-    // <PROF>/data/pmu form is still accepted so datasets written by an older collector keep parsing.
-    std::string dirPath = Utils::File::PathJoin({profPath, PMU_HOST_SUB_DIR});
-    if (!Utils::File::CheckDir(dirPath, false))
-    {
-        dirPath = Utils::File::PathJoin({profPath, PMU_FLAT_SUB_DIR});
-        if (!Utils::File::CheckDir(dirPath, false))
-        {
-            // A run that did not enable PMU collection writes no such directory at all; that is normal.
-            return std::vector<std::string>();
-        }
-    }
-    std::vector<std::string> files = Utils::File::GetFilesWithPrefix(dirPath, PMU_FILE_PREFIX);
-    // The prefix also matches host_pmu_status.txt and the .timing sidecars, so keep only data files.
+    std::vector<std::string> files =
+        Utils::File::GetOriginData(dirPath, std::vector<std::string>{PMU_FILE_PREFIX}, std::vector<std::string>());
     files.erase(std::remove_if(files.begin(), files.end(),
-                               [](const std::string &file) { return !Utils::EndsWith(file, PMU_FILE_SUFFIX); }),
+                               [](const std::string &file) { return !Utils::EndsWith(file, PMU_DATA_SUFFIX); }),
                 files.end());
-    // Stable order keeps a multi-pid run's files comparable across runs.
     std::sort(files.begin(), files.end());
     return files;
 }
+}  // namespace
 
-bool HostPmuCounterParser::ParseFile(const std::string &path, PmuCounterBundle &bundle, std::string &errorMsg)
+void HostPmuCounterParser::Init()
 {
-    std::vector<std::string> lines;
-    Utils::FileReader reader(path);
-    if (!reader.IsOpen() || reader.ReadText(lines) != ANALYSIS_OK)
+    std::string dirPath = Utils::File::PathJoin({path_, PMU_HOST_SUB_DIR});
+    bool dirFound = Utils::File::CheckDir(dirPath, false);
+    if (!dirFound)
     {
-        errorMsg = "cannot read " + path;
+        dirPath = Utils::File::PathJoin({path_, PMU_FLAT_SUB_DIR});
+        dirFound = Utils::File::CheckDir(dirPath, false);
+    }
+    if (dirFound)
+    {
+        dataFiles_ = CollectDataFiles(dirPath);
+    }
+    if (dataFiles_.empty())
+    {
+        MAKE_SHARED_RETURN_VOID(chunkProducer_, ChunkGenerator, 0, std::string(), std::vector<std::string>(),
+                                ChunkMode::TEXT);
+        return;
+    }
+    MAKE_SHARED_RETURN_VOID(chunkProducer_, ChunkGenerator, 0, dataFiles_.front(), std::vector<std::string>(),
+                            ChunkMode::TEXT);
+}
+
+bool HostPmuCounterParser::ParseHeaderLine(const std::string &path, const std::string &line, std::string &errorMsg)
+{
+    if (Trim(line) != PMU_HEADER_PREFIX)
+    {
+        errorMsg = path + ": unsupported header '" + Trim(line) + "'";
         return false;
     }
-    if (lines.empty())
-    {
-        errorMsg = path + ": empty file";
-        return false;
-    }
-    // Exact match, not a prefix match: "#msprof_pmu_v10" would satisfy a prefix test against
-    // "#msprof_pmu_v1" and then be parsed with the wrong column meaning.
-    if (Trim(lines[0]) != PMU_HEADER_PREFIX)
-    {
-        errorMsg = path + ": unsupported header '" + Trim(lines[0]) + "'";
-        return false;
-    }
-    if (lines.size() < 2)
-    {
-        errorMsg = path + ": missing info line";
-        return false;
-    }
-    const std::string info = Trim(lines[1]);
+    return true;
+}
+
+bool HostPmuCounterParser::ParseInfoLine(const std::string &path, const std::string &line, PmuCounterBundle &bundle,
+                                         std::string &errorMsg)
+{
+    const std::string info = Trim(line);
     const size_t pidPos = info.find(PMU_PID_TAG);
     const size_t cpuPos = info.find(PMU_CPU_TAG);
     const size_t intervalPos = info.find(PMU_INTERVAL_TAG);
@@ -166,13 +165,13 @@ bool HostPmuCounterParser::ParseFile(const std::string &path, PmuCounterBundle &
             return false;
         }
     }
+    return true;
+}
 
-    if (lines.size() < 3)
-    {
-        errorMsg = path + ": missing column header";
-        return false;
-    }
-    const std::vector<std::string> columns = Utils::Split(Trim(lines[2]), ",");
+bool HostPmuCounterParser::ParseColumnLine(const std::string &path, const std::string &line, PmuCounterBundle &bundle,
+                                           std::string &errorMsg)
+{
+    const std::vector<std::string> columns = Utils::Split(Trim(line), ",");
     // Column 0 is the timestamp, the rest are counters.
     if (columns.size() < 2)
     {
@@ -222,56 +221,98 @@ bool HostPmuCounterParser::ParseFile(const std::string &path, PmuCounterBundle &
         def.unit = UnitOf(def.name, def.source);
         bundle.counters.push_back(def);
     }
+    return true;
+}
 
-    // Rows start at the fourth line; lineNo stays 1-based for the error messages below.
-    for (size_t index = 3; index < lines.size(); ++index)
+bool HostPmuCounterParser::ParseDataLine(const std::string &path, size_t lineNo, const std::string &line,
+                                         PmuCounterBundle &bundle, std::string &errorMsg)
+{
+    const std::string row = Trim(line);
+    if (row.empty())
     {
-        const size_t lineNo = index + 1;
-        const std::string row = Trim(lines[index]);
-        if (row.empty())
+        return true;
+    }
+    const size_t columnCount = bundle.counters.size() + 1;
+    const std::vector<std::string> fields = Utils::Split(row, ",");
+    if (fields.size() != columnCount)
+    {
+        // Reject the whole file, not the row: a short row means this reader and the writer
+        // disagree about the format.
+        std::ostringstream oss;
+        oss << path << ":" << lineNo << ": expected " << columnCount << " columns, got " << fields.size();
+        errorMsg = oss.str();
+        return false;
+    }
+    PmuCounterSample sample;
+    if (Utils::StrToU64(sample.timestampNs, Trim(fields[0])) != ANALYSIS_OK)
+    {
+        std::ostringstream oss;
+        oss << path << ":" << lineNo << ": bad timestamp '" << fields[0] << "'";
+        errorMsg = oss.str();
+        return false;
+    }
+    sample.values.reserve(fields.size() - 1);
+    for (size_t i = 1; i < fields.size(); ++i)
+    {
+        const std::string value = Trim(fields[i]);
+        if (value == PMU_VALUE_MISSING)
         {
+            sample.values.push_back(std::numeric_limits<double>::quiet_NaN());
             continue;
         }
-        const std::vector<std::string> fields = Utils::Split(row, ",");
-        if (fields.size() != columns.size())
+        double parsed = 0.0;
+        if (Utils::StrToDouble(parsed, value) != ANALYSIS_OK)
         {
-            // Reject the whole file, not the row: a short row means this reader and the writer
-            // disagree about the format.
             std::ostringstream oss;
-            oss << path << ":" << lineNo << ": expected " << columns.size() << " columns, got " << fields.size();
+            oss << path << ":" << lineNo << ": bad value '" << value << "'";
             errorMsg = oss.str();
             return false;
         }
-        PmuCounterSample sample;
-        if (Utils::StrToU64(sample.timestampNs, Trim(fields[0])) != ANALYSIS_OK)
-        {
-            std::ostringstream oss;
-            oss << path << ":" << lineNo << ": bad timestamp '" << fields[0] << "'";
-            errorMsg = oss.str();
-            return false;
-        }
-        sample.values.reserve(fields.size() - 1);
-        for (size_t i = 1; i < fields.size(); ++i)
-        {
-            const std::string value = Trim(fields[i]);
-            if (value == PMU_VALUE_MISSING)
-            {
-                sample.values.push_back(std::numeric_limits<double>::quiet_NaN());
-                continue;
-            }
-            double parsed = 0.0;
-            if (Utils::StrToDouble(parsed, value) != ANALYSIS_OK)
-            {
-                std::ostringstream oss;
-                oss << path << ":" << lineNo << ": bad value '" << value << "'";
-                errorMsg = oss.str();
-                return false;
-            }
-            sample.values.push_back(parsed);
-        }
-        bundle.samples.push_back(std::move(sample));
+        sample.values.push_back(parsed);
     }
+    bundle.samples.push_back(std::move(sample));
+    return true;
+}
 
+bool HostPmuCounterParser::ParseLine(const std::string &path, size_t lineNo, const std::string &line,
+                                     PmuCounterBundle &bundle, std::string &errorMsg)
+{
+    // An empty file arrives as a single blank line. Report it as empty rather than as a version
+    // mismatch, so "no data" stays distinguishable from "wrong format".
+    if (lineNo == 1 && Trim(line).empty())
+    {
+        errorMsg = path + ": empty file";
+        return false;
+    }
+    // Line 1 is the version header, line 2 the info line, line 3 the column header, the rest are rows.
+    switch (lineNo)
+    {
+        case 1:
+            return ParseHeaderLine(path, line, errorMsg);
+        case 2:
+            return ParseInfoLine(path, line, bundle, errorMsg);
+        case 3:
+            return ParseColumnLine(path, line, bundle, errorMsg);
+        default:
+            return ParseDataLine(path, lineNo, line, bundle, errorMsg);
+    }
+}
+
+bool HostPmuCounterParser::FinishFile(const std::string &path, size_t lineNo, PmuCounterBundle &bundle,
+                                      std::string &errorMsg)
+{
+    // A file that stopped before its column header is truncated rather than empty: report which line is
+    // missing so a reader/writer mismatch stays visible instead of yielding a bundle with no counters.
+    if (lineNo < 2)
+    {
+        errorMsg = path + ": missing info line";
+        return false;
+    }
+    if (lineNo < 3)
+    {
+        errorMsg = path + ": missing column header";
+        return false;
+    }
     // Timing sidecar; absent in datasets from older collectors, which then keep only the values.
     const std::string timingPath = path + PMU_TIMING_SUFFIX;
     std::vector<std::string> timingLines;
@@ -330,6 +371,72 @@ bool HostPmuCounterParser::ParseFile(const std::string &path, PmuCounterBundle &
         }
     }
     return true;
+}
+
+int HostPmuCounterParser::ProduceData()
+{
+    if (dataFiles_.empty())
+    {
+        return ANALYSIS_OK;
+    }
+    if (!Utils::Reserve(bundles_, dataFiles_.size()))
+    {
+        ERROR("%: Reserve data failed", parserName_);
+        return ANALYSIS_ERROR;
+    }
+    for (size_t i = 0; i < dataFiles_.size(); ++i)
+    {
+        // 第一个文件复用基类已构建并读取完成的 producer，其余文件各建一个实例。
+        if (i == 0)
+        {
+            ParseFile(dataFiles_[i], *chunkProducer_);
+            continue;
+        }
+        ChunkGenerator producer(0, dataFiles_[i], {}, ChunkMode::TEXT);
+        if (producer.ReadChunk() != ANALYSIS_OK)
+        {
+            ERROR("%: read file % failed", parserName_, dataFiles_[i]);
+            continue;
+        }
+        ParseFile(dataFiles_[i], producer);
+    }
+    return ANALYSIS_OK;
+}
+
+void HostPmuCounterParser::ParseFile(const std::string &file, ChunkGenerator &producer)
+{
+    auto bundle = std::make_shared<PmuCounterBundle>();
+    size_t lineNo = 0;
+    while (!producer.Empty())
+    {
+        std::unique_ptr<char[]> chunk(producer.Pop());
+        if (chunk == nullptr)
+        {
+            ERROR("%: Pop chunk failed.", parserName_);
+            return;
+        }
+        ++lineNo;
+        if (!ParseLine(file, lineNo, std::string(chunk.get()), *bundle, errorMsg_))
+        {
+            // 整个文件丢弃：reader 与 writer 对格式的理解已经不一致，同文件剩余行不可信。
+            ERROR("%: %, file skipped.", parserName_, errorMsg_);
+            return;
+        }
+    }
+    if (FinishFile(file, lineNo, *bundle, errorMsg_))
+    {
+        bundles_.emplace_back(std::move(bundle));
+    }
+    else
+    {
+        ERROR("%: %, file skipped.", parserName_, errorMsg_);
+    }
+}
+
+template <>
+std::vector<std::shared_ptr<PmuCounterBundle>> HostPmuCounterParser::GetData()
+{
+    return bundles_;
 }
 }  // namespace Domain
 }  // namespace Analysis

@@ -16,21 +16,56 @@
 #ifndef ANALYSIS_DOMAIN_HOST_PMU_COUNTER_PARSER_H
 #define ANALYSIS_DOMAIN_HOST_PMU_COUNTER_PARSER_H
 
+#include <memory>
 #include <string>
 #include <vector>
 
 #include "analysis/csrc/domain/entities/viewer_data/system/include/pmu_counter_data.h"
+#include "analysis/csrc/domain/services/parser/host/base_parser.h"
+#include "analysis/csrc/domain/services/parser/host/chunk_generator.h"
 
 namespace Analysis
 {
 namespace Domain
 {
-// Reads the host PMU collector's text artifact: <profPath>/data/pmu/host_pmu_<pid|all>.data.
-class HostPmuCounterParser
+// Reads the host PMU collector's text artifact: <profPath>/host/data/pmu/host_pmu_<pid|all>.data.
+// Each file carries its own info line and counter list, so one ChunkGenerator is built per file and a
+// bundle is closed when that producer is exhausted; GetData returns one bundle per file.
+class HostPmuCounterParser : public BaseParser<HostPmuCounterParser>
 {
    public:
-    static std::vector<std::string> LocateFiles(const std::string &profPath);
-    static bool ParseFile(const std::string &path, PmuCounterBundle &bundle, std::string &errorMsg);
+    explicit HostPmuCounterParser(const std::string &path, const std::string &parserName) : BaseParser(path, parserName)
+    {
+    }
+    // Resolves the PMU directory and prepares the chunk producer. Call once before ParseData.
+    void Init();
+    template <typename T>
+    std::vector<std::shared_ptr<T>> GetData();
+    // Detail of the last failure; BaseParser exposes only the coarse ParserStatus.
+    const std::string &GetError() const { return errorMsg_; }
+
+   protected:
+    int ProduceData() override;
+
+   private:
+    // Parses one file through its producer and appends the bundle when the file is sound.
+    void ParseFile(const std::string &file, ChunkGenerator &producer);
+    static bool ParseLine(const std::string &path, size_t lineNo, const std::string &line, PmuCounterBundle &bundle,
+                          std::string &errorMsg);
+    static bool ParseHeaderLine(const std::string &path, const std::string &line, std::string &errorMsg);
+    static bool ParseInfoLine(const std::string &path, const std::string &line, PmuCounterBundle &bundle,
+                              std::string &errorMsg);
+    static bool ParseColumnLine(const std::string &path, const std::string &line, PmuCounterBundle &bundle,
+                                std::string &errorMsg);
+    static bool ParseDataLine(const std::string &path, size_t lineNo, const std::string &line, PmuCounterBundle &bundle,
+                              std::string &errorMsg);
+    // Closes a bundle: reports the truncated-file case, then merges the timing sidecar.
+    static bool FinishFile(const std::string &path, size_t lineNo, PmuCounterBundle &bundle, std::string &errorMsg);
+
+   private:
+    std::vector<std::shared_ptr<PmuCounterBundle>> bundles_;
+    std::vector<std::string> dataFiles_;  // Data files in processing order; one bundle each.
+    std::string errorMsg_;
 };
 }  // namespace Domain
 }  // namespace Analysis

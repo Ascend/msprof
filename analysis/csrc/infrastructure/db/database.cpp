@@ -280,6 +280,28 @@ const TableColumns NpuOpMemRec = {{"component", SQL_TEXT_TYPE},
                                   {"total_allocate_memory", SQL_INTEGER_TYPE},
                                   {"device_type", SQL_TEXT_TYPE}};
 
+// One row per parsed host PMU data file: the file's own clock anchor and sampling interval.
+const TableColumns PmuCounterMeta = {{"id", SQL_INTEGER_TYPE},
+                                     {"pid", SQL_INTEGER_TYPE},
+                                     {"cpu", SQL_INTEGER_TYPE},
+                                     {"interval_ns", SQL_INTEGER_TYPE},
+                                     {"anchor_mono_ns", SQL_INTEGER_TYPE},
+                                     {"anchor_epoch_ns", SQL_INTEGER_TYPE}};
+
+// The counter dictionary of one meta row: which events the file recorded and their unit/source.
+const TableColumns PmuCounterDict = {{"meta_id", SQL_INTEGER_TYPE},
+                                     {"counter_index", SQL_INTEGER_TYPE},
+                                     {"name", SQL_TEXT_TYPE},
+                                     {"source", SQL_INTEGER_TYPE},
+                                     {"unit", SQL_TEXT_TYPE}};
+
+// One row per counter reading. is_valid is 0 when the collector reported the value as unavailable; value is
+// then meaningless and the reader restores NaN rather than trusting a zero.
+const TableColumns PmuCounterSample = {
+    {"meta_id", SQL_INTEGER_TYPE},   {"counter_index", SQL_INTEGER_TYPE}, {"timestamp_ns", SQL_INTEGER_TYPE},
+    {"raw_value", SQL_INTEGER_TYPE}, {"time_enabled", SQL_INTEGER_TYPE},  {"time_running", SQL_INTEGER_TYPE},
+    {"value", SQL_REAL_TYPE},        {"is_valid", SQL_INTEGER_TYPE},      {"has_raw", SQL_INTEGER_TYPE}};
+
 const TableColumns NicOriginalData = {
     {"device_id", SQL_INTEGER_TYPE}, {"replayid", SQL_INTEGER_TYPE}, {"timestamp", SQL_NUMERIC_TYPE},
     {"bandwidth", SQL_INTEGER_TYPE}, {"rxpacket", SQL_REAL_TYPE},    {"rxbyte", SQL_REAL_TYPE},
@@ -859,6 +881,14 @@ TaskMemoryDB::TaskMemoryDB()
     tableColNames_["NpuOpMemRaw"] = NpuOpMemRaw;
     tableColNames_["NpuOpMem"] = NpuOpMem;
     tableColNames_["NpuOpMemRec"] = NpuOpMemRec;
+}
+
+PmuCounterDB::PmuCounterDB()
+{
+    dbName_ = "pmu_counter.db";
+    tableColNames_["PmuCounterMeta"] = PmuCounterMeta;
+    tableColNames_["PmuCounterDict"] = PmuCounterDict;
+    tableColNames_["PmuCounterSample"] = PmuCounterSample;
 }
 
 NicDB::NicDB()

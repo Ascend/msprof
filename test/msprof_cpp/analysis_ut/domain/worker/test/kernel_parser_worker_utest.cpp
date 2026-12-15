@@ -15,6 +15,8 @@
  * See the Mulan PSL v2 for more details.
  * -------------------------------------------------------------------------
  */
+#include <tuple>
+
 #include "gtest/gtest.h"
 #include "mockcpp/mockcpp.hpp"
 
@@ -316,4 +318,32 @@ TEST_F(KernelParserWorkerUtest, ShouldDumpCaptureAndMc2OnAnyPlatform)
     ASSERT_EQ(ANALYSIS_OK, worker.Run());
     EXPECT_TRUE(File::Exist(File::PathJoin({TEST_HOST_FILE_PATH, "sqlite", "stream_info.db"})));
     EXPECT_TRUE(File::Exist(File::PathJoin({TEST_HOST_FILE_PATH, "sqlite", "mc2_comm_info.db"})));
+}
+
+TEST_F(KernelParserWorkerUtest, TestDumpPmuCounterDataKeepsBundlesWhenFirstFileIsEmpty)
+{
+    StubContextLoadSuccess();
+    const std::string hostPath = File::PathJoin({TEST_HOST_FILE_PATH, "host"});
+    const std::string dataPath = File::PathJoin({hostPath, "data"});
+    const std::string pmuPath = File::PathJoin({dataPath, "pmu"});
+    ASSERT_TRUE(File::CreateDir(hostPath));
+    ASSERT_TRUE(File::CreateDir(dataPath));
+    ASSERT_TRUE(File::CreateDir(pmuPath));
+    // The first file by name is empty: the parser reports NOT_EXIST from it, but the second file still parses.
+    { FileWriter writer(File::PathJoin({pmuPath, "host_pmu_0.data"})); }
+    FileWriter validWriter(File::PathJoin({pmuPath, "host_pmu_2.data"}));
+    validWriter.WriteText("#msprof_pmu_v1\n"
+                          "#pid=123 cpu=0 intervalNs=100000000 anchorMonoNs=1000 anchorEpochNs=2000\n"
+                          "timestamp,cycles/sysfs\n"
+                          "1500,100\n");
+
+    KernelParserWorker worker(hostPath);
+    ASSERT_EQ(ANALYSIS_OK, worker.Run());
+    const std::string dbPath = File::PathJoin({hostPath, "sqlite", "pmu_counter.db"});
+    EXPECT_TRUE(File::Exist(dbPath));
+    DBRunner runner(dbPath);
+    std::vector<std::tuple<std::string>> indexes;
+    ASSERT_TRUE(runner.QueryData(
+        "SELECT name FROM sqlite_master WHERE type='index' AND name='PmuCounterSampleTsIndex'", indexes));
+    EXPECT_EQ(1U, indexes.size());
 }

@@ -6,8 +6,6 @@ list(APPEND SOURCES $<TARGET_OBJECTS:utobj_analysis_csrc_domain_data_process_ai_
 list(APPEND SOURCES $<TARGET_OBJECTS:utobj_analysis_csrc_domain_data_process_system>)
 # host ftrace parser: system/ftrace_generic_event_processor.cpp links against it
 list(APPEND SOURCES $<TARGET_OBJECTS:utobj_analysis_csrc_domain_services_parser_ftrace>)
-# host PMU parser: system/host_pmu_counter_processor.cpp links against it
-list(APPEND SOURCES $<TARGET_OBJECTS:utobj_analysis_csrc_domain_services_parser_host_pmu>)
 list(APPEND SOURCES $<TARGET_OBJECTS:utobj_analysis_csrc_infrastructure_utils>)
 list(APPEND SOURCES $<TARGET_OBJECTS:utobj_analysis_csrc_infrastructure_dfx>)
 list(APPEND SOURCES $<TARGET_OBJECTS:utobj_analysis_csrc_domain_services_environment>)

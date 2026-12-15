@@ -157,6 +157,14 @@ class TaskMemoryDB : public Database
     TaskMemoryDB();
 };
 
+// Host PMU counter data parsed from <prof>/host/data/pmu/*.data, kept as an intermediate store so the
+// processing stage reads a database instead of re-parsing the raw files.
+class PmuCounterDB : public Database
+{
+   public:
+    PmuCounterDB();
+};
+
 class NicDB : public Database
 {
    public:

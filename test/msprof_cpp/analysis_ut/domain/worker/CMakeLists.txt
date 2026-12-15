@@ -10,6 +10,7 @@ list(APPEND SOURCES $<TARGET_OBJECTS:utobj_analysis_csrc_domain_services_adapter
 list(APPEND SOURCES $<TARGET_OBJECTS:utobj_analysis_csrc_domain_entities_tree>)
 list(APPEND SOURCES $<TARGET_OBJECTS:utobj_analysis_csrc_domain_services_environment>)
 list(APPEND SOURCES $<TARGET_OBJECTS:utobj_analysis_csrc_domain_services_persistence_host>)
+list(APPEND SOURCES $<TARGET_OBJECTS:utobj_analysis_csrc_domain_services_parser_host_pmu>)
 aux_source_directory(${TOP_DIR}/test/msprof_cpp/analysis_ut/domain/worker/test SOURCES)
 list(APPEND SOURCES $<TARGET_OBJECTS:utfile_analysis_csrc_domain_services_modeling_npu_op_mem_calculator_cpp>)
 

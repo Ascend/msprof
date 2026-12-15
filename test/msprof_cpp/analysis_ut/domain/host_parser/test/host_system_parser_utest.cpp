@@ -181,12 +181,12 @@ TEST_F(HostSystemParserUTest, ParseHostNetworkUsageResetsStatePerSlice)
     EXPECT_NEAR(data[1]->speed, 700.0 / 1024.0, 1e-6);
 }
 
-TEST_F(HostSystemParserUTest, ParseHostNetworkUsageKeepsLineOrderForUsageDenominator)
+TEST_F(HostSystemParserUTest, ParseHostNetworkUsageUsesTotalInterfaceSpeed)
 {
-    // The line order (ethB then ethA) is the opposite of the name order and the NIC speeds
-    // differ, so a name-ordered container would pick the wrong denominator.
+    // Two NICs with different speeds: usage must use the total capacity, so the line order (ethB then
+    // ethA) cannot change the result.
     const auto hostDir = PrepareProf(
-        "network_line_order",
+        "network_total_speed",
         R"([{"netCardName": "ethA", "speed": 1000}, {"netCardName": "ethB", "speed": 100}])", "1000000000");
     WriteData(hostDir, "host_network.data.slice_0",
               "time 1000000000\n"
@@ -202,9 +202,29 @@ TEST_F(HostSystemParserUTest, ParseHostNetworkUsageKeepsLineOrderForUsageDenomin
     // Slices are parsed inside ProduceData, so the parser status stays NOT_EXIST here
     EXPECT_NE(parser.GetStatus(), ParserStatus::ERROR);
     ASSERT_EQ(data.size(), 1U);
-    // avg 200 B/s against ethA (1000 Mbits/s = 125000000 Byte/s)
-    EXPECT_NEAR(data[0]->usage, 200.0 * 100.0 / 125000000.0, 1e-9);
+    // 400 bytes over 1 s = 200 B/s per NIC on average; total throughput 400 B/s against the
+    // 1100 Mbits/s combined capacity.
+    EXPECT_NEAR(data[0]->usage, 400.0 * 100.0 / (1100.0 * 125000.0), 1e-6);
     EXPECT_NEAR(data[0]->speed, 200.0 * 2 / 1024.0, 1e-6);
+}
+
+TEST_F(HostSystemParserUTest, ParseHostNetworkUsageZeroSpeedProducesNoRecord)
+{
+    // A NIC whose speed is unknown (0) cannot contribute to a ratio: the sample is skipped instead of
+    // dividing by a zero capacity.
+    const auto hostDir = PrepareProf("network_zero_speed", R"([{"netCardName": "eth0", "speed": 0}])",
+                                     "1000000000");
+    WriteData(hostDir, "host_network.data.slice_0",
+              "time 1000000000\n"
+              "eth0: 100 1 0 0 0 0 0 0 200 2 0\n"
+              "time 2000000000\n"
+              "eth0: 300 1 0 0 0 0 0 0 400 2 0\n");
+    ASSERT_TRUE(LoadContext(hostDir));
+
+    HostNetworkUsageParser parser(hostDir);
+    auto data = parser.ParseData<HostNetworkUsageRaw>();
+    EXPECT_NE(parser.GetStatus(), ParserStatus::ERROR);
+    EXPECT_TRUE(data.empty());
 }
 
 TEST_F(HostSystemParserUTest, ParseHostNetworkUsageReadsLaterSliceWhenFirstSliceEmpty)
