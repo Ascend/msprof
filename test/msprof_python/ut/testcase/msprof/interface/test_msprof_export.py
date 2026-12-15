@@ -29,6 +29,7 @@ from common_func.constant import Constant
 from common_func.db_name_constant import DBNameConstant
 from common_func.file_slice_helper import FileSliceHelper
 from common_func.info_conf_reader import InfoConfReader
+from common_func.ms_constant.number_constant import NumberConstant
 from common_func.msprof_exception import ProfException
 from common_func.path_manager import PathManager
 from common_func.platform.chip_manager import ChipManager
@@ -590,36 +591,48 @@ class TestExportCommand(unittest.TestCase):
                                            mock.call.update('test/device_0'), mock.call.calculate()])
 
     def test_test_process_test_when_command_type_is_summary(self):
-        args_dic = {"collection_path": "test", "iteration_id": 3, "model_id": 1, "iteration_count": 1}
-        args = Namespace(**args_dic)
         original_mode = ProfilingScene().get_mode()
         self.addCleanup(ProfilingScene().set_mode, original_mode)
 
         def run_without_inherited_mode(func, *worker_args):
-            self.assertEqual(worker_args[1], ExportMode.GRAPH_EXPORT)
+            self.assertEqual(len(worker_args), 1)
             ProfilingScene().set_mode(ExportMode.ALL_EXPORT)
             return func(*worker_args)
 
         def check_export_mode(*_args):
-            self.assertEqual(ProfilingScene().get_mode(), ExportMode.GRAPH_EXPORT)
+            self.assertEqual(ProfilingScene().get_mode(), expected_mode)
 
-        ProfilingScene().set_mode(ExportMode.GRAPH_EXPORT)
-        with mock.patch(NAMESPACE + '.check_path_valid'), \
-                mock.patch('common_func.data_check_manager.get_path_dir', return_value=['device_0']), \
-                mock.patch('common_func.msprof_common.check_path_valid'), \
-                mock.patch(NAMESPACE + '.ExportCommand._start_parse', side_effect=check_export_mode) as start_parse, \
-                mock.patch(NAMESPACE + '.ExportCommand._start_calculate', side_effect=check_export_mode) as calculate, \
-                mock.patch(NAMESPACE + '.ExportCommand._start_view', side_effect=check_export_mode) as start_view, \
-                mock.patch.object(ExportCommand, '_try_full_cpp_pipeline', return_value=False), \
-                mock.patch(NAMESPACE + '.run_in_subprocess', side_effect=run_without_inherited_mode):
-            with mock.patch(PLAN_NAMESPACE + '.DataCheckManager.contain_info_json_data', return_value=True):
-                test = ExportCommand("summary", args)
-                test.list_map["devices_list"] = ["1"]
-                test.process()
-                self.assertEqual(test.valid_data_count, 1)
-                start_parse.assert_called_once()
-                calculate.assert_called_once()
-                start_view.assert_called_once()
+        cases = (
+            (1, 3, ExportMode.GRAPH_EXPORT),
+            (NumberConstant.INVALID_MODEL_ID, 3, ExportMode.STEP_EXPORT),
+            (None, None, ExportMode.ALL_EXPORT),
+        )
+        for model_id, iteration_id, expected_mode in cases:
+            with self.subTest(mode=expected_mode):
+                args = Namespace(collection_path='test', model_id=model_id, iteration_id=iteration_id, iteration_count=1)
+                ProfilingScene().set_mode(expected_mode)
+                with mock.patch(NAMESPACE + '.check_path_valid'), \
+                        mock.patch('common_func.data_check_manager.get_path_dir', return_value=['device_0']), \
+                        mock.patch('common_func.msprof_common.check_path_valid'), \
+                        mock.patch(NAMESPACE + '.ExportCommand._start_parse', side_effect=check_export_mode) as start_parse, \
+                        mock.patch(NAMESPACE + '.ExportCommand._start_calculate', side_effect=check_export_mode) as calculate, \
+                        mock.patch(NAMESPACE + '.ExportCommand._start_view', side_effect=check_export_mode) as start_view, \
+                        mock.patch.object(ExportCommand, '_try_full_cpp_pipeline', return_value=False), \
+                        mock.patch(NAMESPACE + '.init_log'), \
+                        mock.patch(NAMESPACE + '.LoadInfoManager.load_info') as load_info, \
+                        mock.patch(NAMESPACE + '.run_in_subprocess', side_effect=run_without_inherited_mode):
+                    with mock.patch(PLAN_NAMESPACE + '.DataCheckManager.contain_info_json_data', return_value=True):
+                        test = ExportCommand("summary", args)
+                        test.list_map["devices_list"] = ["1"]
+                        test.process()
+                        self.assertEqual(test.valid_data_count, 1)
+                        if expected_mode == ExportMode.ALL_EXPORT:
+                            load_info.assert_not_called()
+                        else:
+                            load_info.assert_called_once_with(os.path.join(test.collection_path, 'device_0'))
+                        start_parse.assert_called_once()
+                        calculate.assert_called_once()
+                        start_view.assert_called_once()
 
     def test_process_when_command_type_is_summary_in_cluster(self):
         args_dic = {"collection_path": "test"}

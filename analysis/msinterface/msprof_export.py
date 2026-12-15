@@ -746,7 +746,7 @@ class ExportCommand:
             if self.command_type in (MsProfCommonConstant.TIMELINE, MsProfCommonConstant.SUMMARY):
                 MsprofOutputSummary(path_table["collection_path"], self.export_format).write_readme()
             return
-        run_in_subprocess(self._process_data, path_table, ProfilingScene().get_mode())
+        run_in_subprocess(self._process_data, path_table)
 
     def _try_full_cpp_pipeline(self, path_table: dict) -> bool:
         if not path_table.get(StrConstant.HOST_PATH) and not path_table.get(StrConstant.DEVICE_PATH):
@@ -766,11 +766,20 @@ class ExportCommand:
         )
         return try_full_cpp_pipeline(request)
 
-    def _process_data(self, path_table: dict, export_mode: ExportMode):
-        ProfilingScene().set_mode(export_mode)
-        if not path_table.get(StrConstant.HOST_PATH) and not path_table.get(StrConstant.DEVICE_PATH):
+    def _process_data(self, path_table: dict):
+        host_path = path_table.get(StrConstant.HOST_PATH)
+        device_paths = path_table.get(StrConstant.DEVICE_PATH)
+        if not host_path and not device_paths:
             warn(self.FILE_NAME, 'Can not find any host or device path in dir("%s"). ' % self.collection_path)
             return
+        # Restore the requested export mode when the child does not inherit the parent scene.
+        model_id = self.list_map.get(self.MODEL_ID)
+        if self._requested_iteration_id is not None and model_id is not None:
+            export_mode = (
+                ExportMode.STEP_EXPORT if model_id == NumberConstant.INVALID_MODEL_ID else ExportMode.GRAPH_EXPORT
+            )
+            result_dir = host_path if host_path else device_paths[0]
+            ExportCommand._process_init(result_dir, export_mode)
         # start parse
         self._start_parse(path_table)
         # start calculate
