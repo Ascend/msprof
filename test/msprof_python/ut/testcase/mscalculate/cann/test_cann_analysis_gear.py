@@ -423,6 +423,19 @@ class TestCANNAnalysisGear(unittest.TestCase):
             ge_info_db, DBNameConstant.TABLE_GE_TASK, 'output_shapes', '"3,4"'))
         del InfoConfReader()._sample_json["profLevel"]
 
+    def test_task_gear_should_save_na_without_runtime_tensor_info(self):
+        gear = TaskGear(self.PROF_HOST_DIR)
+        task = TaskTrackDto()
+        task.kernel_name = "kernel"
+        center = RTAddInfoCenter("./test")
+        with mock.patch.object(center, "get_op_info_by_id", return_value=(0, RuntimeOpInfoDto())):
+            for level0 in (True, False):
+                gear.add_kernel_task_only_task_track(task, level0)
+                self.assertEqual(gear.task_info[-1][13:20], [0] + [Constant.NA] * 6)
+        gear.save_task_info()
+        db = PathManager.get_db_path(self.PROF_HOST_DIR, DBNameConstant.DB_GE_INFO)
+        self.assertTrue(DBManager.check_item_in_table(db, DBNameConstant.TABLE_GE_TASK, "input_shapes", "N/A"))
+
     def test_task_gear_should_save_runtime_tensor_info_for_aclgraph_in_prof_level0(self):
         gear = TaskGear(self.PROF_HOST_DIR)
         task_dto = TaskTrackDto()
@@ -741,6 +754,7 @@ class TestTaskGear(TestCANNAnalysisGear):
         self.assertEqual(gear.task_info[0][1], "actual_kernel")
         self.assertEqual(gear.task_info[0][7], Constant.NA)
         self.assertEqual(gear.task_info[0][8], Constant.NA)
+        self.assertEqual(gear.task_info[0][13:20], [0] + [Constant.NA] * 6)
 
     def test_task_gear_should_keep_normal_op_name_when_l0_item_id_is_not_refer(self):
         gear = TaskGear("")
@@ -892,6 +906,7 @@ class TestTaskGear(TestCANNAnalysisGear):
             [node_dto, TaskGear.NodeDesc(node_basic_info=node_basic, ctx_info=ctx)], add_dto, hccl_info, [4, -1]
         )
         self.assertEqual(gear.task_info[0][7], "AI_CPU")
+        self.assertEqual(gear.task_info[0][13:20], [0] + [Constant.NA] * 6)
 
         gear.task_info.clear()
         node_basic.task_type = "HCCL"

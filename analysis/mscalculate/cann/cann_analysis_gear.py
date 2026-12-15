@@ -46,6 +46,7 @@ from profiling_bean.db_dto.hccl_op_info_dto import HCCLOpInfoDto
 from profiling_bean.db_dto.mem_copy_info_dto import MemCopyInfoDto
 from profiling_bean.db_dto.node_attr_info_dto import NodeAttrInfoDto
 from profiling_bean.db_dto.node_basic_info_dto import NodeBasicInfoDto
+from profiling_bean.db_dto.runtime_op_info_dto import RuntimeOpInfoDto
 from profiling_bean.db_dto.task_track_dto import TaskTrackDto
 from profiling_bean.db_dto.tensor_info_dto import TensorInfoDto
 
@@ -669,6 +670,21 @@ class TaskGear(CANNGear):
                 [node_dto, node_desc], add_dto, [hccl_event, hccl_dto], [model_id, request_id]
             )
 
+    @staticmethod
+    def _task_tensor_fields(info: Union[TensorInfoDto, RuntimeOpInfoDto, None]) -> tuple:
+        # 与 CANNTraceDBDumper 保持一致，缺失的 Tensor 描述在 TaskInfo 中写入 0 和 N/A。
+        if info is None or info.tensor_num is None or info.tensor_num <= 0:
+            return (0,) + (Constant.NA,) * 6
+        return (
+            info.tensor_num,
+            info.input_formats or Constant.NA,
+            info.input_data_types or Constant.NA,
+            info.input_shapes or Constant.NA,
+            info.output_formats or Constant.NA,
+            info.output_data_types or Constant.NA,
+            info.output_shapes or Constant.NA,
+        )
+
     def add_kernel_task_l0(
         self, node_info: list, add_dto: TaskTrackDto, hccl_info: list, model_info: list, is_level0: bool
     ):
@@ -679,7 +695,6 @@ class TaskGear(CANNGear):
         model_id = model_info[0]
         request_id = model_info[1]
         tensor_info_dto: TensorInfoDto = node_desc.tensor_info
-        has_tensor_info = tensor_info_dto.tensor_num is not None and tensor_info_dto.tensor_num > 0
         # 计算类算子不再依赖 context_id_info：mix 类为 0，其余为默认上下文；ctx_info 仅用于取 op_name
         ctx_id_dto: CtxIdDto = node_desc.ctx_info
         cxt_ids = [str(self.get_compute_context_id(add_dto.task_type))]
@@ -705,13 +720,7 @@ class TaskGear(CANNGear):
                     add_dto.thread_id,
                     add_dto.timestamp,
                     add_dto.batch_id,
-                    tensor_info_dto.tensor_num if has_tensor_info else None,
-                    tensor_info_dto.input_formats if has_tensor_info else None,
-                    tensor_info_dto.input_data_types if has_tensor_info else None,
-                    tensor_info_dto.input_shapes if has_tensor_info else None,
-                    tensor_info_dto.output_formats if has_tensor_info else None,
-                    tensor_info_dto.output_data_types if has_tensor_info else None,
-                    tensor_info_dto.output_shapes if has_tensor_info else None,
+                    *self._task_tensor_fields(tensor_info_dto),
                     add_dto.device_id,
                     int(cxt_id),
                     Constant.NA,
@@ -757,13 +766,7 @@ class TaskGear(CANNGear):
                     add_dto.thread_id,
                     add_dto.timestamp,
                     add_dto.batch_id,
-                    tensor_info_dto.tensor_num,
-                    tensor_info_dto.input_formats,
-                    tensor_info_dto.input_data_types,
-                    tensor_info_dto.input_shapes,
-                    tensor_info_dto.output_formats,
-                    tensor_info_dto.output_data_types,
-                    tensor_info_dto.output_shapes,
+                    *self._task_tensor_fields(tensor_info_dto),
                     add_dto.device_id,
                     int(cxt_id),
                     "YES" if node_basic_info_dto.op_flag else "NO",
@@ -779,7 +782,6 @@ class TaskGear(CANNGear):
         model_id = model_info[0]
         request_id = model_info[1]
         tensor_info_dto: TensorInfoDto = node_desc.tensor_info
-        has_tensor_info = tensor_info_dto.tensor_num is not None and tensor_info_dto.tensor_num > 0
         # 计算类算子不再依赖 context_id_info：mix 类为 0，其余为默认上下文
         cxt_ids = [str(self.get_compute_context_id(add_dto.task_type))]
         op_name = self.resolve_task_op_name(node_dto.item_id, add_dto.kernel_name, node_dto.item_id)
@@ -804,13 +806,7 @@ class TaskGear(CANNGear):
                     add_dto.thread_id,
                     add_dto.timestamp,
                     add_dto.batch_id,
-                    tensor_info_dto.tensor_num if has_tensor_info else 0,
-                    tensor_info_dto.input_formats if has_tensor_info else Constant.NA,
-                    tensor_info_dto.input_data_types if has_tensor_info else Constant.NA,
-                    tensor_info_dto.input_shapes if has_tensor_info else Constant.NA,
-                    tensor_info_dto.output_formats if has_tensor_info else Constant.NA,
-                    tensor_info_dto.output_data_types if has_tensor_info else Constant.NA,
-                    tensor_info_dto.output_shapes if has_tensor_info else Constant.NA,
+                    *self._task_tensor_fields(tensor_info_dto),
                     add_dto.device_id,
                     int(cxt_id),
                     Constant.NA,
@@ -842,7 +838,6 @@ class TaskGear(CANNGear):
         op_flag = Constant.NA if (is_level0 or not op_info.is_valid) else ("YES" if op_info.op_flag else "NO")
 
         if is_level0:
-            has_tensor_info = op_info.is_valid and op_info.tensor_num is not None and op_info.tensor_num > 0
             self.task_info.append(
                 [
                     op_info.model_id,
@@ -858,13 +853,7 @@ class TaskGear(CANNGear):
                     rts_trk.thread_id,
                     rts_trk.timestamp,
                     rts_trk.batch_id,
-                    op_info.tensor_num if has_tensor_info else None,
-                    op_info.input_formats if has_tensor_info else None,
-                    op_info.input_data_types if has_tensor_info else None,
-                    op_info.input_shapes if has_tensor_info else None,
-                    op_info.output_formats if has_tensor_info else None,
-                    op_info.output_data_types if has_tensor_info else None,
-                    op_info.output_shapes if has_tensor_info else None,
+                    *self._task_tensor_fields(op_info if op_info.is_valid else None),
                     rts_trk.device_id,
                     context_id,
                     op_flag,
@@ -889,13 +878,7 @@ class TaskGear(CANNGear):
                     rts_trk.thread_id,
                     rts_trk.timestamp,
                     rts_trk.batch_id,
-                    op_info.tensor_num,
-                    op_info.input_formats,
-                    op_info.input_data_types,
-                    op_info.input_shapes,
-                    op_info.output_formats,
-                    op_info.output_data_types,
-                    op_info.output_shapes,
+                    *self._task_tensor_fields(op_info),
                     rts_trk.device_id,
                     context_id,
                     op_flag,
