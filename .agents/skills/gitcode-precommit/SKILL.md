@@ -55,3 +55,4 @@ gitcode precommit check --no-install --json
 
 - 只在目标仓库根目录运行；安装失败报告具体缺项，不绕过 hooks。
 - 用户只要求检查状态时使用 `--no-install`；需要运行 hooks 时按任务范围准备环境。
+- 提交前按 [AGENTS.md](../../../AGENTS.md) 第 12.1 节用 rebase 将提交整理为一笔；rebase 后重新运行 `pre-commit run --from-ref <base-ref> --to-ref HEAD` 检查。

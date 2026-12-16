@@ -1,6 +1,6 @@
 ---
 name: msprof-ut
-description: 新增或修改 msprof 的 C++ UT（test/msprof_cpp/analysis_ut）与 UT CMake 时，沿用“每个产品源码目录只编一次、各用例共享对象文件”的写法，避免产品源码被重复编译，并验证编译量、用例数与通过率。适用于“新增 UT 用例”“改 UT CMake”“UT 编译变慢/重复编译”。
+description: 新增或修改 msprof 的 UT 用例与 C++ UT CMake：用例质量按有效性、可诊断性、契约性等要求自检；C++ UT 沿用“每个产品源码目录只编一次、各用例共享对象文件”的写法，避免产品源码被重复编译，并验证编译量、用例数与通过率。适用于“新增 UT 用例”“改 UT CMake”“UT 编译变慢/重复编译”“用例质量自检”。
 metadata:
   version: 1.0.0
   repository: Ascend/msprof
@@ -18,7 +18,24 @@ UT 以前是“每个 `*_utest` 各编一遍产品源码”，同一批代码被
 
 - 触发：新增或修改 C++ UT 用例、新增 `*_utest` target、调整 `test/msprof_cpp/analysis_ut/**/CMakeLists.txt` 或 `native_topology_sources.cmake`、怀疑 UT 编译变慢或出现重复编译。
 - 不适用：纯 Python UT（`test/msprof_python/`）走 [msprof-dev](../msprof-dev/SKILL.md)；CI 失败定位走 [gitcode-ci](../gitcode-ci/SKILL.md)；第一次把这套写法铺到基线（跨 19 个 CMake）按 msprof-dev 当独立改造做，验收仍用本 Skill 第 4 节的标准。
-- 本 Skill 不动用例语义、断言和编译选项，只管“产品源码怎么进 target”。
+- 本 Skill 的 CMake 部分不动用例语义、断言和编译选项，只管“产品源码怎么进 target”；新增或修改用例本身时，仍需满足下文“用例质量要求”。
+
+## 用例质量要求
+
+用例自检与写法示例见 [assets/ut-case-template.md](assets/ut-case-template.md)。提交前逐项自检并在 PR/交付说明中写明；编译量与用例数验收不替代质量验收。
+
+| 维度 | 要求 |
+| --- | --- |
+| **a. 有效性** | 每条用例必须有能失败的断言。禁止：空断言、print、只验证不抛异常、非空类弱断言、抄实现输出做期望值、mock 被测对象、sleep 等待、共享可变状态。 |
+| **b. 可诊断性** | 用例名包含“单元 + 场景 + 预期”；断言失败信息包含期望与实际；输入构造一眼可见。 |
+| **c. 契约性** | 只断言公开输出和协议边界（DB/HTTP/MQ 等）的 mock 调用；禁止私有状态断言、域内 mock 断言、复制粘贴用例（须参数化）、单用例多行为。 |
+| **d. 负贡献** | 本次改动删除冗余用例、修了 flaky，或缩短了套件。 |
+| **e. 极简性** | 无 mock，或 mock 外部依赖 < 50%；不读 mock 配置也能懂用例。 |
+| **f. 确定性** | 新增用例通过乱序 + 重复执行验证（有 CI 记录或本地结果）。 |
+
+- 先保证 a，再补齐 b、c，并尽量满足 d/e/f；做不到的项写明原因。
+- 命名示例：`test_executeDownload_given_absFilePath_when_fileNotExist_then_throwException`，或“简短注释 + `test_executeDownload_ifFileNotExist()`”。
+- 不得为了通过测试而删用例、放宽断言或跳过检查；新增行为或修复缺陷必须有回归用例。
 
 ## 前置条件与事实来源
 
@@ -142,6 +159,7 @@ python3 .agents/skills/msprof-ut/scripts/check_ut_build_log.py /tmp/ut_build.log
 - `check_ut_cmake.py` 返回 0（如果树上还没铺开这套写法，返回 3 并说明情况）。
 - `check_ut_build_log.py` 没有超阈项：重复率 ≤10%，单文件 ≤3 次。
 - 用例数符合预期、0 失败；二进制数量和大小与预期一致。
+- 新增/修改的用例已按“用例质量要求”a~f 自检；未满足项写明原因。
 - 变更说明写清：改了哪些 CMake、新增或复用了哪些对象库、跑了什么命令、结果如何、还有什么没覆盖。
 - 文档有改动时，已经生成新的版本副本并写了改动点。
 

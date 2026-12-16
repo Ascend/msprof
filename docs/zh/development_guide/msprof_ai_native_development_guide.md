@@ -44,6 +44,7 @@ python3 scripts/ai/validate_skills.py
 | 目标 | 示例说法 | 代理加载的 Skill |
 | --- | --- | --- |
 | 实现功能 | “实现 xxx 功能，先给方案再改代码” | `msprof-dev` |
+| 编写/评审设计文档 | “给 xxx 写一份设计文档，按 RFC 模板” | `msprof-design-doc` |
 | 修复缺陷 | “修复 xxx 在 level0 数据下崩溃的问题” | `msprof-dev` |
 | 解析/导出变更 | “新增 xxx 字段解析，并更新 CSV 和 DB” | `msprof-dev` |
 | 创建 PR | “把当前分支提交到 Ascend/msprof，创建 Draft PR” | `gitcode-pr` |
@@ -55,6 +56,7 @@ python3 scripts/ai/validate_skills.py
 ## 3. AI 能做什么
 
 - 定位职责链和影响面，阅读实现、调用方、配置和测试。
+- 按 RFC 模板编写设计文档、评估报告，并自检 A-E、图文表达与测试方案。
 - 设计方案、拆解任务、实现代码、补回归测试。
 - 运行定向测试、构建、解析/导出验证和 AI 资产校验。
 - 读取 PR、diff、评论和 CI，生成检视报告、回复和处理检视意见。
@@ -107,6 +109,7 @@ git diff --check
 
 - 新增、删除或重命名 Skill 时同步更新 [.agents/README.md](../../../.agents/README.md) 索引和 `AGENTS.md` 意图路由。
 - 共享的 PR 事实和行号规则放在 `.agents/references/`，不要复制到多个 Skill。
+- 设计文档、UT 用例、检视意见的质量要求维护在各自 Skill 中（`msprof-design-doc`、`msprof-ut`、`msprof-review`），模板在各 Skill 的 `assets/`；RFC 必须基于团队 RFC 提案模板。
 - 不易从代码直接看出的项目事实回写到 `AGENTS.md`、对应 Skill 或本目录，不要只留在会话中。
 - 不提交 Token、私有采集数据、机器路径或临时产物。
 

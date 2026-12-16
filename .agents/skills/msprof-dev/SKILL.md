@@ -30,6 +30,7 @@ metadata:
 1. [AGENTS.md](../../../AGENTS.md)，重点看意图路由、源码路由、数据契约和验证矩阵。
 2. 涉及解析器、字段、DB、CSV/Timeline 时，读 [AGENTS.md](../../../AGENTS.md) 第 6、7 节及对应的交付件/DB 参考文档。
 3. 提交或创建 PR 前，读 [gitcode-precommit](../gitcode-precommit/SKILL.md) 和 [gitcode-pr](../gitcode-pr/SKILL.md)。
+4. 需要产出设计文档/RFC 时使用 [msprof-design-doc](../msprof-design-doc/SKILL.md)；UT 用例质量按 [msprof-ut](../msprof-ut/SKILL.md)“用例质量要求”；检视意见质量见 [msprof-review](../msprof-review/SKILL.md)。
 
 ## 工作流
 
@@ -62,11 +63,12 @@ git log --oneline --decorate -5
 按 [AGENTS.md](../../../AGENTS.md) 第 6 节选择入口，先读实现和相邻测试，再扩展搜索：
 
 - 从命令入口、调度、解析器、关联计算、Model、Viewer/导出逐层确认数据流，优先复用同类实现和工具函数。
+- 动手前做复用检查：Python 先查 `analysis/common_func/`（`utils.py`、`file_manager.py`、`config_mgr.py`、`constant.py`、`ms_constant/`、`*_constant.py`）、`analysis/msconfig/`、`analysis/common_func/platform/`；C++ 先查 `analysis/csrc/infrastructure/utils/` 和现有 `domain/`、`application/` 封装。确认已有实现是否满足，再决定复用、扩展或新增；新增时说明不能复用的原因，并放到公共位置，不在局部复制工具或常量。
 - 涉及 C++/Python 双路径时，检查准入、回退和错误上报语义；输出契约按 [AGENTS.md](../../../AGENTS.md) 第 7 节核对。
 
 ### 3. 输出方案与任务拆解
 
-非小型改动先给出 2 至 3 个方案及取舍，说明推荐方案，等待用户确认。方案至少覆盖：
+非小型改动先给出 2 至 3 个方案及取舍，说明推荐方案，等待用户确认；跨模块、公共行为/数据契约变化或需要评审决策的，按 [msprof-design-doc](../msprof-design-doc/SKILL.md) 使用设计文档模板（或产出同等信息量的方案说明）。方案至少覆盖：
 
 - 改动文件和数据流
 - 输出契约变化
@@ -79,7 +81,7 @@ git log --oneline --decorate -5
 
 - 只做当前目标必需的最小改动，不额外重构无关代码。
 - 修改前先读完整上下文，包括相邻类型、异常路径、资源清理和调用方。
-- 新增行为或修复缺陷时补回归测试，复用相邻测试的数据、Mock 和断言风格。
+- 新增行为或修复缺陷时补回归测试，复用相邻测试的数据、Mock 和断言风格，并按 [msprof-ut](../msprof-ut/SKILL.md)“用例质量要求”自检用例质量（a~f）。
 - 不留调试打印、TODO、FIXME、硬编码路径；确需保留时说明原因并登记。
 - 每完成一个子任务就运行最相关的检查，不批量假定完成。
 
@@ -95,6 +97,7 @@ git log --oneline --decorate -5
 
 - 远端写入按 [AGENTS.md](../../../AGENTS.md) 第 4 节确认授权；执行前报告变更摘要和验证证据。
 - 提交信息使用 `feat:`、`fix:`、`docs:`、`refactor:`、`test:` 等类型，保持单一目标。
+- 提交或更新 PR 前，将本分支相对 base 的提交用 rebase 整理为一笔；已推送分支用 `--force-with-lease` 更新，具体流程见 [gitcode-pr](../gitcode-pr/SKILL.md)“提交历史整理”。
 - 提交前按 [gitcode-precommit](../gitcode-precommit/SKILL.md) 检查 hooks，并核对 `git status` 和最终 diff。
 - PR 创建或更新交给 [gitcode-pr](../gitcode-pr/SKILL.md)，提供验证证据和残余风险；创建后按用户目标决定是否进入 [gitcode-ci](../gitcode-ci/SKILL.md)，不在未授权时评论 `compile`。
 - 独立检视不在本 Skill 范围内；需要时交给 [msprof-review](../msprof-review/SKILL.md)。
@@ -102,6 +105,9 @@ git log --oneline --decorate -5
 ## 完成标准
 
 - 目标行为已实现，且没有引入无关改动。
+- 已完成复用检查：优先使用现有 utils/constant/框架能力，新增工具或常量有不能复用的说明并放在公共位置。
+- 非小型改动已有设计文档/方案说明，并覆盖需求、方案、影响面、测试方案，或记录了不涉及原因。
+- 新增/修改的用例已按 [msprof-ut](../msprof-ut/SKILL.md)“用例质量要求”自检，未满足项写明原因。
 - 受影响测试、检查和构建已执行并通过，或明确记录未执行原因。
 - 输出契约变化已同步配置、消费者、测试和文档。
 - 最终 diff、`git status`、提交信息和 PR 正文一致。

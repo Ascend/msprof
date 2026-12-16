@@ -37,6 +37,7 @@ MindStudio Profiler（msProf）面向昇腾训练与推理场景，解析 CANN �
 | 贡献和 PR 要求                | [贡献指南](docs/zh/contributing/contributing_guide.md)、[PR 模板](.gitcode/PULL_REQUEST_TEMPLATE.zh-CN.md)                                                                |
 | CI 定义与运行结果             | [.gitcode/workflows/](.gitcode/workflows/)、PR 最新提交的机器人评论和任务日志                                                                                            |
 | 快速上手与典型案例            | [快速入门](docs/zh/quick_start/msprof_quick_start.md)、[典型案例](docs/zh/best_practices/README.md)、[FAQ](docs/zh/support/faq.md)                                         |
+| 设计文档/RFC 的编写模板与要求 | [msprof-design-doc](.agents/skills/msprof-design-doc/SKILL.md) |
 
 `docs/zh/development_guide/` 和 `docs/zh/figures/` 默认不要主动读取，除非用户明确要求查看设计文档或图片。只给出文档名时先按主题补全子目录，不要默认拼成 `docs/zh/<filename>`；输入已经是 `docs/zh/...` 时直接使用，不要重复拼接。
 
@@ -54,6 +55,7 @@ MindStudio Profiler（msProf）面向昇腾训练与推理场景，解析 CANN �
 | 用户意图                                                   | 使用 Skill                                                                                                            | 完成条件                                 |
 | ---------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- | ---------------------------------------- |
 | 实现功能、修复缺陷、重构、补测试                           | [msprof-dev](.agents/skills/msprof-dev/SKILL.md)                                                                       | 变更完成、受影响验证通过、未覆盖项已说明 |
+| 编写、补全或评审设计文档/RFC/方案说明                      | [msprof-design-doc](.agents/skills/msprof-design-doc/SKILL.md)                                                         | 文档满足 A-E、图文表达和测试方案，并完成自检 |
 | 新增或修改解析器、数据标签、字段、DB 表、CSV/Timeline 导出 | [msprof-dev](.agents/skills/msprof-dev/SKILL.md)                                                                       | 链路各环节和输出契约已核对，回归证据完整 |
 | 新增/修改 C++ UT、UT CMake，或排查 UT 编译变慢/重复编译 | [msprof-ut](.agents/skills/msprof-ut/SKILL.md)                                                                         | 无重复编译回归、编译量与用例数符合预期   |
 | 创建、更新或准备 PR                                        | [gitcode-pr](.agents/skills/gitcode-pr/SKILL.md)                                                                       | PR 已创建/更新并回读，正文与证据一致     |
@@ -129,6 +131,16 @@ Python 解析的主要职责链为：入口与调度 → 原始记录解析 → 
 - 全 C++ 流程的准入由 `analysis/common_func/cpp_pipeline_decision.py` 和 `analysis/msconfig/cpp_pipeline_capability_config.py` 决定，执行在 `analysis/msinterface/msprof_cpp_pipeline.py`。新增芯片、数据标签或命令支持时，同步检查能力注册、原生实现和测试。
 - 保持“准入不支持时回退既有流程、进入原生执行后失败则上报”的区分。不能忽略原生执行错误后静默重新执行，掩盖失败或留下混合结果。
 - C++ 按现有分层组织：`domain/` 处理领域数据，`application/` 编排输出，`infrastructure/` 提供数据库、进程、文件等支撑。新增目录时核对 `analysis/csrc/CMakeLists.txt` 的源码列表和 UT 注册。
+
+### 6.2 现有框架与工具复用
+
+开发前先确认仓库是否已有等价实现，优先复用或扩展现有框架、utils、constant、公共封装和配置，不重复造轮子：
+
+- Python 公共工具与常量优先查看 `analysis/common_func/`（如 `utils.py`、`file_manager.py`、`config_mgr.py`、`constant.py`、`ms_constant/`、`*_constant.py`），数据分发、配置和芯片判断复用既有 `framework/`、`msconfig/`、`common_func/platform/` 等封装；测试复用相邻用例的数据、Mock 和断言风格。
+- C++ 公共实现优先查看 `analysis/csrc/infrastructure/utils/`（如 `utils.h`、`file.h`、`time_utils.h`、`binary_utils.h`、`common_constant.h`）及现有 `domain/`、`application/` 封装；不要把已有工具复制到局部。
+- 新增工具或常量前先检索同名/同职责实现，确认现有能力不足后再扩展；确需新增时说明为什么不能复用，并放到公共位置（不要只在单个模块内复制）。
+- 常量、枚举、表名、字段名和路径规则不要硬编码魔法值；优先复用 `analysis/msconfig/`、`constant.py`、`db_name_constant.py`、`report_map.h`、`db_constant.h` 等既有定义。
+- 复用不得改变既有数据语义或输出契约；公共工具的行为变化按第 7 节同步检查生产者、消费者、测试和文档。
 
 ## 7. 性能数据与输出契约
 
@@ -278,13 +290,14 @@ python3 scripts/ai/validate_skills.py
 **Git 与 PR**
 
 - 提交信息遵循 `feat:`/`fix:`/`docs:` 格式
+- 提交或更新 PR 前，将当前分支相对 base 的提交通过 rebase 整理为一笔（`git rebase -i <base-ref>`，保留一笔并合并其余为 squash/fixup）；rebase 后重新运行受影响检查；已推送分支用 `git push --force-with-lease` 更新（强制推送按第 4.2 节需单独授权）
 - PR 描述填写了修改原因、测试结果、影响范围
 - 检查了 `git status`，无意外的未跟踪文件
 - 未提交临时文件（`opensource/`、`platform/`、构建输出、`*.db`、`PROF_*/`）
 
 ### 12.2 交付标准
 
-任务完成条件是：目标变更已实现，必要验证已通过，未覆盖项和残余风险已记录。不要求所有全量测试、全量流水线或无关检查都通过；不影响已授权范围的阻塞项应随当前结果一并交付并说明。
+任务完成条件是：目标变更已实现，必要验证已通过，未覆盖项和残余风险已记录。设计文档按 [msprof-design-doc](.agents/skills/msprof-design-doc/SKILL.md)、UT 按 [msprof-ut](.agents/skills/msprof-ut/SKILL.md)、检视意见按 [msprof-review](.agents/skills/msprof-review/SKILL.md) 的对应要求自检。不要求所有全量测试、全量流水线或无关检查都通过；不影响已授权范围的阻塞项应随当前结果一并交付并说明。
 
 结束前检查最终 diff、未跟踪文件和验证结果。交付说明包含：修改了什么及原因、实际运行的命令和结果、未覆盖项及原因；存在 PR 时给出链接和对应提交的 CI 状态。无法运行的检查须报告原因，不能以“测试收集成功”“Mock 通过”代替验证通过。
 
@@ -301,9 +314,10 @@ CLAUDE.md                          # Claude Code 适配器，导入 AGENTS.md
 │   ├── pr-context.md              # PR 事实与跨 Skill 交接契约
 │   └── line-mapping.md            # 行内评论行号映射
 └── skills/
+    ├── msprof-design-doc/         # 设计文档/RFC 编写、评审与团队 RFC 模板
     ├── msprof-dev/                # 端到端开发闭环
-    ├── msprof-ut/                 # C++ UT 增量开发与共享 OBJECT 库验收
-    ├── msprof-review/             # PR 代码检视
+    ├── msprof-ut/                 # UT 用例质量、C++ UT 增量开发与共享 OBJECT 库验收
+    ├── msprof-review/             # PR 代码检视与检视意见质量
     ├── msprof-review-feedback/    # 检视意见分析、修复和回复
     ├── gitcode-pr/                # PR 创建与更新
     ├── gitcode-ci/                # CI 查看、诊断和修复
@@ -313,3 +327,21 @@ CLAUDE.md                          # Claude Code 适配器，导入 AGENTS.md
 docs/zh/development_guide/msprof_ai_native_development_guide.md  # 面向开发者的 AI 使用指南
 scripts/ai/validate_skills.py      # AI 资产校验
 ```
+
+## 14. 质量要求与模板
+
+设计文档/RFC、UT 用例、PR 检视意见的质量要求与模板分维度维护在对应 Skill 中，不集中到单独文件：
+
+| 场景 | 质量要求与流程 | 模板 |
+| --- | --- | --- |
+| 设计文档 / RFC | [msprof-design-doc](.agents/skills/msprof-design-doc/SKILL.md) | 团队 RFC 提案模板：[rfc-template.md](.agents/skills/msprof-design-doc/assets/rfc-template.md) |
+| UT 用例 | [msprof-ut](.agents/skills/msprof-ut/SKILL.md)“用例质量要求” | [ut-case-template.md](.agents/skills/msprof-ut/assets/ut-case-template.md) |
+| 检视意见 | [msprof-review](.agents/skills/msprof-review/SKILL.md)“检视意见质量要求” | [comment-template.md](.agents/skills/msprof-review/assets/comment-template.md) |
+
+底线：
+
+- 设计文档必须基于团队 RFC 模板，不涉及项写明“不涉及 + 原因”。
+- UT：每条用例必须有能失败的断言，禁用弱断言、mock 被测对象、sleep、共享可变状态；用例名含“单元+场景+预期”。
+- 检视意见：只发能证实的问题；写清位置、触发条件、影响、原因和修改建议；禁止纯规范复述、模板化评价、重复意见、未证实猜测；AI 筛“疑似垃圾”须人工复核，不得删除有效意见。
+
+修改本文件、`.agents/` 或开发指南后运行 `python3 scripts/ai/validate_skills.py`。

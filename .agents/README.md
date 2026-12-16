@@ -32,6 +32,7 @@
 │   ├── pr-context.md          # PR 事实与跨 Skill 交接契约
 │   └── line-mapping.md        # 行内评论行号映射
 └── skills/
+    ├── msprof-design-doc/     # 设计文档/RFC（含团队 RFC 模板）
     ├── msprof-dev/
     ├── msprof-ut/
     ├── msprof-review/
@@ -51,15 +52,16 @@
 
 | Skill | 触发场景 | 主要产出 |
 | --- | --- | --- |
+| [`msprof-design-doc`](skills/msprof-design-doc/SKILL.md) | “写设计文档”“写 RFC”“补详细设计”“评审设计文档” | 按团队 RFC 模板产出的设计文档、图文与测试方案、质量自检 |
 | [`msprof-dev`](skills/msprof-dev/SKILL.md) | “实现 xxx”“修复 xxx”“重构”“补测试”“按方案完成修改并验证” | 代码变更、回归测试、验证证据、提交/PR 交接 |
-| [`msprof-ut`](skills/msprof-ut/SKILL.md) | “新增 UT 用例”“改 UT CMake”“UT 编译变慢/重复编译”“ut_use_sources” | 共享 OBJECT 库改法、编译量与用例数验收、文档版本副本 |
+| [`msprof-ut`](skills/msprof-ut/SKILL.md) | “新增 UT 用例”“改 UT CMake”“UT 编译变慢/重复编译”“ut_use_sources” | 用例质量要求与自检、共享 OBJECT 库改法、编译量与用例数验收、文档版本副本 |
 
 ### 2.2 PR、CI 与检视
 
 | Skill | 触发场景 | 主要产出 |
 | --- | --- | --- |
 | [`gitcode-pr`](skills/gitcode-pr/SKILL.md) | “创建 PR”“更新 PR 描述”“转 Ready”“准备提 PR” | 创建/更新的 PR 及回读结果 |
-| [`msprof-review`](skills/msprof-review/SKILL.md) | “检视 PR 123”“交互检视”“快速检视”“查看待检视” | 本地检视报告、逐条行内评论 |
+| [`msprof-review`](skills/msprof-review/SKILL.md) | “检视 PR 123”“交互检视”“快速检视”“查看待检视” | 本地检视报告、逐条行内评论、检视意见质量要求与自检 |
 | [`msprof-review-feedback`](skills/msprof-review-feedback/SKILL.md) | “处理检视意见”“判断评论是否合理”“按意见修改” | 每条意见的结论、修复、回复和 `resolve` 状态 |
 | [`gitcode-ci`](skills/gitcode-ci/SKILL.md) | “查看 CI”“分析失败日志”“修复流水线”“持续监控直至全部通过” | 当前 head 的 CI 结论或修复闭环 |
 
@@ -77,7 +79,6 @@
 | --- | --- | --- |
 | [`references/pr-context.md`](references/pr-context.md) | `gitcode-pr`、`msprof-review`、`msprof-review-feedback`、`gitcode-ci` | 固定 PR/head、获取权威 diff 与评论、保护工作区、跨 Skill 交接 |
 | [`references/line-mapping.md`](references/line-mapping.md) | `msprof-review`、`msprof-review-feedback` | 将 diff 行号映射到新版本文件行号，避免行内评论错位 |
-
 共享契约只维护一份。新增 PR 相关 Skill 时引用这两个文件，不复制规则。
 
 ## 4. Skill 编写规范
@@ -94,6 +95,7 @@
 
 - 目录和 `name` 使用小写 kebab-case，且必须一致。
 - `SKILL.md` 只放入口和必要流程；长材料放 `references/`，确定性逻辑放 `scripts/`。
+- 可复用模板放 `assets/`（如 `msprof-design-doc/assets/rfc-template.md`、`msprof-ut/assets/ut-case-template.md`、`msprof-review/assets/comment-template.md`）；质量要求随对应 Skill 维护，不集中到单独文件。
 - 示例命令必须能在本仓库执行，或明确标注环境前提。
 - 使用仓库相对路径；不写机器绝对路径、Token、私有数据或不可复现的临时文件。
 

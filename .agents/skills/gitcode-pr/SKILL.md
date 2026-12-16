@@ -32,6 +32,16 @@ git diff --stat <base-ref>...HEAD
 - 提交或创建 PR 前先运行 `gitcode precommit check --yes` 安装并初始化 hooks（检测到未安装时自动安装），再用 `pre-commit run --from-ref <base-ref> --to-ref HEAD` 只检查本次改动；需要全仓库检查时使用 `gitcode precommit check --run --yes`。只诊断时使用 `--no-install --json`。
 - 若验证后工作区又有改动，或验证不在本次会话完成，提交前复验受影响的最小门禁；否则直接引用已有命令和结果，不重复全量验证。
 
+## 提交历史整理
+
+创建或更新 PR 前，把当前分支相对 base 的提交整理为一笔：
+
+- 多笔提交用交互式 rebase 合并：`git rebase -i <base-ref>`，保留第一笔为 `pick`，其余改为 `squash` 或 `fixup`；提交信息使用 `feat:`/`fix:`/`docs:` 等类型。
+- rebase 会改写提交历史，只对本次 PR 的分支执行，不重写共享分支或他人的提交。
+- rebase 完成后重新运行受影响检查（至少 `git diff --check`、`pre-commit run --from-ref <base-ref> --to-ref HEAD`；AI 资产改动运行 `python3 scripts/ai/validate_skills.py`），再创建或更新 PR。
+- 已推送过的分支使用 `git push --force-with-lease origin <branch>` 更新，不使用 `--force`；强制推送按 [AGENTS.md](../../../AGENTS.md) 第 4.2 节需单独授权。
+- 更新已有 PR 前核对 PR head 与本地分支一致。
+
 ## 准备 PR 正文
 
 按 [PR 模板](../../../.gitcode/PULL_REQUEST_TEMPLATE.zh-CN.md) 逐项填写，不涉及的项标注“不涉及”，并补充模板未覆盖的残余风险。正文写入文件后使用 `--body-file`，避免多行转义；不要把 Token、私有数据、机器路径或未经授权的采集数据写入 PR。
@@ -77,6 +87,7 @@ gitcode pr ready 123 -R Ascend/msprof --ready --yes --json
 ## 完成标准
 
 - PR 已创建或更新，并回读成功。
+- 分支相对 base 已整理为一笔提交（不适用时说明原因）。
 - 正文按 PR 模板填写，并补充残余风险。
 - 目标仓库、base、head 和 source remote 与事实一致。
 - 后续动作（检视、CI、反馈）已明确交接给对应 Skill，未授权动作保持待执行。
