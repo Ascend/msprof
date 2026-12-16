@@ -55,6 +55,20 @@ class TestAiCpuModel(TestDirCRBaseModel):
 
         model.finalize()
 
+    def test_get_ai_cpu_data_from_ts_returns_rows_without_batch_id_column(self):
+        ai_cpu_data = [
+            [2, 23, 1000, 2000],
+            [2, 24, 3000, 4000],
+        ]
+        model = AiCpuModel(self.PROF_DEVICE_DIR, [DBNameConstant.TABLE_AI_CPU_FROM_TS])
+        model.init()
+        model.flush(ai_cpu_data, DBNameConstant.TABLE_AI_CPU_FROM_TS)
+
+        rows = model.get_ai_cpu_data_from_ts()
+        self.assertEqual(rows, [(2, 23, 1000, 2000), (2, 24, 3000, 4000)])
+
+        model.finalize()
+
 
 if __name__ == '__main__':
     unittest.main()

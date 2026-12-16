@@ -63,7 +63,7 @@ class AiCpuModel(ParserModel):
         """
         if not DBManager.judge_table_exist(self.cur, DBNameConstant.TABLE_AI_CPU_FROM_TS):
             return []
-        all_data_sql = "select stream_id, task_id, sys_start, sys_end, batch_id from {}".format(
+        all_data_sql = "select stream_id, task_id, sys_start, sys_end from {}".format(
             DBNameConstant.TABLE_AI_CPU_FROM_TS
         )
         return DBManager.fetch_all_data(self.cur, all_data_sql)
