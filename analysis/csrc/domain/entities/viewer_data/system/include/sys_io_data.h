@@ -57,7 +57,7 @@ struct SysIOReportData : public BasicData
     double txPacketRate = 0.0;           // 每秒接收包速率(Packet/s)
     double txErrorRate = 0.0;            // 接收包错误率(%)
     double txDroppedRate = 0.0;          // 接收包丢包率(%)
-    uint64_t bandwidth = 0;              // 带宽(MB/s)
+    double bandwidth = 0.0;              // 带宽(MB/s)
 };
 
 struct SysIOReceiveSendData : public BasicData

@@ -268,8 +268,7 @@ const uint64_t SYS_IO_TIME_OFFSET_NS = SYS_IO_START_TIME_NS - SYS_IO_BASE_TIME_N
 // 精度说明：时间值为 1e18 ns 量级，HPFloat 由 double 经 6 位小数转换后再按 10^3 移位，
 // 换算误差可达数百 ns，因此时间断言统一使用 2048ns 容差，只断言绝对值或差值。
 const double SYS_IO_TIME_TOLERANCE_NS = 2048.0;
-// report 分支专用记录：fixture 中的 duration=50839867980 换算后为 1.701032904e18，早于 startTimeNs
-// 会被 FilterDataByStartTime 过滤，这里改用落在采集窗口内的 duration，用于观测 duration -> timestamp 换算。
+// 短时长和长时长记录均应保留，覆盖 duration 到本地时间的换算。
 // 取值按 NicReportData 表列顺序：device_id, duration, bandwidth, rxbandwidth, txbandwidth, rxpacket,
 // rxerrorrate, rxdroppedrate, txpacket, txerrorrate, txdroppedrate, funcid
 const double SYS_IO_REPORT_DURATION_NS = 36471129942580.0;
@@ -324,8 +323,10 @@ TEST_F(SysIOProcessorUTest, TestNicReportDataShouldConvertDurationToLocalTimesta
     ASSERT_NE(reportData, nullptr);
     ASSERT_EQ(1U, reportData->size());
     const auto &rows = reportData->front().sysIOReportData;
-    ASSERT_EQ(1U, rows.size());
-    const auto &row = rows.front();
+    ASSERT_EQ(2U, rows.size());
+    EXPECT_NEAR(50839867980.0 + static_cast<double>(SYS_IO_TIME_OFFSET_NS),
+                static_cast<double>(rows.front().timestamp), SYS_IO_TIME_TOLERANCE_NS);
+    const auto &row = rows.back();
     // report 分支：timestamp = duration + (startTimeNs - baseTimeNs) = 1701069324370974950
     EXPECT_NEAR(SYS_IO_REPORT_DURATION_NS + static_cast<double>(SYS_IO_TIME_OFFSET_NS),
                 static_cast<double>(row.timestamp), SYS_IO_TIME_TOLERANCE_NS);

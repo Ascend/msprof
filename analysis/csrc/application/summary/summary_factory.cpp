@@ -31,6 +31,7 @@
 #include "analysis/csrc/application/summary/host_network_usage_assembler.h"
 #include "analysis/csrc/application/summary/l2_cache_summary_assembler.h"
 #include "analysis/csrc/application/summary/llc_summary_assembler.h"
+#include "analysis/csrc/application/summary/nic_summary_assembler.h"
 #include "analysis/csrc/application/summary/npu_memory_assembler.h"
 #include "analysis/csrc/application/summary/npu_module_mem_assembler.h"
 #include "analysis/csrc/application/summary/npu_op_mem_rec_summary_assembler.h"
@@ -40,6 +41,7 @@
 #include "analysis/csrc/application/summary/os_runtime_statistic_assembler.h"
 #include "analysis/csrc/application/summary/page_fault_assembler.h"
 #include "analysis/csrc/application/summary/pcie_summary_assembler.h"
+#include "analysis/csrc/application/summary/roce_summary_assembler.h"
 #include "analysis/csrc/application/summary/soc_pmu_summary_assembler.h"
 #include "analysis/csrc/application/summary/summary_step_trace_assembler.h"
 #include "analysis/csrc/application/summary/task_time_assembler.h"
@@ -89,6 +91,10 @@ std::unordered_map<std::string, AssemblerCreator> SummaryFactory::assemblerTable
      { MAKE_SHARED0_NO_OPERATION(assembler, HccsSummaryAssembler, PROCESSOR_NAME_HCCS, profPath); }},
     {PROCESSOR_NAME_PCIE, [](const std::string& profPath, std::shared_ptr<SummaryAssembler>& assembler)
      { MAKE_SHARED0_NO_OPERATION(assembler, PcieSummaryAssembler, PROCESSOR_NAME_PCIE, profPath); }},
+    {PROCESSOR_NAME_NIC, [](const std::string& profPath, std::shared_ptr<SummaryAssembler>& assembler)
+     { MAKE_SHARED0_NO_OPERATION(assembler, NicSummaryAssembler, PROCESSOR_NAME_NIC, profPath); }},
+    {PROCESSOR_NAME_ROCE, [](const std::string& profPath, std::shared_ptr<SummaryAssembler>& assembler)
+     { MAKE_SHARED0_NO_OPERATION(assembler, RoCESummaryAssembler, PROCESSOR_NAME_ROCE, profPath); }},
     {PROCESSOR_NAME_DVPP, [](const std::string& profPath, std::shared_ptr<SummaryAssembler>& assembler)
      { MAKE_SHARED0_NO_OPERATION(assembler, DvppSummaryAssembler, PROCESSOR_NAME_DVPP, profPath); }},
     {PROCESSOR_NAME_UB, [](const std::string& profPath, std::shared_ptr<SummaryAssembler>& assembler)

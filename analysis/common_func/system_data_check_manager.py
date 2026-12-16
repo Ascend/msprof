@@ -152,6 +152,20 @@ class SystemDataCheckManager(DataCheckManager):
         return cls.contain_hccs_data(result_dir, device_id=device_id)
 
     @classmethod
+    def contain_nic_summary_data(cls: any, result_dir: str, device_id: any = None) -> bool:
+        """Return whether Python should export NIC Summary when native export does not take over."""
+        if cls.check_export_with_so():
+            return False
+        return cls.contain_nic_data(result_dir, device_id=device_id)
+
+    @classmethod
+    def contain_roce_summary_data(cls: any, result_dir: str, device_id: any = None) -> bool:
+        """Return whether Python should export RoCE Summary when native export does not take over."""
+        if cls.check_export_with_so():
+            return False
+        return cls.contain_roce_data(result_dir, device_id=device_id)
+
+    @classmethod
     def contain_pcie_summary_data(cls: any, result_dir: str, device_id: any = None) -> bool:
         """Return whether Python should export PCIe Summary when native export does not take over."""
         if cls.check_export_with_so():

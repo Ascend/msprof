@@ -17,6 +17,8 @@
  */
 #include "analysis/csrc/domain/data_process/system/sys_io_processor.h"
 
+#include <algorithm>
+
 #include "analysis/csrc/domain/services/environment/context.h"
 
 namespace Analysis
@@ -51,6 +53,7 @@ bool SysIOProcessor::Process(DataInventory &dataInventory)
     std::vector<SysIOOriginalData> allProcessedData;
     std::vector<SysIOReportData> allSummaryData;
     auto deviceList = File::GetFilesWithPrefix(profPath_, DEVICE_PREFIX);
+    std::sort(deviceList.begin(), deviceList.end());
     for (const auto &devicePath : deviceList)
     {
         flag = ProcessSingleDevice(devicePath, allProcessedData, allSummaryData) && flag;
@@ -255,7 +258,6 @@ bool SysIOProcessor::ProcessSummaryData(const DBInfo &sysIODB, const LocaltimeCo
         tempData.timestamp = GetLocalTime(timestamp, localtimeContext.timeRecord).Uint64();
         processedData.push_back(tempData);
     }
-    FilterDataByStartTime(processedData, localtimeContext.timeRecord.startTimeNs, processorName_);
     summaryData.insert(summaryData.end(), processedData.begin(), processedData.end());
     return true;
 }

@@ -47,6 +47,7 @@
 #include "analysis/csrc/domain/entities/viewer_data/system/include/npu_module_mem_data.h"
 #include "analysis/csrc/domain/entities/viewer_data/system/include/page_fault_data.h"
 #include "analysis/csrc/domain/entities/viewer_data/system/include/pcie_data.h"
+#include "analysis/csrc/domain/entities/viewer_data/system/include/sys_io_data.h"
 #include "analysis/csrc/domain/entities/viewer_data/system/include/ub_data.h"
 
 namespace Analysis
@@ -97,6 +98,8 @@ REGISTER_SIMPLE_SUMMARY_NODE(PROCESSOR_NAME_HBM, std::vector<HbmSummaryData>, PR
 REGISTER_SIMPLE_SUMMARY_NODE(PROCESSOR_NAME_DDR, std::vector<DDRData>, PROCESSOR_NAME_DDR);
 REGISTER_SIMPLE_SUMMARY_NODE(PROCESSOR_NAME_HCCS, std::vector<HccsData>, PROCESSOR_NAME_HCCS);
 REGISTER_SIMPLE_SUMMARY_NODE(PROCESSOR_NAME_PCIE, std::vector<PCIeSummaryData>, PROCESSOR_NAME_PCIE);
+REGISTER_SIMPLE_SUMMARY_NODE(PROCESSOR_NAME_NIC, std::vector<NicReportData>, PROCESSOR_NAME_NIC);
+REGISTER_SIMPLE_SUMMARY_NODE(PROCESSOR_NAME_ROCE, std::vector<RoceReportData>, PROCESSOR_NAME_ROCE);
 REGISTER_SIMPLE_SUMMARY_NODE(PROCESSOR_NAME_DVPP, std::vector<DvppReportData>, PROCESSOR_NAME_DVPP);
 REGISTER_SIMPLE_SUMMARY_NODE(PROCESSOR_NAME_UB, std::vector<UbData>, PROCESSOR_NAME_UB);
 REGISTER_SIMPLE_SUMMARY_NODE(PROCESSOR_NAME_LLC, std::vector<LLcSummaryData>, PROCESSOR_NAME_LLC);

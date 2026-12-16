@@ -18,6 +18,7 @@ import unittest
 from unittest import mock
 
 from common_func.db_name_constant import DBNameConstant
+from common_func.info_conf_reader import InfoConfReader
 from common_func.msvp_constant import MsvpConstant
 from sqlite.db_manager import DBOpen
 from viewer.peripheral_report import get_peripheral_dvpp_data
@@ -101,7 +102,8 @@ class TestHardwareInfoView(unittest.TestCase):
             'funcId'
         ]
         expect = [['15082097774.880\t', 8.2, 4.9, 93.2, 44.235, 34.111, 34.624, 23.235, 77.0, 28.421, 1]]
-        res = format_nic_summary(data, headers)
+        with mock.patch.object(InfoConfReader(), "get_local_time_offset", return_value=10.0):
+            res = format_nic_summary(data, headers)
         self.assertEqual(res, expect)
 
 

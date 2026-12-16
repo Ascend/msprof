@@ -14,7 +14,7 @@
 # See the Mulan PSL v2 for more details.
 # -------------------------------------------------------------------------
 
-"""PCIe Summary follows the existing report checks without suppressing Timeline."""
+"""System Summary follows the existing report checks without suppressing Timeline."""
 import unittest
 from unittest import mock
 
@@ -28,7 +28,7 @@ from msinterface.msprof_export import ExportCommand, ExportDataType
 
 class TestPcieSummaryRouting(unittest.TestCase):
     def test_summary_csv_uses_native_export(self):
-        for report in ('pcie', 'ddr', 'hccs'):
+        for report in ('pcie', 'ddr', 'hccs', 'nic', 'roce'):
             with self.subTest(report=report):
                 self._check_summary_csv(report)
 
@@ -64,15 +64,19 @@ class TestPcieSummaryRouting(unittest.TestCase):
         with mock.patch.object(manager, 'check_export_with_so', return_value=True), mock.patch.object(
             manager, 'check_data_exist', return_value=True
         ):
-            self.assertFalse(manager.contain_pcie_summary_data('device_0'))
-            self.assertTrue(manager.contain_pcie_data('device_0'))
+            for report in ('pcie', 'nic', 'roce'):
+                with self.subTest(report=report):
+                    self.assertFalse(getattr(manager, f'contain_{report}_summary_data')('device_0'))
+                    self.assertTrue(getattr(manager, f'contain_{report}_data')('device_0'))
 
     def test_python_fallback_keeps_data_presence_semantics(self):
         manager = SystemDataCheckManager
         with mock.patch.object(manager, 'check_export_with_so', return_value=False):
             for present in (True, False):
                 with self.subTest(present=present), mock.patch.object(manager, 'check_data_exist', return_value=present):
-                    self.assertEqual(manager.contain_pcie_summary_data('device_0'), present)
+                    for report in ('pcie', 'nic', 'roce'):
+                        with self.subTest(report=report):
+                            self.assertEqual(getattr(manager, f'contain_{report}_summary_data')('device_0'), present)
 
     def test_existing_export_map_separates_summary_and_timeline(self):
         handlers = ExportCommand.EXPORT_HANDLE_MAP

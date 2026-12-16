@@ -31,7 +31,7 @@ using OriSysIOData = std::vector<std::tuple<double, uint32_t, double, double, ui
                                             double, double, uint32_t, uint32_t, uint32_t, uint32_t, uint16_t>>;
 
 using OriSysIOReportData =
-    std::vector<std::tuple<double, uint64_t, double, double, double, double, double, double, double, double, uint16_t>>;
+    std::vector<std::tuple<double, double, double, double, double, double, double, double, double, double, uint16_t>>;
 
 // timestamp, rx_bandwidth_efficiency, rx_packets, rx_error_rate, rx_dropped_rate
 // tx_bandwidth_efficiency, tx_packets, tx_error_rate, tx_dropped_rate, func_id

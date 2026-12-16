@@ -41,6 +41,8 @@
     "memory_record": true,
     "ddr": true,
     "hccs": true,
+    "nic": true,
+    "roce": true,
     "api_statistic": true,
     "fusion_op": true,
     "task_time": true,
