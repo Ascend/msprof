@@ -1173,7 +1173,7 @@ In multi-rank, multi-server, and cluster scenarios, ranks communicating with eac
 |rank_size|Total number of ranks in each communication domain.|
 |connection_id|ID of the connection between a CANN API and an NPU operator when the former is delivered to the latter.|
 |data_type|Data type.|
-|alg_type|Algorithm type in each phase of communication operators. Supported types include: `MESH`, `RING`, `NB`, `HD`, `NHR`, `PIPELINE`, `PAIRWISE`, and `STAR`.|
+|alg_type|Algorithm type in each phase of communication operators. Supported types include: `MESH`, `RING`, `NB`, `HD`, `NHR`, `PIPELINE`, and `PAIRWISE`. For details, see [HCCL_ALGO](https://gitcode.com/cann/hccl/blob/master/docs/en/user_guide/hccl_env/HCCL_ALGO.md).|
 |count|Data transmission count.|
 |relay|Whether the communication operator undergoes track borrowing. Displays yes (track borrowing occurred) or no (no track borrowing occurred). Supported models:<br>Atlas A2 products: only displays no, meaningless<br>Atlas A3 products|
 |retry|Whether the communication operator undergoes re-execution. Displays yes (re-execution occurred) or no (no re-execution occurred). Supported models:<br>Atlas A2 products<br>Atlas A3 products|

@@ -4,6 +4,9 @@
 
 **产品支持情况<a name="zh-cn_topic_0000001276273570_section1281125681015"></a>**
 
+<!-- npu="960" id56 -->
+- Ascend 960PR&960DT系列产品：支持
+<!-- end id56 -->
 <!-- npu="950" id1 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1 -->
@@ -125,6 +128,9 @@ python3 get_msprof_info.py -dir <dir> [--help]
 
 **产品支持情况<a name="zh-cn_topic_0000001265229666_section1281125681015"></a>**
 
+<!-- npu="960" id56 -->
+- Ascend 960PR&960DT系列产品：支持
+<!-- end id56 -->
 <!-- npu="950" id1 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1 -->
@@ -203,6 +209,9 @@ msprof.py脚本需要执行如下步骤才能完成性能数据的最终导出�
 
 **产品支持情况<a name="zh-cn_topic_0000001265229758_section17436144114294"></a>**
 
+<!-- npu="960" id56 -->
+- Ascend 960PR&960DT系列产品：支持
+<!-- end id56 -->
 <!-- npu="950" id1 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1 -->
@@ -270,6 +279,9 @@ python3 msprof.py import -dir <dir> [--cluster]
 
 **产品支持情况<a name="zh-cn_topic_0000001312709849_section17436144114294"></a>**
 
+<!-- npu="960" id56 -->
+- Ascend 960PR&960DT系列产品：支持
+<!-- end id56 -->
 <!-- npu="950" id1 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1 -->
@@ -352,6 +364,9 @@ msprof工具的查询功能获取到的信息如[表2](#zh-cn_topic_000000131270
 
 **产品支持情况<a name="zh-cn_topic_0000001265069834_section17436144114294"></a>**
 
+<!-- npu="960" id56 -->
+- Ascend 960PR&960DT系列产品：支持
+<!-- end id56 -->
 <!-- npu="950" id1 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1 -->
@@ -568,6 +583,9 @@ log.level字段取值范围：
 >
 >昇腾产品的具体型号，请参见《[昇腾产品形态说明](https://www.hiascend.com/document/detail/zh/Glossary/productform/hardwaredesc_0001.html)》。
 
+<!-- npu="960" id56 -->
+- Ascend 960PR&960DT系列产品：支持
+<!-- end id56 -->
 <!-- npu="950" id1 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1 -->

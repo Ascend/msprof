@@ -58,24 +58,27 @@
 >
 > 昇腾产品的具体型号，请参见《[昇腾产品形态说明](https://www.hiascend.com/document/detail/zh/Glossary/productform/hardwaredesc_0001.html)》
 
-<!-- npu="950" id1 -->
+<!-- npu="960" id85 -->
+- Ascend 960PR&960DT系列产品：支持
+<!-- end id85 -->
+<!-- npu="950" id84 -->
 - Ascend 950PR&950DT系列产品：支持
-<!-- end id1 -->
-<!-- npu="A3" id2 -->
+<!-- end id84 -->
+<!-- npu="A3" id83 -->
 - Atlas A3系列产品：支持
-<!-- end id2 -->
-<!-- npu="910b" id3 -->
+<!-- end id83 -->
+<!-- npu="910b" id82 -->
 - Atlas A2系列产品：支持
-<!-- end id3 -->
-<!-- npu="310b" id4 -->
+<!-- end id82 -->
+<!-- npu="310b" id81 -->
 - Atlas 200I/500 A2推理产品：支持
-<!-- end id4 -->
-<!-- npu="310p" id5 -->
+<!-- end id81 -->
+<!-- npu="310p" id80 -->
 - Atlas推理系列产品：支持
-<!-- end id5 -->
-<!-- npu="910" id6 -->
+<!-- end id80 -->
+<!-- npu="910" id79 -->
 - Atlas训练系列产品：支持
-<!-- end id6 -->
+<!-- end id79 -->
 
 timeline数据总表文件为msprof\_\*.json。
 
@@ -126,20 +129,26 @@ msprof\_\*.json在“chrome://tracing”中展示如下。
 
 其中Event\(s\)列查看该算子或接口的出入方向，Link列查看映射关系两端的信息。
 
-<!-- npu="A3,910b,310b" id14 -->
+<!-- npu="960,950,A3,910b,310b" id14 -->
 **查看AI Core频率**<a name="zh-cn_topic_0000001751419248_section9194165318231"></a>
 
 支持的产品：
 
-<!-- npu="310b" id15 -->
-- Atlas 200I/500 A2推理产品
-<!-- end id15 -->
-<!-- npu="910b" id16 -->
-- Atlas A2系列产品
-<!-- end id16 -->
+<!-- npu="960" id90 -->
+- Ascend 960PR&960DT系列产品
+<!-- end id90 -->
+<!-- npu="950" id89 -->
+- Ascend 950PR&950DT系列产品
+<!-- end id89 -->
 <!-- npu="A3" id17 -->
 - Atlas A3系列产品
 <!-- end id17 -->
+<!-- npu="910b" id16 -->
+- Atlas A2系列产品
+<!-- end id16 -->
+<!-- npu="310b" id15 -->
+- Atlas 200I/500 A2推理产品
+<!-- end id15 -->
 
 msprof\_\*.json下的“AI Core Freq”层级展示AI Core芯片在执行AI任务的过程中频率的变化情况，如[图4](#zh-cn_topic_0000001751419248_fig66071155154219)所示。
 
@@ -151,11 +160,14 @@ msprof\_\*.json下的“AI Core Freq”层级展示AI Core芯片在执行AI任�
 在发生变频时，实际变频时间与软件监测到的时间存在0\~1ms的延时，该延时可能导致变频前后统计出的算子执行时间与实际不符。
 <!-- end id14 -->
 
-<!-- npu="A3,910b" id18 -->
+<!-- npu="960,A3,910b" id18 -->
 **SIO数据分析<a name="zh-cn_topic_0000001751419248_section18441122912161"></a>**
 
 支持的产品：
 
+<!-- npu="960" id86 -->
+- Ascend 960PR&960DT系列产品
+<!-- end id86 -->
 <!-- npu="910b" id19 -->
 - 对于Atlas A2系列产品，该数据均为0，不具有参考性。
 <!-- end id19 -->
@@ -186,13 +198,16 @@ Atlas A3系列产品中，SIO数据的每条流使用两条虚拟通道，die 0�
 |snp_tx|侦听流通道的发送带宽。|
 <!-- end id18 -->
 
-<!-- npu="A3,910b" id21 -->
+<!-- npu="960,A3,910b" id21 -->
 **QoS数据分析<a name="zh-cn_topic_0000001751419248_section7237154131716"></a>**
 
 msprof\_\*.json下的“QoS”层级展示设备QoS带宽信息。
 
 支持的产品：
 
+<!-- npu="960" id87 -->
+- Ascend 960PR&960DT系列产品
+<!-- end id87 -->
 <!-- npu="910b" id22 -->
 - Atlas A2系列产品
 <!-- end id22 -->
@@ -206,11 +221,14 @@ msprof\_\*.json下的“QoS”层级展示设备QoS带宽信息。
 图中色块横坐标对应时间Time，单位ms，纵坐标对应带宽Value，单位MB/s。
 <!-- end id21 -->
 
-<!-- npu="910b,310p" id24 -->
+<!-- npu="960,910b,310p" id24 -->
 **计算及通信算子融合MC²<a name="zh-cn_topic_0000001751419248_section10665117313"></a>**
 
 支持的产品：
 
+<!-- npu="960" id88 -->
+- Ascend 960PR&960DT系列产品
+<!-- end id88 -->
 <!-- npu="310p" id25 -->
 - Atlas推理系列产品
 <!-- end id25 -->
@@ -286,7 +304,7 @@ msprof\_\*.json下的“Voltage Info”层级展示设备电压变压信息。
 |Bus Voltage(mV)|互联总线电压，单位mV。|
 
 <!-- end id27 -->
-<!-- npu="950" id7 -->
+<!-- npu="960,950" id7 -->
 **DPU数据分析<a name="zh-cn_topic_0000001751419248_section5199345011"></a>**
 
 msprof\_\*.json下的“DPU”层级展示在DPU下算子的执行耗时信息。
@@ -294,6 +312,7 @@ msprof\_\*.json下的“DPU”层级展示在DPU下算子的执行耗时信息�
 支持的产品：
 
 - Ascend 950PR&950DT系列产品
+- Ascend 960PR&960DT系列产品
 
 **表 4**  字段说明<a name="zh-cn_topic_0000001751419248_table21964325015"></a>
 
@@ -308,7 +327,7 @@ msprof\_\*.json下的“DPU”层级展示在DPU下算子的执行耗时信息�
 | Plane Id               | 网络平面ID。                                                 |
 | Notify Id              | 集合通信任务等待的ID。                                       |
 | Src Rank               | 源Rank。                                                     |
-| Dst Rank               | 目的Rank。<br>对于Ascend 950PR&950DT系列产品，本地片内操作显示为与src rank一致的数值。<br>对于其他产品，若此字段显示为4294967295，则为本地片内操作。 |
+| Dst Rank               | 目的Rank。<br>对于Ascend 950PR&950DT系列产品和Ascend 960PR&960DT系列产品，本地片内操作显示为与src rank一致的数值。<br>对于其他产品，若此字段显示为4294967295，则为本地片内操作。 |
 | Transport Type         | 传输类型，包含：LOCAL、SDMA、RDMA、UB和ROCE等。              |
 | Size(Byte)             | 数据量，单位Byte。在task type为notify类型时无效，填充为0。   |
 | Bandwidth(GB/s)        | 带宽大小，单位GB/s。                                         |
@@ -317,7 +336,7 @@ msprof\_\*.json下的“DPU”层级展示在DPU下算子的执行耗时信息�
 | Rdma Type              | RDMA类型，包含：RDMASendNotify、RDMASendPayload等。          |
 <!-- end id7 -->
 
-<!-- npu="950" id8 -->
+<!-- npu="960,950" id8 -->
 **Fusion Task数据分析<a name="zh-cn_topic_0000001751419248_section5199345011"></a>**
 
 msprof\_\*.json下的“Fusion Task”层级展示Fusion任务数据。
@@ -325,6 +344,7 @@ msprof\_\*.json下的“Fusion Task”层级展示Fusion任务数据。
 支持的产品：
 
 - Ascend 950PR&950DT系列产品
+- Ascend 960PR&960DT系列产品
 
 **图 9**  fusion_task<a name="zh-cn_topic_0000001751419248_fig12628420371"></a>
 ![](../figures/fusion_task.png "fusion_task")
@@ -339,7 +359,7 @@ msprof\_\*.json下的“Fusion Task”层级展示Fusion任务数据。
 | fusion_task_type | Fusion小任务的加速器类型，包含AICORE、AIVECTORCORE、AICPU等。task_time为l0时，不采集该字段，显示为N/A。 |
 <!-- end id8 -->
 
-<!-- npu="950" id9 -->
+<!-- npu="960,950" id9 -->
 **SIMT数据分析<a name="zh-cn_topic_0000001751419248_section5199345011"></a>**
 
 msprof\_\*.json下的“Ascend Hardware”层级中的部分算子为SIMT算子，主要通过Grid Dim和Block Dim字段体现SIMT编程模型的线程层次结构。
@@ -347,6 +367,7 @@ msprof\_\*.json下的“Ascend Hardware”层级中的部分算子为SIMT算子�
 支持的产品：
 
 - Ascend 950PR&950DT系列产品
+- Ascend 960PR&960DT系列产品
 
 **表 6**  字段说明<a name="zh-cn_topic_0000001751419248_table21964325015"></a>
 
@@ -363,20 +384,23 @@ msprof\_\*.json下的“Ascend Hardware”层级中的部分算子为SIMT算子�
 | Block Dim        | 体现SIMT编程模型的线程块（Thread Block）启用的线程个数，一个线程块最多可以启用2048个线程。 |
 <!-- end id9 -->
 
-<!-- npu="950,A3,910b" id10 -->
+<!-- npu="960,950,A3,910b" id10 -->
 **Ascend Hardware采集间隙说明<a name="zh-cn_topic_0000001751419248_section5199345021"></a>**
 
 支持的产品：
 
-<!-- npu="910b" id30 -->
-- Atlas A2系列产品
-<!-- end id30 -->
-<!-- npu="A3" id31 -->
-- Atlas A3系列产品
-<!-- end id31 -->
+<!-- npu="960" id74 -->
+- Ascend 960PR&960DT系列产品
+<!-- end id74 -->
 <!-- npu="950" id32 -->
 - Ascend 950PR&950DT系列产品
 <!-- end id32 -->
+<!-- npu="A3" id31 -->
+- Atlas A3系列产品
+<!-- end id31 -->
+<!-- npu="910b" id30 -->
+- Atlas A2系列产品
+<!-- end id30 -->
 
 **图 10**  Ascend Hardware采集间隙<a name="zh-cn_topic_0000001751419248_fig12628420271"></a>
 ![](../figures/ascend_hardware_sampling_interval.png "ascend_hardware_sampling_interval")
@@ -387,12 +411,23 @@ msprof\_\*.json下的“Ascend Hardware”层级中的部分算子为SIMT算子�
 - 二是在出现MEM_WRITE_VALUE或CAPTURE_RECORD到正常采集算子耗时的时间段，这段间隙为重新启动Profiling的时间。这段间隙无性能参考意义，正常情况下未使用Profiling采集时，这段间隙实际不存在。
 <!-- end id10 -->
 
+**Ascend 960PR&960DT系列产品特有Timeline字段说明**
+
+以下参数为采集Ascend 960PR&960DT系列产品时特有的Timeline字段，为Ascend Hardware层级的NPU数据：
+
+- `Write Latency(ns)`：任务写出HBM的损耗时间，由任务结束日志计数与任务结束计数之差并进行时间转换得到。非Ascend 960PR&960DT系列产品，该值为0，不作为参考。
+- `AIC Preprocessing Stage(ns)`、`AIV Preprocessing Stage(ns)`：在Outstanding场景下算子执行的第一个阶段时间，包含调度（Stars到AI Core、AI Vector Core的时间）、scalar运算时间和指令下发时间。
+- `AIC ComputeExecution Stage(ns)`、`AIV ComputeExecution Stage(ns)`：在Outstanding场景下算子执行的第二个阶段时间，包含算子的Cube和vector等运算。
+
 #### op\_summary（算子详细信息）<a name="ZH-CN_TOPIC_0000002477303242"></a>
 
 AI Core、AI Vector Core和AI CPU算子汇总信息无timeline信息，summary信息在op\_summary\_\*.csv文件汇总，用于统计算子的具体信息和耗时情况。
 
 **产品支持情况<a name="zh-cn_topic_0000001686107246_section5889102116569"></a>**
 
+<!-- npu="960" id75 -->
+- Ascend 960PR&960DT系列产品：支持
+<!-- end id75 -->
 <!-- npu="950" id1 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1 -->
@@ -427,9 +462,10 @@ Task Duration字段为算子耗时信息，可以按照Task Duration排序，找
 >
 > - task\_time配置为l0或off时，op\_summary\_\*.csv不呈现AI Core、AI Vector Core的PMU数据。
 >
-<!-- npu="A3,910b" id33 -->
+> <!-- npu="A3,910b" id33 -->
+>
 > - Atlas A2系列产品、Atlas A3系列产品：MatMul算子的输入a、b矩阵满足：内轴大于1000，MAC理论计算耗时大于50us，内轴大小非516B对齐时，MatMul会转化为MIX算子，此时op\_summary.csv中的MatMul算子数量减少且Task Type由原来的AI\_Core转变为MIX\_AIC。
-<!-- end id33 -->
+> <!-- end id33 -->
 >
 > - 对于部分算子，执行时间过长，导致metric相关数据失准，不再具有参考意义，此类数据统一置为N/A，不做相关呈现。
 >
@@ -472,9 +508,18 @@ op\_summary\_\*.csv文件根据msprof采集参数取值不同，文件呈现结�
 |Output Formats|算子输出数据格式。task_time为l0时，不采集该字段，显示为N/A。|
 |Context ID|Context ID，用于标识Sub Task粒度的小算子，不存在小算子时显示为N/A。|
 |aiv_time(us)|当所有的Block被同时调度，且每个Block的执行时长相等时，该Task在AI Vector Core上的理论执行时间，单位us。通常情况下，不同的Block开始调度时间略有差距，故该字段值略小于Task在AI Vector Core上的实际执行时间。--task-time=l1、--aic-mode=task-based时生成。|
-|aicore_time(us)|当所有的Block被同时调度，且每个Block的执行时长相等时，该Task在AI Core上的理论执行时间，单位us。通常情况下，不同的Block开始调度时间略有差距，故该字段值略小于Task在AI Core上的实际执行时间。<br>当AI Core频率变化（比如进行手动调频、功耗超出阈值时动态调频以及Atlas 300V/Atlas 300I Pro产品）时该数据不准确，不建议参考。<br>Atlas 200I/500 A2推理产品、Atlas A2系列产品、Atlas A3系列产品、Ascend 950PR&950DT系列产品具体频率变化点请参考[查看AI Core频率](#zh-cn_topic_0000001751419248_section9194165318231)。<br>--task-time=l1、--aic-mode=task-based时生成。|
-|total_cycles|该Task在AI Core上执行的cycle总数，由所有的Block的执行cycle数累加而成。<br>--task-time=l1、--aic-mode=task-based时生成。<br>对于Atlas 200I/500 A2推理产品、Atlas A2系列产品、Atlas A3系列产品、Ascend 950PR&950DT系列产品拆分为aic_total_cycles（该Task在AI Cube Core上执行的cycle总数）和aiv_total_cycles（该Task在AI Vector Core上执行的cycle总数）。|
+|aicore_time(us)|当所有的Block被同时调度，且每个Block的执行时长相等时，该Task在AI Core上的理论执行时间，单位us。通常情况下，不同的Block开始调度时间略有差距，故该字段值略小于Task在AI Core上的实际执行时间。<br>当AI Core频率变化（比如进行手动调频、功耗超出阈值时动态调频以及Atlas 300V/Atlas 300I Pro产品）时该数据不准确，不建议参考。<br>Atlas 200I/500 A2推理产品、Atlas A2系列产品、Atlas A3系列产品、Ascend 950PR&950DT系列产品和Ascend 960PR&960DT系列产品具体频率变化点请参考[查看AI Core频率](#zh-cn_topic_0000001751419248_section9194165318231)。<br>--task-time=l1、--aic-mode=task-based时生成。|
+|total_cycles|该Task在AI Core上执行的cycle总数，由所有的Block的执行cycle数累加而成。<br>--task-time=l1、--aic-mode=task-based时生成。<br>对于Atlas 200I/500 A2推理产品、Atlas A2系列产品、Atlas A3系列产品、Ascend 950PR&950DT系列产品和Ascend 960PR&960DT系列产品拆分为aic_total_cycles（该Task在AI Cube Core上执行的cycle总数）和aiv_total_cycles（该Task在AI Vector Core上执行的cycle总数）。|
 |寄存器值|自定义采集的寄存器的数值。由--aic-metrics配置自定义寄存器控制。|
+
+<!-- npu="960" id13 -->
+> [!NOTE]
+>
+> Early Start场景说明：
+>
+> - 对于Ascend 960PR&960DT系列产品，同一Stream中，前一个Task尚未执行结束时，后一个Task可能已经被调度，该调度机制称为Early Start。此时在Timeline上可能观察到同一Stream中相邻两个Task的时间区间存在重叠。
+> - 在该场景下，Task Duration(us)包含提前调度后等待前一个Task执行结束的时间。计算aicore_time(us)和aiv_time(us)时，对于采用时间戳计算执行耗时的Task，工具会扣除这部分等待时间，因此部分算子的核上执行耗时可能明显小于Task Duration(us)。Early Start场景下，total_cycles及依赖其计算的比例类指标无法获取到剔除等待时间后的真实值，不建议作为参考。
+<!-- end id13 -->
 
 下列字段均在--task-time=l1、--aic-mode=task-based时生成，--task-time为l0时，不采集该字段，显示为N/A。生成的数据由aic\_metrics参数取值控制。
 
@@ -508,14 +553,14 @@ op\_summary\_\*.csv文件根据msprof采集参数取值不同，文件呈现结�
 
 |字段名|字段含义|
 |--|--|
-| *_mac_fp16_ratio  | cube fp16类型指令的cycle数在total cycle数中的占用比。Ascend 950PR&950DT系列产品仅支持aic_mac_fp16_ratio。 |
-| *_mac_int8_ratio  | cube int8类型指令的cycle数在total cycle数中的占用比。Ascend 950PR&950DT系列产品仅支持aic_mac_int8_ratio。 |
-| *_vec_fp32_ratio  | vec fp32类型指令的cycle数在total cycle数中的占用比。Atlas 200I/500 A2推理产品不支持该字段，给予默认值N/A。Ascend 950PR&950DT系列产品不支持该字段。 |
-| *_vec_fp16_ratio  | vec fp16类型指令的cycle数在total cycle数中的占用比。Ascend 950PR&950DT系列产品不支持该字段。 |
-| *_vec_int32_ratio | vec int32类型指令的cycle数在total cycle数中的占用比。Atlas 200I/500 A2推理产品不支持该字段，给予默认值N/A。Ascend 950PR&950DT系列产品不支持该字段。 |
-| *_vec_misc_ratio  | vec misc类型指令的cycle数在total cycle数中的占用比。Atlas 200I/500 A2推理产品不支持该字段，给予默认值N/A。Ascend 950PR&950DT系列产品不支持该字段。 |
-| *_cube_fops       | cube类型的浮点运算数，即计算量，可用于衡量算法/模型的复杂度，其中fops表示floating point operations，缩写为FLOPs。Ascend 950PR&950DT系列产品仅支持aic_cube_fops。 |
-| *_vector_fops     | vector类型浮点运算数，即计算量，可用于衡量算法/模型的复杂度，其中fops表示floating point operations，缩写为FLOPs。Ascend 950PR&950DT系列产品不支持该字段。 |
+| *_mac_fp16_ratio  | cube fp16类型指令的cycle数在total cycle数中的占用比。Ascend 950PR&950DT系列产品和Ascend 960PR&960DT系列产品仅支持aic_mac_fp16_ratio。 |
+| *_mac_int8_ratio  | cube int8类型指令的cycle数在total cycle数中的占用比。Ascend 950PR&950DT系列产品和Ascend 960PR&960DT系列产品仅支持aic_mac_int8_ratio。 |
+| *_vec_fp32_ratio  | vec fp32类型指令的cycle数在total cycle数中的占用比。Atlas 200I/500 A2推理产品不支持该字段，给予默认值N/A。Ascend 950PR&950DT系列产品和Ascend 960PR&960DT系列产品不支持该字段。 |
+| *_vec_fp16_ratio  | vec fp16类型指令的cycle数在total cycle数中的占用比。Ascend 950PR&950DT系列产品和Ascend 960PR&960DT系列产品不支持该字段。 |
+| *_vec_int32_ratio | vec int32类型指令的cycle数在total cycle数中的占用比。Atlas 200I/500 A2推理产品不支持该字段，给予默认值N/A。Ascend 950PR&950DT系列产品和Ascend 960PR&960DT系列产品不支持该字段。 |
+| *_vec_misc_ratio  | vec misc类型指令的cycle数在total cycle数中的占用比。Atlas 200I/500 A2推理产品不支持该字段，给予默认值N/A。Ascend 950PR&950DT系列产品和Ascend 960PR&960DT系列产品不支持该字段。 |
+| *_cube_fops       | cube类型的浮点运算数，即计算量，可用于衡量算法/模型的复杂度，其中fops表示floating point operations，缩写为FLOPs。Ascend 950PR&950DT系列产品和Ascend 960PR&960DT系列产品仅支持aic_cube_fops。 |
+| *_vector_fops     | vector类型浮点运算数，即计算量，可用于衡量算法/模型的复杂度，其中fops表示floating point operations，缩写为FLOPs。Ascend 950PR&950DT系列产品和Ascend 960PR&960DT系列产品不支持该字段。 |
 
 > [!NOTE]
 >
@@ -529,8 +574,8 @@ op\_summary\_\*.csv文件根据msprof采集参数取值不同，文件呈现结�
 |*_ub_write_bw(GB/s)|ub写带宽速率，单位GB/s。Atlas 200I/500 A2推理产品不支持该字段，给予默认值N/A。|
 |*_l1_read_bw(GB/s)|l1读带宽速率，单位GB/s。|
 |*_l1_write_bw(GB/s)|l1写带宽速率，单位GB/s。|
-|*_l2_read_bw|l2读带宽速率，单位GB/s。Ascend 950PR&950DT系列产品不支持该字段。|
-|*_l2_write_bw|l2写带宽速率，单位GB/s。Atlas 200I/500 A2推理产品不支持该字段，给予默认值N/A。Ascend 950PR&950DT系列产品不支持该字段。|
+|*_l2_read_bw|l2读带宽速率，单位GB/s。Ascend 950PR&950DT系列产品和Ascend 960PR&960DT系列产品不支持该字段。|
+|*_l2_write_bw|l2写带宽速率，单位GB/s。Atlas 200I/500 A2推理产品不支持该字段，给予默认值N/A。Ascend 950PR&950DT系列产品和Ascend 960PR&960DT系列产品不支持该字段。|
 |*_main_mem_read_bw(GB/s)|主存储器读带宽速率，单位GB/s。|
 |*_main_mem_write_bw(GB/s)|主存储器写带宽速率，单位GB/s。Atlas 200I/500 A2推理产品不支持该字段，给予默认值N/A。|
 
@@ -547,7 +592,7 @@ op\_summary\_\*.csv文件根据msprof采集参数取值不同，文件呈现结�
 |*_l0b_read_bw(GB/s)|l0b读带宽速率，单位GB/s。|
 |*_l0b_write_bw(GB/s)|l0b写带宽速率，单位GB/s。|
 |*_l0c_read_bw(GB/s)|vector从l0c读带宽速率，单位GB/s。|
-|*_l0c_write_bw(GB/s)|vector向l0c写带宽速率，单位GB/s。Ascend 950PR&950DT系列产品不支持该字段。|
+|*_l0c_write_bw(GB/s)|vector向l0c写带宽速率，单位GB/s。Ascend 950PR&950DT系列产品和Ascend 960PR&960DT系列产品不支持该字段。|
 |*_l0c_read_bw_cube(GB/s)|cube从l0c读带宽速率，单位GB/s。|
 |*_l0c_write_bw_cube(GB/s)|cube向l0c写带宽速率，单位GB/s。|
 
@@ -564,7 +609,7 @@ op\_summary\_\*.csv文件根据msprof采集参数取值不同，文件呈现结�
 |*_ub_write_bw_vector(GB/s)|vector向ub写带宽速率，单位GB/s。|
 |*_ub_read_bw_scalar(GB/s)|scalar从ub读带宽速率，单位GB/s。|
 |*_ub_write_bw_scalar(GB/s)|scalar向ub写带宽速率，单位GB/s。|
-|*_ub_fixp2ub_write_bw(GB/s)|vector fixpipe向ub写带宽速率（排除ub反压），单位GB/s。仅Ascend 950PR&950DT系列产品支持该字段。|
+|*_ub_fixp2ub_write_bw(GB/s)|vector fixpipe向ub写带宽速率（排除ub反压），单位GB/s。仅Ascend 950PR&950DT系列产品和Ascend 960PR&960DT系列产品支持该字段。|
 
 > [!NOTE]
 >
@@ -574,7 +619,7 @@ op\_summary\_\*.csv文件根据msprof采集参数取值不同，文件呈现结�
 
 |字段名|字段含义|
 |--|--|
-|*_vec_bankgroup_cflt_ratio|vec_bankgroup_stall_cycles类型指令执行cycle数在total cycle数中的占用比。由于vector指令的block stride的值设置不合理，造成bankgroup冲突。Atlas 200I/500 A2推理产品不支持该字段，给予默认值N/A。Ascend 950PR&950DT系列产品不支持该字段。|
+|*_vec_bankgroup_cflt_ratio|vec_bankgroup_stall_cycles类型指令执行cycle数在total cycle数中的占用比。由于vector指令的block stride的值设置不合理，造成bankgroup冲突。Atlas 200I/500 A2推理产品不支持该字段，给予默认值N/A。Ascend 950PR&950DT系列产品和Ascend 960PR&960DT系列产品不支持该字段。|
 |*_vec_bank_cflt_ratio|vec_bank_stall_cycles类型指令执行cycle数在total cycle数中的占用比。由于vector指令操作数的读写指针地址不合理，造成bank冲突。Atlas 200I/500 A2推理产品不支持该字段，给予默认值N/A。|
 |*_vec_resc_cflt_ratio|vec_resc_cflt_ratio类型指令执行cycle数在total cycle数中的占用比。当算子中涉及多个计算单元，应该尽量保证多个单元并发调度。当某个计算单元正在执行计算，但算子逻辑仍然往该单元下发指令，就会造成整体的算力没有得到充分应用。Atlas 200I/500 A2推理产品不支持该字段，给予默认值N/A。|
 
@@ -609,21 +654,21 @@ op\_summary\_\*.csv文件根据msprof采集参数取值不同，文件呈现结�
 <!-- end id36 -->
 <!-- end id34 -->
 
-<!-- npu="950,A3,910b,310b" id11 -->
+<!-- npu="960,950,A3,910b,310b" id11 -->
 **表 9**  字段说明（L2Cache）
 
 | 字段名                          | 字段含义                                                     |
 | ------------------------------- | ------------------------------------------------------------ |
-| `*_write_cache_hit`             | 写cache命中的次数。Ascend 950PR&950DT系列产品不支持该字段。   |
-| `*_write_cache_miss_allocate`   | 写cache缺失后重新分配缓存的次数。Ascend 950PR&950DT系列产品不支持该字段。 |
-| `*_r*_read_cache_hit`           | 读r*通道cache命中次数。Ascend 950PR&950DT系列产品不支持该字段。 |
-| `*_r*_read_cache_miss_allocate` | 读r*通道cache缺失后重新分配的次数。Ascend 950PR&950DT系列产品不支持该字段。 |
-| `*_read_local_l2_hit`           | 读Cache命中的次数。仅Ascend 950PR&950DT系列产品支持该字段。   |
-| `*_read_local_l2_miss`          | 读Cache缺失次数。仅Ascend 950PR&950DT系列产品支持该字段。     |
-| `*_read_local_l2_victim`        | 读Cache未命中并触发Cache中数据被换出的次数。仅Ascend 950PR&950DT系列产品支持该字段。 |
-| `*_write_local_l2_hit`          | 写Cache命中的次数。仅Ascend 950PR&950DT系列产品支持该字段。   |
-| `*_write_local_l2_miss`         | 写Cache缺失次数。仅Ascend 950PR&950DT系列产品支持该字段。     |
-| `*_write_local_l2_victim`       | 写Cache未命中并触发Cache中数据被换出的次数。仅Ascend 950PR&950DT系列产品支持该字段。 |
+| `*_write_cache_hit`             | 写cache命中的次数。Ascend 950PR&950DT系列产品和Ascend 960PR&960DT系列产品不支持该字段。   |
+| `*_write_cache_miss_allocate`   | 写cache缺失后重新分配缓存的次数。Ascend 950PR&950DT系列产品和Ascend 960PR&960DT系列产品不支持该字段。 |
+| `*_r*_read_cache_hit`           | 读r*通道cache命中次数。Ascend 950PR&950DT系列产品和Ascend 960PR&960DT系列产品不支持该字段。 |
+| `*_r*_read_cache_miss_allocate` | 读r*通道cache缺失后重新分配的次数。Ascend 950PR&950DT系列产品和Ascend 960PR&960DT系列产品不支持该字段。 |
+| `*_read_local_l2_hit`           | 读Cache命中的次数。仅Ascend 950PR&950DT系列产品和Ascend 960PR&960DT系列产品支持该字段。   |
+| `*_read_local_l2_miss`          | 读Cache缺失次数。仅Ascend 950PR&950DT系列产品和Ascend 960PR&960DT系列产品支持该字段。     |
+| `*_read_local_l2_victim`        | 读Cache未命中并触发Cache中数据被换出的次数。仅Ascend 950PR&950DT系列产品和Ascend 960PR&960DT系列产品支持该字段。 |
+| `*_write_local_l2_hit`          | 写Cache命中的次数。仅Ascend 950PR&950DT系列产品和Ascend 960PR&960DT系列产品支持该字段。   |
+| `*_write_local_l2_miss`         | 写Cache缺失次数。仅Ascend 950PR&950DT系列产品和Ascend 960PR&960DT系列产品支持该字段。     |
+| `*_write_local_l2_victim`       | 写Cache未命中并触发Cache中数据被换出的次数。仅Ascend 950PR&950DT系列产品和Ascend 960PR&960DT系列产品支持该字段。 |
 
 > [!NOTE]
 >
@@ -632,15 +677,18 @@ op\_summary\_\*.csv文件根据msprof采集参数取值不同，文件呈现结�
 
 支持的产品：
 
-<!-- npu="910b" id37 -->
-- Atlas A2系列产品
-<!-- end id37 -->
-<!-- npu="A3" id38 -->
-- Atlas A3系列产品
-<!-- end id38 -->
+<!-- npu="960" id76 -->
+- Ascend 960PR&960DT系列产品
+<!-- end id76 -->
 <!-- npu="950" id39 -->
 - Ascend 950PR&950DT系列产品
 <!-- end id39 -->
+<!-- npu="A3" id38 -->
+- Atlas A3系列产品
+<!-- end id38 -->
+<!-- npu="910b" id37 -->
+- Atlas A2系列产品
+<!-- end id37 -->
 <!-- npu="310b" id40 -->
 - Atlas 200I/500 A2推理产品
 <!-- end id40 -->
@@ -677,6 +725,9 @@ AI Core和AI CPU算子调用的次数及耗时数据无timeline信息，summary�
 
 **产品支持情况<a name="zh-cn_topic_0000001686266978_section5889102116569"></a>**
 
+<!-- npu="960" id56 -->
+- Ascend 960PR&960DT系列产品：支持
+<!-- end id56 -->
 <!-- npu="950" id1 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1 -->
@@ -728,6 +779,9 @@ API耗时信息统计数据timeline信息在msprof\_\*.json文件的CANN层级�
 
 **产品支持情况<a name="zh-cn_topic_0000001656264690_section5889102116569"></a>**
 
+<!-- npu="960" id56 -->
+- Ascend 960PR&960DT系列产品：支持
+<!-- end id56 -->
 <!-- npu="950" id1 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1 -->
@@ -794,6 +848,9 @@ api\_statistic\_\*.csv文件内容格式示例如下：
 
 **产品支持情况<a name="zh-cn_topic_0000001798418925_section5889102116569"></a>**
 
+<!-- npu="960" id56 -->
+- Ascend 960PR&960DT系列产品：支持
+<!-- end id56 -->
 <!-- npu="950" id1 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1 -->
@@ -942,6 +999,9 @@ msprof\_tx\_\*.csv文件内容格式示例如下：
 
 **产品支持情况<a name="zh-cn_topic_0000001679380154_section5889102116569"></a>**
 
+<!-- npu="960" id56 -->
+- Ascend 960PR&960DT系列产品：支持
+<!-- end id56 -->
 <!-- npu="950" id1 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1 -->
@@ -1023,6 +1083,9 @@ task\_time\_\*.csv文件内容格式示例如下：
 
 **产品支持情况<a name="zh-cn_topic_0000001706482137_section5889102116569"></a>**
 
+<!-- npu="960" id56 -->
+- Ascend 960PR&960DT系列产品：支持
+<!-- end id56 -->
 <!-- npu="950" id1 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1 -->
@@ -1127,6 +1190,9 @@ step\_trace\_\*.csv文件内容格式示例如下：
 
 **产品支持情况<a name="zh-cn_topic_0000001658339478_section5889102116569"></a>**
 
+<!-- npu="960" id56 -->
+- Ascend 960PR&960DT系列产品：支持
+<!-- end id56 -->
 <!-- npu="950" id1 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1 -->
@@ -1174,7 +1240,7 @@ msprof\_\*.json文件Communication层数据如下图所示。
 |rank_size|表示每个通信域的总卡数。|
 |connection_id|CANN层API向NPU算子下发时二者关联的标识。|
 |data_type|数据类型。|
-|alg_type|通信算子各阶段的算法类型，包含：MESH、RING、NB、HD、NHR、PIPELINE、PAIRWISE、STAR等。|
+|alg_type|通信算子各阶段的算法类型，包含：MESH、RING、NB、HD、NHR、PIPELINE、PAIRWISE等，这些算法的详细介绍请参见《[HCCL_ALGO](https://gitcode.com/cann/hccl/blob/9.3.0/docs/zh/user_guide/hccl_env/HCCL_ALGO.md)》。|
 |count|数据传输的数量。|
 |relay|通信算子是否发生借轨。显示为yes（表示发生了借轨）或no（表示没有发生借轨）。支持型号：<br>Atlas A2系列产品：仅显示为no，无意义<br>Atlas A3系列产品|
 |retry|通信算子是否发生重执行。显示为yes（表示发生了重执行）或no（表示没有发生重执行）。支持型号：<br>Atlas A2系列产品<br>Atlas A3系列产品|
@@ -1184,7 +1250,7 @@ msprof\_\*.json文件Communication层数据如下图所示。
 |task id|Task任务的ID。|
 |task type|Task类型。|
 |src rank|源Rank。|
-|dst rank|目的Rank。<br>对于Ascend 950PR&950DT系列产品，本地片内操作显示为与src rank一致的数值。<br>对于其他产品，若此字段显示为4294967295，则为本地片内操作。|
+|dst rank|目的Rank。<br>对于Ascend 950PR&950DT系列产品和Ascend 960PR&960DT系列产品，本地片内操作显示为与src rank一致的数值。<br>对于其他产品，若此字段显示为4294967295，则为本地片内操作。|
 |transport type|传输类型，包含：LOCAL、SDMA、RDMA、UB和ROCE等。|
 |size(Byte)|数据量，单位Byte。获取不到size时，统一显示为0。|
 |data type|数据类型。|
@@ -1239,6 +1305,9 @@ CANN算子的内存占用记录无timeline信息，summary信息在memory\_recor
 
 **产品支持情况<a name="zh-cn_topic_000000170451978_section5889102116569"></a>**
 
+<!-- npu="960" id56 -->
+- Ascend 960PR&960DT系列产品：支持
+<!-- end id56 -->
 <!-- npu="950" id1 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1 -->
@@ -1282,6 +1351,9 @@ CANN算子的内存占用明细无timeline信息，summary信息在operator\_mem
 
 **产品支持情况<a name="zh-cn_topic_0000001752279281_section5889102116569"></a>**
 
+<!-- npu="960" id56 -->
+- Ascend 960PR&960DT系列产品：支持
+<!-- end id56 -->
 <!-- npu="950" id1 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1 -->
@@ -1342,6 +1414,9 @@ NPU内存占用数据timeline信息在msprof\_\*.json文件的NPU MEM层级展�
 
 **产品支持情况<a name="zh-cn_topic_0000001704360086_section91616487538"></a>**
 
+<!-- npu="960" id56 -->
+- Ascend 960PR&960DT系列产品：支持
+<!-- end id56 -->
 <!-- npu="950" id1 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1 -->
@@ -1385,6 +1460,9 @@ NPU组件内存占用数据无timeline信息，summary信息在npu\_module\_mem\
 
 **产品支持情况<a name="zh-cn_topic_0000001797276317_section165442389381"></a>**
 
+<!-- npu="960" id56 -->
+- Ascend 960PR&960DT系列产品：支持
+<!-- end id56 -->
 <!-- npu="950" id1 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1 -->
@@ -1472,6 +1550,9 @@ AI Core指令占比数据timeline信息在msprof\_\*.json文件的AI Core Utiliz
 
 **产品支持情况<a name="zh-cn_topic_0000001731321225_section5889102116569"></a>**
 
+<!-- npu="960" id56 -->
+- Ascend 960PR&960DT系列产品：支持
+<!-- end id56 -->
 <!-- npu="950" id1 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1 -->
@@ -1540,12 +1621,12 @@ ai\_core\_utilization\_\*.csv文件内容格式示例如下：
 |--|--|
 |mac_fp16_ratio|cube fp16类型指令的cycle数在total cycle数中的占用比。|
 |mac_int8_ratio|cube int8类型指令的cycle数在total cycle数中的占用比。|
-|vec_fp32_ratio|vec fp32类型指令的cycle数在total cycle数中的占用比。Atlas 200I/500 A2推理产品不支持该字段，给予默认值N/A。Ascend 950PR&950DT系列产品不支持该字段。|
-|vec_fp16_ratio|vec fp16类型指令的cycle数在total cycle数中的占用比。Atlas 200I/500 A2推理产品不支持该字段，给予默认值N/A。Ascend 950PR&950DT系列产品不支持该字段。|
-|vec_int32_ratio|vec int32类型指令的cycle数在total cycle数中的占用比。Atlas 200I/500 A2推理产品不支持该字段，给予默认值N/A。Ascend 950PR&950DT系列产品不支持该字段。|
-|vec_misc_ratio|vec misc类型指令的cycle数在total cycle数中的占用比。Atlas 200I/500 A2推理产品不支持该字段，给予默认值N/A。Ascend 950PR&950DT系列产品不支持该字段。|
+|vec_fp32_ratio|vec fp32类型指令的cycle数在total cycle数中的占用比。Atlas 200I/500 A2推理产品不支持该字段，给予默认值N/A。Ascend 950PR&950DT系列产品和Ascend 960PR&960DT系列产品不支持该字段。|
+|vec_fp16_ratio|vec fp16类型指令的cycle数在total cycle数中的占用比。Atlas 200I/500 A2推理产品不支持该字段，给予默认值N/A。Ascend 950PR&950DT系列产品和Ascend 960PR&960DT系列产品不支持该字段。|
+|vec_int32_ratio|vec int32类型指令的cycle数在total cycle数中的占用比。Atlas 200I/500 A2推理产品不支持该字段，给予默认值N/A。Ascend 950PR&950DT系列产品和Ascend 960PR&960DT系列产品不支持该字段。|
+|vec_misc_ratio|vec misc类型指令的cycle数在total cycle数中的占用比。Atlas 200I/500 A2推理产品不支持该字段，给予默认值N/A。Ascend 950PR&950DT系列产品和Ascend 960PR&960DT系列产品不支持该字段。|
 |cube_fops|cube类型的浮点运算数，即计算量，可用于衡量算法/模型的复杂度，其中fops表示floating point operations，缩写为FLOPs。|
-|vector_fops|vector类型浮点运算数，即计算量，可用于衡量算法/模型的复杂度，其中fops表示floating point operations，缩写为FLOPs。Ascend 950PR&950DT系列产品不支持该字段。|
+|vector_fops|vector类型浮点运算数，即计算量，可用于衡量算法/模型的复杂度，其中fops表示floating point operations，缩写为FLOPs。Ascend 950PR&950DT系列产品和Ascend 960PR&960DT系列产品不支持该字段。|
 
 **表 4**  字段说明（Memory）
 
@@ -1555,8 +1636,8 @@ ai\_core\_utilization\_\*.csv文件内容格式示例如下：
 |ub_write_bw(GB/s)|ub写带宽速率，单位GB/s。Atlas 200I/500 A2推理产品不支持该字段，给予默认值N/A。|
 |l1_read_bw(GB/s)|l1读带宽速率，单位GB/s。|
 |l1_write_bw(GB/s)|l1写带宽速率，单位GB/s。|
-|l2_read_bw|l2读带宽速率，单位GB/s。Ascend 950PR&950DT系列产品不支持该字段。|
-|l2_write_bw|l2写带宽速率，单位GB/s。Atlas 200I/500 A2推理产品不支持该字段，给予默认值N/A。Ascend 950PR&950DT系列产品不支持该字段。|
+|l2_read_bw|l2读带宽速率，单位GB/s。Ascend 950PR&950DT系列产品和Ascend 960PR&960DT系列产品不支持该字段。|
+|l2_write_bw|l2写带宽速率，单位GB/s。Atlas 200I/500 A2推理产品不支持该字段，给予默认值N/A。Ascend 950PR&950DT系列产品和Ascend 960PR&960DT系列产品不支持该字段。|
 |main_mem_read_bw(GB/s)|主存储器读带宽速率，单位GB/s。|
 |main_mem_write_bw(GB/s)|主存储器写带宽速率，单位GB/s。Atlas 200I/500 A2推理产品不支持该字段，给予默认值N/A。|
 
@@ -1569,7 +1650,7 @@ ai\_core\_utilization\_\*.csv文件内容格式示例如下：
 |l0b_read_bw(GB/s)|l0b读带宽速率，单位GB/s。|
 |l0b_write_bw(GB/s)|l0b写带宽速率，单位GB/s。|
 |l0c_read_bw(GB/s)|vector从l0c读带宽速率，单位GB/s。|
-|l0c_write_bw(GB/s)|vector向l0c写带宽速率，单位GB/s。Ascend 950PR&950DT系列产品不支持该字段。|
+|l0c_write_bw(GB/s)|vector向l0c写带宽速率，单位GB/s。Ascend 950PR&950DT系列产品和Ascend 960PR&960DT系列产品不支持该字段。|
 |l0c_read_bw_cube(GB/s)|cube从l0c读带宽速率，单位GB/s。|
 |l0c_write_bw_cube(GB/s)|cube向l0c写带宽速率，单位GB/s。|
 
@@ -1590,37 +1671,40 @@ ai\_core\_utilization\_\*.csv文件内容格式示例如下：
 
 |字段名|字段含义|
 |--|--|
-|vec_bankgroup_cflt_ratio|vec_bankgroup_stall_cycles类型指令执行cycle数在total cycle数中的占用比。由于vector指令的block stride的值设置不合理，造成bankgroup冲突。Atlas 200I/500 A2推理产品不支持该字段，给予默认值N/A。Ascend 950PR&950DT系列产品不支持该字段。|
+|vec_bankgroup_cflt_ratio|vec_bankgroup_stall_cycles类型指令执行cycle数在total cycle数中的占用比。由于vector指令的block stride的值设置不合理，造成bankgroup冲突。Atlas 200I/500 A2推理产品不支持该字段，给予默认值N/A。Ascend 950PR&950DT系列产品和Ascend 960PR&960DT系列产品不支持该字段。|
 |vec_bank_cflt_ratio|vec_bank_stall_cycles类型指令执行cycle数在total cycle数中的占用比。由于vector指令操作数的读写指针地址不合理，造成bank冲突。Atlas 200I/500 A2推理产品不支持该字段，给予默认值N/A。|
 |vec_resc_cflt_ratio|vec_resc_cflt_ratio类型指令执行cycle数在total cycle数中的占用比。当算子中涉及多个计算单元，应该尽量保证多个单元并发调度。当某个计算单元正在执行计算，但算子逻辑仍然往该单元下发指令，就会造成整体的算力没有得到充分应用。Atlas 200I/500 A2推理产品不支持该字段，给予默认值N/A。|
 
-<!-- npu="950,A3,910b,310b" id12 -->
+<!-- npu="960,950,A3,910b,310b" id12 -->
 **表 8**  字段说明（L2Cache）
 
 |字段名|字段含义|
 |--|--|
-|write_cache_hit|写cache命中的次数。Ascend 950PR&950DT系列产品不支持该字段。|
-|write_cache_miss_allocate|写cache缺失后重新分配缓存的次数。Ascend 950PR&950DT系列产品不支持该字段。|
-|r*_read_cache_hit|读r*通道cache命中次数。Ascend 950PR&950DT系列产品不支持该字段。|
-|r*_read_cache_miss_allocate|读r*通道cache缺失后重新分配的次数。Ascend 950PR&950DT系列产品不支持该字段。|
-|read_local_l2_hit|读Cache命中的次数。仅Ascend 950PR&950DT系列产品支持该字段。|
-|read_local_l2_miss|读Cache缺失次数。仅Ascend 950PR&950DT系列产品支持该字段。|
-|read_local_l2_victim|读Cache未命中并触发Cache中数据被换出的次数。仅Ascend 950PR&950DT系列产品支持该字段。|
-|write_local_l2_hit|写Cache命中的次数。仅Ascend 950PR&950DT系列产品支持该字段。|
-|write_local_l2_miss|写Cache缺失次数。仅Ascend 950PR&950DT系列产品支持该字段。|
-|write_local_l2_victim|写Cache未命中并触发Cache中数据被换出的次数。仅Ascend 950PR&950DT系列产品支持该字段。|
+|write_cache_hit|写cache命中的次数。Ascend 950PR&950DT系列产品和Ascend 960PR&960DT系列产品不支持该字段。|
+|write_cache_miss_allocate|写cache缺失后重新分配缓存的次数。Ascend 950PR&950DT系列产品和Ascend 960PR&960DT系列产品不支持该字段。|
+|r*_read_cache_hit|读r*通道cache命中次数。Ascend 950PR&950DT系列产品和Ascend 960PR&960DT系列产品不支持该字段。|
+|r*_read_cache_miss_allocate|读r*通道cache缺失后重新分配的次数。Ascend 950PR&950DT系列产品和Ascend 960PR&960DT系列产品不支持该字段。|
+|read_local_l2_hit|读Cache命中的次数。仅Ascend 950PR&950DT系列产品和Ascend 960PR&960DT系列产品支持该字段。|
+|read_local_l2_miss|读Cache缺失次数。仅Ascend 950PR&950DT系列产品和Ascend 960PR&960DT系列产品支持该字段。|
+|read_local_l2_victim|读Cache未命中并触发Cache中数据被换出的次数。仅Ascend 950PR&950DT系列产品和Ascend 960PR&960DT系列产品支持该字段。|
+|write_local_l2_hit|写Cache命中的次数。仅Ascend 950PR&950DT系列产品和Ascend 960PR&960DT系列产品支持该字段。|
+|write_local_l2_miss|写Cache缺失次数。仅Ascend 950PR&950DT系列产品和Ascend 960PR&960DT系列产品支持该字段。|
+|write_local_l2_victim|写Cache未命中并触发Cache中数据被换出的次数。仅Ascend 950PR&950DT系列产品和Ascend 960PR&960DT系列产品支持该字段。|
 
 支持的产品：
 
-<!-- npu="910b" id42 -->
-- Atlas A2系列产品
-<!-- end id42 -->
-<!-- npu="A3" id43 -->
-- Atlas A3系列产品
-<!-- end id43 -->
+<!-- npu="960" id77 -->
+- Ascend 960PR&960DT系列产品
+<!-- end id77 -->
 <!-- npu="950" id44 -->
 - Ascend 950PR&950DT系列产品
 <!-- end id44 -->
+<!-- npu="A3" id43 -->
+- Atlas A3系列产品
+<!-- end id43 -->
+<!-- npu="910b" id42 -->
+- Atlas A2系列产品
+<!-- end id42 -->
 <!-- npu="310b" id45 -->
 - Atlas 200I/500 A2推理产品
 <!-- end id45 -->
@@ -1649,13 +1733,16 @@ ai\_core\_utilization\_\*.csv文件内容格式示例如下：
 <!-- end id48 -->
 <!-- end id46 -->
 
-<!-- npu="950,A3,910b,310b" id73 -->
+<!-- npu="960,950,A3,910b,310b" id73 -->
 #### ai\_vector\_core\_utilization（AI Vector Core指令占比）<a name="ZH-CN_TOPIC_0000002477463228"></a>
 
 AI Vector Core指令占比数据无timeline信息，summary信息在ai\_vector\_core\_utilization\_\*.csv文件汇总。
 
 **产品支持情况<a name="zh-cn_topic_0000001750641108_section91616487538"></a>**
 
+<!-- npu="960" id56 -->
+- Ascend 960PR&960DT系列产品：支持
+<!-- end id56 -->
 <!-- npu="950" id1 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1 -->
@@ -1708,6 +1795,9 @@ aicpu算子详细耗时数据无timeline信息，summary信息在aicpu\_\*.csv�
 
 **产品支持情况<a name="zh-cn_topic_0000001752101817_section91616487538"></a>**
 
+<!-- npu="960" id56 -->
+- Ascend 960PR&960DT系列产品：支持
+<!-- end id56 -->
 <!-- npu="950" id1 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1 -->
@@ -1757,6 +1847,9 @@ AI CPU数据aicpu\_\*.csv文件内容格式示例如下：
 
 **产品支持情况<a name="zh-cn_topic_0000002013989984_section91616487538"></a>**
 
+<!-- npu="960" id56 -->
+- Ascend 960PR&960DT系列产品：支持
+<!-- end id56 -->
 <!-- npu="950" id1 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1 -->
@@ -1803,6 +1896,9 @@ L2 Cache数据无timeline信息，summary信息在l2\_cache\_\*.csv文件汇总�
 
 **产品支持情况<a name="zh-cn_topic_0000001704262430_section91616487538"></a>**
 
+<!-- npu="960" id56 -->
+- Ascend 960PR&960DT系列产品：支持
+<!-- end id56 -->
 <!-- npu="950" id1 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1 -->
@@ -1877,6 +1973,9 @@ L2 Cache数据l2\_cache\_\*.csv文件内容格式示例如下：
 
 **产品支持情况<a name="zh-cn_topic_0000001704421886_section5889102116569"></a>**
 
+<!-- npu="960" id56 -->
+- Ascend 960PR&960DT系列产品：支持
+<!-- end id56 -->
 <!-- npu="950" id1 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1 -->
@@ -1924,6 +2023,9 @@ L2 Cache数据l2\_cache\_\*.csv文件内容格式示例如下：
 
 **产品支持情况<a name="zh-cn_topic_0000001924444106_section5889102116569"></a>**
 
+<!-- npu="960" id56 -->
+- Ascend 960PR&960DT系列产品：支持
+<!-- end id56 -->
 <!-- npu="950" id1 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1 -->
@@ -1972,6 +2074,9 @@ static\_op\_mem\_\*.csv文件内容格式示例如下：
 
 **产品支持情况<a name="zh-cn_topic_0000001751484586_section5889102116569"></a>**
 
+<!-- npu="960" id56 -->
+- Ascend 960PR&960DT系列产品：支持
+<!-- end id56 -->
 <!-- npu="950" id1 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1 -->
@@ -2019,6 +2124,9 @@ sys\_mem\_\*.csv文件内容格式示例如下：
 
 **产品支持情况<a name="zh-cn_topic_0000001798284369_section5889102116569"></a>**
 
+<!-- npu="960" id56 -->
+- Ascend 960PR&960DT系列产品：支持
+<!-- end id56 -->
 <!-- npu="950" id1 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1 -->
@@ -2062,6 +2170,9 @@ AI CPU（执行AI CPU算子）、Ctrl CPU（执行Driver任务）利用率数据
 
 **产品支持情况<a name="zh-cn_topic_0000001798325329_section5889102116569"></a>**
 
+<!-- npu="960" id56 -->
+- Ascend 960PR&960DT系列产品：支持
+<!-- end id56 -->
 <!-- npu="950" id1 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1 -->
@@ -2107,6 +2218,9 @@ cpu\_usage\_\*.csv文件内容格式示例如下：
 
 **产品支持情况<a name="zh-cn_topic_0000001751325670_section5889102116569"></a>**
 
+<!-- npu="960" id56 -->
+- Ascend 960PR&960DT系列产品：支持
+<!-- end id56 -->
 <!-- npu="950" id1 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1 -->
@@ -2148,6 +2262,9 @@ process\_cpu\_usage\_\*.csv文件内容格式示例如下：
 
 **产品支持情况<a name="zh-cn_topic_000000170451974_section91616487538"></a>**
 
+<!-- npu="960" id56 -->
+- Ascend 960PR&960DT系列产品：支持
+<!-- end id56 -->
 <!-- npu="950" id1 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1 -->
@@ -2211,13 +2328,16 @@ hbm\_\*.csv文件内容格式示例如下：
 |Read(MB/s)|读取速率，单位MB/s。|
 |Write(MB/s)|写速率，单位MB/s。|
 
-<!-- npu="950,A3,910b,910" id58 -->
+<!-- npu="960,950,A3,910b,910" id58 -->
 #### hccs（集合通信带宽）<a name="ZH-CN_TOPIC_0000002477463236"></a>
 
 HCCS集合通信带宽数据timeline信息在msprof\_\*.json文件的HCCS层级展示，summary信息在hccs\_\*.csv文件汇总。
 
 **产品支持情况<a name="zh-cn_topic_0000001752359493_section91616487538"></a>**
 
+<!-- npu="960" id56 -->
+- Ascend 960PR&960DT系列产品：支持
+<!-- end id56 -->
 <!-- npu="950" id1 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1 -->
@@ -2276,6 +2396,9 @@ hccs\_\*.csv文件内容格式示例如下：
 
 **产品支持情况<a name="zh-cn_topic_0000001750414058_section91616487538"></a>**
 
+<!-- npu="960" id78 -->
+- Ascend 960PR&960DT系列产品：不支持
+<!-- end id78 -->
 <!-- npu="950" id1 -->
 - Ascend 950PR&950DT系列产品：不支持
 <!-- end id1 -->
@@ -2343,6 +2466,9 @@ RoCE通信接口带宽数据timeline信息在msprof\_\*.json文件的RoCE层级�
 
 **产品支持情况<a name="zh-cn_topic_0000001750572972_section91616487538"></a>**
 
+<!-- npu="960" id78 -->
+- Ascend 960PR&960DT系列产品：不支持
+<!-- end id78 -->
 <!-- npu="950" id1 -->
 - Ascend 950PR&950DT系列产品：不支持
 <!-- end id1 -->
@@ -2403,13 +2529,16 @@ roce\_\*.csv文件内容格式示例如下：
 |funcId|端口ID，用于区分一个Device中的多个端口。|
 <!-- end id60 -->
 
-<!-- npu="950,A3,910b,910,310p" id61 -->
+<!-- npu="960,950,A3,910b,910,310p" id61 -->
 #### pcie（PCIe带宽）<a name="ZH-CN_TOPIC_0000002477303256"></a>
 
 PCIe带宽数据timeline信息在msprof\_\*.json文件的PCIe层级展示，summary信息在pcie\_\*.csv文件汇总。
 
 **产品支持情况<a name="zh-cn_topic_0000001797493789_section91616487538"></a>**
 
+<!-- npu="960" id56 -->
+- Ascend 960PR&960DT系列产品：支持
+<!-- end id56 -->
 <!-- npu="950" id1 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1 -->
@@ -2468,6 +2597,9 @@ pcie\_\*.csv文件内容格式示例如下：
 
 **产品支持情况<a name="zh-cn_topic_0000001750723840_section91616487538"></a>**
 
+<!-- npu="960" id78 -->
+- Ascend 960PR&960DT系列产品：不支持
+<!-- end id78 -->
 <!-- npu="950" id1 -->
 - Ascend 950PR&950DT系列产品：不支持
 <!-- end id1 -->
@@ -2511,6 +2643,9 @@ SoC传输带宽信息数据无summary信息，timeline信息在msprof\_\*.json�
 
 **产品支持情况<a name="zh-cn_topic_0000001797682569_section91616487538"></a>**
 
+<!-- npu="960" id78 -->
+- Ascend 960PR&960DT系列产品：不支持
+<!-- end id78 -->
 <!-- npu="950" id1 -->
 - Ascend 950PR&950DT系列产品：不支持
 <!-- end id1 -->
@@ -2545,13 +2680,16 @@ msprof\_\*.json文件Stars Soc Info层级数据如下图所示。
 |Mata Bw Level|Mata带宽等级信息。以数值从低到高表示负载程度，数值越高，负载越重，可用于观察带宽负载的变化趋势。 <!-- codespell:ignore mata -->|
 <!-- end id63 -->
 
-<!-- npu="950,A3,910b" id64 -->
+<!-- npu="960,950,A3,910b" id64 -->
 #### Stars Chip Trans（片间传输带宽信息）<a name="ZH-CN_TOPIC_0000002477303258"></a>
 
 片间传输带宽信息数据无summary信息，timeline信息在msprof\_\*.json文件的Stars Chip Trans层级展示。
 
 **产品支持情况<a name="zh-cn_topic_0000001750882752_section91616487538"></a>**
 
+<!-- npu="960" id56 -->
+- Ascend 960PR&960DT系列产品：支持
+<!-- end id56 -->
 <!-- npu="950" id1 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1 -->
@@ -2582,10 +2720,10 @@ msprof\_\*.json文件Stars Chip Trans层级数据如下图所示。
 
 |字段名|字段含义|
 |--|--|
-|PA Link Rx|PA流量接收级别。当有集合通信带宽时，不建议参考该字段值，该字段为粗粒度的统计值。Ascend 950PR&950DT系列产品不支持此数据。|
-|PA Link Tx|PA流量发送级别。当有集合通信带宽时，不建议参考该字段值，该字段为粗粒度的统计值。Ascend 950PR&950DT系列产品不支持此数据。|
-|PCIE Read Bandwidth|PCIe读带宽。当有PCIe带宽时，不建议参考该字段值，该字段为粗粒度的统计值。仅Ascend 950PR&950DT系列产品支持此数据。|
-|PCIE Write Bandwidth|PCIe写带宽。当有PCIe带宽时，不建议参考该字段值，该字段为粗粒度的统计值。仅Ascend 950PR&950DT系列产品支持此数据。|
+|PA Link Rx|PA流量接收级别。当有集合通信带宽时，不建议参考该字段值，该字段为粗粒度的统计值。Ascend 950PR&950DT系列产品和Ascend 960PR&960DT系列产品不支持此数据。|
+|PA Link Tx|PA流量发送级别。当有集合通信带宽时，不建议参考该字段值，该字段为粗粒度的统计值。Ascend 950PR&950DT系列产品和Ascend 960PR&960DT系列产品不支持此数据。|
+|PCIE Read Bandwidth|PCIe读带宽。当有PCIe带宽时，不建议参考该字段值，该字段为粗粒度的统计值。仅Ascend 950PR&950DT系列产品和Ascend 960PR&960DT系列产品支持此数据。|
+|PCIE Write Bandwidth|PCIe写带宽。当有PCIe带宽时，不建议参考该字段值，该字段为粗粒度的统计值。仅Ascend 950PR&950DT系列产品和Ascend 960PR&960DT系列产品支持此数据。|
 <!-- end id64 -->
 
 #### llc\_read\_write（三级缓存读写速率）<a name="ZH-CN_TOPIC_0000002477463240"></a>
@@ -2594,6 +2732,9 @@ msprof\_\*.json文件Stars Chip Trans层级数据如下图所示。
 
 **产品支持情况<a name="zh-cn_topic_0000001750960004_section1413114612162"></a>**
 
+<!-- npu="960" id56 -->
+- Ascend 960PR&960DT系列产品：支持
+<!-- end id56 -->
 <!-- npu="950" id1 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1 -->
@@ -2653,6 +2794,9 @@ DVPP数据无timeline信息，summary信息在dvpp\_\*.csv文件汇总。
 
 **产品支持情况<a name="zh-cn_topic_0000001798325341_section91616487538"></a>**
 
+<!-- npu="960" id56 -->
+- Ascend 960PR&960DT系列产品：不支持
+<!-- end id56 -->
 <!-- npu="950" id1 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1 -->
@@ -2698,6 +2842,9 @@ AI CPU热点函数数据无timeline信息，summary信息在ai\_cpu\_top\_functi
 
 **产品支持情况<a name="zh-cn_topic_0000001798284377_section91616487538"></a>**
 
+<!-- npu="960" id56 -->
+- Ascend 960PR&960DT系列产品：支持
+<!-- end id56 -->
 <!-- npu="950" id1 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1 -->
@@ -2740,6 +2887,9 @@ AI CPU PMU事件数据无timeline信息，summary信息在ai\_cpu\_pmu\_events\_
 
 **产品支持情况<a name="zh-cn_topic_0000001751325686_section91616487538"></a>**
 
+<!-- npu="960" id56 -->
+- Ascend 960PR&960DT系列产品：支持
+<!-- end id56 -->
 <!-- npu="950" id1 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1 -->
@@ -2781,6 +2931,9 @@ Ctrl CPU热点函数数据无timeline信息，summary信息在ctrl\_cpu\_top\_fu
 
 **产品支持情况<a name="zh-cn_topic_0000001798325349_section91616487538"></a>**
 
+<!-- npu="960" id56 -->
+- Ascend 960PR&960DT系列产品：支持
+<!-- end id56 -->
 <!-- npu="950" id1 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1 -->
@@ -2823,6 +2976,9 @@ Ctrl CPU PMU事件数据无timeline信息，summary信息在ctrl\_cpu\_pmu\_even
 
 **产品支持情况<a name="zh-cn_topic_0000001751484602_section91616487538"></a>**
 
+<!-- npu="960" id56 -->
+- Ascend 960PR&960DT系列产品：支持
+<!-- end id56 -->
 <!-- npu="950" id1 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1 -->
@@ -2865,6 +3021,9 @@ TS CPU热点函数数据无timeline信息，summary信息在ts\_cpu\_top\_functi
 
 **产品支持情况<a name="zh-cn_topic_0000001798284385_section91616487538"></a>**
 
+<!-- npu="960" id78 -->
+- Ascend 960PR&960DT系列产品：不支持
+<!-- end id78 -->
 <!-- npu="950" id1 -->
 - Ascend 950PR&950DT系列产品：不支持
 <!-- end id1 -->
@@ -2908,6 +3067,9 @@ TS CPU PMU事件数据无timeline信息，summary信息在ts\_cpu\_pmu\_events\_
 
 **产品支持情况<a name="zh-cn_topic_0000001751325694_section91616487538"></a>**
 
+<!-- npu="960" id78 -->
+- Ascend 960PR&960DT系列产品：不支持
+<!-- end id78 -->
 <!-- npu="950" id1 -->
 - Ascend 950PR&950DT系列产品：不支持
 <!-- end id1 -->
@@ -2950,6 +3112,9 @@ Host侧CPU利用率数据在msprof\_\*.json文件的CPU Usage层级展示，summ
 
 **产品支持情况<a name="zh-cn_topic_0000001751778214_section91616487538"></a>**
 
+<!-- npu="960" id56 -->
+- Ascend 960PR&960DT系列产品：支持
+<!-- end id56 -->
 <!-- npu="950" id1 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1 -->
@@ -3006,25 +3171,27 @@ Host侧CPU频率数据在msprof\_\*.json文件的CPU Freq层级展示，无summa
 
 **产品支持情况**
 
+<!-- npu="960" id78 -->
+- Ascend 960PR&960DT系列产品：支持
+<!-- end id78 -->
 <!-- npu="950" id1 -->
-
 - Ascend 950PR&950DT系列产品：支持
-  <!-- end id1 -->
-  <!-- npu="A3" id2 -->
+<!-- end id1 -->
+<!-- npu="A3" id2 -->
 - Atlas A3系列产品：支持
-  <!-- end id2 -->
-  <!-- npu="910b" id3 -->
+<!-- end id2 -->
+<!-- npu="910b" id3 -->
 - Atlas A2系列产品：支持
-  <!-- end id3 -->
-  <!-- npu="310b" id4 -->
+<!-- end id3 -->
+<!-- npu="310b" id4 -->
 - Atlas 200I/500 A2推理产品：支持
-  <!-- end id4 -->
-  <!-- npu="310p" id5 -->
+<!-- end id4 -->
+<!-- npu="310p" id5 -->
 - Atlas推理系列产品：支持
-  <!-- end id5 -->
-  <!-- npu="910" id6 -->
+<!-- end id5 -->
+<!-- npu="910" id6 -->
 - Atlas训练系列产品：支持
-  <!-- end id6 -->
+<!-- end id6 -->
 
 **msprof\_\*.json文件的CPU Freq层级数据说明**
 
@@ -3048,6 +3215,9 @@ Host侧内存利用率数据timeline信息在msprof\_\*.json文件的Memory Usag
 
 **产品支持情况<a name="zh-cn_topic_0000001751619310_section91616487538"></a>**
 
+<!-- npu="960" id56 -->
+- Ascend 960PR&960DT系列产品：支持
+<!-- end id56 -->
 <!-- npu="950" id1 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1 -->
@@ -3102,6 +3272,9 @@ Host侧磁盘I/O利用率数据timeline信息在msprof\_\*.json文件的Disk Usa
 
 **产品支持情况<a name="zh-cn_topic_0000001798578961_section91616487538"></a>**
 
+<!-- npu="960" id56 -->
+- Ascend 960PR&960DT系列产品：支持
+<!-- end id56 -->
 <!-- npu="950" id1 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1 -->
@@ -3157,6 +3330,9 @@ Host侧网络I/O利用率数据timeline信息在msprof\_\*.json文件的Network 
 
 **产品支持情况<a name="zh-cn_topic_0000001798698005_section91616487538"></a>**
 
+<!-- npu="960" id56 -->
+- Ascend 960PR&960DT系列产品：支持
+<!-- end id56 -->
 <!-- npu="950" id1 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1 -->
@@ -3211,6 +3387,9 @@ Host侧syscall和pthreadcall数据timeline信息在msprof\_\*.json文件的OS Ru
 
 **产品支持情况<a name="zh-cn_topic_0000001751778218_section91616487538"></a>**
 
+<!-- npu="960" id56 -->
+- Ascend 960PR&960DT系列产品：支持
+<!-- end id56 -->
 <!-- npu="950" id1 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1 -->
@@ -3271,6 +3450,9 @@ Host侧系统CPU利用率数据无timeline信息，summary信息在cpu\_usage\_\
 
 **产品支持情况<a name="zh-cn_topic_0000001751619314_section91616487538"></a>**
 
+<!-- npu="960" id56 -->
+- Ascend 960PR&960DT系列产品：支持
+<!-- end id56 -->
 <!-- npu="950" id1 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1 -->
@@ -3316,6 +3498,9 @@ Host侧进程CPU利用率数据无timeline信息，summary信息在process\_cpu\
 
 **产品支持情况<a name="zh-cn_topic_0000001798578965_section91616487538"></a>**
 
+<!-- npu="960" id56 -->
+- Ascend 960PR&960DT系列产品：支持
+<!-- end id56 -->
 <!-- npu="950" id1 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1 -->
@@ -3357,6 +3542,9 @@ Host侧系统内存利用率数据无timeline信息，summary信息在sys\_mem\_
 
 **产品支持情况<a name="zh-cn_topic_0000001798698009_section91616487538"></a>**
 
+<!-- npu="960" id56 -->
+- Ascend 960PR&960DT系列产品：支持
+<!-- end id56 -->
 <!-- npu="950" id1 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1 -->
@@ -3404,6 +3592,9 @@ Host侧进程内存利用率数据无timeline信息，summary信息在process\_m
 
 **产品支持情况<a name="zh-cn_topic_0000001800355893_section91616487538"></a>**
 
+<!-- npu="960" id56 -->
+- Ascend 960PR&960DT系列产品：支持
+<!-- end id56 -->
 <!-- npu="950" id1 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1 -->
@@ -3442,13 +3633,16 @@ process\_mem\_\*.csv文件内容格式示例如下：
 |Resident(pages)|进程占用的物理内存页数。|
 |Shared(pages)|进程占用的共享内存页数。|
 
-<!-- npu="950,A3,910b" id68 -->
+<!-- npu="960,950,A3,910b" id68 -->
 #### soc\_pmu（TLB命中率）<a name="ZH-CN_TOPIC_0000002416100682"></a>
 
 TLB页表缓存命中率数据，文件名为soc\_pmu\_\*.csv，该文件记录页表缓存命中情况。
 
 **产品支持情况<a name="section1568858014"></a>**
 
+<!-- npu="960" id56 -->
+- Ascend 960PR&960DT系列产品：支持
+<!-- end id56 -->
 <!-- npu="950" id1 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1 -->
@@ -3489,7 +3683,7 @@ TLB页表缓存命中率数据，文件名为soc\_pmu\_\*.csv，该文件记录�
 > 算子任务大量下发时，每个算子的执行时间为2~3us，此时TLB Miss Rate + TLB Hit Rate的值可能不为1。
 <!-- end id68 -->
 
-<!-- npu="950,A3,910b" id69 -->
+<!-- npu="960,950,A3,910b" id69 -->
 #### page\_fault（SMMU错误数据）<a name="ZH-CN_TOPIC_0000002416100683"></a>
 
 SMMU页表错误数据，文件名为page\_fault\_\*.csv，该文件记录SMMU进行地址翻译、页表权限校验以及PTW过程中发生错误的情况。
@@ -3498,6 +3692,9 @@ SMMU页表错误数据，文件名为page\_fault\_\*.csv，该文件记录SMMU�
 
 **产品支持情况<a name="section156885801410"></a>**
 
+<!-- npu="960" id56 -->
+- Ascend 960PR&960DT系列产品：支持
+<!-- end id56 -->
 <!-- npu="950" id1 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1 -->
@@ -3533,13 +3730,16 @@ SMMU页表错误数据，文件名为page\_fault\_\*.csv，该文件记录SMMU�
 | Op Name        | 算子名称。                                                  |
 <!-- end id69 -->
 
-<!-- npu="950" id70 -->
+<!-- npu="960,950" id70 -->
 #### ccu\_mission（集合通信指令信息）<a name="ZH-CN_TOPIC_0000002344234016"></a>
 
 集合通信指令timeline信息在msprof\_\*.json文件的CCU层级展示，summary信息在ccu\_mission\_\*.csv文件汇总。
 
 **产品支持情况<a name="section156885801411"></a>**
 
+<!-- npu="960" id56 -->
+- Ascend 960PR&960DT系列产品：支持
+<!-- end id56 -->
 <!-- npu="950" id1 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1 -->
@@ -3587,13 +3787,16 @@ msprof\_\*.json文件CCU层级数据如下图所示。
 | Notify Duration(us)        | 集合通信任务等待持续时间，单位us。     |
 <!-- end id70 -->
 
-<!-- npu="950" id71 -->
+<!-- npu="960,950" id71 -->
 #### ccu\_channel（集合通信硬件加速单元带宽信息）<a name="ZH-CN_TOPIC_0000002420022685"></a>
 
 集合通信硬件加速单元（CCU）带宽无timeline信息，summary信息在ccu\_channel\_\*.csv文件汇总。
 
 **产品支持情况<a name="section156885801412"></a>**
 
+<!-- npu="960" id56 -->
+- Ascend 960PR&960DT系列产品：支持
+<!-- end id56 -->
 <!-- npu="950" id1 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1 -->
@@ -3631,13 +3834,16 @@ msprof\_\*.json文件CCU层级数据如下图所示。
 | Avg Bandwidth(MB/s) | 该通道在当前时刻的平均带宽，单位MB/s。 |
 <!-- end id71 -->
 
-<!-- npu="950" id72 -->
+<!-- npu="960,950" id72 -->
 #### ub（UB带宽数据）<a name="ZH-CN_TOPIC_0000002378351781"></a>
 
 UB带宽数据timeline信息在msprof\_\*.json文件的UB层级展示，summary信息在ub\_\*.csv文件汇总。
 
 **产品支持情况<a name="section156885801414"></a>**
 
+<!-- npu="960" id56 -->
+- Ascend 960PR&960DT系列产品：支持
+<!-- end id56 -->
 <!-- npu="950" id1 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1 -->
@@ -3702,6 +3908,9 @@ ub_*.csv文件内容格式示例如下：
 
 **产品支持情况**
 
+<!-- npu="960" id56 -->
+- Ascend 960PR&960DT系列产品：支持
+<!-- end id56 -->
 <!-- npu="950" id1 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1 -->
@@ -3732,15 +3941,3 @@ metrics.csv文件内容如下：
 | ts     | 时间戳。         |
 | value  | 带宽值。         |
 | name   | 事件的指标名称。 |
-
-## V6.2 任务 Timeline 字段补充
-
-以下参数适用于采集元数据识别为 V6.2 且包含相应原始记录的设备。
-
-任务 Timeline 新增以下参数，单位均为 ns：
-
-- `Write Latency(ns)`：由任务结束日志计数与任务结束计数之差换算得到。非 V6.2 设备、缺少结束日志计数或历史数据库缺列时为 0；此时 0 不代表测得的写入延迟。
-- `AIC Preprocessing Stage(ns)`、`AIV Preprocessing Stage(ns)`：同一设备、stream、task、batch/context 和 core type 下，最早 PMU block 的 `fake_end_time` 与任务开始时间之差。
-- `AIC ComputeExecution Stage(ns)`、`AIV ComputeExecution Stage(ns)`：任务持续时间减去对应的预处理阶段时间。
-
-没有匹配 PMU block、最早 block 没有有效 `fake_end_time`，或该时间不晚于任务开始、晚于任务结束时，不输出对应核类型的阶段参数。解析中间表中的 `write_latency` 和 `fake_end_time` 用于传递上述字段；历史表缺少新列时兼容读取，不凭缺失数据推算阶段时间。

@@ -84,6 +84,9 @@ msprof --export=on --output=/home/profiler_data/PROF_XXX
 
 **产品支持情况**
 
+<!-- npu="960" id56 -->
+- Ascend 960PR&960DT系列产品：支持
+<!-- end id56 -->
 <!-- npu="950" id1 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1 -->
@@ -369,6 +372,9 @@ reports\_sample\_config.json文件默认保存在`${INSTALL_DIR}/tools/profiler/
 
 **产品支持情况**
 
+<!-- npu="960" id56 -->
+- Ascend 960PR&960DT系列产品：支持
+<!-- end id56 -->
 <!-- npu="950" id1 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1 -->
@@ -451,25 +457,27 @@ msprof --export=on --output=/home/profiler_data/PROF_XXX --model-id=3 --iteratio
 
 **产品支持情况**
 
+<!-- npu="960" id56 -->
+- Ascend 960PR&960DT系列产品：支持
+<!-- end id56 -->
 <!-- npu="950" id1 -->
-
 - Ascend 950PR&950DT系列产品：支持
-  <!-- end id1 -->
-  <!-- npu="A3" id2 -->
+<!-- end id1 -->
+<!-- npu="A3" id2 -->
 - Atlas A3系列产品：支持
-  <!-- end id2 -->
-  <!-- npu="910b" id3 -->
+<!-- end id2 -->
+<!-- npu="910b" id3 -->
 - Atlas A2系列产品：支持
-  <!-- end id3 -->
-  <!-- npu="310b" id4 -->
+<!-- end id3 -->
+<!-- npu="310b" id4 -->
 - Atlas 200I/500 A2推理产品：支持
-  <!-- end id4 -->
-  <!-- npu="310p" id5 -->
+<!-- end id4 -->
+<!-- npu="310p" id5 -->
 - Atlas推理系列产品：支持
-  <!-- end id5 -->
-  <!-- npu="910" id6 -->
+<!-- end id5 -->
+<!-- npu="910" id6 -->
 - Atlas训练系列产品：支持
-  <!-- end id6 -->
+<!-- end id6 -->
 
 **功能说明<a name="zh-cn_topic_0000001265229730_section180511375811"></a>**
 
@@ -518,6 +526,9 @@ msprof --parse=on --output=/home/profiler_data/PROF_XXX
 
 **产品支持情况<a name="zh-cn_topic_0000001631250206_zh-cn_topic_0000002111094444_section5889102116569"></a>**
 
+<!-- npu="960" id56 -->
+- Ascend 960PR&960DT系列产品：支持
+<!-- end id56 -->
 <!-- npu="950" id1 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1 -->
@@ -553,10 +564,10 @@ msprof通信性能数据解析功能主要用于统计通信类的分段耗时�
 
 - Ascend RC 场景约束同[使用前准备](#使用前准备)中的说明。
 
-<!-- npu="950" id7 -->
+<!-- npu="960,950" id7 -->
 > [!NOTE]
 >
-> Ascend 950PR&950DT系列产品的CCU场景下由于不支持采集通信矩阵数据，因此该功能的相关交付件不具有参考意义。
+> Ascend 950PR&950DT系列产品和Ascend 960PR&960DT系列产品的CCU场景下由于不支持采集通信矩阵数据，因此该功能的相关交付件不具有参考意义。
 <!-- end id7 -->
 
 **命令格式<a name="zh-cn_topic_0000001631250206_section916018568431"></a>**
