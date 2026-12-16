@@ -39,7 +39,7 @@ class BlockLogBean(StructDecoder):
         self._sys_cnt = args[4]
         self._cxt_type = args[5]
         self._mst = args[6] & 1
-        self._mix = bin(args[6] & 2)[2]
+        self._mix = (args[6] >> 1) & 1
         self._core_type = args[8] & 1
         self._core_id = args[9]
         self._block_id = args[12]

@@ -207,6 +207,30 @@ class TestBlockLogParser(unittest.TestCase):
                 mock.patch(NAMESPACE + ".BlockLogModel.finalize"):
             key.flush()
 
+    def test_block_log_bean_mix_returns_int_bit_flag(self):
+        sqe_bean = BlockLogBean([36, 2, 3, 4, 56, 7, 0b00, 9, 1, 9, 10, 11, 12])
+        mix_bean = BlockLogBean([36, 2, 3, 4, 56, 7, 0b10, 9, 1, 9, 10, 11, 12])
+        mix_with_mst_bean = BlockLogBean([36, 2, 3, 4, 56, 7, 0b11, 9, 1, 9, 10, 11, 12])
+        high_bit_sqe_bean = BlockLogBean([36, 2, 3, 4, 56, 7, 0b100, 9, 1, 9, 10, 11, 12])
+        high_bit_mix_bean = BlockLogBean([36, 2, 3, 4, 56, 7, 0b110, 9, 1, 9, 10, 11, 12])
+
+        self.assertIs(type(sqe_bean.mix), int)
+        self.assertEqual(sqe_bean.mix, 0)
+        self.assertFalse(bool(sqe_bean.mix))
+
+        self.assertIs(type(mix_bean.mix), int)
+        self.assertEqual(mix_bean.mix, 1)
+        self.assertTrue(bool(mix_bean.mix))
+
+        self.assertIs(type(mix_with_mst_bean.mix), int)
+        self.assertEqual(mix_with_mst_bean.mix, 1)
+
+        self.assertIs(type(high_bit_sqe_bean.mix), int)
+        self.assertEqual(high_bit_sqe_bean.mix, 0)
+
+        self.assertIs(type(high_bit_mix_bean.mix), int)
+        self.assertEqual(high_bit_mix_bean.mix, 1)
+
 
 if __name__ == '__main__':
     unittest.main()
