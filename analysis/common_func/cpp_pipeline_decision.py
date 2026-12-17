@@ -660,10 +660,11 @@ class CppPipelineDecider:
 
     @staticmethod
     def _check_profiling_scene(path_facts: ResultPathFacts, issues: List[DecisionIssue]) -> None:
-        for engine, mode in (
-            ("ai_core", path_facts.ai_core_mode),
-            ("aiv", path_facts.aiv_mode),
-        ):
+        engines = (
+            ("ai_core", StrConstant.AI_CORE_PROFILING_METRICS, path_facts.ai_core_mode),
+            ("aiv", StrConstant.AIV_PROFILING_METRICS, path_facts.aiv_mode),
+        )
+        for engine, _, mode in engines:
             if mode == CollectionFactsCollector.SAMPLE_BASED:
                 issues.append(
                     DecisionIssue(
@@ -682,13 +683,19 @@ class CppPipelineDecider:
                         {"path": path_facts.path, "engine": engine, "mode": mode},
                     )
                 )
-        if path_facts.custom_pmu_fields:
+        mode_by_field = {field: mode for _, field, mode in engines}
+        unsupported_custom_fields = [
+            field
+            for field in path_facts.custom_pmu_fields
+            if field not in mode_by_field or mode_by_field[field] not in (None, "", CollectionFactsCollector.TASK_BASED)
+        ]
+        if unsupported_custom_fields:
             issues.append(
                 DecisionIssue(
                     DecisionDimension.SCENE,
                     "CUSTOM_PMU_UNSUPPORTED",
-                    "Custom PMU metrics are not supported by the full C pipeline.",
-                    {"path": path_facts.path, "fields": list(path_facts.custom_pmu_fields)},
+                    "Custom PMU metrics are only supported for task-based profiling in the full C pipeline.",
+                    {"path": path_facts.path, "fields": unsupported_custom_fields},
                 )
             )
 

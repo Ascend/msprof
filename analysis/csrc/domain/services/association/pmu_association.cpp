@@ -78,6 +78,14 @@ std::unordered_map<uint64_t, uint64_t> CalcRealCoreTimeBeginForEarlyStart(
     return realCoreTimeBegin;
 }
 
+namespace
+{
+bool IsPmuEventSizeValid(size_t eventSize, size_t pmuSize, bool allowPartial)
+{
+    return allowPartial ? (eventSize <= pmuSize) : (eventSize == pmuSize);
+}
+}  // namespace
+
 void PmuAssociation::SplitPmu(std::vector<HalPmuData>& pmuData)
 {
     int context_size = 0;
@@ -438,8 +446,10 @@ uint32_t PmuAssociation::ProcessEntry(Infra::DataInventory& dataInventory, const
         return ANALYSIS_OK;
     }
     auto chipId = static_cast<ChipId>(deviceContext.GetChipID());
-    aicCalculator_ = MetricCalculatorFactory::GetAicCalculator(sampleInfo.aiCoreMetrics, chipId);
-    aivCalculator_ = MetricCalculatorFactory::GetAivCalculator(sampleInfo.aivMetrics, chipId);
+    aicCalculator_ = MetricCalculatorFactory::GetAicCalculator(sampleInfo.aiCoreMetrics, chipId,
+                                                               sampleInfo.aiCoreProfilingEventsStr);
+    aivCalculator_ =
+        MetricCalculatorFactory::GetAivCalculator(sampleInfo.aivMetrics, chipId, sampleInfo.aivProfilingEventsStr);
     if (aicCalculator_ == nullptr || aivCalculator_ == nullptr)
     {
         ERROR("The value of aiv_metrics or ai_core_metrics is invalid!");
@@ -452,21 +462,15 @@ uint32_t PmuAssociation::ProcessEntry(Infra::DataInventory& dataInventory, const
         ERROR("The PMU event does not meet the calculation requirements, please check");
         return ANALYSIS_ERROR;
     }
-    // 非V6芯片：pmuList长度与events数量严格相等；V6芯片：pmuList固定为V6_PMU_LENGTH(10)，
+    // 非V6内置指标：pmuList长度与events数量严格相等；V6芯片与自定义PMU场景：
     // events按位置与pmuList前N个计数器配对，数量可少于pmuList，但不可超出
-    if (isChipV6)
+    const size_t pmuSize = pmuData->back().pmu.pmuList.size();
+    if (!IsPmuEventSizeValid(sampleInfo.aiCoreProfilingEvents.size(), pmuSize,
+                             isChipV6 || sampleInfo.aiCoreMetrics == AicMetricsEventsType::AIC_CUSTOM) ||
+        !IsPmuEventSizeValid(sampleInfo.aivProfilingEvents.size(), pmuSize,
+                             isChipV6 || sampleInfo.aivMetrics == AivMetricsEventsType::AIV_CUSTOM))
     {
-        if (sampleInfo.aiCoreProfilingEvents.size() > pmuData->back().pmu.pmuList.size() ||
-            sampleInfo.aivProfilingEvents.size() > pmuData->back().pmu.pmuList.size())
-        {
-            ERROR("The size of PMU event is larger than pmu data size, please check");
-            return ANALYSIS_ERROR;
-        }
-    }
-    else if (pmuData->back().pmu.pmuList.size() != sampleInfo.aiCoreProfilingEvents.size() ||
-             pmuData->back().pmu.pmuList.size() != sampleInfo.aivProfilingEvents.size())
-    {
-        ERROR("The size of PMU event is not equal with pmu data size, please check");
+        ERROR("The size of PMU event does not match pmu data size, please check");
         return ANALYSIS_ERROR;
     }
     // V6芯片：用host task表中的streamId替换PMU原始streamId

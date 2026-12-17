@@ -20,6 +20,7 @@
 
 #include "analysis/csrc/infrastructure/utils/file.h"
 #include "analysis/csrc/infrastructure/utils/utils.h"
+#include "custom_pmu_events.h"
 #include "device_context.h"
 #include "device_context_error_code.h"
 #include "nlohmann/json.hpp"
@@ -36,7 +37,23 @@ namespace Domain
 namespace
 {
 const std::string SAMPLE_JSON = "sample.json";
+const std::string CUSTOM_METRIC_PREFIX = "Custom";
+const std::string CUSTOM_METRIC_DELIMITER = "Custom:";
 const char EVENT_SEPARATOR = ',';
+
+bool IsCustomMetricStr(const std::string& metricsStr)
+{
+    return metricsStr.compare(0, CUSTOM_METRIC_PREFIX.size(), CUSTOM_METRIC_PREFIX) == 0;
+}
+
+std::string ExtractCustomEventsFromMetrics(const std::string& metricsStr)
+{
+    if (metricsStr.compare(0, CUSTOM_METRIC_DELIMITER.size(), CUSTOM_METRIC_DELIMITER) == 0)
+    {
+        return metricsStr.substr(CUSTOM_METRIC_DELIMITER.size());
+    }
+    return "";
+}
 }  // namespace
 
 // 分割字符串，提取十六进制数
@@ -72,6 +89,10 @@ void HexStrToInt(std::string& jsonStr, std::vector<uint32_t>& intValues)
 
 AivMetricsEventsType GetAivMetricsEventsTypeFromStr(const std::string& aivMetrics)
 {
+    if (IsCustomMetricStr(aivMetrics))
+    {
+        return AivMetricsEventsType::AIV_CUSTOM;
+    }
     auto it = aivMetricsMap.find(aivMetrics);
     if (it != aivMetricsMap.end())
     {
@@ -86,6 +107,10 @@ AivMetricsEventsType GetAivMetricsEventsTypeFromStr(const std::string& aivMetric
 
 AicMetricsEventsType GetAicMetricsEventsTypeFromStr(const std::string& aicMetrics)
 {
+    if (IsCustomMetricStr(aicMetrics))
+    {
+        return AicMetricsEventsType::AIC_CUSTOM;
+    }
     auto it = aicMetricsMap.find(aicMetrics);
     if (it != aicMetricsMap.end())
     {
@@ -97,6 +122,42 @@ AicMetricsEventsType GetAicMetricsEventsTypeFromStr(const std::string& aicMetric
         return AicMetricsEventsType::AIC_METRICS_UNKNOWN;
     }
 }
+
+namespace
+{
+void LoadProfilingEvents(bool isCustom, const std::string& metricsStr, std::string& eventsStr,
+                         std::vector<uint32_t>& events)
+{
+    if (!isCustom)
+    {
+        if (!eventsStr.empty())
+        {
+            HexStrToInt(eventsStr, events);
+        }
+        return;
+    }
+    if (eventsStr.empty())
+    {
+        eventsStr = ExtractCustomEventsFromMetrics(metricsStr);
+    }
+    events.clear();
+    if (eventsStr.empty())
+    {
+        return;
+    }
+    std::vector<CustomPmuEvent> customEvents;
+    if (!ParseCustomPmuEvents(eventsStr, customEvents))
+    {
+        ERROR("Invalid custom PMU events config: '%'.", eventsStr);
+        return;
+    }
+    events.reserve(customEvents.size());
+    for (const auto& item : customEvents)
+    {
+        events.push_back(item.eventId);
+    }
+}
+}  // namespace
 
 ProfilingMode GetProfilingModeFromStr(const std::string& profilingStr)
 {
@@ -131,10 +192,8 @@ struct adl_serializer<SampleInfo>
         infoData.aiCoreMetrics = GetAicMetricsEventsTypeFromStr(aiCoreMetricsStr);
 
         jsonData.at("ai_core_profiling_events").get_to(infoData.aiCoreProfilingEventsStr);
-        if (infoData.aiCoreProfilingEventsStr != "")
-        {
-            HexStrToInt(infoData.aiCoreProfilingEventsStr, infoData.aiCoreProfilingEvents);
-        }
+        LoadProfilingEvents(infoData.aiCoreMetrics == AicMetricsEventsType::AIC_CUSTOM, aiCoreMetricsStr,
+                            infoData.aiCoreProfilingEventsStr, infoData.aiCoreProfilingEvents);
 
         std::string profilingStr = jsonData.at("ai_core_profiling_mode").get<std::string>();
         infoData.aiCoreProfilingMode = GetProfilingModeFromStr(profilingStr);
@@ -148,10 +207,8 @@ struct adl_serializer<SampleInfo>
         infoData.aivMetrics = GetAivMetricsEventsTypeFromStr(aivMetricsStr);
 
         jsonData.at("aiv_profiling_events").get_to(infoData.aivProfilingEventsStr);
-        if (infoData.aivProfilingEventsStr != "")
-        {
-            HexStrToInt(infoData.aivProfilingEventsStr, infoData.aivProfilingEvents);
-        }
+        LoadProfilingEvents(infoData.aivMetrics == AivMetricsEventsType::AIV_CUSTOM, aivMetricsStr,
+                            infoData.aivProfilingEventsStr, infoData.aivProfilingEvents);
 
         std::string aivProfilingMode = jsonData.at("aiv_profiling_mode").get<std::string>();
         infoData.aivProfilingMode = GetProfilingModeFromStr(aivProfilingMode);

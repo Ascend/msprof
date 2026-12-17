@@ -381,8 +381,10 @@ uint32_t MetricSummaryPersistence::ProcessEntry(DataInventory& dataInventory, co
     deviceContext.Getter(sampleInfo);
     dynamicFlag = sampleInfo.dynamic;
     auto chipId = static_cast<ChipId>(deviceContext.GetChipID());
-    aicCalculator_ = MetricCalculatorFactory::GetAicCalculator(sampleInfo.aiCoreMetrics, chipId);
-    aivCalculator_ = MetricCalculatorFactory::GetAivCalculator(sampleInfo.aivMetrics, chipId);
+    aicCalculator_ = MetricCalculatorFactory::GetAicCalculator(sampleInfo.aiCoreMetrics, chipId,
+                                                               sampleInfo.aiCoreProfilingEventsStr);
+    aivCalculator_ =
+        MetricCalculatorFactory::GetAivCalculator(sampleInfo.aivMetrics, chipId, sampleInfo.aivProfilingEventsStr);
     if (aicCalculator_ == nullptr || aivCalculator_ == nullptr)
     {
         WARN("There is no PMU metric config don't need to persistence");

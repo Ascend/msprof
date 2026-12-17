@@ -353,3 +353,23 @@ TEST_F(UtilsUTest, TestQuoteSqlIdentifierShouldEscapeDoubleQuote)
 {
     EXPECT_EQ("\"column\"\"name\"", QuoteSqlIdentifier("column\"name"));
 }
+
+TEST_F(UtilsUTest, TestHexStrToU32ShouldParseValidAndRejectInvalidInputs)
+{
+    uint32_t dest = 0;
+    EXPECT_EQ(HexStrToU32(dest, "0"), ANALYSIS_OK);
+    EXPECT_EQ(0u, dest);
+    EXPECT_EQ(HexStrToU32(dest, "08"), ANALYSIS_OK);
+    EXPECT_EQ(0x08u, dest);
+    EXPECT_EQ(HexStrToU32(dest, "4a"), ANALYSIS_OK);
+    EXPECT_EQ(0x4au, dest);
+    EXPECT_EQ(HexStrToU32(dest, "4A"), ANALYSIS_OK);
+    EXPECT_EQ(0x4Au, dest);
+    EXPECT_EQ(HexStrToU32(dest, "ffffffff"), ANALYSIS_OK);
+    EXPECT_EQ(0xffffffffu, dest);
+
+    for (const auto &invalid : std::vector<std::string>{"", " 4a", "0x4a", "+4a", "-1", "zz", "100000000"})
+    {
+        EXPECT_EQ(HexStrToU32(dest, invalid), ANALYSIS_ERROR) << invalid;
+    }
+}

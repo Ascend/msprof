@@ -43,6 +43,7 @@ std::string Rstrip(const std::string &str1, const std::string &str2);
 std::string Trim(const std::string &text);
 int StrToU16(uint16_t &dest, const std::string &numStr);
 int StrToU32(uint32_t &dest, const std::string &numStr);
+int HexStrToU32(uint32_t &dest, const std::string &hexStr);
 int StrToU64(uint64_t &dest, const std::string &numStr);
 int StrToInt32(int32_t &dest, const std::string &numStr);
 int StrToInt64(int64_t &dest, const std::string &numStr);

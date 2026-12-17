@@ -21,6 +21,7 @@
 #include <unordered_map>
 #include <vector>
 
+#include "analysis/csrc/domain/entities/hal/include/hal_pmu.h"
 #include "analysis/csrc/infrastructure/context/include/context.h"
 #include "analysis/csrc/infrastructure/data_inventory/include/data_inventory.h"
 #include "analysis/csrc/infrastructure/resource/chip_id.h"
@@ -33,7 +34,6 @@ namespace Analysis
 namespace Domain
 {
 using namespace Analysis::Infra;
-constexpr int DEFAULT_PMU_LENGTH = 8;
 
 enum class AicMetricsEventsType
 {
@@ -47,6 +47,7 @@ enum class AicMetricsEventsType
     AIC_L2_CACHE,
     AIC_PIPELINE_EXECUTE_UTILIZATION,
     AIC_MEMORY_ACCESS,
+    AIC_CUSTOM,
     AIC_METRICS_UNKNOWN
 };
 const std::unordered_map<std::string, AicMetricsEventsType> aicMetricsMap = {
@@ -72,6 +73,7 @@ enum class AivMetricsEventsType
     AIV_L2_CACHE,
     AIV_PIPELINE_EXECUTE_UTILIZATION,
     AIV_MEMORY_ACCESS,
+    AIV_CUSTOM,
     AIV_METRICS_UNKNOWN
 };
 const std::unordered_map<std::string, AivMetricsEventsType> aivMetricsMap = {

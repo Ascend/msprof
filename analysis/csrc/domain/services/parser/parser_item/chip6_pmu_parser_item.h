@@ -19,6 +19,8 @@
 
 #include <cstdint>
 
+#include "analysis/csrc/domain/entities/hal/include/hal_pmu.h"
+
 namespace Analysis
 {
 namespace Domain
@@ -27,7 +29,6 @@ namespace Domain
 #define PARSER_ITEM_V6_CONTEXT_PMU 0b101010
 // V6的Block PMU记录标签('101001')
 #define PARSER_ITEM_V6_BLOCK_PMU 0b101001
-#define V6_PMU_LENGTH 10
 
 #pragma pack(1)
 struct Chip6Pmu

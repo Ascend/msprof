@@ -18,7 +18,10 @@
 
 #include "utils.h"
 
+#include <cctype>
 #include <iomanip>
+#include <limits>
+#include <stdexcept>
 #include <unordered_set>
 
 #include "analysis/csrc/domain/services/environment/context.h"
@@ -138,6 +141,27 @@ int StrToU16(uint16_t &dest, const std::string &numStr)
 int StrToU32(uint32_t &dest, const std::string &numStr)
 {
     return StrToNumImpl(__func__, dest, numStr, [](const std::string &s, size_t *pos) { return std::stoul(s, pos); });
+}
+
+int HexStrToU32(uint32_t &dest, const std::string &hexStr)
+{
+    if (!hexStr.empty() &&
+        !std::all_of(hexStr.begin(), hexStr.end(), [](unsigned char ch) { return std::isxdigit(ch) != 0; }))
+    {
+        ERROR("% failed, the input string is '%'.", __func__, hexStr.c_str());
+        return ANALYSIS_ERROR;
+    }
+    return StrToNumImpl(__func__, dest, hexStr,
+                        [](const std::string &s, size_t *pos)
+                        {
+                            constexpr int HEX_BASE = 16;
+                            const unsigned long val = std::stoul(s, pos, HEX_BASE);
+                            if (val > std::numeric_limits<uint32_t>::max())
+                            {
+                                throw std::out_of_range("uint32_t overflow");
+                            }
+                            return static_cast<uint32_t>(val);
+                        });
 }
 
 int StrToU64(uint64_t &dest, const std::string &numStr)

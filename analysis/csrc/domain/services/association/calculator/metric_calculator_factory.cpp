@@ -19,6 +19,7 @@
 #include "analysis/csrc/domain/services/association/calculator/include/metric_calculator_factory.h"
 
 #include "analysis/csrc/domain/services/association/calculator/metric/metric_calculator_group/arith_metric_calculator.h"
+#include "analysis/csrc/domain/services/association/calculator/metric/metric_calculator_group/custom_metric_calculator.h"
 #include "analysis/csrc/domain/services/association/calculator/metric/metric_calculator_group/l2_cache_calculator.h"
 #include "analysis/csrc/domain/services/association/calculator/metric/metric_calculator_group/memory_access_calculator.h"
 #include "analysis/csrc/domain/services/association/calculator/metric/metric_calculator_group/memory_calculator.h"
@@ -63,5 +64,27 @@ std::unordered_map<AivMetricsEventsType, Creator> MetricCalculatorFactory::aivEv
     {AivMetricsEventsType::AIV_L2_CACHE, [](ChipId chipId) { return MAKE_UNIQUE_PTR<L2CacheCalculator>(chipId); }},
     {AivMetricsEventsType::AIV_MEMORY_ACCESS, [](ChipId) { return MAKE_UNIQUE_PTR<MemoryAccessCalculator>(); }},
 };
+
+std::unique_ptr<MetricCalculator> MetricCalculatorFactory::GetAicCalculator(AicMetricsEventsType type, ChipId chipId,
+                                                                            const std::string& eventsStr)
+{
+    if (type == AicMetricsEventsType::AIC_CUSTOM)
+    {
+        return CustomMetricCalculator::Create(eventsStr, chipId);
+    }
+    auto it = aicEvent.find(type);
+    return it != aicEvent.end() ? it->second(chipId) : nullptr;
+}
+
+std::unique_ptr<MetricCalculator> MetricCalculatorFactory::GetAivCalculator(AivMetricsEventsType type, ChipId chipId,
+                                                                            const std::string& eventsStr)
+{
+    if (type == AivMetricsEventsType::AIV_CUSTOM)
+    {
+        return CustomMetricCalculator::Create(eventsStr, chipId);
+    }
+    auto it = aivEvent.find(type);
+    return it != aivEvent.end() ? it->second(chipId) : nullptr;
+}
 }  // namespace Domain
 }  // namespace Analysis

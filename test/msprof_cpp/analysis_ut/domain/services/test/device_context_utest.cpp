@@ -385,5 +385,74 @@ TEST_F(DeviceContextUTest, TestGetSampleJsonShouldLoadHbmProfilingEvents)
     EXPECT_TRUE(File::RemoveDir(sampleDir, 0));
 }
 
+TEST_F(DeviceContextUTest, TestGetSampleJsonShouldLoadCustomPmuMetrics)
+{
+    const std::string sampleDir = "./device_custom_pmu_sample";
+    ASSERT_TRUE(File::CreateDir(sampleDir));
+    nlohmann::json sample = {
+        {"ai_core_profiling", "on"},
+        {"ai_core_metrics", "Custom:0x49,0x4a"},
+        {"ai_core_profiling_events", "0x49,0x4a"},
+        {"ai_core_profiling_mode", "task-based"},
+        {"aicore_sampling_interval", 10},
+        {"aiv_profiling", "on"},
+        {"aiv_metrics", "Custom:0x10,0x20"},
+        {"aiv_profiling_events", ""},
+        {"aiv_profiling_mode", "task-based"},
+        {"aiv_sampling_interval", 10}
+    };
+    FileWriter writer(File::PathJoin({sampleDir, SAMPLE_JSON}));
+    writer.WriteText(sample.dump());
+    writer.Close();
+    DeviceContext context;
+    context.deviceContextInfo.deviceFilePath = sampleDir;
+
+    ASSERT_TRUE(context.GetSampleJson());
+    SampleInfo sampleInfo;
+    context.Getter(sampleInfo);
+    EXPECT_EQ(AicMetricsEventsType::AIC_CUSTOM, sampleInfo.aiCoreMetrics);
+    EXPECT_EQ(AivMetricsEventsType::AIV_CUSTOM, sampleInfo.aivMetrics);
+    EXPECT_EQ("0x49,0x4a", sampleInfo.aiCoreProfilingEventsStr);
+    EXPECT_EQ("0x10,0x20", sampleInfo.aivProfilingEventsStr);
+    ASSERT_GE(sampleInfo.aiCoreProfilingEvents.size(), 2u);
+    EXPECT_EQ(0x49u, sampleInfo.aiCoreProfilingEvents[0]);
+    EXPECT_EQ(0x4au, sampleInfo.aiCoreProfilingEvents[1]);
+    ASSERT_GE(sampleInfo.aivProfilingEvents.size(), 2u);
+    EXPECT_EQ(0x10u, sampleInfo.aivProfilingEvents[0]);
+    EXPECT_EQ(0x20u, sampleInfo.aivProfilingEvents[1]);
+    EXPECT_TRUE(File::RemoveDir(sampleDir, 0));
+}
+
+TEST_F(DeviceContextUTest, TestGetSampleJsonShouldUseUnifiedCustomPmuParserForWhitespaceAndRejectUppercasePrefix)
+{
+    const std::string sampleDir = "./device_custom_pmu_whitespace_sample";
+    ASSERT_TRUE(File::CreateDir(sampleDir));
+    nlohmann::json sample = {
+        {"ai_core_profiling", "on"},
+        {"ai_core_metrics", "Custom: 0x08 , 0x4a , 0x323 "},
+        {"ai_core_profiling_events", " 0x08 , 0x4a , 0x323 "},
+        {"ai_core_profiling_mode", "task-based"},
+        {"aicore_sampling_interval", 10},
+        {"aiv_profiling", "on"},
+        {"aiv_metrics", "Custom:0X4a"},
+        {"aiv_profiling_events", ""},
+        {"aiv_profiling_mode", "task-based"},
+        {"aiv_sampling_interval", 10}
+    };
+    FileWriter writer(File::PathJoin({sampleDir, SAMPLE_JSON}));
+    writer.WriteText(sample.dump());
+    writer.Close();
+    DeviceContext context;
+    context.deviceContextInfo.deviceFilePath = sampleDir;
+
+    ASSERT_TRUE(context.GetSampleJson());
+    SampleInfo sampleInfo;
+    context.Getter(sampleInfo);
+    EXPECT_EQ((std::vector<uint32_t>{0x08u, 0x4au, 0x323u}), sampleInfo.aiCoreProfilingEvents);
+    EXPECT_EQ("0X4a", sampleInfo.aivProfilingEventsStr);
+    EXPECT_TRUE(sampleInfo.aivProfilingEvents.empty());
+    EXPECT_TRUE(File::RemoveDir(sampleDir, 0));
+}
+
 }  // Domain
 }  // Analysis

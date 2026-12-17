@@ -18,6 +18,7 @@
 #define ANALYSIS_DOMAIN_SERVICES_ASSOCIATION_METRIC_CALCULATOR_FACTORY_H
 
 #include <functional>
+#include <string>
 
 #include "analysis/csrc/domain/services/association/calculator/metric/metric_calculator.h"
 
@@ -31,25 +32,11 @@ class MetricCalculatorFactory
 {
    public:
     // 芯片信息由调用方显式传入，避免依赖工作线程中的隐式上下文。
-    static std::unique_ptr<MetricCalculator> GetAicCalculator(AicMetricsEventsType type, ChipId chipId = CHIP_ID_ALL)
-    {
-        auto it = aicEvent.find(type);
-        if (it != aicEvent.end())
-        {
-            return it->second(chipId);
-        }
-        return nullptr;
-    }
+    static std::unique_ptr<MetricCalculator> GetAicCalculator(AicMetricsEventsType type, ChipId chipId = CHIP_ID_ALL,
+                                                              const std::string &eventsStr = "");
 
-    static std::unique_ptr<MetricCalculator> GetAivCalculator(AivMetricsEventsType type, ChipId chipId = CHIP_ID_ALL)
-    {
-        auto it = aivEvent.find(type);
-        if (it != aivEvent.end())
-        {
-            return it->second(chipId);
-        }
-        return nullptr;
-    }
+    static std::unique_ptr<MetricCalculator> GetAivCalculator(AivMetricsEventsType type, ChipId chipId = CHIP_ID_ALL,
+                                                              const std::string &eventsStr = "");
 
    private:
     static std::unordered_map<AicMetricsEventsType, Creator> aicEvent;

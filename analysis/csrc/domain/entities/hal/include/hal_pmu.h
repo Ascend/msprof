@@ -25,7 +25,9 @@ namespace Analysis
 {
 namespace Domain
 {
-constexpr int DEFAULT_LENGTH = 8;
+constexpr int DEFAULT_PMU_LENGTH = 8;
+constexpr int V6_PMU_LENGTH = 10;
+constexpr int DEFAULT_LENGTH = DEFAULT_PMU_LENGTH;
 enum HalPmuType
 {
     PMU = 0,

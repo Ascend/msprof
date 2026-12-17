@@ -273,6 +273,33 @@ class TestCppPipelineDecider(unittest.TestCase):
         result = self.decide(facts=replace(self.facts, result_paths=(path_facts,)))
         self.assertTrue(result.can_run_in_cpp, result.issues)
 
+    def test_task_based_custom_pmu_is_supported_on_v4_and_v610(self):
+        for chip in (ChipModel.CHIP_V4_1_0, ChipModel.CHIP_V6_1_0):
+            with self.subTest(chip=chip):
+                path_facts = replace(
+                    self.path_facts,
+                    chip_model=chip,
+                    ai_core_mode="task-based",
+                    aiv_mode="task-based",
+                    custom_pmu_fields=("ai_core_metrics", "aiv_metrics"),
+                )
+                result = self.decide(facts=replace(self.facts, result_paths=(path_facts,)))
+                self.assertTrue(result.can_run_in_cpp, result.issues)
+                self.assertNotIn("CUSTOM_PMU_UNSUPPORTED", self.reason_codes(result))
+
+    def test_sample_based_custom_pmu_remains_unsupported(self):
+        path_facts = replace(
+            self.path_facts,
+            ai_core_mode="task-based",
+            aiv_mode="sample-based",
+            custom_pmu_fields=("ai_core_metrics", "aiv_metrics", "unknown_metrics"),
+        )
+        result = self.decide(facts=replace(self.facts, result_paths=(path_facts,)))
+        self.assertFalse(result.can_run_in_cpp)
+        self.assertTrue({"SAMPLE_BASED_UNSUPPORTED", "CUSTOM_PMU_UNSUPPORTED"}.issubset(self.reason_codes(result)))
+        custom_issues = [issue for issue in result.issues if issue.reason_code == "CUSTOM_PMU_UNSUPPORTED"]
+        self.assertEqual(custom_issues[0].details["fields"], ["aiv_metrics", "unknown_metrics"])
+
     def test_collection_facts_are_accumulated(self):
         facts = replace(
             self.facts,

@@ -92,15 +92,7 @@ class MetricCalculator
     std::vector<double> CalculatePmu(HalPmuData pmuData, std::map<T, Calculator> calTable, CalculationElements &params)
     {
         auto pmuTable = GetValueMappingOffset(params, pmuData);
-        if (params.overrideTotalTime > 0.0)
-        {
-            params.totalTime = Utils::RoundToDecimalPlaces(params.overrideTotalTime, 2);
-        }
-        else
-        {
-            params.totalTime = Calculator::CalculatorTotalTime(pmuData.pmu.totalCycle, params.blockNum, params.coreNum,
-                                                               params.timeFreq);
-        }
+        ComputeTotalTime(pmuData, params);
         std::vector<double> res;
         if (calTable.size() != params.floatBit->size())
         {
@@ -154,6 +146,20 @@ class MetricCalculator
     virtual ~MetricCalculator() = default;
     virtual std::vector<std::string> GetPmuHeader() = 0;
     virtual bool CheckMetricEventValid(std::vector<uint32_t> &event) = 0;
+
+   protected:
+    static void ComputeTotalTime(const HalPmuData &pmuData, CalculationElements &params)
+    {
+        if (params.overrideTotalTime > 0.0)
+        {
+            params.totalTime = Utils::RoundToDecimalPlaces(params.overrideTotalTime, 2);
+        }
+        else
+        {
+            params.totalTime = Calculator::CalculatorTotalTime(pmuData.pmu.totalCycle, params.blockNum, params.coreNum,
+                                                               params.timeFreq);
+        }
+    }
 
    private:
     virtual std::vector<double> SetAllParamsAndCalculator(CalculationElements &allParams, const DeviceContext &context,

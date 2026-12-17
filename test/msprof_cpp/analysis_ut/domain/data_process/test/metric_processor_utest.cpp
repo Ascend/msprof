@@ -667,3 +667,66 @@ TEST_F(MetricProcessorUTest, TestTaskRunShouldReturnTrueWhenAllRowsAreWarmup)
     ASSERT_NE(metricSummary, nullptr);
     EXPECT_EQ(0u, CountMetricRows(metricSummary));
 }
+
+TEST_F(MetricProcessorUTest, TestTaskRunShouldPreserveCustomPmuHeadersAndValues)
+{
+    const std::string profPath = File::PathJoin({METRIC_DIR, "PROF_CUSTOM_PMU"});
+    nlohmann::json record = {
+        {"startCollectionTimeBegin", "1701069323851824"},
+        {"endCollectionTimeEnd", "1701069338041681"},
+        {"startClockMonotonicRaw", "36470610791630"},
+        {"DeviceInfo", {{{"aic_frequency", "1000"}, {"ai_core_num", 24}}}},
+        {"ai_core_profiling_mode", TASK_BASED},
+        {"platform_version", "5"},
+    };
+    const TableColumns customCols = {
+        {"task_id", SQL_INTEGER_TYPE},
+        {"stream_id", SQL_INTEGER_TYPE},
+        {"subtask_id", SQL_INTEGER_TYPE},
+        {"batch_id", SQL_INTEGER_TYPE},
+        {"aic_total_time", SQL_NUMERIC_TYPE},
+        {"aic_total_cycles", SQL_NUMERIC_TYPE},
+        {"aic_r49", SQL_NUMERIC_TYPE},
+        {"aic_r4a", SQL_NUMERIC_TYPE},
+        {"aiv_total_time", SQL_NUMERIC_TYPE},
+        {"aiv_total_cycles", SQL_NUMERIC_TYPE},
+        {"aiv_r10", SQL_NUMERIC_TYPE},
+        {"end_time", SQL_INTEGER_TYPE},
+    };
+    const std::vector<std::tuple<uint32_t, uint32_t, uint32_t, uint32_t, double, uint64_t, double, double, double,
+                                 uint64_t, double, uint64_t>>
+        rows = {{3, 1, 4, 2, 12.5, 100, 11.0, 22.0, 25.0, 200, 33.0, 36470610792000ULL}};
+
+    auto sqlitePath = File::PathJoin({profPath, DEVICE_PREFIX + "0", SQLITE});
+    EXPECT_TRUE(File::CreateDir(profPath));
+    EXPECT_TRUE(File::CreateDir(File::PathJoin({profPath, DEVICE_PREFIX + "0"})));
+    EXPECT_TRUE(File::CreateDir(sqlitePath));
+    {
+        DBRunner metricRunner(File::PathJoin({sqlitePath, METRIC_SUMMARY_DB}));
+        ASSERT_TRUE(metricRunner.CreateTable("MetricSummary", customCols));
+        ASSERT_TRUE(metricRunner.InsertData("MetricSummary", rows));
+    }
+
+    MOCKER_CPP(&Context::GetInfoByDeviceId).stubs().will(returnValue(record));
+    DataInventory dataInventory;
+    auto processor = MetricProcessor(profPath);
+    EXPECT_TRUE(processor.Run(dataInventory, PROCESSOR_NAME_METRIC_SUMMARY));
+    MOCKER_CPP(&Context::GetInfoByDeviceId).reset();
+
+    auto metricSummary = dataInventory.GetPtr<MetricSummary>();
+    ASSERT_NE(metricSummary, nullptr);
+    const std::vector<std::string> expectedLabels = {
+        "aicore_time(us)", "aic_total_cycles", "aic_r49", "aic_r4a",
+        "aiv_time(us)", "aiv_total_cycles", "aiv_r10"
+    };
+    EXPECT_EQ(expectedLabels, metricSummary->labels);
+    ASSERT_EQ(1u, CountMetricRows(metricSummary));
+    const TaskId expectedKey{1, 2, 3, 4, 0};
+    ASSERT_EQ(1u, metricSummary->data.count(expectedKey));
+    const auto& row = metricSummary->data.at(expectedKey).front();
+    ASSERT_EQ(expectedLabels.size(), row.size());
+    EXPECT_EQ("11.0", row[2]);
+    EXPECT_EQ("22.0", row[3]);
+    EXPECT_EQ("33.0", row[6]);
+    EXPECT_TRUE(File::RemoveDir(profPath, 0));
+}

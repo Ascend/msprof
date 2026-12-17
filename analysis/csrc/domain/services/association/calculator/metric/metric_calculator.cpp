@@ -255,35 +255,17 @@ std::vector<double> MetricCalculator::CalculatePmuMetric(DataInventory& dataInve
     }
     params.timeFreq = freq;
     params.taskCyc = pmu.pmu.totalCycle;
-    if (!Utils::Resize(params.events, info.aiCoreProfilingEvents.size()))
+    const bool isAicMain = (pmu.pmu.acceleratorType == MIX_AIC || pmu.pmu.acceleratorType == AIC);
+    // BLOCK_PMU 上报的是 MIX 算子从核计数，核型与主核相反。
+    const bool isAic = (pmu.type == PMU) ? isAicMain : !isAicMain;
+    const auto& srcEvents = isAic ? info.aiCoreProfilingEvents : info.aivProfilingEvents;
+    if (!Utils::Resize(params.events, srcEvents.size()))
     {
         ERROR("pmu events resize failed!");
         return {};
     }
-    if (pmu.pmu.acceleratorType == MIX_AIC || pmu.pmu.acceleratorType == AIC)
-    {
-        if (pmu.type == PMU)
-        {
-            std::copy(info.aiCoreProfilingEvents.begin(), info.aiCoreProfilingEvents.end(), params.events.begin());
-        }
-        else
-        {
-            std::copy(info.aivProfilingEvents.begin(), info.aivProfilingEvents.end(), params.events.begin());
-        }
-        params.coreNum = pmu.type == PMU ? deviceInfo.aiCoreNum : deviceInfo.aivNum;
-    }
-    else
-    {
-        if (pmu.type == PMU)
-        {
-            std::copy(info.aivProfilingEvents.begin(), info.aivProfilingEvents.end(), params.events.begin());
-        }
-        else
-        {
-            std::copy(info.aiCoreProfilingEvents.begin(), info.aiCoreProfilingEvents.end(), params.events.begin());
-        }
-        params.coreNum = pmu.type == PMU ? deviceInfo.aivNum : deviceInfo.aiCoreNum;
-    }
+    std::copy(srcEvents.begin(), srcEvents.end(), params.events.begin());
+    params.coreNum = isAic ? deviceInfo.aiCoreNum : deviceInfo.aivNum;
     SetBlockNum(task, params, pmu);
     return SetAllParamsAndCalculator(params, context, pmu);
 }

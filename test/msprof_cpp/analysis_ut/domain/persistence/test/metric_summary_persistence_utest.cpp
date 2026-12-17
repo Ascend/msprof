@@ -265,5 +265,62 @@ TEST_F(MetricSummaryPersistenceUTest, ShouldReturnErrorWhenV6BlockPmuDataNull)
     // 未注入 HalPmuData，SaveV6BlockPmuData 应返回失败
     ASSERT_EQ(ANALYSIS_ERROR, persistence.Run(dataInventory_, context));
 }
+
+TEST_F(MetricSummaryPersistenceUTest, ShouldSaveCustomPmuDataAndHeadersSuccess)
+{
+    MetricSummaryPersistence persistence;
+    DeviceContext context;
+    context.deviceContextInfo.deviceFilePath = DEVICE_PATH;
+    context.deviceContextInfo.deviceInfo.chipID = CHIP_V4_1_0;
+    context.deviceContextInfo.sampleInfo.aiCoreMetrics = AicMetricsEventsType::AIC_CUSTOM;
+    context.deviceContextInfo.sampleInfo.aivMetrics = AivMetricsEventsType::AIV_CUSTOM;
+    context.deviceContextInfo.sampleInfo.aiCoreProfilingEventsStr = "0x49,0x4a";
+    context.deviceContextInfo.sampleInfo.aivProfilingEventsStr = "0x10,0x20,0x30";
+
+    std::map<TaskId, std::vector<DeviceTask>> customTasks;
+    auto& list = customTasks[{1, 2, 3, 4}];
+    list.emplace_back();
+    list.back().acceleratorType = MIX_AIC;
+    PmuInfoMixAccelerator mixPmu;
+    mixPmu.aiCoreTime = 12.5;
+    mixPmu.aivTime = 25.0;
+    mixPmu.aicTotalCycles = 100;
+    mixPmu.aivTotalCycles = 200;
+    mixPmu.aicPmuResult = {11.0, 22.0};
+    mixPmu.aivPmuResult = {33.0, 44.0, 55.0};
+    mixPmu.timestamp = 9999;
+    list.back().pmuInfo = MAKE_UNIQUE_PTR<PmuInfoMixAccelerator>(mixPmu);
+
+    auto deviceTaskS = dataInventory_.GetCopy<std::map<TaskId, std::vector<DeviceTask>>>();
+    deviceTaskS->swap(customTasks);
+    dataInventory_.Replace(std::move(deviceTaskS));
+
+    ASSERT_EQ(ANALYSIS_OK, persistence.Run(dataInventory_, context));
+
+    std::string dbPath = File::PathJoin({DEVICE_PATH, "sqlite", "metric_summary.db"});
+    DBRunner runner(dbPath);
+    const auto columns = runner.GetTableColumns("MetricSummary");
+    std::vector<std::string> colNames;
+    for (const auto& col : columns)
+    {
+        colNames.push_back(col.name);
+    }
+    const std::vector<std::string> expectedCols = {
+        "task_id", "stream_id", "subtask_id", "batch_id",
+        "aic_total_time", "aic_total_cycles", "aic_r49", "aic_r4a",
+        "aiv_total_time", "aiv_total_cycles", "aiv_r10", "aiv_r20", "aiv_r30",
+        "end_time"
+    };
+    EXPECT_EQ(expectedCols, colNames);
+
+    std::vector<std::tuple<double, double, double, double, double>> rows;
+    ASSERT_TRUE(runner.QueryData("SELECT aic_r49, aic_r4a, aiv_r10, aiv_r20, aiv_r30 FROM MetricSummary", rows));
+    ASSERT_EQ(1ul, rows.size());
+    EXPECT_DOUBLE_EQ(11.0, std::get<0>(rows[0]));
+    EXPECT_DOUBLE_EQ(22.0, std::get<1>(rows[0]));
+    EXPECT_DOUBLE_EQ(33.0, std::get<2>(rows[0]));
+    EXPECT_DOUBLE_EQ(44.0, std::get<3>(rows[0]));
+    EXPECT_DOUBLE_EQ(55.0, std::get<4>(rows[0]));
+}
 }
 }

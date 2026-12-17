@@ -27,6 +27,7 @@
 #include "analysis/csrc/infrastructure/resource/chip_id.h"
 #include "analysis/csrc/domain/services/association/calculator/include/metric_calculator_factory.h"
 #include "analysis/csrc/domain/services/association/calculator/metric/metric_calculator_group/arith_metric_calculator.h"
+#include "analysis/csrc/domain/services/association/calculator/metric/metric_calculator_group/custom_metric_calculator.h"
 #include "analysis/csrc/domain/services/association/calculator/metric/metric_calculator_group/pipeut_calculator.h"
 #include "analysis/csrc/domain/services/association/calculator/metric/metric_calculator_group/pipeutext_calculator.h"
 #include "analysis/csrc/domain/services/association/calculator/metric/metric_calculator_group/memory_calculator.h"
@@ -1012,6 +1013,183 @@ TEST(EarlyStartCalculatorTest, ShouldSkipAbnormalPreviousEnd)
         EarlyStartTaskWindow{2, 5, 1500, 2500},
     };
     EXPECT_TRUE(CalcRealCoreTimeBeginForEarlyStart(windows).empty());
+}
+
+TEST(CustomPmuParserTest, ShouldParseValidCustomEventsAndRejectInvalidInputs)
+{
+    std::vector<CustomPmuEvent> events;
+    ASSERT_TRUE(ParseCustomPmuEvents(" 0x08 , 0x4a , 0x323 ", events));
+    ASSERT_EQ(3u, events.size());
+    EXPECT_EQ(0x08u, events[0].eventId);
+    EXPECT_EQ("r08", events[0].headerName);
+    EXPECT_EQ(0x4au, events[1].eventId);
+    EXPECT_EQ("r4a", events[1].headerName);
+    EXPECT_EQ(0x323u, events[2].eventId);
+    EXPECT_EQ("r323", events[2].headerName);
+
+    for (const auto& invalid : std::vector<std::string>{
+             "", "   ", "0x49,", ",0x49", "0x49,,0x4a", "49", "0x", "0X323", "0X4a", "0xzz", "0x123456789",
+             "0x49; DROP TABLE MetricSummary", "0x4a,0x4A"})
+    {
+        EXPECT_FALSE(ParseCustomPmuEvents(invalid, events)) << invalid;
+        EXPECT_TRUE(events.empty()) << invalid;
+    }
+}
+
+TEST(CustomMetricCalculatorChipLimitTest, ShouldEnforceChipSpecificEventCountLimit)
+{
+    const std::string eightEvents = "0x1,0x2,0x3,0x4,0x5,0x6,0x7,0x8";
+    const std::string nineEvents = "0x1,0x2,0x3,0x4,0x5,0x6,0x7,0x8,0x9";
+    const std::string tenEvents = "0x1,0x2,0x3,0x4,0x5,0x6,0x7,0x8,0x9,0xa";
+    const std::string elevenEvents = "0x1,0x2,0x3,0x4,0x5,0x6,0x7,0x8,0x9,0xa,0xb";
+
+    EXPECT_NE(nullptr, CustomMetricCalculator::Create(eightEvents, CHIP_V4_1_0));
+    EXPECT_EQ(nullptr, CustomMetricCalculator::Create(nineEvents, CHIP_V4_1_0));
+
+    for (ChipId v6Chip : {CHIP_V6_1_0, CHIP_V6_1_1, CHIP_V6_2_0})
+    {
+        auto calc = CustomMetricCalculator::Create(tenEvents, v6Chip);
+        ASSERT_NE(nullptr, calc);
+        EXPECT_EQ(10u, calc->GetPmuHeader().size());
+        EXPECT_EQ(nullptr, CustomMetricCalculator::Create(elevenEvents, v6Chip));
+    }
+}
+
+TEST_F(PmuAssociationUTest, ShouldHandleUnequalAicAndAivEventLengthsInCalculatePmuMetric)
+{
+    PmuAssociation pmuAssociation;
+    DeviceContext context;
+    context.deviceContextInfo.deviceInfo.chipID = CHIP_V4_1_0;
+    context.deviceContextInfo.deviceInfo.aicFrequency = 100;
+    context.deviceContextInfo.deviceInfo.aiCoreNum = 8;
+    context.deviceContextInfo.deviceInfo.aivNum = 8;
+    context.deviceContextInfo.sampleInfo.aiCoreMetrics = AicMetricsEventsType::AIC_CUSTOM;
+    context.deviceContextInfo.sampleInfo.aivMetrics = AivMetricsEventsType::AIV_CUSTOM;
+    context.deviceContextInfo.sampleInfo.aiCoreProfilingEventsStr = "0x49,0x4a";
+    context.deviceContextInfo.sampleInfo.aivProfilingEventsStr = "0x10,0x20,0x30,0x40,0x50";
+    context.deviceContextInfo.sampleInfo.aiCoreProfilingEvents = {0x49, 0x4a};
+    context.deviceContextInfo.sampleInfo.aivProfilingEvents = {0x10, 0x20, 0x30, 0x40, 0x50};
+
+    auto pmuData = GenerateHalPmuData();
+    auto pmuDataS = dataInventory_.GetCopy<std::vector<HalPmuData>>();
+    pmuDataS->swap(pmuData);
+    dataInventory_.Replace(std::move(pmuDataS));
+    auto deviceTask = GenerateDeviceTask();
+    auto deviceTaskS = dataInventory_.GetCopy<std::map<TaskId, std::vector<Domain::DeviceTask>>>();
+    deviceTaskS->swap(deviceTask);
+    dataInventory_.Replace(std::move(deviceTaskS));
+
+    ASSERT_EQ(ANALYSIS_OK, pmuAssociation.Run(dataInventory_, context));
+    auto result = dataInventory_.GetPtr<std::map<TaskId, std::vector<Domain::DeviceTask>>>();
+    ASSERT_NE(nullptr, result);
+
+    auto mixAicRes = dynamic_cast<PmuInfoMixAccelerator*>(result->at({1, 1, 1, 1}).at(0).pmuInfo.get());
+    ASSERT_NE(nullptr, mixAicRes);
+    EXPECT_EQ((std::vector<double>{0.0, 1.0}), mixAicRes->aicPmuResult);
+    EXPECT_EQ((std::vector<double>{0.0, 3.0, 6.0, 9.0, 12.0}), mixAicRes->aivPmuResult);
+
+    auto mixAivRes = dynamic_cast<PmuInfoMixAccelerator*>(result->at({1, 3, 1, 1}).at(0).pmuInfo.get());
+    ASSERT_NE(nullptr, mixAivRes);
+    EXPECT_EQ((std::vector<double>{0.0, 3.0}), mixAivRes->aicPmuResult);
+    EXPECT_EQ((std::vector<double>{0.0, 1.0, 2.0, 3.0, 4.0}), mixAivRes->aivPmuResult);
+}
+
+TEST_F(PmuAssociationUTest, ShouldAssociateCustomPmuOnChipV4MixAndSingle)
+{
+    PmuAssociation pmuAssociation;
+    DeviceContext context;
+    context.deviceContextInfo.deviceInfo.chipID = CHIP_V4_1_0;
+    context.deviceContextInfo.deviceInfo.aicFrequency = 100;
+    context.deviceContextInfo.deviceInfo.aiCoreNum = 8;
+    context.deviceContextInfo.deviceInfo.aivNum = 8;
+    context.deviceContextInfo.sampleInfo.aiCoreMetrics = AicMetricsEventsType::AIC_CUSTOM;
+    context.deviceContextInfo.sampleInfo.aivMetrics = AivMetricsEventsType::AIV_CUSTOM;
+    context.deviceContextInfo.sampleInfo.aiCoreProfilingEventsStr = "0x49,0x4a";
+    context.deviceContextInfo.sampleInfo.aivProfilingEventsStr = "0x10,0x20,0x30";
+    context.deviceContextInfo.sampleInfo.aiCoreProfilingEvents = {0x49, 0x4a, 0, 0, 0, 0, 0, 0};
+    context.deviceContextInfo.sampleInfo.aivProfilingEvents = {0x10, 0x20, 0x30, 0, 0, 0, 0, 0};
+
+    auto pmuData = GenerateHalPmuData();
+    auto pmuDataS = dataInventory_.GetCopy<std::vector<HalPmuData>>();
+    pmuDataS->swap(pmuData);
+    dataInventory_.Replace(std::move(pmuDataS));
+    auto deviceTask = GenerateDeviceTask();
+    auto deviceTaskS = dataInventory_.GetCopy<std::map<TaskId, std::vector<Domain::DeviceTask>>>();
+    deviceTaskS->swap(deviceTask);
+    dataInventory_.Replace(std::move(deviceTaskS));
+
+    ASSERT_EQ(ANALYSIS_OK, pmuAssociation.Run(dataInventory_, context));
+    auto result = dataInventory_.GetPtr<std::map<TaskId, std::vector<Domain::DeviceTask>>>();
+    ASSERT_NE(nullptr, result);
+
+    auto mixRes = dynamic_cast<PmuInfoMixAccelerator*>(result->at({1, 1, 1, 1}).at(0).pmuInfo.get());
+    ASSERT_NE(nullptr, mixRes);
+    EXPECT_EQ((std::vector<double>{0.0, 1.0}), mixRes->aicPmuResult);
+    EXPECT_EQ((std::vector<double>{0.0, 3.0, 6.0}), mixRes->aivPmuResult);
+
+    auto singleRes = dynamic_cast<PmuInfoSingleAccelerator*>(result->at({1, 2, 1, 1}).at(0).pmuInfo.get());
+    ASSERT_NE(nullptr, singleRes);
+    EXPECT_EQ((std::vector<double>{0.0, 1.0}), singleRes->pmuResult);
+}
+
+TEST_F(PmuAssociationUTest, ShouldAssociateCustomPmuOnChipV6)
+{
+    PmuAssociation pmuAssociation;
+    DeviceContext context;
+    SetV6DeviceContext(context);
+    context.deviceContextInfo.sampleInfo.aiCoreMetrics = AicMetricsEventsType::AIC_CUSTOM;
+    context.deviceContextInfo.sampleInfo.aivMetrics = AivMetricsEventsType::AIV_CUSTOM;
+    context.deviceContextInfo.sampleInfo.aiCoreProfilingEventsStr = "0x323,0x324";
+    context.deviceContextInfo.sampleInfo.aivProfilingEventsStr = "0x323,0x324";
+    context.deviceContextInfo.sampleInfo.aiCoreProfilingEvents = {0x323, 0x324};
+    context.deviceContextInfo.sampleInfo.aivProfilingEvents = {0x323, 0x324};
+
+    auto pmuData = GenerateV6HalPmuData(100, 200);
+    pmuData[0].pmu.pmuList[0] = 123;
+    pmuData[0].pmu.pmuList[1] = 456;
+    auto pmuDataS = dataInventory_.GetCopy<std::vector<HalPmuData>>();
+    pmuDataS->swap(pmuData);
+    dataInventory_.Replace(std::move(pmuDataS));
+    auto deviceTask = GenerateV6DeviceTask(UINT16_MAX);
+    auto deviceTaskS = dataInventory_.GetCopy<std::map<TaskId, std::vector<Domain::DeviceTask>>>();
+    deviceTaskS->swap(deviceTask);
+    dataInventory_.Replace(std::move(deviceTaskS));
+
+    ASSERT_EQ(ANALYSIS_OK, pmuAssociation.Run(dataInventory_, context));
+    auto result = dataInventory_.GetPtr<std::map<TaskId, std::vector<Domain::DeviceTask>>>();
+    auto res = dynamic_cast<PmuInfoSingleAccelerator*>(result->begin()->second.at(0).pmuInfo.get());
+    ASSERT_NE(nullptr, res);
+    EXPECT_EQ((std::vector<double>{123.0, 456.0}), res->pmuResult);
+}
+
+TEST_F(PmuAssociationUTest, ShouldReturnErrorWhenCustomPmuConfigIsInvalidOrMismatched)
+{
+    PmuAssociation pmuAssociation;
+    DeviceContext context;
+    context.deviceContextInfo.deviceInfo.chipID = CHIP_V4_1_0;
+    context.deviceContextInfo.deviceInfo.aicFrequency = 100;
+    context.deviceContextInfo.sampleInfo.aiCoreMetrics = AicMetricsEventsType::AIC_CUSTOM;
+    context.deviceContextInfo.sampleInfo.aivMetrics = AivMetricsEventsType::AIV_CUSTOM;
+    context.deviceContextInfo.sampleInfo.aiCoreProfilingEventsStr = "invalid_event";
+    context.deviceContextInfo.sampleInfo.aivProfilingEventsStr = "0x49";
+    context.deviceContextInfo.sampleInfo.aiCoreProfilingEvents = {0x49, 0, 0, 0, 0, 0, 0, 0};
+    context.deviceContextInfo.sampleInfo.aivProfilingEvents = {0x49, 0, 0, 0, 0, 0, 0, 0};
+
+    auto pmuData = GenerateHalPmuData();
+    auto pmuDataS = dataInventory_.GetCopy<std::vector<HalPmuData>>();
+    pmuDataS->swap(pmuData);
+    dataInventory_.Replace(std::move(pmuDataS));
+    auto deviceTask = GenerateDeviceTask();
+    auto deviceTaskS = dataInventory_.GetCopy<std::map<TaskId, std::vector<Domain::DeviceTask>>>();
+    deviceTaskS->swap(deviceTask);
+    dataInventory_.Replace(std::move(deviceTaskS));
+
+    ASSERT_EQ(ANALYSIS_ERROR, pmuAssociation.Run(dataInventory_, context));
+
+    // 有效事件串但与 aiCoreProfilingEvents 数组不匹配时同样应报错
+    context.deviceContextInfo.sampleInfo.aiCoreProfilingEventsStr = "0x49,0x4a";
+    context.deviceContextInfo.sampleInfo.aiCoreProfilingEvents = {0x49, 0x4b, 0, 0, 0, 0, 0, 0};
+    ASSERT_EQ(ANALYSIS_ERROR, pmuAssociation.Run(dataInventory_, context));
 }
 }
 }
