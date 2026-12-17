@@ -18,6 +18,7 @@ import logging
 import multiprocessing
 import os
 
+from common_func.common import call_sys_exit
 from common_func.common import print_info
 from common_func.cpp_pipeline_decision import CppPipelineDecisionRequest
 from common_func.cpp_pipeline_decision import decide_cpp_pipeline
@@ -36,7 +37,12 @@ class CppPipelineRunner:
         """Isolate native context per collection and propagate execution failure."""
         process = multiprocessing.Process(target=self._run, args=(request,))
         process.start()
-        process.join()
+        try:
+            process.join()
+        except KeyboardInterrupt:
+            process.terminate()
+            process.join()
+            raise
         if process.exitcode != 0:
             raise ProfException(
                 ProfException.PROF_INVALID_DATA_ERROR,
@@ -72,10 +78,12 @@ class CppPipelineRunner:
             request.reports_path or None,
         )
         if status != msprof_c_interface.MSPROF_OK:
-            raise ProfException(
-                ProfException.PROF_INVALID_DATA_ERROR,
-                "Full C pipeline failed for %s (status %s)." % (request.collection_path, status),
+            exit_code = (
+                status
+                if isinstance(status, int) and not isinstance(status, bool) and 1 <= status <= 125
+                else msprof_c_interface.MSPROF_ERROR
             )
+            call_sys_exit(exit_code)
 
     @staticmethod
     def _has_unified_db(collection_path: str) -> bool:
@@ -97,12 +105,21 @@ class CppPipelineRunner:
             return any(entry.name.endswith(".db") and entry.is_file() for entry in entries)
 
 
+def _prepare_decision_log(result_path: str) -> None:
+    if not result_path:
+        return
+    try:
+        # Reuse one existing result log for the collection-wide decision.
+        prepare_log(result_path)
+    except (OSError, ProfException) as err:
+        if logging.getLogger().hasHandlers():
+            logging.warning("Skip decision log initialization for %s: %s", result_path, err)
+
+
 def try_full_cpp_pipeline(request: CppPipelineDecisionRequest) -> bool:
     """Return False only for preflight rejection; raise on native execution failure."""
     result_path = request.host_path or (request.device_paths[0] if request.device_paths else "")
-    if result_path:
-        # Reuse one existing result log for the collection-wide decision.
-        prepare_log(result_path)
+    _prepare_decision_log(result_path)
     decision = decide_cpp_pipeline(request)
     if not decision.can_run_in_cpp:
         reason_codes = ",".join(issue.reason_code for issue in decision.issues) or "unknown"
@@ -122,7 +139,6 @@ def try_full_cpp_pipeline(request: CppPipelineDecisionRequest) -> bool:
         CppPipelineRunner().run(request)
     except (OSError, ProfException):
         logging.exception("Full C pipeline failed for %s.", request.collection_path)
-        print_info(FILE_NAME, "Full C pipeline failed (NATIVE_EXECUTION_ERROR).")
         raise
     logging.info("Full C pipeline completed for %s.", request.collection_path)
     print_info(FILE_NAME, "Full C pipeline completed.")

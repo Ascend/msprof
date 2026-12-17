@@ -16,11 +16,13 @@
 
 import io
 import logging
+import multiprocessing
 import os
 import sys
 import tempfile
 import unittest
 from argparse import Namespace
+from contextlib import redirect_stderr
 from contextlib import redirect_stdout
 from dataclasses import replace
 from pathlib import Path
@@ -78,11 +80,12 @@ class TestCppPipelineRunner(unittest.TestCase):
                 )
 
     def test_native_failure_and_exception_are_propagated(self):
-        for status in (1, 101, None):
+        for status, expected_code in ((1, 1), (101, 101), (None, 1), (256, 1), (-1, 1), (True, 1)):
             with self.subTest(status=status):
                 with mock.patch(NAMESPACE + ".msprof_c_interface.run_pipeline", return_value=status):
-                    with self.assertRaises(ProfException):
+                    with self.assertRaises(SystemExit) as exited:
                         CppPipelineRunner()._run(self.request)
+                self.assertEqual(exited.exception.code, expected_code)
         with (
             mock.patch(NAMESPACE + ".msprof_c_interface.run_pipeline", side_effect=ImportError("load failed")),
             self.assertRaises(ImportError),
@@ -128,6 +131,16 @@ class TestCppPipelineRunner(unittest.TestCase):
                     process_type.assert_called_once_with(target=runner._run, args=(self.request,))
                     process.start.assert_called_once_with()
                     process.join.assert_called_once_with()
+
+    def test_keyboard_interrupt_terminates_child_process(self):
+        with mock.patch(NAMESPACE + ".multiprocessing.Process") as process_type:
+            process = process_type.return_value
+            process.join.side_effect = (KeyboardInterrupt(), None)
+            with self.assertRaises(KeyboardInterrupt):
+                CppPipelineRunner().run(self.request)
+            process.start.assert_called_once_with()
+            process.terminate.assert_called_once_with()
+            self.assertEqual(process.join.call_count, 2)
 
     def test_only_preflight_rejection_returns_false(self):
         for allowed in (False, True):
@@ -357,7 +370,7 @@ class TestPipelineLogging(unittest.TestCase):
                     self.assertIn("Full C pipeline completed", console.getvalue())
                 else:
                     self.assertIn("Full C pipeline failed", content)
-                    self.assertIn("Full C pipeline failed", console.getvalue())
+                    self.assertNotIn("Full C pipeline failed", console.getvalue())
                     self.assertNotIn("Full C pipeline completed", content)
                 self.assertEqual(list(log_dir.iterdir()), [log_file])
 
@@ -370,6 +383,58 @@ class TestPipelineLogging(unittest.TestCase):
         self._close_handlers()
         log_file = device.parent / "mindstudio_profiler_log" / "collection_device_0.log"
         self.assertIn("Full C pipeline is unavailable", log_file.read_text(encoding="utf-8"))
+
+    def test_worker_logs_native_failure_without_printing_traceback_to_stderr(self):
+        if "fork" not in multiprocessing.get_all_start_methods():
+            self.skipTest("fork start method is required for subprocess mock test")
+        collection = Path(self.temp_dir.name) / "PROF_worker"
+        host = collection / "host"
+        host.mkdir(parents=True)
+        request = CppPipelineDecisionRequest("export", "timeline", str(collection), str(host), ())
+        decision = CppPipelineDecisionResult(True, (), "1.0")
+        fork_process = multiprocessing.get_context("fork").Process
+        stderr_path = Path(self.temp_dir.name) / "worker_stderr.log"
+        console = io.StringIO()
+
+        with (
+            mock.patch(NAMESPACE + ".decide_cpp_pipeline", return_value=decision),
+            mock.patch(NAMESPACE + ".multiprocessing.Process", side_effect=fork_process),
+            mock.patch(NAMESPACE + ".msprof_c_interface.run_pipeline", return_value=101),
+            stderr_path.open("w+", encoding="utf-8") as stderr_file,
+            redirect_stderr(stderr_file),
+            redirect_stdout(console),
+            self.assertRaises(ProfException) as raised,
+        ):
+            try_full_cpp_pipeline(request)
+
+        self.assertIn("process exit code 101", str(raised.exception))
+        self.assertEqual(stderr_path.read_text(encoding="utf-8"), "")
+        self.assertNotIn("Full C pipeline failed", console.getvalue())
+
+        self._close_handlers()
+        log_file = collection / "mindstudio_profiler_log" / "collection_host.log"
+        self.assertIn("process exit code 101", log_file.read_text(encoding="utf-8"))
+
+    def test_prepare_log_failure_still_allows_preflight_fallback(self):
+        device = Path(self.temp_dir.name) / "PROF_ro" / "device_0"
+        device.mkdir(parents=True)
+        request = CppPipelineDecisionRequest("import", None, str(device.parent), device_paths=(str(device),))
+        issue = DecisionIssue("environment", "RESULT_PATH_NOT_WRITABLE", "Result path is not writable.")
+        decision = CppPipelineDecisionResult(False, (issue,), "1.0")
+        for exc in (ProfException(ProfException.PROF_INVALID_PATH_ERROR, "not writable"), OSError("permission denied")):
+            with self.subTest(exc=type(exc).__name__):
+                console = io.StringIO()
+                stderr = io.StringIO()
+                with (
+                    mock.patch(NAMESPACE + ".prepare_log", side_effect=exc),
+                    mock.patch(NAMESPACE + ".decide_cpp_pipeline", return_value=decision) as decide,
+                    redirect_stdout(console),
+                    redirect_stderr(stderr),
+                ):
+                    self.assertFalse(try_full_cpp_pipeline(request))
+                decide.assert_called_once_with(request)
+                self.assertIn("RESULT_PATH_NOT_WRITABLE", console.getvalue())
+                self.assertEqual(stderr.getvalue(), "")
 
 
 class TestPipelineCommandIntegration(unittest.TestCase):
