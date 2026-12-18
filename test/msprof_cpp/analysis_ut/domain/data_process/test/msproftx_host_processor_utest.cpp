@@ -93,7 +93,9 @@ class MsprofTxHostProcessorUTest : public testing::Test
 
 TEST_F(MsprofTxHostProcessorUTest, ShouldReturnTrueWhenProcessorRunSuccess)
 {
-    DataInventory dataInventory;
+    DataInventory::GetInstance().Reset();
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     auto processor = MsprofTxHostProcessor(PROF_PATH_A);
     nlohmann::json record = {
         {"startCollectionTimeBegin", "1701069324370978"},
@@ -106,29 +108,31 @@ TEST_F(MsprofTxHostProcessorUTest, ShouldReturnTrueWhenProcessorRunSuccess)
     };
     MOCKER_CPP(&Analysis::Domain::Environment::Context::GetInfoByDeviceId).stubs().will(returnValue(record));
     MOCKER_CPP(&Context::GetSyscntConversionParams).stubs().will(returnValue(true));
-    EXPECT_TRUE(processor.Run(dataInventory, PROCESSOR_NAME_MSTX));
-    auto res = dataInventory.GetPtr<std::vector<MsprofTxHostData>>();
+    EXPECT_TRUE(processor.Run(PROCESSOR_NAME_MSTX));
+    auto res = dataInventory.GetPtr<std::vector<MsprofTxHostData>>(Analysis::Common::HOST_ID);
     EXPECT_EQ(4ul, res->size());
 }
 
 TEST_F(MsprofTxHostProcessorUTest, ShouldReturnFalseWhenCheckFailed)
 {
-    DataInventory dataInventory;
+    DataInventory::GetInstance().Reset();
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     auto processor = MsprofTxHostProcessor(PROF_PATH_A);
     MOCKER_CPP(&Context::GetProfTimeRecordInfo).stubs().will(returnValue(false));
-    EXPECT_FALSE(processor.Run(dataInventory, PROCESSOR_NAME_MSTX));
+    EXPECT_FALSE(processor.Run(PROCESSOR_NAME_MSTX));
     MOCKER_CPP(&Context::GetProfTimeRecordInfo).reset();
 
     MOCKER_CPP(&Context::GetProfTimeRecordInfo).stubs().will(returnValue(true));
     MOCKER_CPP(&Context::GetSyscntConversionParams).stubs().will(returnValue(false));
-    EXPECT_FALSE(processor.Run(dataInventory, PROCESSOR_NAME_MSTX));
+    EXPECT_FALSE(processor.Run(PROCESSOR_NAME_MSTX));
     MOCKER_CPP(&Context::GetProfTimeRecordInfo).reset();
     MOCKER_CPP(&Context::GetSyscntConversionParams).reset();
 
     MOCKER_CPP(&Context::GetProfTimeRecordInfo).stubs().will(returnValue(true));
     MOCKER_CPP(&Context::GetSyscntConversionParams).stubs().will(returnValue(true));
     MOCKER_CPP(&Utils::FileReader::Check).stubs().will(returnValue(false));
-    EXPECT_FALSE(processor.Run(dataInventory, PROCESSOR_NAME_MSTX));
+    EXPECT_FALSE(processor.Run(PROCESSOR_NAME_MSTX));
     MOCKER_CPP(&Context::GetProfTimeRecordInfo).reset();
     MOCKER_CPP(&Context::GetSyscntConversionParams).reset();
     MOCKER_CPP(&Utils::FileReader::Check).reset();
@@ -136,11 +140,13 @@ TEST_F(MsprofTxHostProcessorUTest, ShouldReturnFalseWhenCheckFailed)
 
 TEST_F(MsprofTxHostProcessorUTest, ShouldReturnFalseWhenReserveException)
 {
-    DataInventory dataInventory;
+    DataInventory::GetInstance().Reset();
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     auto processor = MsprofTxHostProcessor(PROF_PATH_A);
     MOCKER_CPP(&Context::GetProfTimeRecordInfo).stubs().will(returnValue(true));
     MOCKER_CPP(&Context::GetSyscntConversionParams).stubs().will(returnValue(true));
     Analysis::Test::StubReserveFailureForVector<std::vector<MsprofTxHostData>>();
-    EXPECT_FALSE(processor.Run(dataInventory, PROCESSOR_NAME_MSTX));
+    EXPECT_FALSE(processor.Run(PROCESSOR_NAME_MSTX));
     Analysis::Test::ResetReserveFailureForVector<std::vector<MsprofTxHostData>>();
 }

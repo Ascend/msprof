@@ -33,7 +33,7 @@ class StarsSocParser : public Parser
     uint32_t ParseDataItem(uint8_t* binaryData, uint32_t binaryDataSize, uint8_t* data, uint16_t expandStatus);
     std::vector<std::string> GetFilePattern() override;
     uint32_t GetTrunkSize() override;
-    uint32_t ParseData(Infra::DataInventory& dataInventory, const Infra::Context& context) override;
+    uint32_t ParseData(const Infra::Context& context) override;
     virtual ParserType GetParserType() const { return LOG_PARSER; }
 
    private:

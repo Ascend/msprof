@@ -17,6 +17,7 @@
 #define ANALYSIS_DOMAIN_HBM_PROCESSOR_H
 
 #include "analysis/csrc/domain/data_process/data_processor.h"
+#include "analysis/csrc/domain/entities/hal/include/hal_hbm.h"
 #include "analysis/csrc/domain/entities/viewer_data/system/include/hbm_data.h"
 #include "analysis/csrc/infrastructure/utils/time_utils.h"
 
@@ -36,12 +37,13 @@ class HBMProcessor : public DataProcessor
     explicit HBMProcessor(const std::string &profPath);
 
    private:
-    bool Process(DataInventory &dataInventory) override;
-    bool ProcessSingleDevice(const std::string &devicePath, std::vector<HbmData> &allProcessedData,
-                             std::vector<HbmSummaryData> &allSummaryData);
+    bool Process() override;
+    bool ProcessSingleDevice(const std::string &devicePath, const std::vector<HbmBandwidthRow> *inventorySamples,
+                             std::vector<HbmData> &allProcessedData);
     std::vector<HbmData> ProcessData(const DBInfo &hbmDB, LocaltimeContext &localtimeContext);
-    std::vector<HbmSummaryData> ProcessSummaryData(const uint16_t &deviceId, const DBInfo &hbmDB);
     OriHbmData LoadData(const DBInfo &hbmDB);
+    // 数据中心结构体 -> 中间库行类型，复用既有 FormatData 逻辑
+    static OriHbmData ToOriData(const std::vector<HbmBandwidthRow> &bandwidthData);
     std::vector<HbmData> FormatData(const OriHbmData &oriData, const LocaltimeContext &localtimeContext);
 };
 }  // namespace Domain

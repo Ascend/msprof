@@ -62,9 +62,9 @@ class NpuMemAssemblerUTest : public testing::Test
     virtual void SetUp() { GlobalMockObject::verify(); }
 
    protected:
-    static DataInventory dataInventory_;
+    static DataInventory& dataInventory_;
 };
-DataInventory NpuMemAssemblerUTest::dataInventory_;
+DataInventory& NpuMemAssemblerUTest::dataInventory_ = DataInventory::GetInstance();
 
 static std::vector<NpuMemData> GenerateNpuMemData()
 {
@@ -82,7 +82,7 @@ static std::vector<NpuMemData> GenerateNpuMemData()
 TEST_F(NpuMemAssemblerUTest, ShouldReturnTrueWhenDataNotExists)
 {
     NpuMemAssembler assembler;
-    EXPECT_TRUE(assembler.Run(dataInventory_, PROF_PATH));
+    EXPECT_TRUE(assembler.Run(PROF_PATH));
 }
 
 TEST_F(NpuMemAssemblerUTest, ShouldReturnTrueWhenDataAssembleSuccess)
@@ -93,7 +93,7 @@ TEST_F(NpuMemAssemblerUTest, ShouldReturnTrueWhenDataAssembleSuccess)
     MAKE_SHARED_NO_OPERATION(dataS, std::vector<NpuMemData>, data);
     dataInventory_.Inject(std::move(dataS));
     MOCKER_CPP(&Context::GetPidFromInfoJson).stubs().will(returnValue(2328086));  // pid 2328086
-    EXPECT_TRUE(assembler.Run(dataInventory_, PROF_PATH));
+    EXPECT_TRUE(assembler.Run(PROF_PATH));
     auto files = File::GetOriginData(RESULT_PATH, {"msprof"}, {});
     EXPECT_EQ(1ul, files.size());
     FileReader reader(files.back());
@@ -121,5 +121,5 @@ TEST_F(NpuMemAssemblerUTest, ShouldReturnFalseWhenDataAssembleFail)
     dataInventory_.Inject(std::move(dataS));
     MOCKER_CPP(&Context::GetPidFromInfoJson).stubs().will(returnValue(2328086));  // pid 2328086
     MOCKER_CPP(&JsonEventSink::empty).stubs().will(returnValue(true));
-    EXPECT_FALSE(assembler.Run(dataInventory_, PROF_PATH));
+    EXPECT_FALSE(assembler.Run(PROF_PATH));
 }

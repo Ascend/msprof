@@ -28,7 +28,7 @@ namespace Analysis
 {
 namespace Application
 {
-using TopoProcessCallback = std::function<bool(Infra::DataInventory&)>;
+using TopoProcessCallback = std::function<bool()>;
 
 class TopoCallbackProcess final : public Infra::Process
 {
@@ -36,9 +36,9 @@ class TopoCallbackProcess final : public Infra::Process
     explicit TopoCallbackProcess(TopoProcessCallback callback) : callback_(std::move(callback)) {}
 
    private:
-    uint32_t ProcessEntry(Infra::DataInventory& dataInventory, const Infra::Context&) override
+    uint32_t ProcessEntry(const Infra::Context&) override
     {
-        return callback_ != nullptr && callback_(dataInventory) ? ANALYSIS_OK : ANALYSIS_ERROR;
+        return callback_ != nullptr && callback_() ? ANALYSIS_OK : ANALYSIS_ERROR;
     }
 
     TopoProcessCallback callback_;

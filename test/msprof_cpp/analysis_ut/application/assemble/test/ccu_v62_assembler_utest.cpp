@@ -130,6 +130,8 @@ class CCUAssemblerUTest : public testing::Test
    protected:
     void SetUp() override
     {
+        DataInventory::GetInstance().Reset();
+
         if (File::Check(BASE_PATH))
         {
             File::RemoveDir(BASE_PATH, DEPTH);
@@ -184,14 +186,14 @@ class CCUAssemblerUTest : public testing::Test
     }
 
    protected:
-    DataInventory dataInventory_;
+    DataInventory& dataInventory_ = DataInventory::GetInstance();
 };
 
 TEST_F(CCUAssemblerUTest, ShouldAssembleV61LoopGroupAndWaitEvents)
 {
     InjectV61Data();
     CCUAssembler assembler;
-    EXPECT_TRUE(assembler.Run(dataInventory_, PROF_PATH));
+    EXPECT_TRUE(assembler.Run(PROF_PATH));
 
     auto output = ReadOutput();
     EXPECT_FALSE(output.empty());
@@ -221,7 +223,7 @@ TEST_F(CCUAssemblerUTest, ShouldAssembleV62LoopGroupAndSetckbEvents)
 {
     InjectV62Data();
     CCUAssembler assembler;
-    EXPECT_TRUE(assembler.Run(dataInventory_, PROF_PATH));
+    EXPECT_TRUE(assembler.Run(PROF_PATH));
 
     auto output = ReadOutput();
     EXPECT_FALSE(output.empty());
@@ -260,7 +262,7 @@ TEST_F(CCUAssemblerUTest, ShouldAssembleBothV61AndV62Events)
     InjectV61Data();
     InjectV62Data();
     CCUAssembler assembler;
-    EXPECT_TRUE(assembler.Run(dataInventory_, PROF_PATH));
+    EXPECT_TRUE(assembler.Run(PROF_PATH));
 
     auto output = ReadOutput();
     EXPECT_FALSE(output.empty());
@@ -277,7 +279,7 @@ TEST_F(CCUAssemblerUTest, ShouldAssembleBothV61AndV62Events)
 TEST_F(CCUAssemblerUTest, ShouldReturnDataNotExistWhenNoData)
 {
     CCUAssembler assembler;
-    EXPECT_TRUE(assembler.Run(dataInventory_, PROF_PATH));
+    EXPECT_TRUE(assembler.Run(PROF_PATH));
     auto output = ReadOutput();
     EXPECT_TRUE(output.empty());
 }
@@ -289,6 +291,6 @@ TEST_F(CCUAssemblerUTest, ShouldUseZeroPidWhenDevicePidIsUnavailable)
     InjectV61Data();
 
     CCUAssembler assembler;
-    EXPECT_TRUE(assembler.Run(dataInventory_, PROF_PATH));
+    EXPECT_TRUE(assembler.Run(PROF_PATH));
     EXPECT_FALSE(ReadOutput().empty());
 }

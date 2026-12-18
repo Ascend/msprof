@@ -78,6 +78,8 @@ class FusionTaskAssemblerUTest : public testing::Test {
 protected:
     void SetUp() override
     {
+        DataInventory::GetInstance().Reset();
+
         if (File::Check(BASE_PATH)) {
             File::RemoveDir(BASE_PATH, DEPTH);
         }
@@ -94,13 +96,13 @@ protected:
     }
 
 protected:
-    DataInventory dataInventory_;
+    DataInventory& dataInventory_ = DataInventory::GetInstance();
 };
 
 TEST_F(FusionTaskAssemblerUTest, ShouldReturnTrueWhenDataNotExists)
 {
     FusionTaskAssembler assembler;
-    EXPECT_TRUE(assembler.Run(dataInventory_, PROF_PATH));
+    EXPECT_TRUE(assembler.Run(PROF_PATH));
 }
 
 TEST_F(FusionTaskAssemblerUTest, ShouldReturnTrueWhenDataAssembleSuccess)
@@ -111,7 +113,7 @@ TEST_F(FusionTaskAssemblerUTest, ShouldReturnTrueWhenDataAssembleSuccess)
     MAKE_SHARED_NO_OPERATION(dataS, std::vector<FusionTaskTimelineData>, data);
     dataInventory_.Inject(std::move(dataS));
     MOCKER_CPP(&Context::GetPidFromInfoJson).stubs().will(returnValue(10008));
-    EXPECT_TRUE(assembler.Run(dataInventory_, PROF_PATH));
+    EXPECT_TRUE(assembler.Run(PROF_PATH));
     auto files = File::GetOriginData(RESULT_PATH, {"msprof"}, {});
     EXPECT_EQ(1ul, files.size());
 }
@@ -141,7 +143,7 @@ TEST_F(FusionTaskAssemblerUTest, ShouldGenerateCcuArgsWithDieId)
     MAKE_SHARED_NO_OPERATION(dataS, std::vector<FusionTaskTimelineData>, ccuOnly);
     dataInventory_.Inject(std::move(dataS));
     MOCKER_CPP(&Context::GetPidFromInfoJson).stubs().will(returnValue(10008));
-    EXPECT_TRUE(assembler.Run(dataInventory_, PROF_PATH));
+    EXPECT_TRUE(assembler.Run(PROF_PATH));
     auto files = File::GetOriginData(RESULT_PATH, {"msprof"}, {});
     EXPECT_EQ(1ul, files.size());
 }

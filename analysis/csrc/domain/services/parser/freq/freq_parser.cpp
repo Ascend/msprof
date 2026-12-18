@@ -51,8 +51,9 @@ uint32_t FreqParser::ParseDataItem(uint8_t *binaryData, uint32_t binaryDataSize,
     return result == DEFAULT_CNT ? ANALYSIS_OK : static_cast<uint32_t>(result);
 }
 
-uint32_t FreqParser::ParseData(DataInventory &dataInventory, const Infra::Context &context)
+uint32_t FreqParser::ParseData(const Infra::Context &context)
 {
+    DataInventory &dataInventory = DataInventory::GetInstance();
     HalFreqLpmData initData;
     DeviceInfo deviceInfo;
     DeviceStartLog deviceStart;
@@ -133,7 +134,7 @@ uint32_t FreqParser::ParseData(DataInventory &dataInventory, const Infra::Contex
     INFO("Freq.data parser is completed, begin to save data into dataInventory!");
     std::shared_ptr<std::vector<HalFreqLpmData>> data;
     MAKE_SHARED_RETURN_VALUE(data, std::vector<HalFreqLpmData>, ANALYSIS_ERROR, std::move(lpmDataS));
-    dataInventory.Inject(std::move(data));
+    dataInventory.Inject(std::move(data), DeviceId());
     return stat;
 }
 

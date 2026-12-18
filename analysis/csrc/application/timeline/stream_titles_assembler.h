@@ -42,7 +42,7 @@ class StreamTitlesAssembler : public JsonAssembler
     void ClearStreamLanes();
     // A track claimed twice by different streams cannot identify a unique stream and keeps the default title.
     void RecordStreamLane(StreamTrack track, DeviceStream stream);
-    bool WriteStreamTitles(DataInventory &dataInventory);
+    bool WriteStreamTitles();
 
    private:
     struct StreamLane

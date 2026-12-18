@@ -32,7 +32,7 @@ class OpStatisticProcessor : public DataProcessor
     explicit OpStatisticProcessor(const std::string &profPaths);
 
    private:
-    bool Process(DataInventory &dataInventory) override;
+    bool Process() override;
 };
 }  // namespace Domain
 }  // namespace Analysis

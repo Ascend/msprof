@@ -110,9 +110,11 @@ void ApiStatisticAssembler::GenerateApiStatistic(const std::vector<ApiData> &api
     }
 }
 
-uint8_t ApiStatisticAssembler::AssembleData(DataInventory &dataInventory)
+uint8_t ApiStatisticAssembler::AssembleData()
 {
-    auto apiStatisticData = dataInventory.GetPtr<std::vector<ApiData>>();
+    DataInventory &dataInventory = DataInventory::GetInstance();
+
+    auto apiStatisticData = dataInventory.GetPtr<std::vector<ApiData>>(Analysis::Common::HOST_ID);
     if (apiStatisticData == nullptr)
     {
         WARN("Api statistic data not exist.");

@@ -17,6 +17,7 @@
 #define ANALYSIS_DOMAIN_NPU_OP_MEM_PROCESSOR_H
 
 #include "analysis/csrc/domain/data_process/data_processor.h"
+#include "analysis/csrc/domain/entities/hal/include/hal_host_runtime.h"
 #include "analysis/csrc/domain/entities/viewer_data/system/include/npu_op_mem_data.h"
 #include "analysis/csrc/infrastructure/utils/time_utils.h"
 
@@ -36,10 +37,13 @@ class NpuOpMemProcessor : public DataProcessor
     explicit NpuOpMemProcessor(const std::string& profPath);
 
    private:
-    bool Process(DataInventory& dataInventory) override;
+    bool Process() override;
     static OriDataFormat LoadData(const DBInfo& npuOpMemDB);
-    std::vector<NpuOpMemData> FormatData(const OriDataFormat& oriData, const Utils::ProfTimeRecord& timeRecord,
-                                         Utils::SyscntConversionParams& params, const GeHashMap& hashMap) const;
+    // 中间库行 -> 数据中心交接结构体（列序与 SQL 一致），供回退路径复用同一个 FormatData。
+    static std::vector<NpuOpMemRawRow> ToSamples(const OriDataFormat& oriData);
+    std::vector<NpuOpMemData> FormatData(const std::vector<NpuOpMemRawRow>& oriData,
+                                         const Utils::ProfTimeRecord& timeRecord, Utils::SyscntConversionParams& params,
+                                         const GeHashMap& hashMap) const;
     static uint16_t GetDeviceId(const std::string& deviceType);
 
    private:

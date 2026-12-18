@@ -65,15 +65,6 @@ struct HbmSampleData
     std::string eventType;
 };
 
-struct HbmBandwidthData
-{
-    uint32_t deviceId;
-    double timestamp;
-    double bandwidth;
-    uint32_t hbmId;
-    std::string eventType;
-};
-
 size_t GetTimestampGroupEnd(const std::vector<HbmSampleData> &data, size_t begin)
 {
     size_t end = begin + 1;
@@ -134,9 +125,9 @@ size_t FilterAbnormalTimestamps(std::vector<HbmSampleData> &data, uint32_t devic
     return checkLength;
 }
 
-std::vector<HbmBandwidthData> CalculateBandwidth(const std::vector<HbmSampleData> &data, size_t checkLength)
+std::vector<HbmBandwidthRow> CalculateBandwidth(const std::vector<HbmSampleData> &data, size_t checkLength)
 {
-    std::vector<HbmBandwidthData> result;
+    std::vector<HbmBandwidthRow> result;
     result.reserve(data.size());
     for (size_t index = 0; index < data.size(); ++index)
     {
@@ -268,7 +259,7 @@ bool LoadBandwidthSamples(DBInfo &dbInfo, uint32_t deviceId, std::vector<HbmSamp
     return true;
 }
 
-bool SaveBandwidthData(const std::vector<HbmBandwidthData> &data, DBInfo &dbInfo, std::string &dbPath)
+bool SaveBandwidthData(const std::vector<HbmBandwidthRow> &data, DBInfo &dbInfo, std::string &dbPath)
 {
     std::vector<HbmBwRow> rows;
     rows.reserve(data.size());
@@ -282,6 +273,7 @@ bool SaveBandwidthData(const std::vector<HbmBandwidthData> &data, DBInfo &dbInfo
 
 bool ProcessBandwidthData(const DeviceContext &deviceContext, uint32_t deviceId, DBInfo &dbInfo, std::string &dbPath)
 {
+    DataInventory &dataInventory = DataInventory::GetInstance();
     SampleInfo sampleInfo;
     deviceContext.Getter(sampleInfo);
     const size_t eventCount = static_cast<size_t>(std::count(sampleInfo.hbmProfilingEvents.begin(),
@@ -303,14 +295,27 @@ bool ProcessBandwidthData(const DeviceContext &deviceContext, uint32_t deviceId,
     {
         return true;
     }
-    return SaveBandwidthData(CalculateBandwidth(samples, checkLength), dbInfo, dbPath);
+    auto bandwidthData = CalculateBandwidth(samples, checkLength);
+    if (!SaveBandwidthData(bandwidthData, dbInfo, dbPath))
+    {
+        return false;
+    }
+    // 落库成功后把带宽结果发布到数据中心，供 export 侧 processor 直接取用。
+    if (!dataInventory.Inject(std::make_shared<std::vector<HbmBandwidthRow>>(bandwidthData),
+                              deviceContext.GetDeviceId()))
+    {
+        ERROR("Inject HBM bandwidth data failed, deviceId: %.", deviceContext.GetDeviceId());
+    }
+    return true;
 }
 }  // namespace
 
-uint32_t HbmPersistence::ProcessEntry(Infra::DataInventory &dataInventory, const Infra::Context &context)
+uint32_t HbmPersistence::ProcessEntry(const Infra::Context &context)
 {
+    DataInventory &dataInventory = DataInventory::GetInstance();
+
     const auto &deviceContext = static_cast<const DeviceContext &>(context);
-    const auto data = dataInventory.GetPtr<std::vector<HalHbmData>>();
+    const auto data = dataInventory.GetPtr<std::vector<HalHbmData>>(context.GetDeviceId());
     if (data == nullptr)
     {
         ERROR("HBM raw data is null.");

@@ -93,6 +93,8 @@ class HostUsageProcessorUTest : public testing::Test
     static void TearDownTestCase() { EXPECT_TRUE(File::RemoveDir(BASE_PATH, DEPTH)); }
     virtual void SetUp()
     {
+        DataInventory::GetInstance().Reset();
+
         nlohmann::json record = {
             {"startCollectionTimeBegin", "1701069324370978"},
             {"endCollectionTimeEnd", "1701069338159976"},
@@ -164,180 +166,198 @@ class HostUsageProcessorUTest : public testing::Test
 
 TEST_F(HostUsageProcessorUTest, ShouldReturnOKWhenCpuUsageProcessRunSuccess)
 {
-    DataInventory dataInventory;
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     auto processor = HostCpuUsageProcessor(PROF_PATH_A);
-    EXPECT_TRUE(processor.Run(dataInventory, PROCESSOR_NAME_CPU_USAGE));
-    auto res = dataInventory.GetPtr<std::vector<CpuUsageData>>();
+    EXPECT_TRUE(processor.Run(PROCESSOR_NAME_CPU_USAGE));
+    auto res = dataInventory.GetPtr<std::vector<CpuUsageData>>(Analysis::Common::HOST_ID);
     EXPECT_EQ(3ul, res->size());
 }
 
 TEST_F(HostUsageProcessorUTest, TestRunShouldReturnFalseWhenProcessFailed)
 {
-    DataInventory dataInventory;
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     auto processor = HostCpuUsageProcessor(PROF_PATH_A);
 
     MOCKER_CPP(&DBInfo::ConstructDBRunner).stubs().will(returnValue(false));
-    EXPECT_FALSE(processor.Run(dataInventory, PROCESSOR_NAME_CPU_USAGE));
+    EXPECT_FALSE(processor.Run(PROCESSOR_NAME_CPU_USAGE));
     MOCKER_CPP(&DBInfo::ConstructDBRunner).reset();
 }
 
 TEST_F(HostUsageProcessorUTest, TestHostCpuUsageProcessorRunShouldReturnFalseWhenProcessDataFailed)
 {
-    DataInventory dataInventory;
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     auto processor = HostCpuUsageProcessor(PROF_PATH_A);
 
     MOCKER_CPP(&DataProcessor::SaveToDataInventory<CpuUsageData>).stubs().will(returnValue(false));
-    EXPECT_FALSE(processor.Run(dataInventory, PROCESSOR_NAME_CPU_USAGE));
+    EXPECT_FALSE(processor.Run(PROCESSOR_NAME_CPU_USAGE));
     MOCKER_CPP(&DataProcessor::SaveToDataInventory<CpuUsageData>).reset();
 }
 
 TEST_F(HostUsageProcessorUTest, ShouldReturnFalseWhenCpuUsageProcessReserveException)
 {
-    DataInventory dataInventory;
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     auto processor = HostCpuUsageProcessor(PROF_PATH_A);
     MOCKER_CPP(&Context::GetProfTimeRecordInfo).stubs().will(returnValue(true));
     StubReserveFailureForVector<std::vector<CpuUsageData>>();
-    EXPECT_FALSE(processor.Run(dataInventory, PROCESSOR_NAME_CPU_USAGE));
+    EXPECT_FALSE(processor.Run(PROCESSOR_NAME_CPU_USAGE));
     ResetReserveFailureForVector<std::vector<CpuUsageData>>();
 }
 
 TEST_F(HostUsageProcessorUTest, ShouldReturnFalseWhenCpuUsageProcessCheckFailed)
 {
-    DataInventory dataInventory;
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     auto processor = HostCpuUsageProcessor(PROF_PATH_A);
     MOCKER_CPP(&Context::GetProfTimeRecordInfo).stubs().will(returnValue(false));
-    EXPECT_FALSE(processor.Run(dataInventory, PROCESSOR_NAME_CPU_USAGE));
+    EXPECT_FALSE(processor.Run(PROCESSOR_NAME_CPU_USAGE));
     MOCKER_CPP(&Context::GetProfTimeRecordInfo).reset();
 
     MOCKER_CPP(&Context::GetProfTimeRecordInfo).stubs().will(returnValue(true));
     MOCKER_CPP(&DBRunner::CheckTableExists).stubs().will(returnValue(false));
-    EXPECT_FALSE(processor.Run(dataInventory, PROCESSOR_NAME_CPU_USAGE));
+    EXPECT_FALSE(processor.Run(PROCESSOR_NAME_CPU_USAGE));
 }
 
 TEST_F(HostUsageProcessorUTest, ShouldReturnTrueWhenCpuUsageProcessPathNotExists)
 {
-    DataInventory dataInventory;
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     auto processor = HostCpuUsageProcessor(PROF_PATH_A);
     MOCKER_CPP(&Context::GetProfTimeRecordInfo).stubs().will(returnValue(true));
     MOCKER_CPP(&Utils::File::Exist).stubs().will(returnValue(false));
-    EXPECT_TRUE(processor.Run(dataInventory, PROCESSOR_NAME_CPU_USAGE));
-    EXPECT_FALSE(dataInventory.GetPtr<std::vector<CpuUsageData>>());
+    EXPECT_TRUE(processor.Run(PROCESSOR_NAME_CPU_USAGE));
+    EXPECT_FALSE(dataInventory.GetPtr<std::vector<CpuUsageData>>(Analysis::Common::HOST_ID));
 }
 
 TEST_F(HostUsageProcessorUTest, ShouldReturnOKWhenMemUsageProcessRunSuccess)
 {
-    DataInventory dataInventory;
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     auto processor = HostMemUsageProcessor(PROF_PATH_A);
-    EXPECT_TRUE(processor.Run(dataInventory, PROCESSOR_NAME_MEM_USAGE));
-    auto res = dataInventory.GetPtr<std::vector<MemUsageData>>();
+    EXPECT_TRUE(processor.Run(PROCESSOR_NAME_MEM_USAGE));
+    auto res = dataInventory.GetPtr<std::vector<MemUsageData>>(Analysis::Common::HOST_ID);
     EXPECT_EQ(2ul, res->size());
 }
 
 TEST_F(HostUsageProcessorUTest, TestHostMemUsageProcessorRunShouldReturnFalseWhenProcessDataFailed)
 {
-    DataInventory dataInventory;
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     auto processor = HostMemUsageProcessor(PROF_PATH_A);
 
     MOCKER_CPP(&DataProcessor::SaveToDataInventory<MemUsageData>).stubs().will(returnValue(false));
-    EXPECT_FALSE(processor.Run(dataInventory, PROCESSOR_NAME_MEM_USAGE));
+    EXPECT_FALSE(processor.Run(PROCESSOR_NAME_MEM_USAGE));
     MOCKER_CPP(&DataProcessor::SaveToDataInventory<MemUsageData>).reset();
 }
 
 TEST_F(HostUsageProcessorUTest, ShouldReturnFalseWhenMemUsageProcessReserveException)
 {
-    DataInventory dataInventory;
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     auto processor = HostMemUsageProcessor(PROF_PATH_A);
     MOCKER_CPP(&Context::GetProfTimeRecordInfo).stubs().will(returnValue(true));
     StubReserveFailureForVector<std::vector<MemUsageData>>();
-    EXPECT_FALSE(processor.Run(dataInventory, PROCESSOR_NAME_MEM_USAGE));
+    EXPECT_FALSE(processor.Run(PROCESSOR_NAME_MEM_USAGE));
     ResetReserveFailureForVector<std::vector<MemUsageData>>();
 }
 
 TEST_F(HostUsageProcessorUTest, ShouldReturnOKWhenDiskUsageProcessRunSuccess)
 {
-    DataInventory dataInventory;
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     auto processor = HostDiskUsageProcessor(PROF_PATH_A);
-    EXPECT_TRUE(processor.Run(dataInventory, PROCESSOR_NAME_DISK_USAGE));
-    auto res = dataInventory.GetPtr<std::vector<DiskUsageData>>();
+    EXPECT_TRUE(processor.Run(PROCESSOR_NAME_DISK_USAGE));
+    auto res = dataInventory.GetPtr<std::vector<DiskUsageData>>(Analysis::Common::HOST_ID);
     std::cout << "res size is " << res->size() << std::endl;
     EXPECT_EQ(2ul, res->size());
 }
 
 TEST_F(HostUsageProcessorUTest, TestHostDiskUsageProcessorRunShouldReturnFalseWhenProcessDataFailed)
 {
-    DataInventory dataInventory;
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     auto processor = HostDiskUsageProcessor(PROF_PATH_A);
 
     MOCKER_CPP(&DataProcessor::SaveToDataInventory<DiskUsageData>).stubs().will(returnValue(false));
-    EXPECT_FALSE(processor.Run(dataInventory, PROCESSOR_NAME_DISK_USAGE));
+    EXPECT_FALSE(processor.Run(PROCESSOR_NAME_DISK_USAGE));
     MOCKER_CPP(&DataProcessor::SaveToDataInventory<DiskUsageData>).reset();
 }
 
 TEST_F(HostUsageProcessorUTest, ShouldReturnFalseWhenDiskUsageProcessReserveException)
 {
-    DataInventory dataInventory;
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     auto processor = HostDiskUsageProcessor(PROF_PATH_A);
     MOCKER_CPP(&Context::GetProfTimeRecordInfo).stubs().will(returnValue(true));
     StubReserveFailureForVector<std::vector<DiskUsageData>>();
-    EXPECT_FALSE(processor.Run(dataInventory, PROCESSOR_NAME_DISK_USAGE));
+    EXPECT_FALSE(processor.Run(PROCESSOR_NAME_DISK_USAGE));
     ResetReserveFailureForVector<std::vector<DiskUsageData>>();
 }
 
 TEST_F(HostUsageProcessorUTest, ShouldReturnOKWhenNetworkUsageProcessRunSuccess)
 {
-    DataInventory dataInventory;
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     auto processor = HostNetworkUsageProcessor(PROF_PATH_A);
-    EXPECT_TRUE(processor.Run(dataInventory, PROCESSOR_NAME_NETWORK_USAGE));
-    auto res = dataInventory.GetPtr<std::vector<NetWorkUsageData>>();
+    EXPECT_TRUE(processor.Run(PROCESSOR_NAME_NETWORK_USAGE));
+    auto res = dataInventory.GetPtr<std::vector<NetWorkUsageData>>(Analysis::Common::HOST_ID);
     EXPECT_EQ(3ul, res->size());
 }
 
 TEST_F(HostUsageProcessorUTest, TestHostNetworkUsageProcessorRunShouldReturnFalseWhenProcessDataFailed)
 {
-    DataInventory dataInventory;
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     auto processor = HostNetworkUsageProcessor(PROF_PATH_A);
 
     MOCKER_CPP(&DataProcessor::SaveToDataInventory<NetWorkUsageData>).stubs().will(returnValue(false));
-    EXPECT_FALSE(processor.Run(dataInventory, PROCESSOR_NAME_NETWORK_USAGE));
+    EXPECT_FALSE(processor.Run(PROCESSOR_NAME_NETWORK_USAGE));
     MOCKER_CPP(&DataProcessor::SaveToDataInventory<NetWorkUsageData>).reset();
 }
 
 TEST_F(HostUsageProcessorUTest, ShouldReturnFalseWhenNetworkUsageProcessReserveException)
 {
-    DataInventory dataInventory;
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     auto processor = HostNetworkUsageProcessor(PROF_PATH_A);
     MOCKER_CPP(&Context::GetProfTimeRecordInfo).stubs().will(returnValue(true));
     StubReserveFailureForVector<std::vector<NetWorkUsageData>>();
-    EXPECT_FALSE(processor.Run(dataInventory, PROCESSOR_NAME_NETWORK_USAGE));
+    EXPECT_FALSE(processor.Run(PROCESSOR_NAME_NETWORK_USAGE));
     ResetReserveFailureForVector<std::vector<NetWorkUsageData>>();
 }
 
 TEST_F(HostUsageProcessorUTest, ShouldReturnOKWhenRuntimeApiProcessRunSuccess)
 {
-    DataInventory dataInventory;
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     auto processor = OSRuntimeApiProcessor(PROF_PATH_A);
-    EXPECT_TRUE(processor.Run(dataInventory, PROCESSOR_NAME_OSRT_API));
-    auto res = dataInventory.GetPtr<std::vector<OSRuntimeApiData>>();
+    EXPECT_TRUE(processor.Run(PROCESSOR_NAME_OSRT_API));
+    auto res = dataInventory.GetPtr<std::vector<OSRuntimeApiData>>(Analysis::Common::HOST_ID);
     EXPECT_EQ(3ul, res->size());
 }
 
 TEST_F(HostUsageProcessorUTest, TestOSRuntimeApiProcessorRunShouldReturnFalseWhenProcessDataFailed)
 {
-    DataInventory dataInventory;
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     auto processor = OSRuntimeApiProcessor(PROF_PATH_A);
 
     MOCKER_CPP(&DataProcessor::SaveToDataInventory<OSRuntimeApiData>).stubs().will(returnValue(false));
-    EXPECT_FALSE(processor.Run(dataInventory, PROCESSOR_NAME_OSRT_API));
+    EXPECT_FALSE(processor.Run(PROCESSOR_NAME_OSRT_API));
     MOCKER_CPP(&DataProcessor::SaveToDataInventory<OSRuntimeApiData>).reset();
 }
 
 TEST_F(HostUsageProcessorUTest, ShouldReturnFalseWhenRuntimeApiProcessReserveException)
 {
-    DataInventory dataInventory;
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     auto processor = OSRuntimeApiProcessor(PROF_PATH_A);
     MOCKER_CPP(&Context::GetProfTimeRecordInfo).stubs().will(returnValue(true));
     StubReserveFailureForVector<std::vector<OSRuntimeApiData>>();
-    EXPECT_FALSE(processor.Run(dataInventory, PROCESSOR_NAME_OSRT_API));
+    EXPECT_FALSE(processor.Run(PROCESSOR_NAME_OSRT_API));
     ResetReserveFailureForVector<std::vector<OSRuntimeApiData>>();
 }
 
@@ -361,9 +381,10 @@ TEST_F(HostUsageProcessorUTest, ShouldScaleFreqAndOrderCpuNoNumerically)
     ASSERT_TRUE(dbRunner->InsertData("CpuFreq", freqData));
 
     auto processor = HostCpuFreqProcessor(profile);
-    DataInventory dataInventory;
-    ASSERT_TRUE(processor.Run(dataInventory, PROCESSOR_NAME_CPU_FREQ));
-    auto res = dataInventory.GetPtr<std::vector<CpuFreqData>>();
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
+    ASSERT_TRUE(processor.Run(PROCESSOR_NAME_CPU_FREQ));
+    auto res = dataInventory.GetPtr<std::vector<CpuFreqData>>(Analysis::Common::HOST_ID);
     ASSERT_NE(res, nullptr);
     ASSERT_EQ(res->size(), 2UL);
     EXPECT_EQ((*res)[0].cpuNo, "2");

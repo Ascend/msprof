@@ -135,7 +135,9 @@ class UnifiedPmuProcessorUTest : public testing::Test
 
     static void TearDownTestCase() { EXPECT_TRUE(File::RemoveDir(UNIFIED_PMU_DIR, 0)); }
 
-    virtual void SetUp() {}
+    virtual void SetUp() {
+        DataInventory::GetInstance().Reset();
+}
 
     virtual void TearDown()
     {
@@ -154,9 +156,10 @@ TEST_F(UnifiedPmuProcessorUTest, TestTaskRunShouldReturnTrueWhenRunSuccess)
         {"ai_core_profiling_mode", TASK_BASED},           {"platform_version", "5"},
     };
     MOCKER_CPP(&Context::GetInfoByDeviceId).stubs().will(returnValue(record));
-    DataInventory dataInventory;
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     auto processor = UnifiedPmuProcessor(PROF_PATH);
-    EXPECT_TRUE(processor.Run(dataInventory, PROCESSOR_NAME_UNIFIED_PMU));
+    EXPECT_TRUE(processor.Run(PROCESSOR_NAME_UNIFIED_PMU));
     MOCKER_CPP(&Context::GetInfoByDeviceId).reset();
 }
 
@@ -196,9 +199,10 @@ TEST_F(UnifiedPmuProcessorUTest, TestTaskRunShouldCarryEndTimeForChipV1WithoutSu
     EXPECT_TRUE(metricRunner->CreateTable("MetricSummary", v1MetricSummary));
     EXPECT_TRUE(metricRunner->InsertData("MetricSummary", v1TaskData));
 
-    DataInventory dataInventory;
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     auto processor = UnifiedPmuProcessor(profDir);
-    EXPECT_TRUE(processor.Run(dataInventory, PROCESSOR_NAME_UNIFIED_PMU));
+    EXPECT_TRUE(processor.Run(PROCESSOR_NAME_UNIFIED_PMU));
 
     // 2个metric列 × 2个算子行 = 4条metric，end_time列不作为metric行落盘
     auto pmuData = dataInventory.GetPtr<std::vector<UnifiedTaskPmu>>();
@@ -265,9 +269,10 @@ TEST_F(UnifiedPmuProcessorUTest, TestTaskRunShouldCarryEndTimeWhenMetricSummaryH
     EXPECT_TRUE(metricRunner->CreateTable("MetricSummary", endTsMetricSummary));
     EXPECT_TRUE(metricRunner->InsertData("MetricSummary", endTsTaskData));
 
-    DataInventory dataInventory;
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     auto processor = UnifiedPmuProcessor(profDir);
-    EXPECT_TRUE(processor.Run(dataInventory, PROCESSOR_NAME_UNIFIED_PMU));
+    EXPECT_TRUE(processor.Run(PROCESSOR_NAME_UNIFIED_PMU));
 
     // 2个metric列 × 2个算子行 = 4条metric，end_time列不作为metric行落盘
     auto pmuData = dataInventory.GetPtr<std::vector<UnifiedTaskPmu>>();
@@ -308,9 +313,10 @@ TEST_F(UnifiedPmuProcessorUTest, TestTaskRunShouldReturnFalseWhenCheckColumnsFai
     // GetAndCheckTableColumns false
     std::vector<std::string> emptyTableColumns;
     MOCKER_CPP(&UnifiedPmuProcessor::GetAndCheckTableColumns).stubs().will(returnValue(emptyTableColumns));
-    DataInventory dataInventory1;
+    DataInventory& dataInventory1 = DataInventory::GetInstance();
+    dataInventory1.Reset();
     auto processor1 = UnifiedPmuProcessor(PROF_PATH);
-    EXPECT_FALSE(processor1.Run(dataInventory1, PROCESSOR_NAME_UNIFIED_PMU));
+    EXPECT_FALSE(processor1.Run(PROCESSOR_NAME_UNIFIED_PMU));
     MOCKER_CPP(&UnifiedPmuProcessor::GetAndCheckTableColumns).reset();
     MOCKER_CPP(&Context::GetProfTimeRecordInfo).reset();
 
@@ -328,23 +334,26 @@ TEST_F(UnifiedPmuProcessorUTest, TestTaskRunShouldReturnFalseWhenFormatDataFaile
     MOCKER_CPP(&Context::GetInfoByDeviceId).stubs().will(returnValue(record));
     // dataFormat empty
     MOCKER_CPP(&OTFormat::empty).stubs().will(returnValue(true));
-    DataInventory dataInventory1;
+    DataInventory& dataInventory1 = DataInventory::GetInstance();
+    dataInventory1.Reset();
     auto processor1 = UnifiedPmuProcessor(PROF_PATH);
-    EXPECT_FALSE(processor1.Run(dataInventory1, PROCESSOR_NAME_UNIFIED_PMU));
+    EXPECT_FALSE(processor1.Run(PROCESSOR_NAME_UNIFIED_PMU));
     MOCKER_CPP(&OTFormat::empty).reset();
 
     // Reserve failed
     Analysis::Test::StubReserveFailureForVector<std::vector<UnifiedTaskPmu>>();
-    DataInventory dataInventory2;
+    DataInventory& dataInventory2 = DataInventory::GetInstance();
+    dataInventory2.Reset();
     auto processor2 = UnifiedPmuProcessor(PROF_PATH);
-    EXPECT_FALSE(processor1.Run(dataInventory2, PROCESSOR_NAME_UNIFIED_PMU));
+    EXPECT_FALSE(processor1.Run(PROCESSOR_NAME_UNIFIED_PMU));
     Analysis::Test::ResetReserveFailureForVector<std::vector<UnifiedTaskPmu>>();
 
     // ProcessedDataFormat empty
     MOCKER_CPP(&std::vector<UnifiedTaskPmu>::empty).stubs().will(returnValue(true));
-    DataInventory dataInventory3;
+    DataInventory& dataInventory3 = DataInventory::GetInstance();
+    dataInventory3.Reset();
     auto processor3 = UnifiedPmuProcessor(PROF_PATH);
-    EXPECT_FALSE(processor3.Run(dataInventory1, PROCESSOR_NAME_UNIFIED_PMU));
+    EXPECT_FALSE(processor3.Run(PROCESSOR_NAME_UNIFIED_PMU));
     MOCKER_CPP(&std::vector<UnifiedTaskPmu>::empty).reset();
 
     MOCKER_CPP(&Context::GetInfoByDeviceId).reset();
@@ -358,9 +367,10 @@ TEST_F(UnifiedPmuProcessorUTest, TestSampleRunShouldReturnTrueWhenRunSuccess)
         {"ai_core_profiling_mode", SAMPLE_BASED},
     };
     MOCKER_CPP(&Context::GetInfoByDeviceId).stubs().will(returnValue(record));
-    DataInventory dataInventory;
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     auto processor = UnifiedPmuProcessor(PROF_PATH);
-    EXPECT_TRUE(processor.Run(dataInventory, PROCESSOR_NAME_UNIFIED_PMU));
+    EXPECT_TRUE(processor.Run(PROCESSOR_NAME_UNIFIED_PMU));
     MOCKER_CPP(&Context::GetInfoByDeviceId).reset();
 }
 
@@ -376,24 +386,27 @@ TEST_F(UnifiedPmuProcessorUTest, TestSampleRunShouldReturnFalseWhenTimelineOrSum
     // timeline GetProfTimeRecordInfo false + summary FormatSampleBasedSummaryData false
     MOCKER_CPP(&Context::GetProfTimeRecordInfo).stubs().will(returnValue(false));
     MOCKER_CPP(&UnifiedPmuProcessor::FormatSampleBasedSummaryData).stubs().will(returnValue(false));
-    DataInventory dataInventory1;
+    DataInventory& dataInventory1 = DataInventory::GetInstance();
+    dataInventory1.Reset();
     auto processor1 = UnifiedPmuProcessor(PROF_PATH);
-    EXPECT_FALSE(processor1.Run(dataInventory1, PROCESSOR_NAME_UNIFIED_PMU));
+    EXPECT_FALSE(processor1.Run(PROCESSOR_NAME_UNIFIED_PMU));
     MOCKER_CPP(&UnifiedPmuProcessor::FormatSampleBasedSummaryData).reset();
     MOCKER_CPP(&Context::GetProfTimeRecordInfo).reset();
 
     // timeline GetPmuFreq false
     MOCKER_CPP(&Context::GetPmuFreq).stubs().will(returnValue(false));
-    DataInventory dataInventory2;
+    DataInventory& dataInventory2 = DataInventory::GetInstance();
+    dataInventory2.Reset();
     auto processor2 = UnifiedPmuProcessor(PROF_PATH);
-    EXPECT_FALSE(processor2.Run(dataInventory2, PROCESSOR_NAME_UNIFIED_PMU));
+    EXPECT_FALSE(processor2.Run(PROCESSOR_NAME_UNIFIED_PMU));
     MOCKER_CPP(&Context::GetPmuFreq).reset();
 
     // timeline FormatSampleBasedTimelineData false
     MOCKER_CPP(&UnifiedPmuProcessor::FormatSampleBasedTimelineData).stubs().will(returnValue(false));
-    DataInventory dataInventory3;
+    DataInventory& dataInventory3 = DataInventory::GetInstance();
+    dataInventory3.Reset();
     auto processor3 = UnifiedPmuProcessor(PROF_PATH);
-    EXPECT_FALSE(processor3.Run(dataInventory3, PROCESSOR_NAME_UNIFIED_PMU));
+    EXPECT_FALSE(processor3.Run(PROCESSOR_NAME_UNIFIED_PMU));
     MOCKER_CPP(&UnifiedPmuProcessor::FormatSampleBasedTimelineData).reset();
 
     MOCKER_CPP(&Context::GetInfoByDeviceId).reset();
@@ -411,27 +424,30 @@ TEST_F(UnifiedPmuProcessorUTest, TestSampleRunShouldReturnFalseWhenFormatDataFai
     // dataFormat empty
     MOCKER_CPP(&OSSFormat::empty).stubs().will(returnValue(true));
     MOCKER_CPP(&OSTFormat::empty).stubs().will(returnValue(true));
-    DataInventory dataInventory1;
+    DataInventory& dataInventory1 = DataInventory::GetInstance();
+    dataInventory1.Reset();
     auto processor1 = UnifiedPmuProcessor(PROF_PATH);
-    EXPECT_FALSE(processor1.Run(dataInventory1, PROCESSOR_NAME_UNIFIED_PMU));
+    EXPECT_FALSE(processor1.Run(PROCESSOR_NAME_UNIFIED_PMU));
     MOCKER_CPP(&OSTFormat::empty).reset();
     MOCKER_CPP(&OSSFormat::empty).reset();
 
     // Reserve failed
     Analysis::Test::StubReserveFailureForVector<std::vector<UnifiedSampleTimelinePmu>>();
     Analysis::Test::StubReserveFailureForVector<std::vector<UnifiedSampleSummaryPmu>>();
-    DataInventory dataInventory2;
+    DataInventory& dataInventory2 = DataInventory::GetInstance();
+    dataInventory2.Reset();
     auto processor2 = UnifiedPmuProcessor(PROF_PATH);
-    EXPECT_FALSE(processor2.Run(dataInventory2, PROCESSOR_NAME_UNIFIED_PMU));
+    EXPECT_FALSE(processor2.Run(PROCESSOR_NAME_UNIFIED_PMU));
     Analysis::Test::ResetReserveFailureForVector<std::vector<UnifiedSampleTimelinePmu>>();
     Analysis::Test::ResetReserveFailureForVector<std::vector<UnifiedSampleSummaryPmu>>();
 
     // ProcessedDataFormat empty
     MOCKER_CPP(&std::vector<UnifiedTaskPmu>::empty).stubs().will(returnValue(true));
     MOCKER_CPP(&std::vector<UnifiedSampleSummaryPmu>::empty).stubs().will(returnValue(true));
-    DataInventory dataInventory3;
+    DataInventory& dataInventory3 = DataInventory::GetInstance();
+    dataInventory3.Reset();
     auto processor3 = UnifiedPmuProcessor(PROF_PATH);
-    EXPECT_FALSE(processor3.Run(dataInventory1, PROCESSOR_NAME_UNIFIED_PMU));
+    EXPECT_FALSE(processor3.Run(PROCESSOR_NAME_UNIFIED_PMU));
     MOCKER_CPP(&std::vector<UnifiedSampleSummaryPmu>::empty).reset();
     MOCKER_CPP(&std::vector<UnifiedTaskPmu>::empty).reset();
 
@@ -451,8 +467,9 @@ TEST_F(UnifiedPmuProcessorUTest, TestWhenNoDBShouldReturnTrue)
 
     MOCKER_CPP(&Context::GetInfoByDeviceId).stubs().will(returnValue(record));
     auto processor1 = UnifiedPmuProcessor(profTest);
-    DataInventory dataInventory1;
-    EXPECT_TRUE(processor1.Run(dataInventory1, PROCESSOR_NAME_UNIFIED_PMU));
+    DataInventory& dataInventory1 = DataInventory::GetInstance();
+    dataInventory1.Reset();
+    EXPECT_TRUE(processor1.Run(PROCESSOR_NAME_UNIFIED_PMU));
     MOCKER_CPP(&Context::GetInfoByDeviceId).reset();
 
     record = {
@@ -461,9 +478,209 @@ TEST_F(UnifiedPmuProcessorUTest, TestWhenNoDBShouldReturnTrue)
     };
     MOCKER_CPP(&Context::GetInfoByDeviceId).stubs().will(returnValue(record));
     auto processor2 = UnifiedPmuProcessor(profTest);
-    DataInventory dataInventory2;
-    EXPECT_TRUE(processor2.Run(dataInventory1, PROCESSOR_NAME_UNIFIED_PMU));
+    DataInventory& dataInventory2 = DataInventory::GetInstance();
+    dataInventory2.Reset();
+    EXPECT_TRUE(processor2.Run(PROCESSOR_NAME_UNIFIED_PMU));
     MOCKER_CPP(&Context::GetInfoByDeviceId).reset();
 
     EXPECT_TRUE(File::RemoveDir(profTest, 0));
+}
+
+namespace
+{
+// 数据中心命中的 MetricSummary 表列序按写方(hal_metric.h 注释)生成：
+// 算子 id 列在前，AIC 的 PMU 列夹在 aic_total_cycles 与 aiv_total_time 之间，
+// AIV 的 PMU 列夹在 aiv_total_cycles 与 end_time 之间。
+const TableColumns INVENTORY_HIT_PMU_COLUMNS = {
+    {"task_id", SQL_INTEGER_TYPE},
+    {"stream_id", SQL_INTEGER_TYPE},
+    {"subtask_id", SQL_INTEGER_TYPE},
+    {"batch_id", SQL_INTEGER_TYPE},
+    {"aic_total_time", SQL_NUMERIC_TYPE},
+    {"aic_total_cycles", SQL_INTEGER_TYPE},
+    {"aic_mac_time", SQL_NUMERIC_TYPE},
+    {"aic_mte1_time", SQL_NUMERIC_TYPE},
+    {"aiv_total_time", SQL_NUMERIC_TYPE},
+    {"aiv_total_cycles", SQL_INTEGER_TYPE},
+    {"aiv_vec_time", SQL_NUMERIC_TYPE},
+    {"aiv_mte2_time", SQL_NUMERIC_TYPE},
+    {"end_time", SQL_INTEGER_TYPE},
+};
+
+// 与 INVENTORY_HIT_PMU_COLUMNS 同序：task_id, stream_id, subtask_id, batch_id,
+// aic_total_time, aic_total_cycles, aic_mac_time, aic_mte1_time,
+// aiv_total_time, aiv_total_cycles, aiv_vec_time, aiv_mte2_time, end_time
+using InventoryHitPmuRow =
+    std::tuple<uint32_t, uint32_t, uint32_t, uint32_t, double, uint64_t, double, double, double, uint64_t, double,
+               double, uint64_t>;
+using InventoryHitPmuRows = std::vector<InventoryHitPmuRow>;
+
+const InventoryHitPmuRows INVENTORY_HIT_PMU_ROWS = {
+    {22, 68, 2344, 0, 1.5, 14135332, 2.25, 0.5, 3.0, 6668981, 0.75, 0.25, 36470610891630ULL},
+    {23, 68, 2356, 0, 2.5, 14527061, 3.25, 0.75, 4.0, 6785309, 0.5, 0.125, 36470610991630ULL},
+    {24, 68, 2357, 0, 3.5, 13939056, 4.25, 0.25, 1.0, 5497563, 0.25, 0.5, 36470611091630ULL},
+};
+
+// 表里可作为 metric 行的列(task_id 等 4 个算子 id 列与 end_time 列不作为 metric 行落盘)
+const std::size_t INVENTORY_HIT_PMU_COLUMN_COUNT = 8;
+
+// 数据中心命中用例自己建立 device info 的 mock，保证每个用例可单独运行、不依赖其它用例残留的 mock
+nlohmann::json MakeInventoryHitDeviceInfo()
+{
+    return nlohmann::json{
+        {"startCollectionTimeBegin", "1701069323851824"},
+        {"endCollectionTimeEnd", "1701069338041681"},
+        {"startClockMonotonicRaw", "36470610791630"},
+        {"DeviceInfo", {{{"aic_frequency", "1000"}, {"ai_core_num", 24}}}},
+        {"ai_core_profiling_mode", TASK_BASED},
+        // chipV4(stars)，task-based pmu 处理的前提
+        {"platform_version", "5"},
+    };
+}
+
+void StubInventoryHitDeviceInfo()
+{
+    nlohmann::json record = MakeInventoryHitDeviceInfo();
+    MOCKER_CPP(&Context::GetInfoByDeviceId).reset();
+    MOCKER_CPP(&Context::GetInfoByDeviceId).stubs().will(returnValue(record));
+}
+
+// 中间库行 -> 数据中心交接结构体；与写方落库口径一致，保证两条路径拿到完全相同的输入。
+std::vector<MetricSummaryRow> ToInventoryHitSamples(const InventoryHitPmuRows &rows, uint16_t deviceId)
+{
+    std::vector<MetricSummaryRow> samples;
+    samples.reserve(rows.size());
+    for (const auto &row : rows)
+    {
+        MetricSummaryRow sample;
+        sample.deviceId = deviceId;
+        sample.taskId = std::get<0>(row);
+        sample.streamId = std::get<1>(row);
+        sample.subtaskId = std::get<2>(row);
+        sample.batchId = std::get<3>(row);
+        sample.aicTotalTime = std::get<4>(row);
+        sample.aicTotalCycles = std::get<5>(row);
+        sample.aicPmuResult = {std::get<6>(row), std::get<7>(row)};
+        sample.aivTotalTime = std::get<8>(row);
+        sample.aivTotalCycles = std::get<9>(row);
+        sample.aivPmuResult = {std::get<10>(row), std::get<11>(row)};
+        sample.endTime = std::get<12>(row);
+        samples.push_back(sample);
+    }
+    return samples;
+}
+
+bool CreateInventoryHitMetricDb(const std::string &sqlitePath, const InventoryHitPmuRows &rows)
+{
+    std::shared_ptr<DBRunner> metricRunner =
+        std::make_shared<DBRunner>(File::PathJoin({sqlitePath, "metric_summary.db"}));
+    if (!metricRunner->CreateTable("MetricSummary", INVENTORY_HIT_PMU_COLUMNS))
+    {
+        return false;
+    }
+    // 只建表、不落数据行时用于验证数据中心命中不再读中间库数据
+    return rows.empty() ? true : metricRunner->InsertData("MetricSummary", rows);
+}
+
+void PrepareInventoryHitProfPath(const std::string &profPath)
+{
+    ASSERT_TRUE(File::CreateDir(UNIFIED_PMU_DIR));
+    if (File::Exist(profPath))
+    {
+        ASSERT_TRUE(File::RemoveDir(profPath, 0));
+    }
+    ASSERT_TRUE(File::CreateDir(profPath));
+    ASSERT_TRUE(File::CreateDir(File::PathJoin({profPath, DEVICE_PREFIX + "0"})));
+}
+
+void ExpectTaskPmuEqual(const std::vector<UnifiedTaskPmu> &expected, const std::vector<UnifiedTaskPmu> &actual)
+{
+    ASSERT_EQ(expected.size(), actual.size());
+    for (std::size_t i = 0; i < expected.size(); ++i)
+    {
+        EXPECT_EQ(expected[i].deviceId, actual[i].deviceId);
+        EXPECT_EQ(expected[i].streamId, actual[i].streamId);
+        EXPECT_EQ(expected[i].taskId, actual[i].taskId);
+        EXPECT_EQ(expected[i].subtaskId, actual[i].subtaskId);
+        EXPECT_EQ(expected[i].batchId, actual[i].batchId);
+        EXPECT_EQ(expected[i].header, actual[i].header);
+        EXPECT_DOUBLE_EQ(expected[i].value, actual[i].value);
+        EXPECT_EQ(expected[i].timestamp, actual[i].timestamp);
+    }
+}
+}  // namespace
+
+// P0：数据中心命中路径与中间库回退路径的输出必须逐字段一致
+TEST_F(UnifiedPmuProcessorUTest, InventoryHitMatchesDbPath)
+{
+    StubInventoryHitDeviceInfo();
+    const std::string profPath = File::PathJoin({UNIFIED_PMU_DIR, "PROF_inventory_hit"});
+    const std::string devicePath = File::PathJoin({profPath, DEVICE_PREFIX + "0"});
+    const std::string sqlitePath = File::PathJoin({devicePath, SQLITE});
+    PrepareInventoryHitProfPath(profPath);
+    ASSERT_TRUE(File::CreateDir(sqlitePath));
+    ASSERT_TRUE(CreateInventoryHitMetricDb(sqlitePath, INVENTORY_HIT_PMU_ROWS));
+    // deviceId 由采集目录名解析，不硬编码
+    const uint16_t deviceId = Analysis::Utils::GetDeviceIdByDevicePath(devicePath);
+    ASSERT_NE(INVALID_DEVICE_ID, deviceId);
+
+    // 1) 中间库回退路径基线
+    DataInventory& dbInventory = DataInventory::GetInstance();
+    dbInventory.Reset();
+    UnifiedPmuProcessor dbProcessor(profPath);
+    ASSERT_TRUE(dbProcessor.Run(PROCESSOR_NAME_UNIFIED_PMU));
+    const auto dbPmuData = dbInventory.GetPtr<std::vector<UnifiedTaskPmu>>();
+    ASSERT_NE(nullptr, dbPmuData);
+    // 先对基线条数硬断言，避免两条路径都为空时"逐字段一致"假通过
+    ASSERT_EQ(INVENTORY_HIT_PMU_ROWS.size() * INVENTORY_HIT_PMU_COLUMN_COUNT, dbPmuData->size());
+
+    // 2) 数据中心命中路径：中间库只保留表结构、不留数据行（证明取数不依赖中间库数据行），
+    //    再注入与中间库完全同内容的交接行
+    ASSERT_TRUE(File::RemoveDir(sqlitePath, 0));
+    ASSERT_TRUE(File::CreateDir(sqlitePath));
+    ASSERT_TRUE(CreateInventoryHitMetricDb(sqlitePath, InventoryHitPmuRows{}));
+    auto samples =
+        std::make_shared<std::vector<MetricSummaryRow>>(ToInventoryHitSamples(INVENTORY_HIT_PMU_ROWS, deviceId));
+    DataInventory& dcInventory = DataInventory::GetInstance();
+    dcInventory.Reset();
+    ASSERT_TRUE(dcInventory.Inject(std::move(samples), deviceId));
+    UnifiedPmuProcessor dcProcessor(profPath);
+    ASSERT_TRUE(dcProcessor.Run(PROCESSOR_NAME_UNIFIED_PMU));
+    const auto dcPmuData = dcInventory.GetPtr<std::vector<UnifiedTaskPmu>>();
+    ASSERT_NE(nullptr, dcPmuData);
+
+    ExpectTaskPmuEqual(*dbPmuData, *dcPmuData);
+    MOCKER_CPP(&Context::GetInfoByDeviceId).reset();
+    EXPECT_TRUE(File::RemoveDir(profPath, 0));
+}
+
+// P1：注入命中后不再读中间库数据行，Run 仍应成功且输出非空、条数与注入行数一致
+// 说明：UnifiedPmuProcessor 的表头与 PMU 列区间来自中间库表结构（交接行本身不带列序），
+// 因此这里保留空表结构、一行不落，验证取数完全不依赖中间库数据行。
+TEST_F(UnifiedPmuProcessorUTest, InventoryHitOmitsDbRead)
+{
+    StubInventoryHitDeviceInfo();
+    const std::string profPath = File::PathJoin({UNIFIED_PMU_DIR, "PROF_inventory_hit_no_db"});
+    const std::string devicePath = File::PathJoin({profPath, DEVICE_PREFIX + "0"});
+    const std::string sqlitePath = File::PathJoin({devicePath, SQLITE});
+    PrepareInventoryHitProfPath(profPath);
+    ASSERT_TRUE(File::CreateDir(sqlitePath));
+    ASSERT_TRUE(CreateInventoryHitMetricDb(sqlitePath, InventoryHitPmuRows{}));
+    const uint16_t deviceId = Analysis::Utils::GetDeviceIdByDevicePath(devicePath);
+    ASSERT_NE(INVALID_DEVICE_ID, deviceId);
+
+    auto samples =
+        std::make_shared<std::vector<MetricSummaryRow>>(ToInventoryHitSamples(INVENTORY_HIT_PMU_ROWS, deviceId));
+    DataInventory& inventory = DataInventory::GetInstance();
+    inventory.Reset();
+    ASSERT_TRUE(inventory.Inject(std::move(samples), deviceId));
+
+    UnifiedPmuProcessor processor(profPath);
+    EXPECT_TRUE(processor.Run(PROCESSOR_NAME_UNIFIED_PMU));
+    const auto pmuData = inventory.GetPtr<std::vector<UnifiedTaskPmu>>();
+    ASSERT_NE(nullptr, pmuData);
+    EXPECT_FALSE(pmuData->empty());
+    EXPECT_EQ(INVENTORY_HIT_PMU_ROWS.size() * INVENTORY_HIT_PMU_COLUMN_COUNT, pmuData->size());
+    MOCKER_CPP(&Context::GetInfoByDeviceId).reset();
+    EXPECT_TRUE(File::RemoveDir(profPath, 0));
 }

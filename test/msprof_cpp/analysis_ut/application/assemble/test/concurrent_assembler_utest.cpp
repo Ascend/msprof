@@ -357,7 +357,7 @@ std::vector<nlohmann::json> ExpectedJson()
     return events;
 }
 
-bool RunDbSaver(const std::string &dbPath, DataInventory &inventory, const std::string &processor)
+bool RunDbSaver(const std::string &dbPath, const std::string &processor)
 {
     TopoBuildContext context;
     context.dbPath = dbPath;
@@ -373,7 +373,7 @@ bool RunDbSaver(const std::string &dbPath, DataInventory &inventory, const std::
     {
         return false;
     }
-    return process->Run(inventory, Analysis::Infra::Context()) == Analysis::ANALYSIS_OK;
+    return process->Run(Analysis::Infra::Context()) == Analysis::ANALYSIS_OK;
 }
 }  // namespace
 
@@ -382,6 +382,8 @@ class ConcurrentAssemblerUTest : public testing::Test
    protected:
     void SetUp() override
     {
+        Analysis::Infra::DataInventory::GetInstance().Reset();
+
         DeliverableConsumer::Instance().FinishTimeline();
         DeliverableConsumer::Instance().CloseAllDb();
         DeliverableConsumer::Instance().ResetOk();
@@ -411,7 +413,8 @@ class ConcurrentAssemblerUTest : public testing::Test
 
 TEST_F(ConcurrentAssemblerUTest, ShouldKeepDeliverableContentWhenAssemblersRunTogether)
 {
-    DataInventory inventory;
+    DataInventory& inventory = Analysis::Infra::DataInventory::GetInstance();
+    inventory.Reset();
     auto npuData = Share(MakeNpuMem());
     auto ddrData = Share(MakeDdr());
     auto llcData = Share(MakeLlc());
@@ -428,7 +431,7 @@ TEST_F(ConcurrentAssemblerUTest, ShouldKeepDeliverableContentWhenAssemblersRunTo
     inventory.Inject(std::move(ddrData));
     inventory.Inject(std::move(llcData));
     inventory.Inject(std::move(pageFaultData));
-    inventory.Inject(std::move(apiData));
+    inventory.Inject(std::move(apiData), Analysis::Common::HOST_ID);
     inventory.Inject(std::move(moduleData));
 
     const std::string dbPath = DBAssembler::MakeDBPath(DB_DIR);
@@ -439,37 +442,37 @@ TEST_F(ConcurrentAssemblerUTest, ShouldKeepDeliverableContentWhenAssemblersRunTo
     Launch(threads, failureMu, failures, "npu_mem", [&inventory]()
            {
                NpuMemAssembler assembler;
-               return assembler.Run(inventory, PROF_PATH);
+               return assembler.Run(PROF_PATH);
            });
     Launch(threads, failureMu, failures, "ddr", [&inventory]()
            {
                DDRAssembler assembler;
-               return assembler.Run(inventory, PROF_PATH);
+               return assembler.Run(PROF_PATH);
            });
     Launch(threads, failureMu, failures, "llc", [&inventory]()
            {
                LLcAssembler assembler;
-               return assembler.Run(inventory, PROF_PATH);
+               return assembler.Run(PROF_PATH);
            });
     Launch(threads, failureMu, failures, "page_fault", [&inventory]()
            {
                PageFaultAssembler assembler(PROCESSOR_NAME_PAGE_FAULT, PROF_PATH);
-               return assembler.Run(inventory);
+               return assembler.Run();
            });
     Launch(threads, failureMu, failures, "api_statistic", [&inventory]()
            {
                ApiStatisticAssembler assembler(API_STATISTIC_NAME, PROF_PATH);
-               return assembler.Run(inventory);
+               return assembler.Run();
            });
     Launch(threads, failureMu, failures, "npu_module_mem", [&inventory]()
            {
                NpuModuleMemAssembler assembler(PROCESSOR_NAME_NPU_MODULE_MEM, PROF_PATH);
-               return assembler.Run(inventory);
+               return assembler.Run();
            });
-    Launch(threads, failureMu, failures, "db_ddr", [dbPath, &inventory]()
-           { return RunDbSaver(dbPath, inventory, PROCESSOR_NAME_DDR); });
-    Launch(threads, failureMu, failures, "db_npu_module_mem", [dbPath, &inventory]()
-           { return RunDbSaver(dbPath, inventory, PROCESSOR_NAME_NPU_MODULE_MEM); });
+    Launch(threads, failureMu, failures, "db_ddr", [dbPath]()
+           { return RunDbSaver(dbPath, PROCESSOR_NAME_DDR); });
+    Launch(threads, failureMu, failures, "db_npu_module_mem", [dbPath]()
+           { return RunDbSaver(dbPath, PROCESSOR_NAME_NPU_MODULE_MEM); });
     for (size_t i = 0; i < threads.size(); ++i)
     {
         threads[i].join();

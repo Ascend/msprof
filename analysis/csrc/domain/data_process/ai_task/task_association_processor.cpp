@@ -93,8 +93,10 @@ bool associateTasks(const std::vector<TaskInfoData> &taskInfoData, const std::ve
 
 TaskAssociationProcessor::TaskAssociationProcessor(const std::string &profPaths) : DataProcessor(profPaths) {}
 
-bool TaskAssociationProcessor::Process(DataInventory &dataInventory)
+bool TaskAssociationProcessor::Process()
 {
+    DataInventory &dataInventory = DataInventory::GetInstance();
+
     auto taskInfoData = dataInventory.GetPtr<std::vector<TaskInfoData>>();
     auto ascendTaskData = dataInventory.GetPtr<std::vector<AscendTaskData>>();
     if (taskInfoData == nullptr || ascendTaskData == nullptr)

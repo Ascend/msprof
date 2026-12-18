@@ -73,8 +73,10 @@ void GenerateLLcTrace(const std::vector<LLcData> &llcData, const std::unordered_
     }
 }
 
-uint8_t LLcAssembler::AssembleData(DataInventory &dataInventory, const std::string &profPath)
+uint8_t LLcAssembler::AssembleData(const std::string &profPath)
 {
+    DataInventory &dataInventory = DataInventory::GetInstance();
+
     auto LlcData = dataInventory.GetPtr<std::vector<LLcData>>();
     if (LlcData == nullptr)
     {

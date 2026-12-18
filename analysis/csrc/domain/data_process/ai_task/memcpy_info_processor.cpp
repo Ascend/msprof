@@ -30,37 +30,53 @@ using namespace Analysis::Common;
 
 MemcpyInfoProcessor::MemcpyInfoProcessor(const std::string &profPath) : DataProcessor(profPath) {}
 
-bool MemcpyInfoProcessor::Process(DataInventory &dataInventory)
+bool MemcpyInfoProcessor::Process()
 {
-    DBInfo runtimeDB("runtime.db", "MemcpyInfo");
-    std::string dbPath = Utils::File::PathJoin({profPath_, HOST, SQLITE, runtimeDB.dbName});
-    if (!runtimeDB.ConstructDBRunner(dbPath))
+    DataInventory &dataInventory = DataInventory::GetInstance();
+
+    // 数据中心优先：写方（MemcpyInfoDumper）在落库成功后发布了与落库行同源同量的全量样本，
+    // host 侧整表只有一份，键为 HOST_ID；命中时不再读中间库，缺失则回退原 DB 路径。
+    std::vector<MemcpyInfoRow> oriData;
+    bool servedByInventory = false;
+    // host 整表只有一份（键为 HOST_ID）：指针非空即表示数据中心有该类型数据，不再自己检索/判空。
+    const auto hostRows = dataInventory.GetHostPtr<std::vector<MemcpyInfoRow>>();
+    if (hostRows != nullptr)
     {
-        return false;
+        oriData = *hostRows;
+        servedByInventory = true;
     }
-    // 并不是所有场景都有memcpyInfo数据
-    auto status = CheckPathAndTable(dbPath, runtimeDB, false);
-    if (status == CHECK_FAILED)
+    if (!servedByInventory)
     {
-        return false;
+        DBInfo runtimeDB("runtime.db", "MemcpyInfo");
+        std::string dbPath = Utils::File::PathJoin({profPath_, HOST, SQLITE, runtimeDB.dbName});
+        if (!runtimeDB.ConstructDBRunner(dbPath))
+        {
+            return false;
+        }
+        // 并不是所有场景都有memcpyInfo数据
+        auto status = CheckPathAndTable(dbPath, runtimeDB, false);
+        if (status == CHECK_FAILED)
+        {
+            return false;
+        }
+        else if (status == NOT_EXIST)
+        {
+            return true;
+        }
+        oriData = ToSamples(LoadData(runtimeDB, dbPath));
+        if (oriData.empty())
+        {
+            ERROR("MemcpyInfo original data is empty. DBPath is %", dbPath);
+            return false;
+        }
     }
-    else if (status == NOT_EXIST)
-    {
-        return true;
-    }
-    auto memcpyInfoData = LoadData(runtimeDB, dbPath);
-    if (memcpyInfoData.empty())
-    {
-        ERROR("MemcpyInfo original data is empty. DBPath is %", dbPath);
-        return false;
-    }
-    auto processedData = FormatData(memcpyInfoData);
+    auto processedData = FormatData(oriData);
     if (processedData.empty())
     {
         ERROR("format memcpyInfo data error");
         return false;
     }
-    if (!SaveToDataInventory<MemcpyInfoData>(std::move(processedData), dataInventory, PROCESSOR_NAME_MEMCPY_INFO))
+    if (!SaveToDataInventory<MemcpyInfoData>(std::move(processedData), PROCESSOR_NAME_MEMCPY_INFO))
     {
         ERROR("Save data failed, %.", PROCESSOR_NAME_MEMCPY_INFO);
         return false;
@@ -86,7 +102,23 @@ MemcpyInfoFormat MemcpyInfoProcessor::LoadData(const DBInfo &runtimeDB, const st
     return oriData;
 }
 
-std::vector<MemcpyInfoData> MemcpyInfoProcessor::FormatData(const MemcpyInfoFormat &oriData)
+std::vector<MemcpyInfoRow> MemcpyInfoProcessor::ToSamples(const MemcpyInfoFormat &oriData)
+{
+    std::vector<MemcpyInfoRow> samples;
+    samples.reserve(oriData.size());
+    for (const auto &row : oriData)
+    {
+        // 与 SQL 读取的列序保持一致：
+        // stream_id, batch_id, task_id, context_id, device_id, data_size, memcpy_direction
+        MemcpyInfoRow sample;
+        std::tie(sample.streamId, sample.batchId, sample.taskId, sample.contextId, sample.deviceId, sample.dataSize,
+                 sample.memcpyDirection) = row;
+        samples.push_back(sample);
+    }
+    return samples;
+}
+
+std::vector<MemcpyInfoData> MemcpyInfoProcessor::FormatData(const std::vector<MemcpyInfoRow> &oriData)
 {
     std::vector<MemcpyInfoData> formatData;
     if (!Reserve(formatData, oriData.size()))
@@ -95,10 +127,15 @@ std::vector<MemcpyInfoData> MemcpyInfoProcessor::FormatData(const MemcpyInfoForm
         return formatData;
     }
     MemcpyInfoData data;
-    for (const auto &row : oriData)
+    for (const auto &sample : oriData)
     {
-        std::tie(data.taskId.streamId, data.taskId.batchId, data.taskId.taskId, data.taskId.contextId,
-                 data.taskId.deviceId, data.dataSize, data.memcpyOperation) = row;
+        data.taskId.streamId = sample.streamId;
+        data.taskId.batchId = sample.batchId;
+        data.taskId.taskId = sample.taskId;
+        data.taskId.contextId = sample.contextId;
+        data.taskId.deviceId = sample.deviceId;
+        data.dataSize = sample.dataSize;
+        data.memcpyOperation = sample.memcpyDirection;
         formatData.push_back(data);
     }
     return formatData;

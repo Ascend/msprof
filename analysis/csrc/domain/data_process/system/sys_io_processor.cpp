@@ -47,7 +47,7 @@ SysIOProcessor::SysIOProcessor(const std::string &profPath, const std::string &p
 {
 }
 
-bool SysIOProcessor::Process(DataInventory &dataInventory)
+bool SysIOProcessor::Process()
 {
     bool flag = true;
     std::vector<SysIOOriginalData> allProcessedData;
@@ -58,11 +58,10 @@ bool SysIOProcessor::Process(DataInventory &dataInventory)
     {
         flag = ProcessSingleDevice(devicePath, allProcessedData, allSummaryData) && flag;
     }
-    return SaveData(allProcessedData, allSummaryData, dataInventory) && flag;
+    return SaveData(allProcessedData, allSummaryData) && flag;
 }
 
-bool SysIOProcessor::SaveData(std::vector<SysIOOriginalData> &timelineData, std::vector<SysIOReportData> &summaryData,
-                              DataInventory &dataInventory)
+bool SysIOProcessor::SaveData(std::vector<SysIOOriginalData> &timelineData, std::vector<SysIOReportData> &summaryData)
 {
     bool flag = true;
     if (!timelineData.empty())
@@ -73,7 +72,7 @@ bool SysIOProcessor::SaveData(std::vector<SysIOOriginalData> &timelineData, std:
             NicOriginalData nicOriginalData;
             nicOriginalData.sysIOOriginalData = std::move(timelineData);
             allNicOriginalData.push_back(nicOriginalData);
-            if (!SaveToDataInventory<NicOriginalData>(std::move(allNicOriginalData), dataInventory, processorName_))
+            if (!SaveToDataInventory<NicOriginalData>(std::move(allNicOriginalData), processorName_))
             {
                 flag = false;
                 ERROR("Save NicOriginalData Data To DataInventory failed, profPath is %", profPath_);
@@ -85,7 +84,7 @@ bool SysIOProcessor::SaveData(std::vector<SysIOOriginalData> &timelineData, std:
             RoceOriginalData roceOriginalData;
             roceOriginalData.sysIOOriginalData = std::move(timelineData);
             allRoceOriginalData.push_back(roceOriginalData);
-            if (!SaveToDataInventory<RoceOriginalData>(std::move(allRoceOriginalData), dataInventory, processorName_))
+            if (!SaveToDataInventory<RoceOriginalData>(std::move(allRoceOriginalData), processorName_))
             {
                 flag = false;
                 ERROR("Save RoceOriginalData Data To DataInventory failed, profPath is %", profPath_);
@@ -101,7 +100,7 @@ bool SysIOProcessor::SaveData(std::vector<SysIOOriginalData> &timelineData, std:
             NicReportData nicReportData;
             nicReportData.sysIOReportData = std::move(summaryData);
             allNicReportData.push_back(nicReportData);
-            if (!SaveToDataInventory<NicReportData>(std::move(allNicReportData), dataInventory, processorName_))
+            if (!SaveToDataInventory<NicReportData>(std::move(allNicReportData), processorName_))
             {
                 flag = false;
                 ERROR("Save NicReportData Data To DataInventory failed, profPath is %", profPath_);
@@ -113,7 +112,7 @@ bool SysIOProcessor::SaveData(std::vector<SysIOOriginalData> &timelineData, std:
             RoceReportData roceReportData;
             roceReportData.sysIOReportData = std::move(summaryData);
             allRoceReportData.push_back(roceReportData);
-            if (!SaveToDataInventory<RoceReportData>(std::move(allRoceReportData), dataInventory, processorName_))
+            if (!SaveToDataInventory<RoceReportData>(std::move(allRoceReportData), processorName_))
             {
                 flag = false;
                 ERROR("Save RoceReportData Data To DataInventory failed, profPath is %", profPath_);
@@ -271,7 +270,7 @@ SysIOTimelineProcessor::SysIOTimelineProcessor(const std::string &profPath, cons
 {
 }
 
-bool SysIOTimelineProcessor::Process(DataInventory &dataInventory)
+bool SysIOTimelineProcessor::Process()
 {
     bool flag = true;
     std::vector<SysIOReceiveSendData> allProcessedData;
@@ -291,7 +290,7 @@ bool SysIOTimelineProcessor::Process(DataInventory &dataInventory)
         NicReceiveSendData nicReceiveSendData;
         nicReceiveSendData.sysIOReceiveSendData = std::move(allProcessedData);
         allNicReceiveSendData.push_back(nicReceiveSendData);
-        if (!SaveToDataInventory<NicReceiveSendData>(std::move(allNicReceiveSendData), dataInventory, processorName_))
+        if (!SaveToDataInventory<NicReceiveSendData>(std::move(allNicReceiveSendData), processorName_))
         {
             flag = false;
             ERROR("Save % Data To DataInventory failed, profPath is %", processorName_, profPath_);
@@ -303,7 +302,7 @@ bool SysIOTimelineProcessor::Process(DataInventory &dataInventory)
         RoceReceiveSendData roceReceiveSendData;
         roceReceiveSendData.sysIOReceiveSendData = std::move(allProcessedData);
         allRoceReceiveSendData.push_back(roceReceiveSendData);
-        if (!SaveToDataInventory<RoceReceiveSendData>(std::move(allRoceReceiveSendData), dataInventory, processorName_))
+        if (!SaveToDataInventory<RoceReceiveSendData>(std::move(allRoceReceiveSendData), processorName_))
         {
             flag = false;
             ERROR("Save % Data To DataInventory failed, profPath is %", processorName_, profPath_);

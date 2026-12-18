@@ -17,10 +17,13 @@
 #ifndef ANALYSIS_APPLICATION_AICORE_FREQ_PROCESSOR_H
 #define ANALYSIS_APPLICATION_AICORE_FREQ_PROCESSOR_H
 
+#include <tuple>
 #include <vector>
 
 #include "analysis/csrc/domain/data_process/data_processor.h"
+#include "analysis/csrc/domain/entities/hal/include/hal_freq.h"
 #include "analysis/csrc/domain/entities/viewer_data/system/include/low_power_data.h"
+#include "analysis/csrc/infrastructure/utils/time_utils.h"
 
 namespace Analysis
 {
@@ -38,12 +41,15 @@ class AicoreFreqProcessor : public DataProcessor
     explicit AicoreFreqProcessor(const std::string& profPath);
 
    private:
-    bool Process(DataInventory& dataInventory);
-    bool ProcessData(const std::string& devicePath, OriFreqDataFormat& oriData);
+    bool Process();
+    bool ProcessSingleDevice(const std::string& devicePath, bool skipDetailData,
+                             std::vector<LowPowerData>& allProcessedData);
+    bool ProcessData(const std::string& devicePath, std::vector<FreqRow>& freqData);
     OriFreqDataFormat LoadData(const std::string& dbPath, DBInfo& freqDB);
-    bool FormatData(const uint16_t& deviceId, const Utils::ProfTimeRecord& timeRecord,
-                    const Utils::SyscntConversionParams& params, const OriFreqDataFormat& freqData,
-                    std::vector<LowPowerData>& processedData);
+    // 中间库行 -> 数据中心业务结构体，保证落库回退路径与数据中心路径共用同一个 FormatData
+    static std::vector<FreqRow> ToFreqSamples(const OriFreqDataFormat& oriData);
+    bool FormatData(const Utils::LocaltimeContext& localtimeContext, const Utils::SyscntConversionParams& params,
+                    const std::vector<FreqRow>& freqData, std::vector<LowPowerData>& processedData);
 };
 }  // namespace Domain
 }  // namespace Analysis

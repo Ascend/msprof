@@ -41,10 +41,12 @@ TaskTimeAssembler::TaskTimeAssembler(const std::string& name, const std::string&
                 "task_id",   "task_time(us)", "task_start(us)", "task_stop(us)"};
 }
 
-uint8_t TaskTimeAssembler::AssembleData(DataInventory& dataInventory)
+uint8_t TaskTimeAssembler::AssembleData()
 {
+    DataInventory& dataInventory = DataInventory::GetInstance();
+
     auto taskInfoData = dataInventory.GetPtr<std::vector<TaskInfoData>>();
-    auto hostTaskData = dataInventory.GetPtr<std::vector<HostTask>>();
+    auto hostTaskData = dataInventory.GetPtr<std::vector<HostTask>>(Analysis::Common::HOST_ID);
     auto ascendTaskData = dataInventory.GetPtr<std::vector<AscendTaskData>>();
     if (ascendTaskData == nullptr)
     {

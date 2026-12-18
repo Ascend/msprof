@@ -29,7 +29,7 @@ class SocPmuParser final : public Parser
     std::vector<std::string> GetFilePattern() override { return {"socpmu.data"}; }
     uint32_t GetTrunkSize() override { return 80; }
     uint64_t GetReadOffset(uint64_t, uint32_t) const override { return 0; }
-    uint32_t ParseData(Infra::DataInventory &inventory, const Infra::Context &context) override;
+    uint32_t ParseData(const Infra::Context &context) override;
 };
 }  // namespace Domain
 }  // namespace Analysis

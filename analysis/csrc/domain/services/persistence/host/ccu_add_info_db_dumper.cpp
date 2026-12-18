@@ -20,10 +20,13 @@
 
 #include <algorithm>
 #include <limits>
+#include <memory>
 #include <tuple>
 #include <vector>
 
+#include "analysis/csrc/domain/entities/hal/include/hal_ccu.h"
 #include "analysis/csrc/domain/services/persistence/ccu_db_writer.h"
+#include "analysis/csrc/infrastructure/data_inventory/include/data_inventory.h"
 #include "analysis/csrc/infrastructure/db/include/database.h"
 #include "analysis/csrc/infrastructure/db/include/db_runner.h"
 #include "analysis/csrc/infrastructure/dfx/log.h"
@@ -59,6 +62,49 @@ bool ValidateGroupData(const std::vector<CcuGroupInfoRecord>& records)
                        { return record.dataSize <= static_cast<uint64_t>(std::numeric_limits<int64_t>::max()); });
 }
 
+// 把落库的同一批行按读方 SQL 列序发布到数据中心；空则不注入，失败只影响优化效果（读方回退读库）。
+void PublishWaitSignalSamples(const std::vector<CcuWaitSignalInfoRecord>& records)
+{
+    if (records.empty())
+    {
+        return;
+    }
+    std::vector<CcuWaitSignalRow> samples;
+    samples.reserve(records.size());
+    for (const auto& record : records)
+    {
+        // instr_id/die_id/channel_id 在中间库里是 INTEGER，读方按 uint16 取用，这里做同样的截断。
+        samples.push_back({record.streamId, record.taskId, static_cast<uint16_t>(record.instrId),
+                           static_cast<uint16_t>(record.dieId), record.mask, static_cast<uint16_t>(record.channelId)});
+    }
+    if (!Infra::DataInventory::GetInstance().Inject(std::make_shared<std::vector<CcuWaitSignalRow>>(std::move(samples)),
+                                                    Common::HOST_ID))
+    {
+        ERROR("Inject CCU wait-signal samples failed, host data");
+    }
+}
+
+void PublishGroupSamples(const std::vector<CcuGroupInfoRecord>& records)
+{
+    if (records.empty())
+    {
+        return;
+    }
+    std::vector<CcuGroupInfoRow> samples;
+    samples.reserve(records.size());
+    for (const auto& record : records)
+    {
+        samples.push_back({record.streamId, record.taskId, static_cast<uint16_t>(record.instrId),
+                           static_cast<uint16_t>(record.dieId), record.reduceOpType, record.inputDataType,
+                           record.outputDataType, record.dataSize});
+    }
+    if (!Infra::DataInventory::GetInstance().Inject(std::make_shared<std::vector<CcuGroupInfoRow>>(std::move(samples)),
+                                                    Common::HOST_ID))
+    {
+        ERROR("Inject CCU group samples failed, host data");
+    }
+}
+
 bool SaveTaskData(const DBRunner& runner, const std::vector<CcuTaskInfoRecord>& records)
 {
     if (!runner.CreateTable(TASK_TABLE, CcuInfoDB().GetTableCols(TASK_TABLE)))
@@ -80,7 +126,8 @@ bool SaveTaskData(const DBRunner& runner, const std::vector<CcuTaskInfoRecord>& 
     return InsertCcuRowsOnce(runner, TASK_TABLE, rows);
 }
 
-bool SaveWaitSignalData(const DBRunner& runner, const std::vector<CcuWaitSignalInfoRecord>& records)
+bool SaveWaitSignalData(const DBRunner& runner, const std::vector<CcuWaitSignalInfoRecord>& records,
+                        bool publishInventory)
 {
     if (!runner.CreateTable(WAIT_SIGNAL_TABLE, CcuInfoDB().GetTableCols(WAIT_SIGNAL_TABLE)))
     {
@@ -98,10 +145,19 @@ bool SaveWaitSignalData(const DBRunner& runner, const std::vector<CcuWaitSignalI
                           record.workFlowMode, record.streamId, record.taskId, record.dieId, record.instrId,
                           record.missionId, record.ckeId, record.mask, record.channelId, record.remoteRankId);
     }
-    return InsertCcuRowsOnce(runner, WAIT_SIGNAL_TABLE, rows);
+    if (!InsertCcuRowsOnce(runner, WAIT_SIGNAL_TABLE, rows))
+    {
+        return false;
+    }
+    // 落库行为不变；落库成功后把同一批行发布到数据中心，供 export 侧 processor 直接取用。
+    if (publishInventory)
+    {
+        PublishWaitSignalSamples(records);
+    }
+    return true;
 }
 
-bool SaveGroupData(const DBRunner& runner, const std::vector<CcuGroupInfoRecord>& records)
+bool SaveGroupData(const DBRunner& runner, const std::vector<CcuGroupInfoRecord>& records, bool publishInventory)
 {
     if (!ValidateGroupData(records))
     {
@@ -125,7 +181,16 @@ bool SaveGroupData(const DBRunner& runner, const std::vector<CcuGroupInfoRecord>
                           record.missionId, record.reduceOpType, record.inputDataType, record.outputDataType,
                           record.dataSize, record.channelId, record.remoteRankId);
     }
-    return InsertCcuRowsOnce(runner, GROUP_TABLE, rows);
+    if (!InsertCcuRowsOnce(runner, GROUP_TABLE, rows))
+    {
+        return false;
+    }
+    // 落库行为不变；落库成功后把同一批行发布到数据中心，供 export 侧 processor 直接取用。
+    if (publishInventory)
+    {
+        PublishGroupSamples(records);
+    }
+    return true;
 }
 }  // namespace
 
@@ -171,12 +236,12 @@ bool CcuAddInfoDBDumper::DumpData(const CcuInfoData& data) const
         ERROR("Persist CCU task info failed");
         return false;
     }
-    if (hasWaitSignalSource && !SaveWaitSignalData(runner, data.waitSignalRecords))
+    if (hasWaitSignalSource && !SaveWaitSignalData(runner, data.waitSignalRecords, publishInventory_))
     {
         ERROR("Persist CCU wait-signal info failed");
         return false;
     }
-    if (hasGroupSource && !SaveGroupData(runner, data.groupRecords))
+    if (hasGroupSource && !SaveGroupData(runner, data.groupRecords, publishInventory_))
     {
         ERROR("Persist CCU group info failed");
         return false;

@@ -61,11 +61,13 @@ std::vector<int64_t> SplitCommaToInt64(const std::string& str)
 }
 }  // namespace
 
-uint32_t KfcCalculator::ProcessEntry(DataInventory& dataInventory, const Context& context)
+uint32_t KfcCalculator::ProcessEntry(const Context& context)
 {
+    DataInventory& dataInventory = DataInventory::GetInstance();
+
     INFO("Start Kfc calculator ProcessEntry.");
-    auto ascendTasks = dataInventory.GetPtr<std::vector<TopDownTask>>();
-    auto hcclOps = dataInventory.GetPtr<std::vector<HcclOp>>();
+    auto ascendTasks = dataInventory.GetPtr<std::vector<TopDownTask>>(context.GetDeviceId());
+    auto hcclOps = dataInventory.GetPtr<std::vector<HcclOp>>(context.GetDeviceId());
     if (ascendTasks == nullptr || hcclOps == nullptr)
     {
         WARN("Kfc calculator get ascend task or hccl op data pointer is nullptr.");
@@ -74,7 +76,7 @@ uint32_t KfcCalculator::ProcessEntry(DataInventory& dataInventory, const Context
 
     const auto& deviceContext = dynamic_cast<const DeviceContext&>(context);
     KfcUpstreamData upstream;
-    if (!BuildUpstreamData(dataInventory, deviceContext, *ascendTasks, *hcclOps, upstream))
+    if (!BuildUpstreamData(deviceContext, *ascendTasks, *hcclOps, upstream))
     {
         // 对齐 Python ms_run：mc2_comm_info.db 缺失时整体跳过；其余上游缺失时结果为空，同样优雅跳过
         WARN("Failed to build kfc upstream data, skip kfc calculation.");
@@ -91,7 +93,7 @@ uint32_t KfcCalculator::ProcessEntry(DataInventory& dataInventory, const Context
         ERROR("Failed to calculate kfc data.");
         return ANALYSIS_ERROR;
     }
-    if (!InjectData(dataInventory))
+    if (!InjectData(context.GetDeviceId()))
     {
         ERROR("Failed to inject kfc data.");
         return ANALYSIS_ERROR;
@@ -99,10 +101,11 @@ uint32_t KfcCalculator::ProcessEntry(DataInventory& dataInventory, const Context
     return ANALYSIS_OK;
 }
 
-bool KfcCalculator::BuildUpstreamData(DataInventory& dataInventory, const DeviceContext& deviceContext,
-                                      const std::vector<TopDownTask>& ascendTasks, const std::vector<HcclOp>& hcclOps,
-                                      KfcUpstreamData& upstream)
+bool KfcCalculator::BuildUpstreamData(const DeviceContext& deviceContext, const std::vector<TopDownTask>& ascendTasks,
+                                      const std::vector<HcclOp>& hcclOps, KfcUpstreamData& upstream)
 {
+    DataInventory& dataInventory = DataInventory::GetInstance();
+
     DeviceStartInfo startInfo;
     SampleInfo sampleInfo;
     deviceContext.Getter(startInfo);
@@ -112,7 +115,7 @@ bool KfcCalculator::BuildUpstreamData(DataInventory& dataInventory, const Device
 
     // master stream：对齐 get_aicpu_master_stream_hccl_task。
     // aicpu_batch_id 由 AicpuPersistence 用 device flip 计算后注入，直接透传。
-    auto masterStreamTasks = dataInventory.GetPtr<std::vector<MasterStreamTaskData>>();
+    auto masterStreamTasks = dataInventory.GetPtr<std::vector<MasterStreamTaskData>>(deviceContext.GetDeviceId());
     if (masterStreamTasks != nullptr)
     {
         for (const auto& item : *masterStreamTasks)
@@ -135,7 +138,7 @@ bool KfcCalculator::BuildUpstreamData(DataInventory& dataInventory, const Device
     // aicpu kernel：对齐 get_kfc_op_data（GE_TASK + ASCEND_TASK 内存 join）。
     // op_name 由 LoadHostData 读取 ge_info.db 注入（缺失/无 AicpuKernel 时 map 为空，
     // aicpuKernels 为空，ProcessEntry 据此优雅跳过）。
-    auto opNameByTask = dataInventory.GetPtr<AicpuOpNameMap>();
+    auto opNameByTask = dataInventory.GetPtr<AicpuOpNameMap>(deviceContext.GetDeviceId());
     if (opNameByTask != nullptr)
     {
         BuildAicpuKernels(ascendTasks, *opNameByTask, upstream.aicpuKernels);
@@ -154,14 +157,14 @@ bool KfcCalculator::BuildUpstreamData(DataInventory& dataInventory, const Device
 
     // mc2 通信域：由 LoadHostData 读取 host mc2_comm_info.db 注入。
     // 对齐 Python ms_run：mc2_comm_info.db 缺失/为空时 kfc 计算整体跳过。
-    auto mc2CommInfo = dataInventory.GetPtr<std::vector<Mc2CommInfo>>();
+    auto mc2CommInfo = dataInventory.GetPtr<std::vector<Mc2CommInfo>>(Common::HOST_ID);
     if (mc2CommInfo == nullptr || mc2CommInfo->empty()) return false;
     upstream.mc2CommInfo = *mc2CommInfo;
 
     // kfc task：对齐 get_kfc_info_with_task_by_stream_ids / get_ascend_task_with_kfc_defaults。
     // KfcInfoData/MasterStreamTaskData 由 AicpuPersistence 注入；level0 无 aicpu 数据时为空向量。
     std::vector<KfcInfoData> kfcInfos;
-    auto kfcInfoData = dataInventory.GetPtr<std::vector<KfcInfoData>>();
+    auto kfcInfoData = dataInventory.GetPtr<std::vector<KfcInfoData>>(deviceContext.GetDeviceId());
     if (kfcInfoData != nullptr)
     {
         kfcInfos = *kfcInfoData;
@@ -285,27 +288,29 @@ void KfcCalculator::BuildKfcTasks(bool isLevel0, const std::vector<KfcInfoData>&
               [](const DeviceHcclTask& t1, const DeviceHcclTask& t2) { return t1.timestamp < t2.timestamp; });
 }
 
-bool KfcCalculator::InjectData(DataInventory& inventory)
+bool KfcCalculator::InjectData(uint16_t deviceId)
 {
+    DataInventory& inventory = DataInventory::GetInstance();
+
     INFO("Start inject kfc data.");
     bool flag = true;
     std::shared_ptr<std::vector<KfcTaskRecord>> kfcTaskData;
     MAKE_SHARED0_NO_OPERATION(kfcTaskData, std::vector<KfcTaskRecord>, std::move(kfcTaskData_));
-    if (!inventory.Inject(std::move(kfcTaskData)))
+    if (!inventory.Inject(std::move(kfcTaskData), deviceId))
     {
         ERROR("Inject kfc task data failed.");
         flag = false;
     }
     std::shared_ptr<std::vector<KfcOpRecord>> kfcOpData;
     MAKE_SHARED0_NO_OPERATION(kfcOpData, std::vector<KfcOpRecord>, std::move(kfcOpData_));
-    if (!inventory.Inject(std::move(kfcOpData)))
+    if (!inventory.Inject(std::move(kfcOpData), deviceId))
     {
         ERROR("Inject kfc op data failed.");
         flag = false;
     }
     std::shared_ptr<std::vector<KfcOpStatistics>> kfcOpReportData;
     MAKE_SHARED0_NO_OPERATION(kfcOpReportData, std::vector<KfcOpStatistics>, std::move(mc2OpReportData_));
-    if (!inventory.Inject(std::move(kfcOpReportData)))
+    if (!inventory.Inject(std::move(kfcOpReportData), deviceId))
     {
         ERROR("Inject kfc op report data failed.");
         flag = false;

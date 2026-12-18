@@ -40,9 +40,8 @@ using OriDataFormat = std::vector<std::tuple<std::string, std::string, int64_t, 
 const OriDataFormat DATA_A{
     {"7891295173964629722", "20074680643584", 196608, 7686603804672, 2973237, 262144, 623706112, 10000, 6, "NPU:1"},
     {"7891295173964629722", "20074680643584", -196608, 7686603809555, 2973237, 65536, 623706112, 10000, 6, "NPU:1"}};
-// 处理器 SELECT 只取 8 列（入库格式是 10 列），FormatData 的入参是该 8 列格式
-using FormatInputFormat =
-    std::vector<std::tuple<std::string, std::string, int64_t, double, uint32_t, uint64_t, uint64_t, std::string>>;
+// 处理器 SELECT 只取 8 列（入库格式是 10 列），FormatData 的入参是该 8 列对应的数据中心交接结构体
+using FormatInputFormat = std::vector<NpuOpMemRawRow>;
 }  // namespace
 
 class NpuOpMemProcessorUTest : public testing::Test
@@ -85,67 +84,77 @@ class NpuOpMemProcessorUTest : public testing::Test
 
 TEST_F(NpuOpMemProcessorUTest, TestRunShouldReturnTrueWhenProcessorRunSuccess)
 {
+    DataInventory::GetInstance().Reset();
     auto processor = NpuOpMemProcessor(PROF0);
-    DataInventory dataInventory;
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     GeHashMap geHashMap = {{"7891295173964629722", "npu"}};
     std::shared_ptr<GeHashMap> geHashMapPtr;
     MAKE_SHARED0_NO_OPERATION(geHashMapPtr, GeHashMap, std::move(geHashMap));
-    dataInventory.Inject(std::move(geHashMapPtr));
-    EXPECT_TRUE(processor.Run(dataInventory, PROCESSOR_NAME_NPU_OP_MEM));
+    dataInventory.Inject(std::move(geHashMapPtr), HOST_ID);
+    EXPECT_TRUE(processor.Run(PROCESSOR_NAME_NPU_OP_MEM));
 }
 
 TEST_F(NpuOpMemProcessorUTest, TestRunShouldReturnFalseWhenProcessorFail)
 {
+    DataInventory::GetInstance().Reset();
     auto processor = NpuOpMemProcessor(PROF0);
-    DataInventory dataInventory;
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     MOCKER_CPP(&DBInfo::ConstructDBRunner).stubs().will(returnValue(false));
-    EXPECT_FALSE(processor.Run(dataInventory, PROCESSOR_NAME_NPU_OP_MEM));
+    EXPECT_FALSE(processor.Run(PROCESSOR_NAME_NPU_OP_MEM));
     MOCKER_CPP(&DBInfo::ConstructDBRunner).reset();
     MOCKER_CPP(&DataProcessor::CheckPathAndTable).stubs().will(returnValue(CHECK_FAILED));
-    EXPECT_FALSE(processor.Run(dataInventory, PROCESSOR_NAME_NPU_OP_MEM));
+    EXPECT_FALSE(processor.Run(PROCESSOR_NAME_NPU_OP_MEM));
     MOCKER_CPP(&DataProcessor::CheckPathAndTable).reset();
     MOCKER_CPP(&Context::GetSyscntConversionParams).stubs().will(returnValue(false));
-    EXPECT_FALSE(processor.Run(dataInventory, PROCESSOR_NAME_NPU_OP_MEM));
+    EXPECT_FALSE(processor.Run(PROCESSOR_NAME_NPU_OP_MEM));
     MOCKER_CPP(&Context::GetSyscntConversionParams).reset();
     MOCKER_CPP(&Context::GetProfTimeRecordInfo).stubs().will(returnValue(false));
-    EXPECT_FALSE(processor.Run(dataInventory, PROCESSOR_NAME_NPU_OP_MEM));
+    EXPECT_FALSE(processor.Run(PROCESSOR_NAME_NPU_OP_MEM));
     MOCKER_CPP(&Context::GetProfTimeRecordInfo).reset();
 
     MOCKER_CPP(&OriDataFormat::empty).stubs().will(returnValue(true));
-    EXPECT_FALSE(processor.Run(dataInventory, PROCESSOR_NAME_NPU_OP_MEM));
+    EXPECT_FALSE(processor.Run(PROCESSOR_NAME_NPU_OP_MEM));
     MOCKER_CPP(&OriDataFormat::empty).reset();
     // 覆盖dataInventory里面没有GeHashMap，写日志并返回false的分支
-    EXPECT_FALSE(processor.Run(dataInventory, PROCESSOR_NAME_NPU_OP_MEM));
+    EXPECT_FALSE(processor.Run(PROCESSOR_NAME_NPU_OP_MEM));
 }
 
 TEST_F(NpuOpMemProcessorUTest, TestRunShouldReturnFalseWhenFormatDataFail)
 {
+    DataInventory::GetInstance().Reset();
     auto processor = NpuOpMemProcessor(PROF0);
-    DataInventory dataInventory;
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     MOCKER_CPP(&Context::GetProfTimeRecordInfo).stubs().will(returnValue(true));
     Analysis::Test::StubReserveFailureForVector<std::vector<NpuOpMemData>>();
-    EXPECT_FALSE(processor.Run(dataInventory, PROCESSOR_NAME_NPU_OP_MEM));
+    EXPECT_FALSE(processor.Run(PROCESSOR_NAME_NPU_OP_MEM));
     Analysis::Test::ResetReserveFailureForVector<std::vector<NpuOpMemData>>();
 }
 
 TEST_F(NpuOpMemProcessorUTest, TestRunShouldReturnTrueWhenCheckPathAndTableSuccess)
 {
+    DataInventory::GetInstance().Reset();
     auto processor = NpuOpMemProcessor(PROF0);
-    DataInventory dataInventory;
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
 
     MOCKER_CPP(&DataProcessor::CheckPathAndTable).stubs().will(returnValue(NOT_EXIST));
-    EXPECT_TRUE(processor.Run(dataInventory, PROCESSOR_NAME_NPU_OP_MEM));
+    EXPECT_TRUE(processor.Run(PROCESSOR_NAME_NPU_OP_MEM));
     MOCKER_CPP(&DataProcessor::CheckPathAndTable).reset();
 }
 
 TEST_F(NpuOpMemProcessorUTest, TestGetDeviceIdShouldReturnUINT16_MAXWhenGetDeviceIdFailed)
 {
+    DataInventory::GetInstance().Reset();
     auto processor = NpuOpMemProcessor(PROF0);
     EXPECT_EQ(processor.GetDeviceId(""), UINT16_MAX);
 }
 
 TEST_F(NpuOpMemProcessorUTest, TestFormatDataShouldMarkReleaseAndConvertAddress)
 {
+    DataInventory::GetInstance().Reset();
     auto processor = NpuOpMemProcessor(PROF0);
     Analysis::Utils::ProfTimeRecord timeRecord(0, 0, 0);
     Analysis::Utils::SyscntConversionParams params(100.0, 0, 0);
@@ -166,6 +175,7 @@ TEST_F(NpuOpMemProcessorUTest, TestFormatDataShouldMarkReleaseAndConvertAddress)
 
 TEST_F(NpuOpMemProcessorUTest, TestFormatDataShouldKeepDefaultAddressAndMarkAllocate)
 {
+    DataInventory::GetInstance().Reset();
     auto processor = NpuOpMemProcessor(PROF0);
     Analysis::Utils::ProfTimeRecord timeRecord(0, 0, 0);
     Analysis::Utils::SyscntConversionParams params(100.0, 0, 0);

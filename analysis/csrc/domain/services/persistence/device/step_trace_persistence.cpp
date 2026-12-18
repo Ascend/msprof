@@ -55,9 +55,10 @@ StepTraceDataVectorFormat GenerateStepTraceData(const std::map<uint32_t, std::ve
     return processedData;
 }
 
-uint32_t ProcessStepTraceDataEntry(DataInventory& dataInventory, const DeviceContext& context, DBInfo& stepTraceDB)
+uint32_t ProcessStepTraceDataEntry(const DeviceContext& context, DBInfo& stepTraceDB)
 {
-    auto stepTraceTask = dataInventory.GetPtr<std::map<uint32_t, std::vector<StepTraceTasks>>>();
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    auto stepTraceTask = dataInventory.GetPtr<std::map<uint32_t, std::vector<StepTraceTasks>>>(context.GetDeviceId());
     if (!stepTraceTask || stepTraceTask->empty())
     {
         WARN("StepTraceTasks is empty.");
@@ -75,9 +76,10 @@ uint32_t ProcessStepTraceDataEntry(DataInventory& dataInventory, const DeviceCon
     return ANALYSIS_OK;
 }
 
-uint32_t ProcessStepTimeEntry(DataInventory& dataInventory, const DeviceContext& context, DBInfo& stepTraceDB)
+uint32_t ProcessStepTimeEntry(const DeviceContext& context, DBInfo& stepTraceDB)
 {
-    auto halTrackData = dataInventory.GetPtr<std::vector<HalTrackData>>();
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    auto halTrackData = dataInventory.GetPtr<std::vector<HalTrackData>>(context.GetDeviceId());
     if (!halTrackData || halTrackData->empty())
     {
         WARN("halTrackData is empty.");
@@ -100,7 +102,7 @@ uint32_t ProcessStepTimeEntry(DataInventory& dataInventory, const DeviceContext&
     return ANALYSIS_OK;
 }
 
-uint32_t StepTracePersistence::ProcessEntry(DataInventory& dataInventory, const Context& context)
+uint32_t StepTracePersistence::ProcessEntry(const Context& context)
 {
     const auto& deviceContext = static_cast<const DeviceContext&>(context);
     DBInfo stepTraceInfo("step_trace.db", "step_trace_data");
@@ -109,9 +111,9 @@ uint32_t StepTracePersistence::ProcessEntry(DataInventory& dataInventory, const 
     INFO("Start to process %.", dbPath);
     MAKE_SHARED_RETURN_VALUE(stepTraceInfo.dbRunner, DBRunner, ANALYSIS_ERROR, dbPath);
     bool res = ANALYSIS_OK;
-    res |= ProcessStepTraceDataEntry(dataInventory, deviceContext, stepTraceInfo);
+    res |= ProcessStepTraceDataEntry(deviceContext, stepTraceInfo);
     stepTraceInfo.tableName = "StepTime";
-    res |= ProcessStepTimeEntry(dataInventory, deviceContext, stepTraceInfo);
+    res |= ProcessStepTimeEntry(deviceContext, stepTraceInfo);
     return res;
 }
 }  // namespace Domain

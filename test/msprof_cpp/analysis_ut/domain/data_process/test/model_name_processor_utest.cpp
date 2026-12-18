@@ -84,6 +84,8 @@ class ModelNameProcessorUTest : public testing::Test
 
     virtual void SetUp()
     {
+        DataInventory::GetInstance().Reset();
+
         nlohmann::json record = {
             {"startCollectionTimeBegin", "1701069324370978"},
             {"endCollectionTimeEnd", "1701069338159976"},
@@ -101,17 +103,14 @@ class ModelNameProcessorUTest : public testing::Test
 
 TEST_F(ModelNameProcessorUTest, TestRunShouldReturnTrueWhenProcessorRunSuccess)
 {
-    std::vector<DataInventory> res(PROF_PATHS.size());
-    size_t i = 0;
     for (const auto& profPath : PROF_PATHS)
     {
+        DataInventory& node = DataInventory::GetInstance();
+        node.Reset();
         auto processor = ModelNameProcessor(profPath);
-        EXPECT_TRUE(processor.Run(res[i], PROCESSOR_NAME_MODEL_NAME));
-        ++i;
-    }
-    for (auto& node : res)
-    {
+        EXPECT_TRUE(processor.Run(PROCESSOR_NAME_MODEL_NAME));
         auto checkData = node.GetPtr<std::vector<ModelName>>();
+        ASSERT_NE(checkData, nullptr);
         EXPECT_EQ(MODEL_NAME_DATA.size(), checkData->size());
         node.RemoveRestData({});
     }
@@ -120,35 +119,37 @@ TEST_F(ModelNameProcessorUTest, TestRunShouldReturnTrueWhenProcessorRunSuccess)
 TEST_F(ModelNameProcessorUTest, TestProcessShouldReturnFalseWhenEachStepFailed)
 {
     auto processor = ModelNameProcessor(PROF0);
-    DataInventory dataInventory;
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     MOCKER_CPP(&DBInfo::ConstructDBRunner).stubs().will(returnValue(false));
-    EXPECT_FALSE(processor.Run(dataInventory, PROCESSOR_NAME_MODEL_NAME));
+    EXPECT_FALSE(processor.Run(PROCESSOR_NAME_MODEL_NAME));
     MOCKER_CPP(&DBInfo::ConstructDBRunner).reset();
 
     MOCKER_CPP(&DataProcessor::CheckPathAndTable).stubs().will(returnValue(CHECK_FAILED));
-    EXPECT_FALSE(processor.Run(dataInventory, PROCESSOR_NAME_MODEL_NAME));
+    EXPECT_FALSE(processor.Run(PROCESSOR_NAME_MODEL_NAME));
     MOCKER_CPP(&DataProcessor::CheckPathAndTable).reset();
 
-    OriModelNameDataFormat oriData;
+    std::vector<HostGeModelNameRow> oriData;
     MOCKER_CPP(&ModelNameProcessor::LoadData).stubs().will(returnValue(oriData));
-    EXPECT_FALSE(processor.Run(dataInventory, PROCESSOR_NAME_MODEL_NAME));
+    EXPECT_FALSE(processor.Run(PROCESSOR_NAME_MODEL_NAME));
     MOCKER_CPP(&ModelNameProcessor::LoadData).reset();
 
     std::vector<ModelName> formatData;
     MOCKER_CPP(&ModelNameProcessor::FormatData).stubs().will(returnValue(formatData));
-    EXPECT_FALSE(processor.Run(dataInventory, PROCESSOR_NAME_MODEL_NAME));
+    EXPECT_FALSE(processor.Run(PROCESSOR_NAME_MODEL_NAME));
     MOCKER_CPP(&ModelNameProcessor::FormatData).reset();
 
     MOCKER_CPP(&DataProcessor::SaveToDataInventory<ModelName>).stubs().will(returnValue(false));
-    EXPECT_FALSE(processor.Process(dataInventory));
+    EXPECT_FALSE(processor.Process());
     MOCKER_CPP(&DataProcessor::SaveToDataInventory<ModelName>).reset();
 }
 
 TEST_F(ModelNameProcessorUTest, TestFormatDataShouldReturnEmpty)
 {
     auto processor = ModelNameProcessor(PROF0);
-    DataInventory dataInventory;
-    OriModelNameDataFormat oriData;
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
+    std::vector<HostGeModelNameRow> oriData;
     std::vector<ModelName> formatData;
     StubReserveFailureForVector<std::vector<ModelName>>();
     ASSERT_EQ(processor.FormatData(oriData).size(), formatData.size());
@@ -158,9 +159,10 @@ TEST_F(ModelNameProcessorUTest, TestFormatDataShouldReturnEmpty)
 TEST_F(ModelNameProcessorUTest, TestRunShouldReturnFalseWhenFileOverMaxSize)
 {
     auto processor = ModelNameProcessor(PROF0);
-    DataInventory dataInventory;
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     MOCKER_CPP(&FileReader::Check).stubs().will(returnValue(false));
-    EXPECT_FALSE(processor.Run(dataInventory, PROCESSOR_NAME_MODEL_NAME));
+    EXPECT_FALSE(processor.Run(PROCESSOR_NAME_MODEL_NAME));
     MOCKER_CPP(&FileReader::Check).reset();
 }
 
@@ -169,7 +171,7 @@ TEST_F(ModelNameProcessorUTest, TestLoadDataShouldReturnEmptyWhenDbRunnerFailed)
     auto processor = ModelNameProcessor(PROF0);
     DBInfo modelNameDB("ge_model_info.db", "ModelName");
     std::string dbPath = Utils::File::PathJoin({PROF0, HOST, SQLITE, modelNameDB.dbName});
-    OriModelNameDataFormat oriData;
+    std::vector<HostGeModelNameRow> oriData;
 
     modelNameDB.dbRunner = nullptr;
     ASSERT_EQ(processor.LoadData(modelNameDB, dbPath).size(), oriData.size());

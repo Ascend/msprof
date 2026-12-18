@@ -22,9 +22,11 @@
 #include <map>
 #include <set>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "analysis/csrc/domain/services/environment/context.h"
+#include "analysis/csrc/infrastructure/data_inventory/include/data_inventory.h"
 #include "analysis/csrc/infrastructure/utils/utils.h"
 
 namespace Analysis
@@ -51,10 +53,36 @@ std::string FormatCommStreamIds(const ParserMc2CommInfo &payload)
 }
 }  // namespace
 
-Mc2CommInfoDumper::Mc2CommInfoDumper(const std::string &hostPath, CaptureStreamInfoData captureData)
-    : BaseDumper<Mc2CommInfoDumper>(hostPath, "Mc2CommInfo"), captureData_(std::move(captureData)), hostPath_(hostPath)
+Mc2CommInfoDumper::Mc2CommInfoDumper(const std::string &hostPath, CaptureStreamInfoData captureData,
+                                     bool publishInventory)
+    : BaseDumper<Mc2CommInfoDumper>(hostPath, "Mc2CommInfo"),
+      captureData_(std::move(captureData)),
+      hostPath_(hostPath),
+      publishInventory_(publishInventory)
 {
     MAKE_SHARED0_NO_OPERATION(database_, Mc2CommInfoDB);
+}
+
+bool Mc2CommInfoDumper::DumpData(const Mc2RawData &mc2Data)
+{
+    pendingSamples_.clear();
+    // 落库逻辑完全复用 BaseDumper::DumpData：建表/INSERT 语句与原有行为不变。
+    if (!BaseDumper<Mc2CommInfoDumper>::DumpData(mc2Data))
+    {
+        pendingSamples_.clear();
+        return false;
+    }
+    if (publishInventory_ && !pendingSamples_.empty())
+    {
+        // 发布失败只影响优化效果（读方回退读库），不影响落库结果。
+        if (!Infra::DataInventory::GetInstance().Inject(
+                std::make_shared<std::vector<Mc2CommInfoRow>>(std::move(pendingSamples_)), Common::HOST_ID))
+        {
+            ERROR("Inject Mc2CommInfo samples failed, host data");
+        }
+    }
+    pendingSamples_.clear();
+    return true;
 }
 
 // 适配15 16 level0 device无streamId场景
@@ -70,6 +98,7 @@ bool Mc2CommInfoDumper::NeedMapInvalidStreamId() const
 
 Mc2CommInfoData Mc2CommInfoDumper::GenerateData(const Mc2RawData &mc2Data)
 {
+    pendingSamples_.clear();
     std::map<uint32_t, std::set<uint32_t>> captureStreamMap;
     for (const auto &capture : captureData_)
     {
@@ -159,6 +188,12 @@ Mc2CommInfoData Mc2CommInfoDumper::GenerateData(const Mc2RawData &mc2Data)
     {
         ERROR("Mc2CommInfoDumper: % records have stream size greater than max stream size %.", invalidStreamSizeNum,
               MSPROF_COMM_STREAM_MAX_NUM);
+    }
+    // 与落库行同源同量、零过滤：按读方 SQL 列序（aicpu_kfc_stream_id, comm_stream_ids）生成数据中心样本。
+    pendingSamples_.reserve(output.size());
+    for (const auto &row : output)
+    {
+        pendingSamples_.push_back(Mc2CommInfoRow{std::get<4>(row), std::get<5>(row)});
     }
     return output;
 }

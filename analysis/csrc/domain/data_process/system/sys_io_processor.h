@@ -46,15 +46,14 @@ class SysIOProcessor : public DataProcessor
     explicit SysIOProcessor(const std::string &profPath, const std::string &processorName);
 
    private:
-    bool Process(DataInventory &dataInventory) override;
+    bool Process() override;
     bool ProcessSingleDevice(const std::string &devicePath, std::vector<SysIOOriginalData> &timelineData,
                              std::vector<SysIOReportData> &summaryData);
     bool ProcessTimelineData(const DBInfo &sysIODB, LocaltimeContext &localtimeContext,
                              std::vector<SysIOOriginalData> &timelineData);
     bool ProcessSummaryData(const DBInfo &sysIODB, const LocaltimeContext &localtimeContext,
                             std::vector<SysIOReportData> &summaryData);
-    bool SaveData(std::vector<SysIOOriginalData> &timelineData, std::vector<SysIOReportData> &summaryData,
-                  DataInventory &dataInventory);
+    bool SaveData(std::vector<SysIOOriginalData> &timelineData, std::vector<SysIOReportData> &summaryData);
 
    private:
     std::string processorName_;
@@ -87,7 +86,7 @@ class SysIOTimelineProcessor : public DataProcessor
     explicit SysIOTimelineProcessor(const std::string &profPath, const std::string &processorName);
 
    private:
-    bool Process(DataInventory &dataInventory) override;
+    bool Process() override;
     bool ProcessSingleDevice(const std::string &devicePath, std::vector<SysIOReceiveSendData> &allProcessedData);
     OriSysIOReceiveSendData LoadData(const DBInfo &sysIOReceiveSendDB);
     std::vector<SysIOReceiveSendData> FormatData(const OriSysIOReceiveSendData &oriData,

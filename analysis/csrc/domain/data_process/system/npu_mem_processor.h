@@ -35,10 +35,12 @@ class NpuMemProcessor : public DataProcessor
     explicit NpuMemProcessor(const std::string &profPath);
 
    private:
-    bool Process(DataInventory &dataInventory) override;
+    bool Process() override;
     bool ProcessSingleDevice(const std::string &devicePath, std::vector<NpuMemData> &allProcessedData);
     OriNpuMemData LoadData(const DBInfo &npuMemDB);
     std::vector<NpuMemData> FormatData(const OriNpuMemData &oriData, const LocaltimeContext &localtimeContext);
+    // 优先从数据中心取 device 侧已发布的 NPU_MEM 数据；取不到返回空，由调用方回退读中间库。
+    OriNpuMemData LoadDataFromInventory(uint16_t deviceId);
 };
 }  // namespace Domain
 }  // namespace Analysis

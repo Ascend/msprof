@@ -112,7 +112,8 @@ namespace
 template <typename T>
 TopoNodeDefinition DeviceDefinition(TopoNodeId id, bool mandatory, std::vector<TopoNodeId> dependencies,
                                     std::vector<uint32_t> chips, TopoDependencyResolver resolver = nullptr,
-                                    bool runOnDependencyFailure = false)
+                                    bool runOnDependencyFailure = false,
+                                    TopoNodeCreatorFactory creatorFactory = nullptr)
 {
     TopoNodeDefinition definition;
     definition.id = std::move(id);
@@ -124,7 +125,8 @@ TopoNodeDefinition DeviceDefinition(TopoNodeId id, bool mandatory, std::vector<T
     definition.processDependencies = std::move(dependencies);
     definition.processDependencies.push_back(TOPO_NODE(DEVICE_PROCESSING, "Device.Init"));
     definition.dependencyResolver = std::move(resolver);
-    definition.creatorFactory = [](const TopoBuildContext&) -> Infra::ProcessCreator
+    definition.creatorFactory =
+        creatorFactory != nullptr ? std::move(creatorFactory) : [](const TopoBuildContext&) -> Infra::ProcessCreator
     {
         return
             []() -> std::unique_ptr<Infra::Process> { return std::unique_ptr<Infra::Process>(new (std::nothrow) T); };
@@ -170,6 +172,17 @@ TopoDependencyResolver HostDataDependencies(TopoDependencyResolver deviceDepende
             }
         }
         return dependencies;
+    };
+}
+
+// host 数据装载器的构造工厂：共享同一个装载门，保证 host 全局表整个 profile 只读一次。
+TopoNodeCreatorFactory HostDataLoaderFactory()
+{
+    return [](const TopoBuildContext& context) -> Infra::ProcessCreator
+    {
+        auto gate = context.OnceGate("host-data");
+        return [gate]() -> std::unique_ptr<Infra::Process>
+        { return std::unique_ptr<Infra::Process>(new (std::nothrow) LoadHostData(gate)); };
     };
 }
 }  // namespace
@@ -250,15 +263,25 @@ REGISTER_TOPO_NODE_DEFINITION(DeviceDefinition<SocPmuParser>(TOPO_NODE(DEVICE_PR
 REGISTER_TOPO_NODE_DEFINITION(DeviceDefinition<DeviceTaskProcess>(TOPO_NODE(DEVICE_PROCESSING, "DeviceTaskProcess"),
                                                                   true, TOPO_DEPS(), {CHIP_ID_ALL}));
 
+// host 库整个 profile 只有一份：本节点在每个设备下都会实例化，但由首个实例一次性装载全部设备的数据，
+// 其余实例等待后直接返回。依赖关系保持 LogModeling 之后，与原有执行顺序一致。
 REGISTER_TOPO_NODE_DEFINITION(DeviceDefinition<LoadHostData>(
     TOPO_NODE(DEVICE_PROCESSING, "LoadHostData"), false, TOPO_DEPS(TOPO_NODE(DEVICE_PROCESSING, "DeviceTaskProcess")),
-    {CHIP_ID_ALL}, HostDataDependencies(ChipDependencies({"LogModeling", "LogModelingV6"}))));
+    {CHIP_ID_ALL}, HostDataDependencies(ChipDependencies({"LogModeling", "LogModelingV6"})), false,
+    HostDataLoaderFactory()));
 REGISTER_TOPO_NODE_DEPENDENT_DATA(TOPO_NODE(DEVICE_PROCESSING, "LoadHostData"),
                                   std::map<TaskId, std::vector<Domain::DeviceTask>>, AicpuOpNameMap,
                                   std::vector<Mc2CommInfo>);
 
 REGISTER_TOPO_NODE_DEFINITION(DeviceDefinition<LoadStreamExpandSpec>(
-    TOPO_NODE(DEVICE_PROCESSING, "LoadStreamExpandSpec"), true, TOPO_DEPS(), {CHIP_ID_ALL}, HostDataDependencies()));
+    TOPO_NODE(DEVICE_PROCESSING, "LoadStreamExpandSpec"), true, TOPO_DEPS(), {CHIP_ID_ALL}, HostDataDependencies(),
+    false,
+    [](const TopoBuildContext& context) -> Infra::ProcessCreator
+    {
+        auto gate = context.OnceGate("stream-expand-spec");
+        return [gate]() -> std::unique_ptr<Infra::Process>
+        { return std::unique_ptr<Infra::Process>(new (std::nothrow) LoadStreamExpandSpec(gate)); };
+    }));
 
 REGISTER_TOPO_NODE_DEFINITION(DeviceDefinition<LogModeling>(
     TOPO_NODE(DEVICE_PROCESSING, "LogModeling"), true,

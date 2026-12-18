@@ -77,12 +77,34 @@ bool GenerateSioData(const std::vector<HalLogData>& source, const DeviceContext&
     }
     return true;
 }
+
+// 与落库行同源：把 SIO 项换算成本地时间后作为业务结构体发布到数据中心。
+std::vector<HalSioBandwidthRow> GenerateSioSamples(const std::vector<HalLogData>& source, const DeviceContext& context)
+{
+    std::vector<HalSioBandwidthRow> samples;
+    const auto params = context.GetSyscntConversionParams();
+    for (const auto& item : source)
+    {
+        if (item.type != SOC_PROFILE_SIO)
+        {
+            continue;
+        }
+        HalSioBandwidthRow sample;
+        sample.accId = item.sio.accId;
+        sample.timestamp = GetTimeFromSyscnt(item.sio.sysCnt, params).Double();
+        sample.bandwidth = item.sio.bandwidth;
+        samples.emplace_back(std::move(sample));
+    }
+    return samples;
+}
 }  // namespace
 
-uint32_t SioPersistence::ProcessEntry(DataInventory& dataInventory, const Context& context)
+uint32_t SioPersistence::ProcessEntry(const Context& context)
 {
+    DataInventory& dataInventory = DataInventory::GetInstance();
+
     const auto& deviceContext = static_cast<const DeviceContext&>(context);
-    auto socProfileData = dataInventory.GetPtr<HalSocProfileData>();
+    auto socProfileData = dataInventory.GetPtr<HalSocProfileData>(context.GetDeviceId());
     INFO("start c model sio data process");
     if (socProfileData == nullptr)
     {
@@ -114,6 +136,13 @@ uint32_t SioPersistence::ProcessEntry(DataInventory& dataInventory, const Contex
     {
         ERROR("Save Sio data failed: %", dbPath);
         return ANALYSIS_ERROR;
+    }
+    // 落库行为不变；额外把同源业务数据发布到数据中心，供 export 侧 processor 免去中间库 IO。
+    if (!dataInventory.Inject(
+            std::make_shared<std::vector<HalSioBandwidthRow>>(GenerateSioSamples(socProfileData->items, deviceContext)),
+            context.GetDeviceId()))
+    {
+        ERROR("Inject Sio data failed, deviceId: %.", context.GetDeviceId());
     }
     return ANALYSIS_OK;
 }

@@ -87,7 +87,7 @@ TEST(TimelineManagerUTest, ShouldBuildSelectedNodesWithPreAndPostDump)
 
     TopoBuildContext context;
     context.scopeContexts["export"] = std::make_shared<Analysis::Infra::Context>();
-    context.scopeInventories["export"] = std::make_shared<DataInventory>();
+    DataInventory::GetInstance().Reset();
     context.profPath = PROF_PATH;
     RuntimeProcessCollection processes;
     TopoGraphBuilder builder;
@@ -143,7 +143,7 @@ TEST(TimelineManagerUTest, ResourceNamesAreOnlyInputToTheSelectedAssemblers)
 {
     TopoBuildContext context;
     context.scopeContexts["export"] = std::make_shared<Analysis::Infra::Context>();
-    context.scopeInventories["export"] = std::make_shared<DataInventory>();
+    DataInventory::GetInstance().Reset();
     TimelineManager::GetTopologyRoots({"ascend", "device_tx", "cann", "msproftx"}, context.selectedExportRoots);
     // The unified pipeline passes the selected reports separately from the graph entry point.
     const TopoNodeId post{TopoNodeStage::FLOW_CONTROL, TIMELINE_POST_DUMP, "export"};
@@ -174,7 +174,7 @@ TEST(TimelineManagerUTest, PreDumpShouldOnlyWaitForMsprofTxHostData)
 {
     TopoBuildContext context;
     context.scopeContexts["export"] = std::make_shared<Analysis::Infra::Context>();
-    context.scopeInventories["export"] = std::make_shared<DataInventory>();
+    DataInventory::GetInstance().Reset();
     const std::vector<TopoNodeId> npuMemRoots{{TopoNodeStage::TIMELINE_EXPORT, PROCESS_NPU_MEM}};
     EXPECT_TRUE(TimelineManager::ResolveTimelinePreDumpDependencies(context, npuMemRoots).empty());
 
@@ -218,7 +218,7 @@ TEST(TimelineManagerUTest, FailedMsprofTxProcessorDoesNotBlockOtherLayersOrJsonF
     {
         return []() -> std::unique_ptr<Process>
         {
-            return std::unique_ptr<Process>(new TopoCallbackProcess([](DataInventory&) { return false; }));
+            return std::unique_ptr<Process>(new TopoCallbackProcess([]() { return false; }));
         };
     };
     const TopoNodeId good{TopoNodeStage::TIMELINE_EXPORT, PROCESS_NPU_MEM};
@@ -229,7 +229,7 @@ TEST(TimelineManagerUTest, FailedMsprofTxProcessorDoesNotBlockOtherLayersOrJsonF
     TopoBuildContext context;
     context.profPath = PROF_PATH;
     context.scopeContexts["export"] = std::make_shared<Analysis::Infra::Context>();
-    context.scopeInventories["export"] = std::make_shared<DataInventory>();
+    DataInventory::GetInstance().Reset();
     std::vector<TopoNodeId> roots;
     TimelineManager::GetTopologyRoots({"msproftx", "npu_mem"}, roots);
     RuntimeProcessCollection graph;
@@ -267,7 +267,7 @@ TEST(TimelineManagerUTest, PostDumpRunsAfterPreDumpFailureWithoutCreatingEmptyFi
     {
         return []() -> std::unique_ptr<Process>
         {
-            return std::unique_ptr<Process>(new TopoCallbackProcess([](DataInventory&)
+            return std::unique_ptr<Process>(new TopoCallbackProcess([]()
             {
                 // Simulate initialization failing before any assembler contributes events.
                 EXPECT_TRUE(TimelineManager::PreDumpJson());
@@ -281,7 +281,7 @@ TEST(TimelineManagerUTest, PostDumpRunsAfterPreDumpFailureWithoutCreatingEmptyFi
     TopoBuildContext context;
     context.profPath = PROF_PATH;
     context.scopeContexts["export"] = std::make_shared<Analysis::Infra::Context>();
-    context.scopeInventories["export"] = std::make_shared<DataInventory>();
+    DataInventory::GetInstance().Reset();
     std::vector<TopoNodeId> roots;
     TimelineManager::GetTopologyRoots({"npu_mem"}, roots);
     RuntimeProcessCollection graph;
@@ -369,8 +369,9 @@ class TimelineResourceNamesUTest : public testing::Test
     }
 
     template <typename T>
-    static bool InjectStreamActivity(DataInventory& inventory, T activity, uint32_t streamId)
+    static bool InjectStreamActivity(T activity, uint32_t streamId)
     {
+        DataInventory& inventory = DataInventory::GetInstance();
         activity.deviceId = 0;
         activity.streamId = streamId;
         activity.timestamp = 1000;
@@ -402,8 +403,7 @@ class TimelineResourceNamesUTest : public testing::Test
         TopoBuildContext context;
         context.profPath = profPath;
         context.scopeContexts["export"] = std::make_shared<Analysis::Infra::Context>();
-        auto inventory = std::make_shared<DataInventory>();
-        context.scopeInventories["export"] = inventory;
+        DataInventory::GetInstance().Reset();
         std::vector<TopoNodeId> roots;
         TimelineManager::GetTopologyRoots({report}, roots);
         RuntimeProcessCollection graph;
@@ -416,8 +416,8 @@ class TimelineResourceNamesUTest : public testing::Test
         // Supply device activity, but let the real processors load the stream map and names from SQLite.
         AscendTaskData task;
         task.hostType = "KERNEL_AICORE";
-        ASSERT_TRUE(deviceTx ? InjectStreamActivity(*inventory, MsprofTxDeviceData{}, streamId)
-                             : InjectStreamActivity(*inventory, task, streamId));
+        ASSERT_TRUE(deviceTx ? InjectStreamActivity(MsprofTxDeviceData{}, streamId)
+                             : InjectStreamActivity(task, streamId));
         for (auto& node : graph)
         {
             auto& process = node.second;
@@ -426,7 +426,7 @@ class TimelineResourceNamesUTest : public testing::Test
             {
                 process.creator = []() -> std::unique_ptr<Process>
                 {
-                    return std::unique_ptr<Process>(new TopoCallbackProcess([](DataInventory&) { return true; }));
+                    return std::unique_ptr<Process>(new TopoCallbackProcess([]() { return true; }));
                 };
             }
         }
@@ -474,7 +474,7 @@ TEST_F(TimelineResourceNamesUTest, WritesNamingCallsWithoutOrdinaryTxInBothTimel
     TopoBuildContext context;
     context.profPath = profPath;
     context.scopeContexts["export"] = std::make_shared<Analysis::Infra::Context>();
-    context.scopeInventories["export"] = std::make_shared<DataInventory>();
+    DataInventory::GetInstance().Reset();
     std::vector<TopoNodeId> roots;
     TimelineManager::GetTopologyRoots({"msproftx"}, roots);
     RuntimeProcessCollection graph;
@@ -572,13 +572,14 @@ TEST_F(TimelineResourceNamesUTest, WritesUserNamesToMatchingTracksInMainAndMstxT
     };
     ASSERT_NO_FATAL_FAILURE(StoreNames(rows));
 
-    DataInventory inventory;
+    DataInventory& inventory = DataInventory::GetInstance();
+    inventory.Reset();
     auto api = std::make_shared<std::vector<ApiData>>(1);
     api->front().threadId = 12;
     api->front().timestamp = 1000;
     api->front().end = 1100;
     api->front().apiName = "launch";
-    ASSERT_TRUE(inventory.Inject(std::move(api)));
+    ASSERT_TRUE(inventory.Inject(std::move(api), Analysis::Common::HOST_ID));
 
     auto hostTx = std::make_shared<std::vector<MsprofTxHostData>>(1);
     auto& mark = hostTx->front();
@@ -587,7 +588,7 @@ TEST_F(TimelineResourceNamesUTest, WritesUserNamesToMatchingTracksInMainAndMstxT
     mark.end = 1250;
     mark.eventType = 0;
     mark.message = "worker mark";
-    ASSERT_TRUE(inventory.Inject(std::move(hostTx)));
+    ASSERT_TRUE(inventory.Inject(std::move(hostTx), Analysis::Common::HOST_ID));
 
     auto deviceTx = std::make_shared<std::vector<MsprofTxDeviceData>>();
     for (uint32_t streamId : {9U, 10U, 11U, 12U})
@@ -617,14 +618,14 @@ TEST_F(TimelineResourceNamesUTest, WritesUserNamesToMatchingTracksInMainAndMstxT
     ASSERT_TRUE(inventory.Inject(std::move(hardware)));
     auto streamIds = std::make_shared<StreamMap>();
     streamIds->emplace(40, 11);
-    ASSERT_TRUE(inventory.Inject(std::move(streamIds)));
+    ASSERT_TRUE(inventory.Inject(std::move(streamIds), Analysis::Common::HOST_ID));
 
     auto assemble = [&]()
     {
-        ASSERT_TRUE(CannAssembler().Run(inventory, profPath));
-        ASSERT_TRUE(MsprofTxAssembler().Run(inventory, profPath));
-        ASSERT_TRUE(DeviceTxAssembler().Run(inventory, profPath));
-        ASSERT_TRUE(AscendHardwareAssembler().Run(inventory, profPath));
+        ASSERT_TRUE(CannAssembler().Run(profPath));
+        ASSERT_TRUE(MsprofTxAssembler().Run(profPath));
+        ASSERT_TRUE(DeviceTxAssembler().Run(profPath));
+        ASSERT_TRUE(AscendHardwareAssembler().Run(profPath));
         ASSERT_TRUE(TimelineManager::PostDumpJson());
     };
     ASSERT_TRUE(TimelineManager::PreDumpJson());
@@ -638,7 +639,7 @@ TEST_F(TimelineResourceNamesUTest, WritesUserNamesToMatchingTracksInMainAndMstxT
         ASSERT_TRUE(File::DeleteFile(file));
     }
 
-    ASSERT_TRUE(MstxResourceNameProcessor(profPath).Run(inventory, PROCESSOR_NAME_MSTX_RESOURCE_NAME));
+    ASSERT_TRUE(MstxResourceNameProcessor(profPath).Run(PROCESSOR_NAME_MSTX_RESOURCE_NAME));
     const auto names = inventory.GetPtr<MstxResourceNameData>();
     ASSERT_NE(names, nullptr);
     const auto thread = names->FindThreadName(123, 12);

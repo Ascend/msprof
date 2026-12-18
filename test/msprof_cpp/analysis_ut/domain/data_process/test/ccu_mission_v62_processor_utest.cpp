@@ -106,6 +106,8 @@ class CCUMissionV62ProcessorUTest : public testing::Test {
 protected:
     void SetUp() override
     {
+        DataInventory::GetInstance().Reset();
+
         if (File::Check(BASE_PATH)) {
             File::RemoveDir(BASE_PATH, DEPTH);
         }
@@ -142,9 +144,10 @@ TEST_F(CCUMissionV62ProcessorUTest, ShouldReturnTrueAndProduceTimelineDataWhenPr
     auto deviceInfo = MakeDeviceInfo();
     MOCKER_CPP(&Context::GetInfoByDeviceId).stubs().will(returnValue(deviceInfo));
 
-    DataInventory dataInventory;
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     auto processor = CCUMissionV62Processor(PROF_PATH);
-    EXPECT_TRUE(processor.Run(dataInventory, PROCESSOR_NAME_CCU_MISSION_V62));
+    EXPECT_TRUE(processor.Run(PROCESSOR_NAME_CCU_MISSION_V62));
 
     auto res = dataInventory.GetPtr<std::vector<CCUV62TimelineData>>();
     ASSERT_NE(nullptr, res);
@@ -217,9 +220,10 @@ TEST_F(CCUMissionV62ProcessorUTest, ShouldMatchHostInstructionsAndUseAverageDela
         {5, 21, 0, 0, 0, 6000000, {}, 0, 2, 0, 1},
     }));
 
-    DataInventory inventory;
+    DataInventory& inventory = DataInventory::GetInstance();
+    inventory.Reset();
     CCUMissionV62Processor processor(PROF_PATH);
-    ASSERT_TRUE(processor.Run(inventory, PROCESSOR_NAME_CCU_MISSION_V62));
+    ASSERT_TRUE(processor.Run(PROCESSOR_NAME_CCU_MISSION_V62));
     auto events = inventory.GetPtr<std::vector<CCUV62TimelineData>>();
     ASSERT_NE(events, nullptr);
     ASSERT_EQ(events->size(), 5u);
@@ -255,9 +259,10 @@ TEST_F(CCUMissionV62ProcessorUTest, ShouldReturnTrueWhenV62TablesNotExist)
     auto deviceInfo = MakeDeviceInfo();
     MOCKER_CPP(&Context::GetInfoByDeviceId).stubs().will(returnValue(deviceInfo));
 
-    DataInventory dataInventory;
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     auto processor = CCUMissionV62Processor(PROF_PATH);
-    EXPECT_TRUE(processor.Run(dataInventory, PROCESSOR_NAME_CCU_MISSION_V62));
+    EXPECT_TRUE(processor.Run(PROCESSOR_NAME_CCU_MISSION_V62));
     auto res = dataInventory.GetPtr<std::vector<CCUV62TimelineData>>();
     EXPECT_EQ(nullptr, res);
 }
@@ -268,9 +273,10 @@ TEST_F(CCUMissionV62ProcessorUTest, ShouldKeepSetCKBDataWhenLoopGroupReserveFail
     MOCKER_CPP(&Context::GetInfoByDeviceId).stubs().will(returnValue(deviceInfo));
     Analysis::Test::StubReserveFailureForVector<std::vector<CCUV62TimelineData>>();
 
-    DataInventory dataInventory;
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     auto processor = CCUMissionV62Processor(PROF_PATH);
-    EXPECT_TRUE(processor.Run(dataInventory, PROCESSOR_NAME_CCU_MISSION_V62));
+    EXPECT_TRUE(processor.Run(PROCESSOR_NAME_CCU_MISSION_V62));
     auto res = dataInventory.GetPtr<std::vector<CCUV62TimelineData>>();
     ASSERT_NE(nullptr, res);
     EXPECT_EQ(2ul, res->size());
@@ -284,9 +290,10 @@ TEST_F(CCUMissionV62ProcessorUTest, ShouldReturnTrueWhenSaveToDataInventorySetNu
     MOCKER_CPP(&DataProcessor::SaveToDataInventory<CCUV62TimelineData>)
         .stubs().will(returnValue(false));
 
-    DataInventory dataInventory;
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     auto processor = CCUMissionV62Processor(PROF_PATH);
-    EXPECT_FALSE(processor.Run(dataInventory, PROCESSOR_NAME_CCU_MISSION_V62));
+    EXPECT_FALSE(processor.Run(PROCESSOR_NAME_CCU_MISSION_V62));
 }
 
 TEST_F(CCUMissionV62ProcessorUTest, ShouldReturnFalseWhenConstructDBRunnerFailed)
@@ -295,16 +302,18 @@ TEST_F(CCUMissionV62ProcessorUTest, ShouldReturnFalseWhenConstructDBRunnerFailed
     MOCKER_CPP(&Context::GetInfoByDeviceId).stubs().will(returnValue(deviceInfo));
     MOCKER_CPP(&DBInfo::ConstructDBRunner).stubs().will(returnValue(false));
 
-    DataInventory dataInventory;
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     auto processor = CCUMissionV62Processor(PROF_PATH);
-    EXPECT_FALSE(processor.Run(dataInventory, PROCESSOR_NAME_CCU_MISSION_V62));
+    EXPECT_FALSE(processor.Run(PROCESSOR_NAME_CCU_MISSION_V62));
 }
 
 TEST_F(CCUMissionV62ProcessorUTest, ShouldReturnTrueWhenNoDevicePath)
 {
     // PROF_PATH has no device_* subdirectory
     EXPECT_TRUE(File::RemoveDir(DEVICE_STR, DEPTH));
-    DataInventory dataInventory;
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     auto processor = CCUMissionV62Processor(PROF_PATH);
-    EXPECT_TRUE(processor.Run(dataInventory, PROCESSOR_NAME_CCU_MISSION_V62));
+    EXPECT_TRUE(processor.Run(PROCESSOR_NAME_CCU_MISSION_V62));
 }

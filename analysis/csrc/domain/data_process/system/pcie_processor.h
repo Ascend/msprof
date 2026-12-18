@@ -17,7 +17,10 @@
 #ifndef ANALYSIS_DOMAIN_PCIE_PROCESSOR_H
 #define ANALYSIS_DOMAIN_PCIE_PROCESSOR_H
 
+#include <memory>
+
 #include "analysis/csrc/domain/data_process/data_processor.h"
+#include "analysis/csrc/domain/entities/hal/include/hal_llc_pcie.h"
 #include "analysis/csrc/domain/entities/viewer_data/system/include/pcie_data.h"
 
 namespace Analysis
@@ -42,13 +45,17 @@ class PCIeProcessor : public DataProcessor
     explicit PCIeProcessor(const std::string& profPaths);
 
    private:
-    bool Process(DataInventory& dataInventory) override;
-    bool LoadData(const std::string& dbPath, const DBInfo& pcieDB, PCIeDataFormat& data);
-    bool ProcessSummaryData(uint16_t deviceId, const DBInfo& pcieDB, std::vector<PCIeSummaryData>& summary);
-    bool FormatData(const Utils::LocaltimeContext& localtimeContext, const PCIeDataFormat& pcieDB,
+    bool Process() override;
+    bool LoadData(const std::string& dbPath, const DBInfo& pcieDB, std::vector<HalPcieData>& data);
+    bool FormatData(const Utils::LocaltimeContext& localtimeContext, const std::vector<HalPcieData>& pcieData,
                     std::vector<PCIeData>& processedData);
-    bool ProcessOneDevice(const std::string& devicePath, std::vector<PCIeData>& res,
-                          std::vector<PCIeSummaryData>& summary);
+    // 数据中心路径：直接消费交接行（整表一次取出，逐设备格式化）。
+    bool ProcessFromInventory(uint16_t deviceId, const std::vector<HalPcieData>& samples, std::vector<PCIeData>& res);
+    // 读库路径：独立实现，后续数据中心全覆盖后可直接删除本方法。
+    bool ProcessFromSqlite(const std::string& devicePath, std::vector<PCIeData>& res);
+    // 两条路径共用的时间对齐与格式化。
+    bool FormatDeviceData(uint16_t deviceId, const std::vector<HalPcieData>& pcieData,
+                          std::vector<PCIeData>& processedData);
 };
 }  // namespace Domain
 }  // namespace Analysis

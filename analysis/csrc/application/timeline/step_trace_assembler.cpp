@@ -261,8 +261,10 @@ void StepTraceAssembler::GenerateNextTrace(const std::vector<GetNextData>& nextD
     }
 }
 
-uint8_t StepTraceAssembler::AssembleData(DataInventory& dataInventory, const std::string& profPath)
+uint8_t StepTraceAssembler::AssembleData(const std::string& profPath)
 {
+    DataInventory& dataInventory = DataInventory::GetInstance();
+
     auto trainData = dataInventory.GetPtr<std::vector<TrainTraceData>>();
     auto reduceData = dataInventory.GetPtr<std::vector<AllReduceData>>();
     auto nextData = dataInventory.GetPtr<std::vector<GetNextData>>();

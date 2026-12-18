@@ -31,7 +31,7 @@ class MstxResourceNameProcessor : public DataProcessor
     explicit MstxResourceNameProcessor(const std::string &profPath);
 
    private:
-    bool Process(DataInventory &dataInventory) override;
+    bool Process() override;
 };
 }  // namespace Domain
 }  // namespace Analysis

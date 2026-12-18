@@ -118,9 +118,11 @@ protected:
 
 TEST_F(PageFaultProcessorUTest, ShouldReturnTrueWhenProcessRunSuccess)
 {
-    DataInventory dataInventory;
+    DataInventory::GetInstance().Reset();
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     auto processor = PageFaultProcessor(PROF_PATH);
-    EXPECT_TRUE(processor.Run(dataInventory, PROCESSOR_NAME_PAGE_FAULT));
+    EXPECT_TRUE(processor.Run(PROCESSOR_NAME_PAGE_FAULT));
     auto res = dataInventory.GetPtr<std::vector<PageFaultData>>();
     ASSERT_NE(nullptr, res);
     ASSERT_EQ(2ul, res->size());
@@ -134,13 +136,15 @@ TEST_F(PageFaultProcessorUTest, ShouldReturnTrueWhenProcessRunSuccess)
 
 TEST_F(PageFaultProcessorUTest, ShouldReturnTrueWhenSourceTableNotExist)
 {
+    DataInventory::GetInstance().Reset();
     std::shared_ptr<DBRunner> dbRunner;
     MAKE_SHARED_RETURN_VOID(dbRunner, DBRunner, DB_PATH);
     dbRunner->DropTable(TABLE_NAME);
 
-    DataInventory dataInventory;
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     auto processor = PageFaultProcessor(PROF_PATH);
-    EXPECT_TRUE(processor.Run(dataInventory, PROCESSOR_NAME_PAGE_FAULT));
+    EXPECT_TRUE(processor.Run(PROCESSOR_NAME_PAGE_FAULT));
     EXPECT_EQ(nullptr, dataInventory.GetPtr<std::vector<PageFaultData>>());
 
     CreatePageFaultData(DB_PATH, PAGE_FAULT_DATA);
@@ -148,6 +152,7 @@ TEST_F(PageFaultProcessorUTest, ShouldReturnTrueWhenSourceTableNotExist)
 
 TEST_F(PageFaultProcessorUTest, ShouldFillNAWhenTaskInfoNotMatched)
 {
+    DataInventory::GetInstance().Reset();
     std::shared_ptr<DBRunner> dbRunner;
     MAKE_SHARED_RETURN_VOID(dbRunner, DBRunner, TASK_INFO_DB_PATH);
     dbRunner->DropTable(TASK_INFO_TABLE);
@@ -156,9 +161,10 @@ TEST_F(PageFaultProcessorUTest, ShouldFillNAWhenTaskInfoNotMatched)
     };
     CreateTaskInfoData(TASK_INFO_DB_PATH, taskInfoData);
 
-    DataInventory dataInventory;
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     auto processor = PageFaultProcessor(PROF_PATH);
-    EXPECT_TRUE(processor.Run(dataInventory, PROCESSOR_NAME_PAGE_FAULT));
+    EXPECT_TRUE(processor.Run(PROCESSOR_NAME_PAGE_FAULT));
 
     auto res = dataInventory.GetPtr<std::vector<PageFaultData>>();
     ASSERT_NE(nullptr, res);
@@ -172,6 +178,7 @@ TEST_F(PageFaultProcessorUTest, ShouldFillNAWhenTaskInfoNotMatched)
 
 TEST_F(PageFaultProcessorUTest, ShouldReturnTrueWhenNoDbExists)
 {
+    DataInventory::GetInstance().Reset();
     const std::string testProfPath = File::PathJoin({BASE_PATH, "test"});
     const std::string testSqlitePath = File::PathJoin({testProfPath, "device_1", SQLITE});
     EXPECT_TRUE(File::CreateDir(testProfPath));
@@ -182,8 +189,9 @@ TEST_F(PageFaultProcessorUTest, ShouldReturnTrueWhenNoDbExists)
     MOCKER_CPP(&Utils::File::GetFilesWithPrefix).stubs().will(returnValue(deviceList));
 
     auto processor = PageFaultProcessor(testProfPath);
-    DataInventory dataInventory;
-    EXPECT_TRUE(processor.Run(dataInventory, PROCESSOR_NAME_PAGE_FAULT));
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
+    EXPECT_TRUE(processor.Run(PROCESSOR_NAME_PAGE_FAULT));
     EXPECT_EQ(nullptr, dataInventory.GetPtr<std::vector<PageFaultData>>());
 
     MOCKER_CPP(&Utils::File::GetFilesWithPrefix).reset();
@@ -191,20 +199,23 @@ TEST_F(PageFaultProcessorUTest, ShouldReturnTrueWhenNoDbExists)
 
 TEST_F(PageFaultProcessorUTest, ShouldReturnFalseWhenProcessFailed)
 {
-    DataInventory dataInventory;
+    DataInventory::GetInstance().Reset();
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     auto processor = PageFaultProcessor(PROF_PATH);
 
     MOCKER_CPP(&DataProcessor::SaveToDataInventory<PageFaultData>).stubs().will(returnValue(false));
-    EXPECT_FALSE(processor.Run(dataInventory, PROCESSOR_NAME_PAGE_FAULT));
+    EXPECT_FALSE(processor.Run(PROCESSOR_NAME_PAGE_FAULT));
     MOCKER_CPP(&DataProcessor::SaveToDataInventory<PageFaultData>).reset();
 
     MOCKER_CPP(&DBInfo::ConstructDBRunner).stubs().will(returnValue(false));
-    EXPECT_FALSE(processor.Run(dataInventory, PROCESSOR_NAME_PAGE_FAULT));
+    EXPECT_FALSE(processor.Run(PROCESSOR_NAME_PAGE_FAULT));
     MOCKER_CPP(&DBInfo::ConstructDBRunner).reset();
 }
 
 TEST_F(PageFaultProcessorUTest, ShouldReturnEmptyWhenDbRunnerIsNull)
 {
+    DataInventory::GetInstance().Reset();
     auto processor = PageFaultProcessor(PROF_PATH);
     DBInfo socPmuDB(DB_NAME, TABLE_NAME);
     socPmuDB.dbRunner = nullptr;
@@ -213,16 +224,19 @@ TEST_F(PageFaultProcessorUTest, ShouldReturnEmptyWhenDbRunnerIsNull)
 
 TEST_F(PageFaultProcessorUTest, ShouldReturnTrueWhenReserveFailed)
 {
-    DataInventory dataInventory;
+    DataInventory::GetInstance().Reset();
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     auto processor = PageFaultProcessor(PROF_PATH);
     StubReserveFailureForVector<std::vector<PageFaultData>>();
-    EXPECT_TRUE(processor.Run(dataInventory, PROCESSOR_NAME_PAGE_FAULT));
+    EXPECT_TRUE(processor.Run(PROCESSOR_NAME_PAGE_FAULT));
     EXPECT_EQ(nullptr, dataInventory.GetPtr<std::vector<PageFaultData>>());
     ResetReserveFailureForVector<std::vector<PageFaultData>>();
 }
 
 TEST_F(PageFaultProcessorUTest, ShouldRegisterPageFaultProcessor)
 {
+    DataInventory::GetInstance().Reset();
     const auto* definition = TopoNodeRegistry::FindProcessorByName(PROCESSOR_NAME_PAGE_FAULT);
     ASSERT_NE(definition, nullptr);
     EXPECT_EQ(definition->runtimeType, std::type_index(typeid(PageFaultProcessor)));

@@ -82,6 +82,8 @@ class LpmInfoParserUTest : public testing::Test {
 protected:
     void SetUp() override
     {
+        DataInventory::GetInstance().Reset();
+
         ASSERT_TRUE(File::CreateDir(LPM_INFO_PATH));
         ASSERT_TRUE(File::CreateDir(DATA_PATH));
         context_.isInitialized_ = true;
@@ -96,7 +98,7 @@ protected:
         ASSERT_TRUE(File::RemoveDir(LPM_INFO_PATH, 0));
     }
 
-    DataInventory dataInventory_;
+    DataInventory& dataInventory_ = DataInventory::GetInstance();
     DeviceContext context_;
 };
 
@@ -113,7 +115,7 @@ TEST_F(LpmInfoParserUTest, ShouldParseThreeTypesFromLegacyAndNewFiles)
     ASSERT_TRUE(WriteBin(newData, DATA_PATH, "lpmInfoConv.data.0.slice_1"));
 
     LpmInfoParser parser;
-    ASSERT_EQ(ANALYSIS_OK, parser.Run(dataInventory_, context_));
+    ASSERT_EQ(ANALYSIS_OK, parser.Run(context_));
     auto result = dataInventory_.GetPtr<HalLpmInfoData>();
     ASSERT_NE(nullptr, result);
     ASSERT_EQ(2U, result->freqData.size());
@@ -138,7 +140,7 @@ TEST_F(LpmInfoParserUTest, ShouldParseRecordSplitAcrossFiles)
     ASSERT_TRUE(WriteBytes("lpmInfoConv.data.0.slice_1", bytes + firstPartSize, sizeof(rawData) - firstPartSize));
 
     LpmInfoParser parser;
-    ASSERT_EQ(ANALYSIS_OK, parser.Run(dataInventory_, context_));
+    ASSERT_EQ(ANALYSIS_OK, parser.Run(context_));
     auto result = dataInventory_.GetPtr<HalLpmInfoData>();
     ASSERT_NE(nullptr, result);
     ASSERT_EQ(2U, result->freqData.size());
@@ -155,7 +157,7 @@ TEST_F(LpmInfoParserUTest, ShouldUseLatestValueBeforeDeviceStartWhenInputIsUnord
     ASSERT_TRUE(WriteBin(input, DATA_PATH, "lpmInfoConv.data.0.slice_0"));
 
     LpmInfoParser parser;
-    ASSERT_EQ(ANALYSIS_OK, parser.Run(dataInventory_, context_));
+    ASSERT_EQ(ANALYSIS_OK, parser.Run(context_));
     auto result = dataInventory_.GetPtr<HalLpmInfoData>();
     ASSERT_NE(nullptr, result);
     ASSERT_EQ(2U, result->freqData.size());
@@ -168,7 +170,7 @@ TEST_F(LpmInfoParserUTest, ShouldUseLatestValueBeforeDeviceStartWhenInputIsUnord
 TEST_F(LpmInfoParserUTest, ShouldReturnEmptyDataWhenNoFileExists)
 {
     LpmInfoParser parser;
-    ASSERT_EQ(ANALYSIS_OK, parser.Run(dataInventory_, context_));
+    ASSERT_EQ(ANALYSIS_OK, parser.Run(context_));
     auto result = dataInventory_.GetPtr<HalLpmInfoData>();
     ASSERT_NE(nullptr, result);
     EXPECT_TRUE(result->freqData.empty());
@@ -188,7 +190,7 @@ TEST_F(LpmInfoParserUTest, ShouldKeepValidRecordsWhenOneRecordIsInvalid)
     ASSERT_TRUE(WriteBin(input, DATA_PATH, "lpmInfoConv.data.0.slice_0"));
 
     LpmInfoParser parser;
-    ASSERT_EQ(ANALYSIS_OK, parser.Run(dataInventory_, context_));
+    ASSERT_EQ(ANALYSIS_OK, parser.Run(context_));
     auto result = dataInventory_.GetPtr<HalLpmInfoData>();
     ASSERT_NE(nullptr, result);
     EXPECT_TRUE(result->freqData.empty());
@@ -215,7 +217,7 @@ TEST_F(LpmInfoParserUTest, ShouldAggregateParseFailuresAndKeepValidRecords)
 
     StartTestLogCapture();
     LpmInfoParser parser;
-    const auto status = parser.Run(dataInventory_, context_);
+    const auto status = parser.Run(context_);
     const auto logs = StopTestLogCapture();
 
     ASSERT_EQ(ANALYSIS_OK, status);
@@ -241,7 +243,7 @@ TEST_F(LpmInfoParserUTest, ShouldAggregateParseFailuresAndReturnErrorWhenAllReco
 
     StartTestLogCapture();
     LpmInfoParser parser;
-    const auto status = parser.Run(dataInventory_, context_);
+    const auto status = parser.Run(context_);
     const auto logs = StopTestLogCapture();
 
     EXPECT_EQ(PARSER_PARSE_DATA_ERROR, status);

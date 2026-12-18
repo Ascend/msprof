@@ -52,6 +52,8 @@ class HcclStatisticProcessorUTest : public testing::Test
    protected:
     virtual void SetUp()
     {
+        DataInventory::GetInstance().Reset();
+
         if (File::Check(BASE_PATH))
         {
             File::RemoveDir(BASE_PATH, 0);
@@ -89,8 +91,9 @@ TEST_F(HcclStatisticProcessorUTest, TestRunShouldReturnTrueWhenProcessorRunSucce
     for (auto path : PROF_PATHS)
     {
         auto processor = HcclStatisticProcessor(path);
-        auto dataInventory = DataInventory();
-        EXPECT_TRUE(processor.Run(dataInventory, PROCESSOR_NAME_COMM_STATISTIC));
+        DataInventory& dataInventory = DataInventory::GetInstance();
+        dataInventory.Reset();
+        EXPECT_TRUE(processor.Run(PROCESSOR_NAME_COMM_STATISTIC));
     }
 }
 
@@ -106,8 +109,9 @@ TEST_F(HcclStatisticProcessorUTest, TestRunShouldReturnTrueWhenSourceTableNotExi
     for (auto path : PROF_PATHS)
     {
         auto processor = HcclStatisticProcessor(path);
-        auto dataInventory = DataInventory();
-        EXPECT_TRUE(processor.Run(dataInventory, PROCESSOR_NAME_COMM_STATISTIC));
+        DataInventory& dataInventory = DataInventory::GetInstance();
+        dataInventory.Reset();
+        EXPECT_TRUE(processor.Run(PROCESSOR_NAME_COMM_STATISTIC));
     }
 }
 
@@ -117,8 +121,9 @@ TEST_F(HcclStatisticProcessorUTest, TestRunShouldReturnFalseWhenCheckPathFailed)
     for (auto path : PROF_PATHS)
     {
         auto processor = HcclStatisticProcessor(path);
-        auto dataInventory = DataInventory();
-        EXPECT_FALSE(processor.Run(dataInventory, PROCESSOR_NAME_COMM_STATISTIC));
+        DataInventory& dataInventory = DataInventory::GetInstance();
+        dataInventory.Reset();
+        EXPECT_FALSE(processor.Run(PROCESSOR_NAME_COMM_STATISTIC));
     }
     MOCKER_CPP(&Analysis::Utils::File::Check).reset();
 }
@@ -128,8 +133,9 @@ TEST_F(HcclStatisticProcessorUTest, TestRunShouldReturnTrueWhenNoDb)
     std::vector<std::string> deviceList = {File::PathJoin({BASE_PATH, "test", "device_1"})};
     MOCKER_CPP(&Utils::File::GetFilesWithPrefix).stubs().will(returnValue(deviceList));
     auto processor = HcclStatisticProcessor({File::PathJoin({BASE_PATH, "test"})});
-    auto dataInventory = DataInventory();
-    EXPECT_TRUE(processor.Run(dataInventory, PROCESSOR_NAME_COMM_STATISTIC));
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
+    EXPECT_TRUE(processor.Run(PROCESSOR_NAME_COMM_STATISTIC));
     MOCKER_CPP(&Utils::File::GetFilesWithPrefix).reset();
 }
 
@@ -139,8 +145,9 @@ TEST_F(HcclStatisticProcessorUTest, TestRunShouldReturnFalseWhenReserveFailed)
     for (auto path : PROF_PATHS)
     {
         auto processor = HcclStatisticProcessor(path);
-        auto dataInventory = DataInventory();
-        EXPECT_FALSE(processor.Run(dataInventory, PROCESSOR_NAME_COMM_STATISTIC));
+        DataInventory& dataInventory = DataInventory::GetInstance();
+        dataInventory.Reset();
+        EXPECT_FALSE(processor.Run(PROCESSOR_NAME_COMM_STATISTIC));
     }
     ResetReserveFailureForVector<ProcessedFormat>();
 }
@@ -151,8 +158,9 @@ TEST_F(HcclStatisticProcessorUTest, TestRunShouldReturnFalseWhenConstructDBRunne
     for (auto path : PROF_PATHS)
     {
         auto processor = HcclStatisticProcessor(path);
-        auto dataInventory = DataInventory();
-        EXPECT_FALSE(processor.Run(dataInventory, PROCESSOR_NAME_COMM_STATISTIC));
+        DataInventory& dataInventory = DataInventory::GetInstance();
+        dataInventory.Reset();
+        EXPECT_FALSE(processor.Run(PROCESSOR_NAME_COMM_STATISTIC));
     }
     MOCKER_CPP(&DBInfo::ConstructDBRunner).reset();
 }
@@ -163,8 +171,9 @@ TEST_F(HcclStatisticProcessorUTest, TestRunShouldReturnFalseWhenGetDeviceIdByDev
     for (auto path : PROF_PATHS)
     {
         auto processor = HcclStatisticProcessor(path);
-        auto dataInventory = DataInventory();
-        EXPECT_FALSE(processor.Run(dataInventory, PROCESSOR_NAME_COMM_STATISTIC));
+        DataInventory& dataInventory = DataInventory::GetInstance();
+        dataInventory.Reset();
+        EXPECT_FALSE(processor.Run(PROCESSOR_NAME_COMM_STATISTIC));
     }
     MOCKER_CPP(&Utils::GetDeviceIdByDevicePath).reset();
 }
@@ -172,8 +181,9 @@ TEST_F(HcclStatisticProcessorUTest, TestRunShouldReturnFalseWhenGetDeviceIdByDev
 TEST_F(HcclStatisticProcessorUTest, TestRunShouldConvertNanosecondFieldsToMicroseconds)
 {
     auto processor = HcclStatisticProcessor(PROF_PATH_A);
-    DataInventory dataInventory;
-    ASSERT_TRUE(processor.Run(dataInventory, PROCESSOR_NAME_COMM_STATISTIC));
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
+    ASSERT_TRUE(processor.Run(PROCESSOR_NAME_COMM_STATISTIC));
     auto res = dataInventory.GetPtr<std::vector<HcclStatisticData>>();
     ASSERT_NE(res, nullptr);
     ASSERT_EQ(res->size(), HCCL_DATA.size());
@@ -226,8 +236,9 @@ TEST_F(HcclStatisticProcessorUTest, TestRunShouldConvertNanosecondFieldsToMicros
 TEST_F(HcclStatisticProcessorUTest, TestRunShouldComputeRatioAsPercentageAndSortByTotalTime)
 {
     auto processor = HcclStatisticProcessor(PROF_PATH_A);
-    DataInventory dataInventory;
-    ASSERT_TRUE(processor.Run(dataInventory, PROCESSOR_NAME_COMM_STATISTIC));
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
+    ASSERT_TRUE(processor.Run(PROCESSOR_NAME_COMM_STATISTIC));
     auto res = dataInventory.GetPtr<std::vector<HcclStatisticData>>();
     ASSERT_NE(res, nullptr);
     ASSERT_EQ(res->size(), 4UL);
@@ -261,8 +272,9 @@ TEST_F(HcclStatisticProcessorUTest, TestRunShouldReturnFalseWhenSaveToDataInvent
     for (auto path : PROF_PATHS)
     {
         auto processor = HcclStatisticProcessor(path);
-        auto dataInventory = DataInventory();
-        EXPECT_FALSE(processor.Run(dataInventory, PROCESSOR_NAME_COMM_STATISTIC));
+        DataInventory& dataInventory = DataInventory::GetInstance();
+        dataInventory.Reset();
+        EXPECT_FALSE(processor.Run(PROCESSOR_NAME_COMM_STATISTIC));
     }
     MOCKER_CPP(&DataProcessor::SaveToDataInventory<HcclStatisticData>).reset();
 }

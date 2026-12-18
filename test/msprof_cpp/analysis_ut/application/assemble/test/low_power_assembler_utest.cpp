@@ -75,9 +75,9 @@ class LowPowerAssemblerUTest : public testing::Test
     }
 
    protected:
-    static DataInventory dataInventory_;
+    static DataInventory& dataInventory_;
 };
-DataInventory LowPowerAssemblerUTest::dataInventory_;
+DataInventory& LowPowerAssemblerUTest::dataInventory_ = DataInventory::GetInstance();
 
 static std::vector<LowPowerData> GenerateFreqData()
 {
@@ -166,7 +166,7 @@ static std::vector<LowPowerData> GenerateFreqDataWithSupportedDiesOnSameDevice()
 TEST_F(LowPowerAssemblerUTest, ShouldReturnTrueWhenDataNotExists)
 {
     LowPowerAssembler assembler;
-    EXPECT_TRUE(assembler.Run(dataInventory_, PROF_PATH));
+    EXPECT_TRUE(assembler.Run(PROF_PATH));
 }
 
 TEST_F(LowPowerAssemblerUTest, ShouldReturnTrueWhenDataAssembleSuccess)
@@ -177,7 +177,7 @@ TEST_F(LowPowerAssemblerUTest, ShouldReturnTrueWhenDataAssembleSuccess)
     MAKE_SHARED_NO_OPERATION(dataS, std::vector<LowPowerData>, data);
     dataInventory_.Inject(std::move(dataS));
     MOCKER_CPP(&Context::GetPidFromInfoJson).stubs().will(returnValue(2328086));  // pid 2328086
-    EXPECT_TRUE(assembler.Run(dataInventory_, PROF_PATH));
+    EXPECT_TRUE(assembler.Run(PROF_PATH));
     auto files = File::GetOriginData(RESULT_PATH, {"msprof"}, {});
     EXPECT_EQ(1ul, files.size());
     FileReader reader(files.back());
@@ -206,7 +206,7 @@ TEST_F(LowPowerAssemblerUTest, ShouldReturnFalseWhenDataAssembleFail)
     dataInventory_.Inject(std::move(dataS));
     MOCKER_CPP(&Context::GetPidFromInfoJson).stubs().will(returnValue(2328086));  // pid 2328086
     MOCKER_CPP(&JsonEventSink::empty).stubs().will(returnValue(true));
-    EXPECT_FALSE(assembler.Run(dataInventory_, PROF_PATH));
+    EXPECT_FALSE(assembler.Run(PROF_PATH));
 }
 
 TEST_F(LowPowerAssemblerUTest, ShouldIgnoreUnsupportedDieAndKeepSupportedDies)
@@ -218,7 +218,7 @@ TEST_F(LowPowerAssemblerUTest, ShouldIgnoreUnsupportedDieAndKeepSupportedDies)
     dataInventory_.Inject(std::move(dataS));
     MOCKER_CPP(&Context::GetPidFromInfoJson).stubs().will(returnValue(2328086));
 
-    EXPECT_TRUE(assembler.Run(dataInventory_, PROF_PATH));
+    EXPECT_TRUE(assembler.Run(PROF_PATH));
 
     auto files = File::GetOriginData(RESULT_PATH, {"msprof"}, {});
     EXPECT_EQ(1ul, files.size());
@@ -262,7 +262,7 @@ TEST_F(LowPowerAssemblerUTest, ShouldReturnFalseWhenAllDiesAreUnsupported)
     dataInventory_.Inject(std::move(dataS));
     MOCKER_CPP(&Context::GetPidFromInfoJson).stubs().will(returnValue(2328086));
 
-    EXPECT_FALSE(assembler.Run(dataInventory_, PROF_PATH));
+    EXPECT_FALSE(assembler.Run(PROF_PATH));
 }
 
 TEST_F(LowPowerAssemblerUTest, ShouldReuseSameProcessMetadataWhenSupportedDiesBelongToSameDevice)
@@ -274,7 +274,7 @@ TEST_F(LowPowerAssemblerUTest, ShouldReuseSameProcessMetadataWhenSupportedDiesBe
     dataInventory_.Inject(std::move(dataS));
     MOCKER_CPP(&Context::GetPidFromInfoJson).stubs().will(returnValue(2328086));
 
-    EXPECT_TRUE(assembler.Run(dataInventory_, PROF_PATH));
+    EXPECT_TRUE(assembler.Run(PROF_PATH));
 
     auto files = File::GetOriginData(RESULT_PATH, {"msprof"}, {});
     EXPECT_EQ(1ul, files.size());

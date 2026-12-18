@@ -18,6 +18,7 @@
 #define ANALYSIS_DOMAIN_MEMCPY_INFO_PROCESSOR_H
 
 #include "analysis/csrc/domain/data_process/data_processor.h"
+#include "analysis/csrc/domain/entities/hal/include/hal_host_runtime.h"
 #include "analysis/csrc/domain/entities/viewer_data/ai_task/include/memcpy_info_data.h"
 
 namespace Analysis
@@ -32,9 +33,11 @@ class MemcpyInfoProcessor : public DataProcessor
     explicit MemcpyInfoProcessor(const std::string &profPath);
 
    private:
-    bool Process(DataInventory &dataInventory) override;
+    bool Process() override;
     MemcpyInfoFormat LoadData(const DBInfo &runtimeDB, const std::string &dbPath);
-    std::vector<MemcpyInfoData> FormatData(const MemcpyInfoFormat &oriData);
+    // 中间库行 -> 数据中心交接结构体（列序与 SQL 一致），供回退路径复用同一个 FormatData。
+    static std::vector<MemcpyInfoRow> ToSamples(const MemcpyInfoFormat &oriData);
+    std::vector<MemcpyInfoData> FormatData(const std::vector<MemcpyInfoRow> &oriData);
 };
 }  // namespace Domain
 }  // namespace Analysis

@@ -75,6 +75,8 @@ class FtraceBinaryParserTest : public testing::Test
    protected:
     void SetUp() override
     {
+        Analysis::Infra::DataInventory::GetInstance().Reset();
+
         char pattern[] = "/tmp/ftrace_ut_XXXXXX";
         const char *dir = mkdtemp(pattern);
         ASSERT_NE(nullptr, dir);
@@ -400,8 +402,9 @@ TEST_F(FtraceBinaryParserTest, ProcessorUsesHostAnchorSortsAndFlagsRetainedRows)
     WriteFile(ftrace + "/trace.cpufoo.bin", file.data(), file.size());
 
     Analysis::Domain::FtraceGenericEventProcessor processor(dir_);
-    Analysis::Infra::DataInventory inventory;
-    ASSERT_TRUE(processor.Process(inventory));
+    Analysis::Infra::DataInventory& inventory = Analysis::Infra::DataInventory::GetInstance();
+    inventory.Reset();
+    ASSERT_TRUE(processor.Process());
     const auto bundles = inventory.GetPtr<std::vector<Analysis::Domain::GenericEventBundle>>();
     ASSERT_NE(nullptr, bundles);
     ASSERT_EQ(1U, bundles->size());
@@ -416,8 +419,9 @@ TEST_F(FtraceBinaryParserTest, ProcessorUsesHostAnchorSortsAndFlagsRetainedRows)
     EXPECT_EQ(Analysis::Domain::FTRACE_EVENT_FLAG_INCOMPLETE, events[1].flags);
 
     ASSERT_EQ(0, std::remove((host + "/start_info").c_str()));
-    Analysis::Infra::DataInventory missingAnchor;
-    ASSERT_TRUE(processor.Process(missingAnchor));
+    Analysis::Infra::DataInventory& missingAnchor = Analysis::Infra::DataInventory::GetInstance();
+    missingAnchor.Reset();
+    ASSERT_TRUE(processor.Process());
     const auto present = missingAnchor.GetPtr<std::vector<Analysis::Domain::GenericEventBundle>>();
     ASSERT_NE(nullptr, present);
     EXPECT_TRUE(present->front().events.empty());

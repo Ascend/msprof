@@ -157,9 +157,11 @@ void MsprofTxAssembler::GenerateHMetaDataEvent(const LayerInfo& layer, uint32_t 
     }
 }
 
-uint8_t MsprofTxAssembler::AssembleData(DataInventory& dataInventory, const std::string& profPath)
+uint8_t MsprofTxAssembler::AssembleData(const std::string& profPath)
 {
-    auto txData = dataInventory.GetPtr<std::vector<MsprofTxHostData>>();
+    DataInventory& dataInventory = DataInventory::GetInstance();
+
+    auto txData = dataInventory.GetPtr<std::vector<MsprofTxHostData>>(Analysis::Common::HOST_ID);
     const auto names = dataInventory.GetPtr<MstxResourceNameData>();
     const bool hasTx = txData && !txData->empty();
     const bool hasMarks = names && !names->Marks().empty();

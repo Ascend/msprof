@@ -32,7 +32,7 @@ using NpuMemRow = std::tuple<std::string, uint64_t, uint64_t, double, uint64_t>;
 class NpuMemPersistence final : public Infra::Process
 {
    private:
-    uint32_t ProcessEntry(Infra::DataInventory &dataInventory, const Infra::Context &context) override;
+    uint32_t ProcessEntry(const Infra::Context &context) override;
 };
 }  // namespace Domain
 }  // namespace Analysis

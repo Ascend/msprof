@@ -48,8 +48,10 @@ NpuOpMemSummaryAssembler::NpuOpMemSummaryAssembler(const std::string &name, cons
                 "Device"};
 }
 
-uint8_t NpuOpMemSummaryAssembler::AssembleData(Infra::DataInventory &dataInventory)
+uint8_t NpuOpMemSummaryAssembler::AssembleData()
 {
+    DataInventory &dataInventory = DataInventory::GetInstance();
+
     const auto data = dataInventory.GetPtr<std::vector<NpuOpMemSummaryData>>();
     if (data == nullptr || data->empty())
     {

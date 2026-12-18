@@ -24,14 +24,15 @@ namespace Analysis
 {
 namespace Domain
 {
-uint32_t DataProcessorProcess::ProcessEntry(Infra::DataInventory& inventory, const Infra::Context&)
+uint32_t DataProcessorProcess::ProcessEntry(const Infra::Context&)
 {
+    Infra::DataInventory& inventory = Infra::DataInventory::GetInstance();
     if (processor_ == nullptr)
     {
         ERROR("Create processor % failed.", name_);
         return ANALYSIS_ERROR;
     }
-    return processor_->Run(inventory, name_) ? ANALYSIS_OK : ANALYSIS_ERROR;
+    return processor_->Run(name_) ? ANALYSIS_OK : ANALYSIS_ERROR;
 }
 
 }  // namespace Domain

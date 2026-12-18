@@ -31,11 +31,13 @@ JsonAssembler::JsonAssembler(const std::string &name, std::unordered_map<std::st
 {
 }
 
-bool JsonAssembler::Run(DataInventory &dataInventory, const std::string &profPath)
+bool JsonAssembler::Run(const std::string &profPath)
 {
+    DataInventory &dataInventory = DataInventory::GetInstance();
+
     INFO("Begin to Assemble % data", processorName_);
     events_.Open(fileMap_, profPath);
-    auto res = AssembleData(dataInventory, profPath);
+    auto res = AssembleData(profPath);
     if (ASSEMBLE_SUCCESS == res)
     {
         events_.Flush();

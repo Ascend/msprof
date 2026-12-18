@@ -235,9 +235,11 @@ uint64_t MetricCalculator::GetFreq(const std::vector<HalFreqLpmData>& freqData, 
     return res != 0 ? res : freq;
 }
 
-std::vector<double> MetricCalculator::CalculatePmuMetric(DataInventory& dataInventory, const DeviceContext& context,
-                                                         CalculationElements& params, HalPmuData& pmu, DeviceTask& task)
+std::vector<double> MetricCalculator::CalculatePmuMetric(const DeviceContext& context, CalculationElements& params,
+                                                         HalPmuData& pmu, DeviceTask& task)
 {
+    DataInventory& dataInventory = DataInventory::GetInstance();
+
     DeviceInfo deviceInfo{};
     context.Getter(deviceInfo);
     SampleInfo info;
@@ -247,7 +249,7 @@ std::vector<double> MetricCalculator::CalculatePmuMetric(DataInventory& dataInve
     // chip4的PMU计算需要判断解析的频率信息
     if (context.GetChipID() == CHIP_V4_1_0)
     {
-        auto freqData = dataInventory.GetPtr<std::vector<HalFreqLpmData>>();
+        auto freqData = dataInventory.GetPtr<std::vector<HalFreqLpmData>>(context.GetDeviceId());
         if (freqData != nullptr)
         {
             freq = GetFreq(*freqData, freq, pmu);

@@ -177,10 +177,11 @@ bool CreateTableIndex(const std::string& tableName, const std::string& indexName
     return true;
 }
 
-bool SaveApiData(DataInventory& dataInventory, DBInfo& msprofDB, const std::string& profPath)
+bool SaveApiData(DBInfo& msprofDB, const std::string& profPath)
 {
+    DataInventory& dataInventory = DataInventory::GetInstance();
     uint32_t pid = Environment::Context::GetInstance().GetPidFromInfoJson(HOST_ID, profPath);
-    auto apiData = dataInventory.GetPtr<std::vector<ApiData>>();
+    auto apiData = dataInventory.GetPtr<std::vector<ApiData>>(Analysis::Common::HOST_ID);
     if (apiData == nullptr)
     {
         WARN("Api data not exist.");
@@ -201,8 +202,9 @@ bool SaveApiData(DataInventory& dataInventory, DBInfo& msprofDB, const std::stri
     return SaveData(res, TABLE_NAME_CANN_API, msprofDB);
 }
 
-bool SaveMemcpyInfoData(DataInventory& dataInventory, DBInfo& msprofDB, const std::string& profPath)
+bool SaveMemcpyInfoData(DBInfo& msprofDB, const std::string& profPath)
 {
+    DataInventory& dataInventory = DataInventory::GetInstance();
     auto memcpyInfoData = dataInventory.GetPtr<std::vector<MemcpyInfoData>>();
     if (memcpyInfoData == nullptr)
     {
@@ -244,8 +246,9 @@ void ConvertOpData(CommunicationOpDataFormat& processedOpData, const std::vector
     }
 }
 
-bool SaveCommOpData(DataInventory& dataInventory, DBInfo& msprofDB, const std::string& profPath)
+bool SaveCommOpData(DBInfo& msprofDB, const std::string& profPath)
 {
+    DataInventory& dataInventory = DataInventory::GetInstance();
     auto opData = dataInventory.GetPtr<std::vector<CommunicationOpData>>();
     if (opData == nullptr)
     {
@@ -295,8 +298,9 @@ void ConvertTaskData(CommunicationTaskDataFormat& processedTaskData, const std::
     }
 }
 
-bool SaveCommTaskData(DataInventory& dataInventory, DBInfo& msprofDB, const std::string& profPath)
+bool SaveCommTaskData(DBInfo& msprofDB, const std::string& profPath)
 {
+    DataInventory& dataInventory = DataInventory::GetInstance();
     auto taskData = dataInventory.GetPtr<std::vector<CommunicationTaskData>>();
     if (taskData == nullptr)
     {
@@ -314,15 +318,17 @@ bool SaveCommTaskData(DataInventory& dataInventory, DBInfo& msprofDB, const std:
            CreateTableIndex(TABLE_NAME_COMMUNICATION_TASK_INFO, COMM_INDEX_NAME, msprofDB, COMM_TASK_INDEX_COLS);
 }
 
-bool SaveCommunicationData(DataInventory& dataInventory, DBInfo& msprofDB, const std::string& profPath)
+bool SaveCommunicationData(DBInfo& msprofDB, const std::string& profPath)
 {
-    bool saveFlag = SaveCommOpData(dataInventory, msprofDB, profPath);
-    saveFlag = SaveCommTaskData(dataInventory, msprofDB, profPath) && saveFlag;
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    bool saveFlag = SaveCommOpData(msprofDB, profPath);
+    saveFlag = SaveCommTaskData(msprofDB, profPath) && saveFlag;
     return saveFlag;
 }
 
-bool SaveAccPmuData(DataInventory& dataInventory, DBInfo& msprofDB, const std::string& profPath)
+bool SaveAccPmuData(DBInfo& msprofDB, const std::string& profPath)
 {
+    DataInventory& dataInventory = DataInventory::GetInstance();
     // accId, readBwLevel, writeBwLevel, readOstLevel, writeOstLevel, timestampNs, deviceId
     using AccPmuDataFormat =
         std::vector<std::tuple<uint16_t, uint32_t, uint32_t, uint32_t, uint32_t, uint64_t, uint16_t>>;
@@ -346,8 +352,9 @@ bool SaveAccPmuData(DataInventory& dataInventory, DBInfo& msprofDB, const std::s
     return SaveData(res, TABLE_NAME_ACC_PMU, msprofDB);
 }
 
-bool SaveAicoreFreqData(DataInventory& dataInventory, DBInfo& msprofDB, const std::string& profPath)
+bool SaveAicoreFreqData(DBInfo& msprofDB, const std::string& profPath)
 {
+    DataInventory& dataInventory = DataInventory::GetInstance();
     // deviceId, timestampNs, freq
     using AicoreFreqDataFormat = std::vector<std::tuple<uint16_t, uint64_t, double, int32_t>>;
     auto aicoreFreqData = dataInventory.GetPtr<std::vector<LowPowerData>>();
@@ -373,8 +380,9 @@ bool SaveAicoreFreqData(DataInventory& dataInventory, DBInfo& msprofDB, const st
     return SaveData(res, TABLE_NAME_AICORE_FREQ, msprofDB);
 }
 
-bool SaveDDRData(DataInventory& dataInventory, DBInfo& msprofDB, const std::string& profPath)
+bool SaveDDRData(DBInfo& msprofDB, const std::string& profPath)
 {
+    DataInventory& dataInventory = DataInventory::GetInstance();
     // deviceId, timestamp, read, write
     using DDRDataFormat = std::vector<std::tuple<uint16_t, uint64_t, uint64_t, uint64_t>>;
     auto ddrData = dataInventory.GetPtr<std::vector<DDRData>>();
@@ -416,8 +424,9 @@ bool SaveSingleEnumData(const std::string& tableName, DBInfo& msprofDB)
     return SaveData(enumData, tableName, msprofDB);
 }
 
-bool SaveEnumData(DataInventory& dataInventory, DBInfo& msprofDB, const std::string& profPath)
+bool SaveEnumData(DBInfo& msprofDB, const std::string& profPath)
 {
+    DataInventory& dataInventory = DataInventory::GetInstance();
     INFO("EnumProcessor Process.");
     bool flag = true;
     for (const auto& tableInfo : ENUM_TABLE)
@@ -427,8 +436,9 @@ bool SaveEnumData(DataInventory& dataInventory, DBInfo& msprofDB, const std::str
     return flag;
 }
 
-bool SaveHbmData(DataInventory& dataInventory, DBInfo& msprofDB, const std::string& profPath)
+bool SaveHbmData(DBInfo& msprofDB, const std::string& profPath)
 {
+    DataInventory& dataInventory = DataInventory::GetInstance();
     // deviceId, timestamp, bandwidth, hbmId, type
     using HbmDataFormat = std::vector<std::tuple<uint16_t, uint64_t, uint64_t, uint8_t, uint64_t>>;
     auto hbmData = dataInventory.GetPtr<std::vector<HbmData>>();
@@ -452,8 +462,9 @@ bool SaveHbmData(DataInventory& dataInventory, DBInfo& msprofDB, const std::stri
     return SaveData(res, TABLE_NAME_HBM, msprofDB);
 }
 
-bool SaveHccsData(DataInventory& dataInventory, DBInfo& msprofDB, const std::string& profPath)
+bool SaveHccsData(DBInfo& msprofDB, const std::string& profPath)
 {
+    DataInventory& dataInventory = DataInventory::GetInstance();
     // deviceId, timestampNs, txThroughput, rxThroughput
     using HccsDataFormat = std::vector<std::tuple<uint16_t, uint64_t, uint64_t, uint64_t>>;
     auto hccsData = dataInventory.GetPtr<std::vector<HccsData>>();
@@ -479,8 +490,9 @@ bool SaveHccsData(DataInventory& dataInventory, DBInfo& msprofDB, const std::str
     return SaveData(res, TABLE_NAME_HCCS, msprofDB);
 }
 
-bool SaveNetDevStatsData(DataInventory& dataInventory, DBInfo& msprofDB, const std::string& profPath)
+bool SaveNetDevStatsData(DBInfo& msprofDB, const std::string& profPath)
 {
+    DataInventory& dataInventory = DataInventory::GetInstance();
     // deviceId, timestampNs, macTxPfcPkt, macRxPfcPkt, macTxByte, macTxBandwidth,
     // macRxByte, macRxBandwidth, macTxBadByte, macRxBadByte, roceTxPkt, roceRxPkt, roceTxErrPkt, roceRxErrPkt,
     // roceTxCnpPkt, roceRxCnpPkt, roceNewPktRty, nicTxByte, nicTxBandwidth, nicRxByte, nicRxBandwidth
@@ -511,8 +523,9 @@ bool SaveNetDevStatsData(DataInventory& dataInventory, DBInfo& msprofDB, const s
     return SaveData(res, TABLE_NAME_NETDEV_STATS, msprofDB);
 }
 
-bool SaveHostInfoData(DataInventory& dataInventory, DBInfo& msprofDB, const std::string& profPath)
+bool SaveHostInfoData(DBInfo& msprofDB, const std::string& profPath)
 {
+    DataInventory& dataInventory = DataInventory::GetInstance();
     if (profPath.empty())
     {
         ERROR("Prof path is empty.");
@@ -527,8 +540,9 @@ bool SaveHostInfoData(DataInventory& dataInventory, DBInfo& msprofDB, const std:
     return SaveData(hostInfoData, TABLE_NAME_HOST_INFO, msprofDB);
 }
 
-bool SaveLlcData(DataInventory& dataInventory, DBInfo& msprofDB, const std::string& profPath)
+bool SaveLlcData(DBInfo& msprofDB, const std::string& profPath)
 {
+    DataInventory& dataInventory = DataInventory::GetInstance();
     // deviceId, llcID, timestamp, hitRate, throughput, mode
     using LlcDataFormat = std::vector<std::tuple<uint16_t, uint32_t, uint64_t, double, uint64_t, uint64_t>>;
     auto llcData = dataInventory.GetPtr<std::vector<LLcData>>();
@@ -552,8 +566,9 @@ bool SaveLlcData(DataInventory& dataInventory, DBInfo& msprofDB, const std::stri
     return SaveData(res, TABLE_NAME_LLC, msprofDB);
 }
 
-bool SaveMetaData(DataInventory& dataInventory, DBInfo& msprofDB, const std::string& profPath)
+bool SaveMetaData(DBInfo& msprofDB, const std::string& profPath)
 {
+    DataInventory& dataInventory = DataInventory::GetInstance();
     using DataFormat = std::vector<std::tuple<std::string, std::string>>;
     DataFormat metaData;
     if (!Utils::Reserve(metaData, META_DATA.size()))
@@ -568,12 +583,13 @@ bool SaveMetaData(DataInventory& dataInventory, DBInfo& msprofDB, const std::str
     return SaveData(metaData, TABLE_NAME_META_DATA, msprofDB);
 }
 
-bool SaveMsprofTxData(DataInventory& dataInventory, DBInfo& msprofDB, const std::string& profPath)
+bool SaveMsprofTxData(DBInfo& msprofDB, const std::string& profPath)
 {
+    DataInventory& dataInventory = DataInventory::GetInstance();
     // startNs, endNs, eventType, rangeId, category, message, globalTid, endGlobalTid, domainId, connectionId
     using MsprofTxDataFormat = std::vector<
         std::tuple<uint64_t, uint64_t, uint16_t, uint32_t, uint32_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t>>;
-    auto msprofTxData = dataInventory.GetPtr<std::vector<MsprofTxHostData>>();
+    auto msprofTxData = dataInventory.GetPtr<std::vector<MsprofTxHostData>>(Analysis::Common::HOST_ID);
     if (msprofTxData == nullptr)
     {
         WARN("MsprofTx data not exist.");
@@ -610,8 +626,9 @@ void UpdateNpuData(const std::string& profPath, const std::string& deviceDir,
     rankDeviceMapData.emplace_back(-1, static_cast<int16_t>(deviceId));
 }
 
-bool SaveNpuData(DataInventory& dataInventory, DBInfo& msprofDB, const std::string& profPath)
+bool SaveNpuData(DBInfo& msprofDB, const std::string& profPath)
 {
+    DataInventory& dataInventory = DataInventory::GetInstance();
     if (profPath.empty())
     {
         ERROR("Prof path is empty.");
@@ -640,8 +657,9 @@ bool SaveNpuData(DataInventory& dataInventory, DBInfo& msprofDB, const std::stri
            SaveData(rankDeviceMapData, TABLE_NAME_RANK_DEVICE_MAP, msprofDB);
 }
 
-bool SaveNpuMemData(DataInventory& dataInventory, DBInfo& msprofDB, const std::string& profPath)
+bool SaveNpuMemData(DBInfo& msprofDB, const std::string& profPath)
 {
+    DataInventory& dataInventory = DataInventory::GetInstance();
     // type, ddr, hbm, timestamp, deviceId
     using NpuMemDataFormat = std::vector<std::tuple<uint64_t, uint64_t, uint64_t, uint64_t, uint16_t>>;
     auto npuMemData = dataInventory.GetPtr<std::vector<NpuMemData>>();
@@ -682,8 +700,9 @@ bool SaveNpuMemData(DataInventory& dataInventory, DBInfo& msprofDB, const std::s
     return SaveData(res, TABLE_NAME_NPU_MEM, msprofDB);
 }
 
-bool SaveNpuOpMemData(DataInventory& dataInventory, DBInfo& msprofDB, const std::string& profPath)
+bool SaveNpuOpMemData(DBInfo& msprofDB, const std::string& profPath)
 {
+    DataInventory& dataInventory = DataInventory::GetInstance();
     // operatorName, addr, type, size, timestamp, globalTid, totalAllocate, totalReserve,  component, deviceId
     using NpuOpMemDataFormat = std::vector<
         std::tuple<uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint16_t>>;
@@ -713,8 +732,9 @@ bool SaveNpuOpMemData(DataInventory& dataInventory, DBInfo& msprofDB, const std:
     return SaveData(res, TABLE_NAME_NPU_OP_MEM, msprofDB);
 }
 
-bool SaveNpuModuleMemData(DataInventory& dataInventory, DBInfo& msprofDB, const std::string& profPath)
+bool SaveNpuModuleMemData(DBInfo& msprofDB, const std::string& profPath)
 {
+    DataInventory& dataInventory = DataInventory::GetInstance();
     // module_id, timestamp, totalReserved, deviceId
     using NpuModuleMemDataFormat = std::vector<std::tuple<uint32_t, uint64_t, uint64_t, uint16_t>>;
     auto npuModuleMemData = dataInventory.GetPtr<std::vector<NpuModuleMemData>>();
@@ -736,8 +756,9 @@ bool SaveNpuModuleMemData(DataInventory& dataInventory, DBInfo& msprofDB, const 
     return SaveData(res, TABLE_NAME_NPU_MODULE_MEM, msprofDB);
 }
 
-bool SavePCIeData(DataInventory& dataInventory, DBInfo& msprofDB, const std::string& profPath)
+bool SavePCIeData(DBInfo& msprofDB, const std::string& profPath)
 {
+    DataInventory& dataInventory = DataInventory::GetInstance();
     // deviceId, timestampNs, txPostMin, txPostMax, txPostAvg, txNonpostMin, txNonpostMax, txNonpostAvg,
     // txCplMin, txCplMax, txCplAvg, txNonpostLatencyMin, txNonpostLatencyMax, txNonpostLatencyAvg,
     // rxPostMin, rxPostMax, rxPostAvg, rxNonpostMin, rxNonpostMax, rxNonpostAvg, rxCplMin, rxCplMax, rxCplAvg
@@ -769,8 +790,9 @@ bool SavePCIeData(DataInventory& dataInventory, DBInfo& msprofDB, const std::str
     return SaveData(res, TABLE_NAME_PCIE, msprofDB);
 }
 
-bool SaveDvppData(DataInventory& dataInventory, DBInfo& msprofDB, const std::string& profPath)
+bool SaveDvppData(DBInfo& msprofDB, const std::string& profPath)
 {
+    DataInventory& dataInventory = DataInventory::GetInstance();
     // device_id, timestamp, dvppid, enginetype, engineid, proctime, lasttime, procframe, lastframe,
     // procutilization, allutilization
     using DvppDataFormat = std::vector<
@@ -805,8 +827,9 @@ bool SaveDvppData(DataInventory& dataInventory, DBInfo& msprofDB, const std::str
     }
     return SaveData(res, TABLE_NAME_DVPP, msprofDB);
 }
-bool SaveSessionTimeInfoData(DataInventory& dataInventory, DBInfo& msprofDB, const std::string& profPath)
+bool SaveSessionTimeInfoData(DBInfo& msprofDB, const std::string& profPath)
 {
+    DataInventory& dataInventory = DataInventory::GetInstance();
     // startTime, endTime
     using TimeDataFormat = std::vector<std::tuple<uint64_t, uint64_t>>;
     Utils::ProfTimeRecord tempRecord;
@@ -819,8 +842,9 @@ bool SaveSessionTimeInfoData(DataInventory& dataInventory, DBInfo& msprofDB, con
     return SaveData(timeInfoData, TABLE_NAME_SESSION_TIME_INFO, msprofDB);
 }
 
-bool SaveSocData(DataInventory& dataInventory, DBInfo& msprofDB, const std::string& profPath)
+bool SaveSocData(DBInfo& msprofDB, const std::string& profPath)
 {
+    DataInventory& dataInventory = DataInventory::GetInstance();
     // l2_buffer_bw_level, mata_bw_level, timestamp, deviceId
     using SocDataFormat = std::vector<std::tuple<uint32_t, uint32_t, uint64_t, uint16_t>>;
     auto socMemData = dataInventory.GetPtr<std::vector<SocBandwidthData>>();
@@ -842,8 +866,9 @@ bool SaveSocData(DataInventory& dataInventory, DBInfo& msprofDB, const std::stri
     return SaveData(res, TABLE_NAME_SOC, msprofDB);
 }
 
-bool SaveComputeTaskInfo(DataInventory& dataInventory, DBInfo& msprofDB, const std::string& profPath)
+bool SaveComputeTaskInfo(DBInfo& msprofDB, const std::string& profPath)
 {
+    DataInventory& dataInventory = DataInventory::GetInstance();
     auto computeTaskInfo = dataInventory.GetPtr<std::vector<TaskInfoData>>();
     auto kfcStream = dataInventory.GetPtr<std::vector<MC2CommInfoData>>();
     if (computeTaskInfo == nullptr)
@@ -915,8 +940,9 @@ bool SaveComputeTaskInfo(DataInventory& dataInventory, DBInfo& msprofDB, const s
     return flag;
 }
 
-bool SaveAscendTaskData(DataInventory& dataInventory, DBInfo& msprofDB, const std::string& profPath)
+bool SaveAscendTaskData(DBInfo& msprofDB, const std::string& profPath)
 {
+    DataInventory& dataInventory = DataInventory::GetInstance();
     // start, end, deviceId, connectionId, globalTaskId, globalPid, taskType, contextId, streamId, taskId,
     // modelId
     using ascendTaskDataFormat = std::vector<std::tuple<uint64_t, uint64_t, uint32_t, int64_t, uint64_t, uint32_t,
@@ -1001,8 +1027,9 @@ bool SaveAscendTaskData(DataInventory& dataInventory, DBInfo& msprofDB, const st
     return CreateTableIndex(TABLE_NAME_TASK, TASK_INDEX_NAME, msprofDB, TASK_INDEX_COL_NAMES);
 }
 
-bool SaveStringIdsData(DataInventory& dataInventory, DBInfo& msprofDB, const std::string& profPath)
+bool SaveStringIdsData(DBInfo& msprofDB, const std::string& profPath)
 {
+    DataInventory& dataInventory = DataInventory::GetInstance();
     using OriDataFormat = std::unordered_map<std::string, uint64_t>;
     using ProcessedDataFormat = std::vector<std::tuple<uint64_t, std::string>>;
     auto& idPool = IdPool::GetInstance();
@@ -1026,8 +1053,9 @@ bool SaveStringIdsData(DataInventory& dataInventory, DBInfo& msprofDB, const std
 }
 
 template <typename T>
-bool SaveSysIOData(DataInventory& dataInventory, DBInfo& msprofDB, const std::string& tableName)
+bool SaveSysIOData(DBInfo& msprofDB, const std::string& tableName)
 {
+    DataInventory& dataInventory = DataInventory::GetInstance();
     // deviceId, timestamp, bandwidth, rxPacketRate, rxByteRate, rxPackets, rxBytes, rxErrors, rxDropped
     // txPacketRate, txByteRate, txPackets, txBytes, txErrors, txDropped, funcId
     using SysIODataFormat =
@@ -1063,18 +1091,21 @@ bool SaveSysIOData(DataInventory& dataInventory, DBInfo& msprofDB, const std::st
     return SaveData(res, tableName, msprofDB);
 }
 
-bool SaveNicData(DataInventory& dataInventory, DBInfo& msprofDB, const std::string& profPath)
+bool SaveNicData(DBInfo& msprofDB, const std::string& profPath)
 {
-    return SaveSysIOData<NicOriginalData>(dataInventory, msprofDB, TABLE_NAME_NIC);
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    return SaveSysIOData<NicOriginalData>(msprofDB, TABLE_NAME_NIC);
 }
 
-bool SaveRoCEData(DataInventory& dataInventory, DBInfo& msprofDB, const std::string& profPath)
+bool SaveRoCEData(DBInfo& msprofDB, const std::string& profPath)
 {
-    return SaveSysIOData<RoceOriginalData>(dataInventory, msprofDB, TABLE_NAME_ROCE);
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    return SaveSysIOData<RoceOriginalData>(msprofDB, TABLE_NAME_ROCE);
 }
 
-bool SaveTaskPmuData(DataInventory& dataInventory, DBInfo& msprofDB, const std::string& profPath)
+bool SaveTaskPmuData(DBInfo& msprofDB, const std::string& profPath)
 {
+    DataInventory& dataInventory = DataInventory::GetInstance();
     // UnifiedTaskPMU deviceId, streamId, taskId, subtaskId, batchId, header, value, timestamp
     // ProcessedTaskFormat timestampNs, globalTaskId, header(uint64id), value
     using PTFormat = std::vector<std::tuple<uint64_t, uint64_t, uint64_t, double>>;
@@ -1101,8 +1132,9 @@ bool SaveTaskPmuData(DataInventory& dataInventory, DBInfo& msprofDB, const std::
     return SaveData(res, TABLE_NAME_TASK_PMU_INFO, msprofDB);
 }
 
-bool SaveSamplePmuTimelineData(DataInventory& dataInventory, DBInfo& msprofDB, const std::string& profPath)
+bool SaveSamplePmuTimelineData(DBInfo& msprofDB, const std::string& profPath)
 {
+    DataInventory& dataInventory = DataInventory::GetInstance();
     // deviceId, timestamp, totalCycle, usage, freq, coreId, coreType
     using PSTFormat = std::vector<std::tuple<uint16_t, uint64_t, uint64_t, double, double, uint16_t, uint64_t>>;
     PSTFormat res;
@@ -1127,8 +1159,9 @@ bool SaveSamplePmuTimelineData(DataInventory& dataInventory, DBInfo& msprofDB, c
     return SaveData(res, TABLE_NAME_SAMPLE_PMU_TIMELINE, msprofDB);
 }
 
-bool SaveSamplePmuSummaryData(DataInventory& dataInventory, DBInfo& msprofDB, const std::string& profPath)
+bool SaveSamplePmuSummaryData(DBInfo& msprofDB, const std::string& profPath)
 {
+    DataInventory& dataInventory = DataInventory::GetInstance();
     // Processed Sample Summary Format
     // deviceId, metric, value, coreId, coreType
     using PSSFormat = std::vector<std::tuple<uint16_t, uint64_t, double, uint16_t, uint64_t>>;
@@ -1154,9 +1187,10 @@ bool SaveSamplePmuSummaryData(DataInventory& dataInventory, DBInfo& msprofDB, co
     return SaveData(res, TABLE_NAME_SAMPLE_PMU_SUMMARY, msprofDB);
 }
 
-bool SaveCpuUsageData(DataInventory& dataInventory, DBInfo& msprofDB, const std::string& profPath)
+bool SaveCpuUsageData(DBInfo& msprofDB, const std::string& profPath)
 {
-    auto cpuData = dataInventory.GetPtr<std::vector<CpuUsageData>>();
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    auto cpuData = dataInventory.GetPtr<std::vector<CpuUsageData>>(Analysis::Common::HOST_ID);
     if (cpuData == nullptr)
     {
         WARN("Cpu usage data not exist.");
@@ -1199,10 +1233,11 @@ bool SaveCpuUsageData(DataInventory& dataInventory, DBInfo& msprofDB, const std:
     return SaveData(res, TABLE_NAME_CPU_USAGE, msprofDB);
 }
 
-bool SaveHostCpuFreqData(DataInventory& dataInventory, DBInfo& msprofDB, const std::string& profPath)
+bool SaveHostCpuFreqData(DBInfo& msprofDB, const std::string& profPath)
 {
+    DataInventory& dataInventory = DataInventory::GetInstance();
     (void)profPath;
-    auto cpuFreqData = dataInventory.GetPtr<std::vector<CpuFreqData>>();
+    auto cpuFreqData = dataInventory.GetPtr<std::vector<CpuFreqData>>(Analysis::Common::HOST_ID);
     if (cpuFreqData == nullptr)
     {
         WARN("Host cpu freq data not exist.");
@@ -1227,9 +1262,10 @@ bool SaveHostCpuFreqData(DataInventory& dataInventory, DBInfo& msprofDB, const s
     return SaveData(res, TABLE_NAME_CPU_FREQ, msprofDB);
 }
 
-bool SaveHostMemUsageData(DataInventory& dataInventory, DBInfo& msprofDB, const std::string& profPath)
+bool SaveHostMemUsageData(DBInfo& msprofDB, const std::string& profPath)
 {
-    auto memData = dataInventory.GetPtr<std::vector<MemUsageData>>();
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    auto memData = dataInventory.GetPtr<std::vector<MemUsageData>>(Analysis::Common::HOST_ID);
     if (memData == nullptr)
     {
         WARN("Host mem usage data not exist.");
@@ -1248,9 +1284,10 @@ bool SaveHostMemUsageData(DataInventory& dataInventory, DBInfo& msprofDB, const 
     return SaveData(res, TABLE_NAME_HOST_MEM_USAGE, msprofDB);
 }
 
-bool SaveHostDiskUsageData(DataInventory& dataInventory, DBInfo& msprofDB, const std::string& profPath)
+bool SaveHostDiskUsageData(DBInfo& msprofDB, const std::string& profPath)
 {
-    auto diskData = dataInventory.GetPtr<std::vector<DiskUsageData>>();
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    auto diskData = dataInventory.GetPtr<std::vector<DiskUsageData>>(Analysis::Common::HOST_ID);
     if (diskData == nullptr)
     {
         WARN("Host disk usage data not exist.");
@@ -1270,9 +1307,10 @@ bool SaveHostDiskUsageData(DataInventory& dataInventory, DBInfo& msprofDB, const
     return SaveData(res, TABLE_NAME_HOST_DISK_USAGE, msprofDB);
 }
 
-bool SaveHostNetworkUsageData(DataInventory& dataInventory, DBInfo& msprofDB, const std::string& profPath)
+bool SaveHostNetworkUsageData(DBInfo& msprofDB, const std::string& profPath)
 {
-    auto networkData = dataInventory.GetPtr<std::vector<NetWorkUsageData>>();
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    auto networkData = dataInventory.GetPtr<std::vector<NetWorkUsageData>>(Analysis::Common::HOST_ID);
     if (networkData == nullptr)
     {
         WARN("Host network usage data not exist.");
@@ -1291,9 +1329,10 @@ bool SaveHostNetworkUsageData(DataInventory& dataInventory, DBInfo& msprofDB, co
     return SaveData(res, TABLE_NAME_HOST_NETWORK_USAGE, msprofDB);
 }
 
-bool SaveOSRuntimeApiData(DataInventory& dataInventory, DBInfo& msprofDB, const std::string& profPath)
+bool SaveOSRuntimeApiData(DBInfo& msprofDB, const std::string& profPath)
 {
-    auto runtimeApiData = dataInventory.GetPtr<std::vector<OSRuntimeApiData>>();
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    auto runtimeApiData = dataInventory.GetPtr<std::vector<OSRuntimeApiData>>(Analysis::Common::HOST_ID);
     if (runtimeApiData == nullptr)
     {
         WARN("OS runtime api data not exist.");
@@ -1313,8 +1352,9 @@ bool SaveOSRuntimeApiData(DataInventory& dataInventory, DBInfo& msprofDB, const 
     return SaveData(res, TABLE_NAME_OSRT_API, msprofDB);
 }
 
-bool SaveOverlapAnalysisData(DataInventory& dataInventory, DBInfo& msprofDB, const std::string& profPath)
+bool SaveOverlapAnalysisData(DBInfo& msprofDB, const std::string& profPath)
 {
+    DataInventory& dataInventory = DataInventory::GetInstance();
     auto overlapData = dataInventory.GetPtr<std::vector<OverlapAnalysisData>>();
     if (overlapData == nullptr || overlapData->empty())
     {
@@ -1336,8 +1376,9 @@ bool SaveOverlapAnalysisData(DataInventory& dataInventory, DBInfo& msprofDB, con
     return SaveData(res, TABLE_NAME_OVERLAP_ANALYSIS, msprofDB);
 }
 
-bool SaveQosData(DataInventory& dataInventory, DBInfo& msprofDB, const std::string& profPath)
+bool SaveQosData(DBInfo& msprofDB, const std::string& profPath)
 {
+    DataInventory& dataInventory = DataInventory::GetInstance();
     const std::string QOS = "QoS ";
     auto qosData = dataInventory.GetPtr<std::vector<QosData>>();
     if (qosData == nullptr)
@@ -1384,8 +1425,9 @@ bool SaveQosData(DataInventory& dataInventory, DBInfo& msprofDB, const std::stri
     return SaveData(res, TABLE_NAME_QOS, msprofDB);
 }
 
-bool SaveDPUData(DataInventory& dataInventory, DBInfo& msprofDB, const std::string& profPath)
+bool SaveDPUData(DBInfo& msprofDB, const std::string& profPath)
 {
+    DataInventory& dataInventory = DataInventory::GetInstance();
     auto dpuData = dataInventory.GetPtr<std::vector<DPUData>>();
     if (dpuData == nullptr || dpuData->empty())
     {
@@ -1459,8 +1501,9 @@ bool SaveDPUData(DataInventory& dataInventory, DBInfo& msprofDB, const std::stri
     return SaveData(res, TABLE_NAME_DPU_TASK, msprofDB);
 }
 
-bool SaveSIOData(DataInventory& dataInventory, DBInfo& msprofDB, const std::string& profPath)
+bool SaveSIOData(DBInfo& msprofDB, const std::string& profPath)
 {
+    DataInventory& dataInventory = DataInventory::GetInstance();
     auto sioData = dataInventory.GetPtr<std::vector<SioData>>();
     if (sioData == nullptr || sioData->empty())
     {
@@ -1492,8 +1535,9 @@ bool SaveSIOData(DataInventory& dataInventory, DBInfo& msprofDB, const std::stri
     return SaveData(res, TABLE_NAME_SIO, msprofDB);
 }
 
-bool SaveUBData(DataInventory& dataInventory, DBInfo& msprofDB, const std::string& profPath)
+bool SaveUBData(DBInfo& msprofDB, const std::string& profPath)
 {
+    DataInventory& dataInventory = DataInventory::GetInstance();
     auto ubData = dataInventory.GetPtr<std::vector<UbData>>();
     if (ubData == nullptr || ubData->empty())
     {
@@ -1520,8 +1564,9 @@ bool SaveUBData(DataInventory& dataInventory, DBInfo& msprofDB, const std::strin
     return SaveData(res, TABLE_NAME_UB, msprofDB);
 }
 
-bool SaveCCUData(DataInventory& dataInventory, DBInfo& msprofDB, const std::string& profPath)
+bool SaveCCUData(DBInfo& msprofDB, const std::string& profPath)
 {
+    DataInventory& dataInventory = DataInventory::GetInstance();
     auto ccuData = dataInventory.GetPtr<std::vector<CCUMissionTimelineData>>();
     if (ccuData == nullptr || ccuData->empty())
     {
@@ -1604,16 +1649,17 @@ bool SaveCCUData(DataInventory& dataInventory, DBInfo& msprofDB, const std::stri
     return SaveData(res, TABLE_NAME_CCU, msprofDB);
 }
 
-bool SaveHostPlatformData(DataInventory& dataInventory, DBInfo& msprofDB, const std::string&)
+bool SaveHostPlatformData(DBInfo& msprofDB, const std::string&)
 {
-    const auto hierarchies = dataInventory.GetPtr<std::vector<NumaLevelsHierarchyData>>();
-    const auto numaMetrics = dataInventory.GetPtr<std::vector<NumaMetricsData>>();
-    const auto scalingValues = dataInventory.GetPtr<std::vector<NumaScalingValuesData>>();
-    const auto titlesNames = dataInventory.GetPtr<std::vector<NumaTitlesNamesData>>();
-    const auto threads = dataInventory.GetPtr<std::vector<HostCoreThreadData>>();
-    const auto processes = dataInventory.GetPtr<std::vector<HostCoreProcessData>>();
-    const auto metricDescs = dataInventory.GetPtr<std::vector<HostCoreMetricDescData>>();
-    const auto metrics = dataInventory.GetPtr<std::vector<HostCoreMetricData>>();
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    const auto hierarchies = dataInventory.GetPtr<std::vector<NumaLevelsHierarchyData>>(Analysis::Common::HOST_ID);
+    const auto numaMetrics = dataInventory.GetPtr<std::vector<NumaMetricsData>>(Analysis::Common::HOST_ID);
+    const auto scalingValues = dataInventory.GetPtr<std::vector<NumaScalingValuesData>>(Analysis::Common::HOST_ID);
+    const auto titlesNames = dataInventory.GetPtr<std::vector<NumaTitlesNamesData>>(Analysis::Common::HOST_ID);
+    const auto threads = dataInventory.GetPtr<std::vector<HostCoreThreadData>>(Analysis::Common::HOST_ID);
+    const auto processes = dataInventory.GetPtr<std::vector<HostCoreProcessData>>(Analysis::Common::HOST_ID);
+    const auto metricDescs = dataInventory.GetPtr<std::vector<HostCoreMetricDescData>>(Analysis::Common::HOST_ID);
+    const auto metrics = dataInventory.GetPtr<std::vector<HostCoreMetricData>>(Analysis::Common::HOST_ID);
     if (hierarchies != nullptr && !hierarchies->empty())
     {
         std::vector<std::tuple<uint64_t, uint64_t, uint64_t, uint64_t>> data;
@@ -1703,8 +1749,9 @@ bool SaveFtraceMarker(const std::string& key, DBInfo& msprofDB)
     return SaveData(rows, TABLE_NAME_META_DATA, msprofDB);
 }
 
-bool SaveFtraceGenericEventData(DataInventory& dataInventory, DBInfo& msprofDB, const std::string& profPath)
+bool SaveFtraceGenericEventData(DBInfo& msprofDB, const std::string& profPath)
 {
+    DataInventory& dataInventory = DataInventory::GetInstance();
     (void)profPath;
     auto bundles = dataInventory.GetPtr<std::vector<GenericEventBundle>>();
     if (msprofDB.dbRunner == nullptr || msprofDB.database == nullptr ||
@@ -1916,10 +1963,11 @@ bool SaveFtraceGenericEventData(DataInventory& dataInventory, DBInfo& msprofDB, 
 }
 
 // Host CPU PMU counters: an event dictionary, one row per counter per file, and the samples.
-bool SaveHostPmuCounterData(DataInventory& dataInventory, DBInfo& msprofDB, const std::string& profPath)
+bool SaveHostPmuCounterData(DBInfo& msprofDB, const std::string& profPath)
 {
+    DataInventory& dataInventory = DataInventory::GetInstance();
     (void)profPath;
-    auto bundles = dataInventory.GetPtr<std::vector<PmuCounterBundle>>();
+    auto bundles = dataInventory.GetPtr<std::vector<PmuCounterBundle>>(Analysis::Common::HOST_ID);
     if (msprofDB.dbRunner == nullptr || msprofDB.database == nullptr)
     {
         ERROR("Host PMU saver got an uninitialised database.");
@@ -2109,11 +2157,11 @@ TopoNodeCreatorFactory DBAssembler::CreateSaver(const std::string& name)
         return [name, saver, dbPath, profPath]() -> std::unique_ptr<Infra::Process>
         {
             return std::unique_ptr<Infra::Process>(new (std::nothrow) TopoCallbackProcess(
-                [name, saver, dbPath, profPath](DataInventory& dataInventory) -> bool
+                [name, saver, dbPath, profPath]() -> bool
                 {
                     INFO("Begin to save % data.", name);
                     DBInfo msprofDB = MakeMsprofDBInfo(dbPath);
-                    const bool result = saver(dataInventory, msprofDB, profPath);
+                    const bool result = saver(msprofDB, profPath);
                     if (!result)
                     {
                         ERROR("Save % data failed.", name);
@@ -2138,10 +2186,11 @@ TopoNodeCreatorFactory DBAssembler::CreateStringIdsSaver()
         return [dbPath, profPath]() -> std::unique_ptr<Infra::Process>
         {
             return std::unique_ptr<Infra::Process>(new (std::nothrow) TopoCallbackProcess(
-                [dbPath, profPath](DataInventory& dataInventory) -> bool
+                [dbPath, profPath]() -> bool
                 {
+                    DataInventory& dataInventory = DataInventory::GetInstance();
                     DBInfo msprofDB = MakeMsprofDBInfo(dbPath);
-                    const bool stringsSaved = SaveStringIdsData(dataInventory, msprofDB, profPath);
+                    const bool stringsSaved = SaveStringIdsData(msprofDB, profPath);
                     const bool result = stringsSaved && (dataInventory.GetPtr<FtraceTablesSaved>() == nullptr ||
                                                          SaveFtraceMarker(FTRACE_META_COMPLETE_KEY, msprofDB));
                     PRINT_INFO("End exporting db output_file. The file is stored in the PROF file.");

@@ -58,8 +58,10 @@ uint32_t DvppAssembler::GetDvppPid(uint32_t sortIndex, uint16_t deviceId, const 
     return pid;
 }
 
-uint8_t DvppAssembler::AssembleData(DataInventory &dataInventory, const std::string &profPath)
+uint8_t DvppAssembler::AssembleData(const std::string &profPath)
 {
+    DataInventory &dataInventory = DataInventory::GetInstance();
+
     const auto raw = dataInventory.GetPtr<std::vector<HalDvppData>>();
     auto deviceList = File::GetFilesWithPrefix(profPath, Analysis::Common::DEVICE_PREFIX);
     const auto deviceId =

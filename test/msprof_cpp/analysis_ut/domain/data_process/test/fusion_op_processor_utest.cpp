@@ -86,6 +86,8 @@ class FusionOpProcessorUTest : public testing::Test
 
     virtual void SetUp()
     {
+        DataInventory::GetInstance().Reset();
+
         nlohmann::json record = {
             {"startCollectionTimeBegin", "1701069324370978"},
             {"endCollectionTimeEnd", "1701069338159976"},
@@ -103,17 +105,14 @@ class FusionOpProcessorUTest : public testing::Test
 
 TEST_F(FusionOpProcessorUTest, TestRunShouldReturnTrueWhenProcessorRunSuccess)
 {
-    std::vector<DataInventory> res(PROF_PATHS.size());
-    size_t i = 0;
     for (const auto& profPath : PROF_PATHS)
     {
+        DataInventory& node = DataInventory::GetInstance();
+        node.Reset();
         auto processor = FusionOpProcessor(profPath);
-        EXPECT_TRUE(processor.Run(res[i], PROCESSOR_NAME_FUSION_OP));
-        ++i;
-    }
-    for (auto& node : res)
-    {
+        EXPECT_TRUE(processor.Run(PROCESSOR_NAME_FUSION_OP));
         auto checkData = node.GetPtr<std::vector<FusionOpInfo>>();
+        ASSERT_NE(checkData, nullptr);
         EXPECT_EQ(FUSION_OP_DATA.size(), checkData->size());
         node.RemoveRestData({});
     }
@@ -122,34 +121,35 @@ TEST_F(FusionOpProcessorUTest, TestRunShouldReturnTrueWhenProcessorRunSuccess)
 TEST_F(FusionOpProcessorUTest, TestProcessShouldReturnFalseWhenEachStepFailed)
 {
     auto processor = FusionOpProcessor(PROF0);
-    DataInventory dataInventory;
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     MOCKER_CPP(&DBInfo::ConstructDBRunner).stubs().will(returnValue(false));
-    EXPECT_FALSE(processor.Process(dataInventory));
+    EXPECT_FALSE(processor.Process());
     MOCKER_CPP(&DBInfo::ConstructDBRunner).reset();
 
     MOCKER_CPP(&DataProcessor::CheckPathAndTable).stubs().will(returnValue(CHECK_FAILED));
-    EXPECT_FALSE(processor.Process(dataInventory));
+    EXPECT_FALSE(processor.Process());
     MOCKER_CPP(&DataProcessor::CheckPathAndTable).reset();
 
-    OriFusionOpDataFormat emptyFusionOpData;
+    std::vector<HostGeFusionOpRow> emptyFusionOpData;
     MOCKER_CPP(&FusionOpProcessor::LoadData).stubs().will(returnValue(emptyFusionOpData));
-    EXPECT_FALSE(processor.Process(dataInventory));
+    EXPECT_FALSE(processor.Process());
     MOCKER_CPP(&FusionOpProcessor::LoadData).reset();
 
     std::vector<FusionOpInfo> emptyData;
     MOCKER_CPP(&FusionOpProcessor::FormatData).stubs().will(returnValue(emptyData));
-    EXPECT_FALSE(processor.Process(dataInventory));
+    EXPECT_FALSE(processor.Process());
     MOCKER_CPP(&FusionOpProcessor::FormatData).reset();
 
     MOCKER_CPP(&DataProcessor::SaveToDataInventory<FusionOpInfo>).stubs().will(returnValue(false));
-    EXPECT_FALSE(processor.Process(dataInventory));
+    EXPECT_FALSE(processor.Process());
     MOCKER_CPP(&DataProcessor::SaveToDataInventory<FusionOpInfo>).reset();
 }
 
 TEST_F(FusionOpProcessorUTest, TestFormatDataShouldReturnEmpty)
 {
     auto processor = FusionOpProcessor(PROF0);
-    OriFusionOpDataFormat oriData;
+    std::vector<HostGeFusionOpRow> oriData;
     std::vector<FusionOpInfo> formatData;
     StubReserveFailureForVector<std::vector<FusionOpInfo>>();
     ASSERT_EQ(processor.FormatData(oriData).size(), formatData.size());
@@ -159,9 +159,10 @@ TEST_F(FusionOpProcessorUTest, TestFormatDataShouldReturnEmpty)
 TEST_F(FusionOpProcessorUTest, TestRunShouldReturnFalseWhenFileOverMaxSize)
 {
     auto processor = FusionOpProcessor(PROF0);
-    DataInventory dataInventory;
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     MOCKER_CPP(&FileReader::Check).stubs().will(returnValue(false));
-    EXPECT_FALSE(processor.Run(dataInventory, PROCESSOR_NAME_FUSION_OP));
+    EXPECT_FALSE(processor.Run(PROCESSOR_NAME_FUSION_OP));
     MOCKER_CPP(&FileReader::Check).reset();
 }
 
@@ -170,7 +171,7 @@ TEST_F(FusionOpProcessorUTest, TestLoadDataShouldReturnEmptyWhenDBRunnerIsNULL)
     auto processor = FusionOpProcessor(PROF0);
     DBInfo fusionOpDB("ge_model_info.db", "GeFusionOpInfo");
     std::string dbPath = Utils::File::PathJoin({PROF0, HOST, SQLITE, fusionOpDB.dbName});
-    OriFusionOpDataFormat oriData;
+    std::vector<HostGeFusionOpRow> oriData;
 
     fusionOpDB.dbRunner = nullptr;
     ASSERT_EQ(processor.LoadData(fusionOpDB, dbPath).size(), oriData.size());

@@ -58,8 +58,10 @@ void OpStatisticAssembler::GenerateOpStatistic(const std::vector<OpStatisticData
     }
 }
 
-uint8_t OpStatisticAssembler::AssembleData(DataInventory& dataInventory)
+uint8_t OpStatisticAssembler::AssembleData()
 {
+    DataInventory& dataInventory = DataInventory::GetInstance();
+
     auto commStatisticData = dataInventory.GetPtr<std::vector<OpStatisticData>>();
     auto isLevel0 = Context::GetInstance().IsLevel0(profPath_);
     if (commStatisticData == nullptr || isLevel0)

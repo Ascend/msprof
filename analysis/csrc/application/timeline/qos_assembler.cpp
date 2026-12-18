@@ -117,8 +117,10 @@ void GenerateQosV6Trace(const std::vector<QosData> &qosData, const std::unordere
     }
 }
 
-uint8_t QosAssembler::AssembleData(DataInventory &dataInventory, const std::string &profPath)
+uint8_t QosAssembler::AssembleData(const std::string &profPath)
 {
+    DataInventory &dataInventory = DataInventory::GetInstance();
+
     auto qosData = dataInventory.GetPtr<std::vector<QosData>>();
     if (qosData == nullptr)
     {

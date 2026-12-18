@@ -56,6 +56,8 @@ class LpmInfoIntegrationUTest : public testing::Test {
 protected:
     void SetUp() override
     {
+        DataInventory::GetInstance().Reset();
+
         ASSERT_TRUE(File::CreateDir(INTEGRATION_PATH));
         ASSERT_TRUE(File::CreateDir(INTEGRATION_DATA_PATH));
         ASSERT_TRUE(File::CreateDir(INTEGRATION_SQLITE_PATH));
@@ -71,7 +73,7 @@ protected:
         ASSERT_TRUE(File::RemoveDir(INTEGRATION_PATH, 0));
     }
 
-    DataInventory dataInventory_;
+    DataInventory& dataInventory_ = DataInventory::GetInstance();
     DeviceContext context_;
 };
 
@@ -88,9 +90,9 @@ TEST_F(LpmInfoIntegrationUTest, ShouldGenerateThreePythonCompatibleTablesFromRaw
     ASSERT_TRUE(WriteBin(newData, INTEGRATION_DATA_PATH, "lpmInfoConv.data.0.slice_1"));
 
     LpmInfoParser parser;
-    ASSERT_EQ(ANALYSIS_OK, parser.Run(dataInventory_, context_));
+    ASSERT_EQ(ANALYSIS_OK, parser.Run(context_));
     LpmInfoPersistence persistence;
-    ASSERT_EQ(ANALYSIS_OK, persistence.Run(dataInventory_, context_));
+    ASSERT_EQ(ANALYSIS_OK, persistence.Run(context_));
 
     QueryData freqResult;
     QueryData aicVoltageResult;
@@ -126,9 +128,9 @@ TEST_F(LpmInfoIntegrationUTest, ShouldPersistValidDataWhenOneRecordIsInvalid)
     ASSERT_TRUE(WriteBin(input, INTEGRATION_DATA_PATH, "lpmInfoConv.data.0.slice_0"));
 
     LpmInfoParser parser;
-    ASSERT_EQ(ANALYSIS_OK, parser.Run(dataInventory_, context_));
+    ASSERT_EQ(ANALYSIS_OK, parser.Run(context_));
     LpmInfoPersistence persistence;
-    ASSERT_EQ(ANALYSIS_OK, persistence.Run(dataInventory_, context_));
+    ASSERT_EQ(ANALYSIS_OK, persistence.Run(context_));
 
     EXPECT_FALSE(File::Exist(File::PathJoin({INTEGRATION_SQLITE_PATH, "freq.db"})));
     QueryData aicVoltageResult;

@@ -35,8 +35,10 @@ DvppSummaryAssembler::DvppSummaryAssembler(const std::string &name, const std::s
     headers_ = {"Device_id", "Dvpp Id", "Engine Type", "Engine ID", "All Time(us)", "All Frame", "All Utilization(%)"};
 }
 
-uint8_t DvppSummaryAssembler::AssembleData(Infra::DataInventory &dataInventory)
+uint8_t DvppSummaryAssembler::AssembleData()
 {
+    DataInventory &dataInventory = DataInventory::GetInstance();
+
     const auto data = dataInventory.GetPtr<std::vector<DvppReportData>>();
     if (data == nullptr || data->empty())
     {

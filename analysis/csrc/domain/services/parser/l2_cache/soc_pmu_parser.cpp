@@ -55,8 +55,9 @@ bool DecodeSocPmuRecord(const uint8_t *raw, bool chip6, HalSocPmu &row)
 }
 }  // namespace
 
-uint32_t SocPmuParser::ParseData(Infra::DataInventory &inventory, const Infra::Context &context)
+uint32_t SocPmuParser::ParseData(const Infra::Context &context)
 {
+    Infra::DataInventory &inventory = Infra::DataInventory::GetInstance();
     if (binaryDataSize != 0 && binaryData == nullptr)
     {
         return ANALYSIS_ERROR;
@@ -85,7 +86,7 @@ uint32_t SocPmuParser::ParseData(Infra::DataInventory &inventory, const Infra::C
             WARN("Unsupported soc pmu data type: %.", row.dataType);
         }
     }
-    return inventory.Inject(std::move(rows)) ? ANALYSIS_OK : ANALYSIS_ERROR;
+    return inventory.Inject(std::move(rows), DeviceId()) ? ANALYSIS_OK : ANALYSIS_ERROR;
 }
 }  // namespace Domain
 }  // namespace Analysis

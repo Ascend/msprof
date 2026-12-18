@@ -47,8 +47,9 @@ const std::string DEVICE1_PATH = File::PathJoin({PROF_PATH, "device_1"});
 const std::string RESULT_PATH = File::PathJoin({PROF_PATH, Analysis::Common::OUTPUT_PATH});
 const std::string REPORTS_JSON = "reports.json";
 
-bool InjectV6PcieData(Analysis::Infra::DataInventory& dataInventory)
+bool InjectV6PcieData()
 {
+    Analysis::Infra::DataInventory& dataInventory = Analysis::Infra::DataInventory::GetInstance();
     auto pcieV6Data = std::make_shared<std::vector<PcieInfoV6Data>>();
     PcieInfoV6Data data;
     data.deviceId = 0;
@@ -83,7 +84,7 @@ class ChipTransV6AssemblerUTest : public testing::Test
     }
 
    protected:
-    DataInventory dataInventory_;
+    DataInventory& dataInventory_ = Analysis::Infra::DataInventory::GetInstance();
 };
 
 static std::vector<PcieInfoV6Data> GeneratePcieInfoV6Data()
@@ -116,7 +117,7 @@ static std::vector<PcieInfoV6Data> GeneratePcieInfoV6Data()
 TEST_F(ChipTransV6AssemblerUTest, ShouldReturnTrueWhenDataNotExists)
 {
     ChipTransV6Assembler assembler;
-    EXPECT_TRUE(assembler.Run(dataInventory_, PROF_PATH));
+    EXPECT_TRUE(assembler.Run(PROF_PATH));
 }
 
 TEST_F(ChipTransV6AssemblerUTest, ShouldReturnTrueWhenDataAssembleSuccess)
@@ -131,7 +132,7 @@ TEST_F(ChipTransV6AssemblerUTest, ShouldReturnTrueWhenDataAssembleSuccess)
     dataInventory_.Inject(std::move(dataS));
 
     MOCKER_CPP(&EnvContext::GetPidFromInfoJson).stubs().will(returnValue(2328086));
-    EXPECT_TRUE(assembler.Run(dataInventory_, PROF_PATH));
+    EXPECT_TRUE(assembler.Run(PROF_PATH));
 
     auto files = File::GetOriginData(RESULT_PATH, {"msprof"}, {});
     ASSERT_EQ(1ul, files.size());
@@ -175,7 +176,10 @@ TEST_F(ChipTransV6AssemblerUTest, ShouldExportTimelineFromV6PcieData)
         return []() -> std::unique_ptr<Analysis::Infra::Process>
         {
             return std::unique_ptr<Analysis::Infra::Process>(new TopoCallbackProcess(
-                [](Analysis::Infra::DataInventory& dataInventory) { return InjectV6PcieData(dataInventory); }));
+                []()
+                {
+                    return InjectV6PcieData();
+                }));
         };
     };
     definitions.at(pcieNode).creatorFactory = [](const TopoBuildContext&)
@@ -183,13 +187,13 @@ TEST_F(ChipTransV6AssemblerUTest, ShouldExportTimelineFromV6PcieData)
         return []() -> std::unique_ptr<Analysis::Infra::Process>
         {
             return std::unique_ptr<Analysis::Infra::Process>(
-                new TopoCallbackProcess([](Analysis::Infra::DataInventory&) { return true; }));
+                new TopoCallbackProcess([]() { return true; }));
         };
     };
 
     TopoBuildContext context;
     context.scopeContexts["export"] = std::make_shared<Analysis::Infra::Context>();
-    context.scopeInventories["export"] = std::make_shared<Analysis::Infra::DataInventory>();
+    Analysis::Infra::DataInventory::GetInstance().Reset();
     std::vector<TopoNodeId> roots;
     Analysis::Infra::RuntimeProcessCollection graph;
     TopoGraphBuilder builder;
@@ -222,7 +226,7 @@ TEST_F(ChipTransV6AssemblerUTest, ShouldReturnFalseWhenNoDeviceDirectoryExists)
     MAKE_SHARED_NO_OPERATION(dataS, std::vector<PcieInfoV6Data>, data);
     dataInventory_.Inject(std::move(dataS));
 
-    EXPECT_FALSE(assembler.Run(dataInventory_, PROF_PATH));
+    EXPECT_FALSE(assembler.Run(PROF_PATH));
     auto files = File::GetOriginData(RESULT_PATH, {"msprof"}, {});
     EXPECT_TRUE(files.empty());
 }

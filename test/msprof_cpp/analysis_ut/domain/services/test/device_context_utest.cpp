@@ -53,7 +53,7 @@ protected:
         {
             return []() -> std::unique_ptr<Process> {
                 return std::unique_ptr<Process>(
-                    new Application::TopoCallbackProcess([](DataInventory &) { return true; }));
+                    new Application::TopoCallbackProcess([]() { return true; }));
             };
         };
         Application::TopoNodeRegistry::Register(std::move(definition));
@@ -212,7 +212,7 @@ TEST_F(DeviceContextUTest, ShouldDefaultLlcModeWhenSampleJsonOmitsField)
 
 TEST_F(DeviceContextUTest, TestDeviceContextEntryShouldReturn1DataInventoryWhenInfoJsonInvalid)
 {
-    EXPECT_EQ(1, DeviceContextEntry(PROF_DIR, "").size());
+    EXPECT_EQ(1UL, DeviceContextEntry(PROF_DIR, ""));
 }
 
 TEST_F(DeviceContextUTest, TestGetDeviceDirectoriesShouldPrintErrorLogWhenOpenDirectoryFailed)
@@ -241,8 +241,7 @@ TEST_F(DeviceContextUTest, TestDeviceContextEntryShouldReturnEmptyVectorWhenNoPr
 {
     MOCKER_CPP(opendir).stubs().will(returnValue((DIR*)nullptr));
     const char *stopAt = "";
-    auto processDataVec = DeviceContextEntry(PROF_DIR, stopAt);
-    EXPECT_TRUE(processDataVec.empty());
+    EXPECT_EQ(0UL, DeviceContextEntry(PROF_DIR, stopAt));
     GlobalMockObject::verify();
 }
 
@@ -260,9 +259,8 @@ TEST_F(DeviceContextUTest, SingleDeviceReturnsInitializationFailure)
 {
     MOCKER_CPP(&DeviceContext::Init).stubs().will(returnValue(false));
     auto context = DeviceContext::Create();
-    DataInventory inventory;
-    std::string statistics;
-    EXPECT_FALSE(RunSingleDevice(File::PathJoin({PROF_DIR, DEVICE_DIR}), *context, inventory, statistics));
+        std::string statistics;
+    EXPECT_FALSE(RunSingleDevice(File::PathJoin({PROF_DIR, DEVICE_DIR}), *context, statistics));
     EXPECT_FALSE(statistics.empty());
     GlobalMockObject::verify();
 }
@@ -275,9 +273,8 @@ TEST_F(DeviceContextUTest, SingleDeviceReturnsExecutionFailureWithoutEnumerating
         .expects(once()).will(returnValue(false));
     MOCKER_CPP(&ProcessControl::GetExecuteStat).stubs().will(returnValue(ExecuteProcessStat{}));
     auto context = DeviceContext::Create();
-    DataInventory inventory;
-    std::string statistics;
-    EXPECT_FALSE(RunSingleDevice(File::PathJoin({PROF_DIR, DEVICE_DIR}), *context, inventory, statistics));
+        std::string statistics;
+    EXPECT_FALSE(RunSingleDevice(File::PathJoin({PROF_DIR, DEVICE_DIR}), *context, statistics));
     EXPECT_FALSE(statistics.empty());
     GlobalMockObject::verify();
 }
@@ -290,9 +287,8 @@ TEST_F(DeviceContextUTest, SingleDeviceReturnsExecutionSuccessWithoutEnumerating
         .expects(once()).will(returnValue(true));
     MOCKER_CPP(&ProcessControl::GetExecuteStat).stubs().will(returnValue(ExecuteProcessStat{}));
     auto context = DeviceContext::Create();
-    DataInventory inventory;
-    std::string statistics;
-    EXPECT_TRUE(RunSingleDevice(File::PathJoin({PROF_DIR, DEVICE_DIR}), *context, inventory, statistics));
+        std::string statistics;
+    EXPECT_TRUE(RunSingleDevice(File::PathJoin({PROF_DIR, DEVICE_DIR}), *context, statistics));
     EXPECT_FALSE(statistics.empty());
     GlobalMockObject::verify();
 }
@@ -327,9 +323,8 @@ TEST_F(DeviceContextUTest, SingleDeviceUsesDirectoryScopeInStatisticsAndStopAt)
         {
             SCOPED_TRACE(devicePath + ", stopAt=" + test.first);
             auto context = DeviceContext::Create();
-            DataInventory inventory;
-            std::string statistics;
-            EXPECT_EQ(RunSingleDevice(devicePath, *context, inventory, statistics, test.first.c_str()), test.second);
+                        std::string statistics;
+            EXPECT_EQ(RunSingleDevice(devicePath, *context, statistics, test.first.c_str()), test.second);
             EXPECT_NE(statistics.find(expectLabel), std::string::npos);
             EXPECT_EQ(statistics.find("dfxStop:true") != std::string::npos, !test.second);
         }
@@ -344,7 +339,7 @@ TEST_F(DeviceContextUTest, TestDeviceContextEntryShouldCreateSqliteDirForEachDev
     MOCKER_CPP(&DeviceContext::Init).stubs().will(returnValue(true));
     MOCKER_CPP(static_cast<bool (ProcessControl::*)()>(&ProcessControl::ExecuteProcess)).stubs().will(returnValue(true));
     MOCKER_CPP(&ProcessControl::GetExecuteStat).stubs().will(returnValue(ExecuteProcessStat{}));
-    EXPECT_EQ(2, DeviceContextEntry(PROF_DIR, "").size());
+    EXPECT_EQ(2UL, DeviceContextEntry(PROF_DIR, ""));
     EXPECT_TRUE(File::Exist(File::PathJoin({PROF_DIR, DEVICE_DIR, "sqlite"})));
     EXPECT_TRUE(File::Exist(File::PathJoin({device1, "sqlite"})));
     GlobalMockObject::verify();

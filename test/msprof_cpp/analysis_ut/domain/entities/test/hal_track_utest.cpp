@@ -29,10 +29,12 @@ const uint16_t DEFAULT_STREAM_ID = 1;
 
 class HalTrackUTest : public testing::Test {
 protected:
-    DataInventory dataInventory_;
+    DataInventory& dataInventory_ = DataInventory::GetInstance();
 protected:
     void SetUp() override
     {
+        DataInventory::GetInstance().Reset();
+
         std::vector<HalTrackData> vec{
             createHalTrackData(HalTrackType::TS_TASK_FLIP),
             createHalTrackData(HalTrackType::TS_TASK_FLIP),

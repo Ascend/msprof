@@ -37,8 +37,10 @@ AicpuAssembler::AicpuAssembler(const std::string &name, const std::string &profP
 {
 }
 
-uint8_t AicpuAssembler::AssembleData(DataInventory &dataInventory)
+uint8_t AicpuAssembler::AssembleData()
 {
+    DataInventory &dataInventory = DataInventory::GetInstance();
+
     auto aicpuData = dataInventory.GetPtr<std::vector<AicpuSummaryData>>();
     auto dpData = dataInventory.GetPtr<std::vector<AicpuDpData>>();
     auto miData = dataInventory.GetPtr<std::vector<AicpuMiData>>();

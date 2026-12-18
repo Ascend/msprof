@@ -43,8 +43,10 @@ NpuModuleMemAssembler::NpuModuleMemAssembler(const std::string &name, const std:
     }
 }
 
-uint8_t NpuModuleMemAssembler::AssembleData(DataInventory &dataInventory)
+uint8_t NpuModuleMemAssembler::AssembleData()
 {
+    DataInventory &dataInventory = DataInventory::GetInstance();
+
     auto npuModuleMemData = dataInventory.GetPtr<std::vector<NpuModuleMemData>>();
     // set headers
     headers_ = NPU_MODULE_MEM_HEADERS;

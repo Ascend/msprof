@@ -49,8 +49,10 @@ BlockDetailAssembler::BlockDetailAssembler()
 {
 }
 
-uint8_t BlockDetailAssembler::AssembleData(DataInventory& dataInventory, const std::string& profPath)
+uint8_t BlockDetailAssembler::AssembleData(const std::string& profPath)
 {
+    DataInventory& dataInventory = DataInventory::GetInstance();
+
     auto blockDetailData = dataInventory.GetPtr<std::vector<BlockDetailData>>();
     auto taskInfoData = dataInventory.GetPtr<std::vector<TaskInfoData>>();
     auto ascendTaskData = dataInventory.GetPtr<std::vector<AscendTaskData>>();

@@ -62,9 +62,9 @@ class DDRAssemblerUTest : public testing::Test
     virtual void SetUp() { GlobalMockObject::verify(); }
 
    protected:
-    static DataInventory dataInventory_;
+    static DataInventory& dataInventory_;
 };
-DataInventory DDRAssemblerUTest::dataInventory_;
+DataInventory& DDRAssemblerUTest::dataInventory_ = DataInventory::GetInstance();
 
 static std::vector<DDRData> GenerateDDRData()
 {
@@ -89,7 +89,7 @@ static std::vector<DDRData> GenerateDDRData()
 TEST_F(DDRAssemblerUTest, ShouldReturnTrueWhenDataNotExists)
 {
     DDRAssembler assembler;
-    EXPECT_TRUE(assembler.Run(dataInventory_, PROF_PATH));
+    EXPECT_TRUE(assembler.Run(PROF_PATH));
 }
 
 TEST_F(DDRAssemblerUTest, ShouldReturnTrueWhenDataAssembleSuccess)
@@ -100,7 +100,7 @@ TEST_F(DDRAssemblerUTest, ShouldReturnTrueWhenDataAssembleSuccess)
     MAKE_SHARED_NO_OPERATION(dataS, std::vector<DDRData>, data);
     dataInventory_.Inject(std::move(dataS));
     MOCKER_CPP(&Context::GetPidFromInfoJson).stubs().will(returnValue(2328086));  // pid 2328086
-    EXPECT_TRUE(assembler.Run(dataInventory_, PROF_PATH));
+    EXPECT_TRUE(assembler.Run(PROF_PATH));
     auto files = File::GetOriginData(RESULT_PATH, {"msprof"}, {});
     EXPECT_EQ(1ul, files.size());
     FileReader reader(files.back());
@@ -133,5 +133,5 @@ TEST_F(DDRAssemblerUTest, ShouldReturnFalseWhenDataAssembleFail)
     dataInventory_.Inject(std::move(dataS));
     MOCKER_CPP(&Context::GetPidFromInfoJson).stubs().will(returnValue(2328086));  // pid 2328086
     MOCKER_CPP(&JsonEventSink::empty).stubs().will(returnValue(true));
-    EXPECT_FALSE(assembler.Run(dataInventory_, PROF_PATH));
+    EXPECT_FALSE(assembler.Run(PROF_PATH));
 }

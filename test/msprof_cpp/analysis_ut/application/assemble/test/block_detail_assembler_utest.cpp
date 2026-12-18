@@ -62,9 +62,9 @@ class BlockDetailAssemblerUTest : public testing::Test
     virtual void SetUp() { GlobalMockObject::verify(); }
 
    protected:
-    static DataInventory dataInventory_;
+    static DataInventory& dataInventory_;
 };
-DataInventory BlockDetailAssemblerUTest::dataInventory_;
+DataInventory& BlockDetailAssemblerUTest::dataInventory_ = DataInventory::GetInstance();
 
 static std::vector<AscendTaskData> GenerateAscendTaskData()
 {
@@ -134,7 +134,7 @@ static std::vector<BlockDetailData> GenerateBlockDetailData()
 TEST_F(BlockDetailAssemblerUTest, ShouldReturnTrueWhenDataNotExists)
 {
     BlockDetailAssembler assembler;
-    EXPECT_TRUE(assembler.Run(dataInventory_, PROF_PATH));
+    EXPECT_TRUE(assembler.Run(PROF_PATH));
 }
 
 TEST_F(BlockDetailAssemblerUTest, ShouldReturnTrueWhenDataAssembleSuccess)
@@ -153,7 +153,7 @@ TEST_F(BlockDetailAssemblerUTest, ShouldReturnTrueWhenDataAssembleSuccess)
     dataInventory_.Inject(std::move(infoS));
     dataInventory_.Inject(std::move(blockDataS));
     MOCKER_CPP(&Context::GetPidFromInfoJson).stubs().will(returnValue(2328086));  // pid 2328086
-    EXPECT_TRUE(assembler.Run(dataInventory_, PROF_PATH));
+    EXPECT_TRUE(assembler.Run(PROF_PATH));
     auto files = File::GetOriginData(RESULT_PATH, {"msprof"}, {});
     EXPECT_EQ(1ul, files.size());
     FileReader reader(files.back());
@@ -196,7 +196,7 @@ TEST_F(BlockDetailAssemblerUTest, ShouldReturnFalseWhenDataAssembleFail)
     dataInventory_.Inject(std::move(blockDataS));
     MOCKER_CPP(&Context::GetPidFromInfoJson).stubs().will(returnValue(10087));  // pid 10087
     MOCKER_CPP(&JsonEventSink::empty).stubs().will(returnValue(true));
-    EXPECT_FALSE(assembler.Run(dataInventory_, PROF_PATH));
+    EXPECT_FALSE(assembler.Run(PROF_PATH));
 }
 
 TEST_F(BlockDetailAssemblerUTest, ShouldReturnTrueWhenDataAssembleWithoutTaskInfo)
@@ -217,7 +217,7 @@ TEST_F(BlockDetailAssemblerUTest, ShouldReturnTrueWhenDataAssembleWithoutTaskInf
     dataInventory_.Inject(std::move(taskS));
     dataInventory_.Inject(std::move(blockDataS));
     MOCKER_CPP(&Context::GetPidFromInfoJson).stubs().will(returnValue(2328086));  // pid 2328086
-    EXPECT_TRUE(assembler.Run(dataInventory_, PROF_PATH));
+    EXPECT_TRUE(assembler.Run(PROF_PATH));
     auto files = File::GetOriginData(RESULT_PATH, {"msprof"}, {});
     EXPECT_EQ(1ul, files.size());
     FileReader reader(files.back());
@@ -291,7 +291,7 @@ TEST_F(BlockDetailAssemblerUTest, ShouldReturnTrueWhenDataAssembleWithBlockDetai
     dataInventory_.Inject(std::move(infoS));
     dataInventory_.Inject(std::move(blockDataS));
     MOCKER_CPP(&Context::GetPidFromInfoJson).stubs().will(returnValue(2328086));
-    EXPECT_TRUE(assembler.Run(dataInventory_, PROF_PATH));
+    EXPECT_TRUE(assembler.Run(PROF_PATH));
     auto files = File::GetOriginData(RESULT_PATH, {"msprof"}, {});
     EXPECT_EQ(1ul, files.size());
 }

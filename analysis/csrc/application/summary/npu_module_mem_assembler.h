@@ -33,7 +33,7 @@ class NpuModuleMemAssembler : public SummaryAssembler
    private:
     std::unordered_map<uint16_t, std::string> moduleMap_;
 
-    uint8_t AssembleData(DataInventory &dataInventory);
+    uint8_t AssembleData();
 };
 }  // namespace Application
 }  // namespace Analysis

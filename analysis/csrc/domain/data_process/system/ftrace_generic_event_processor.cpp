@@ -43,8 +43,10 @@ uint64_t MakeGlobalTid(uint32_t tid, uint32_t tgid)
 
 FtraceGenericEventProcessor::FtraceGenericEventProcessor(const std::string &profPath) : DataProcessor(profPath) {}
 
-bool FtraceGenericEventProcessor::Process(DataInventory &dataInventory)
+bool FtraceGenericEventProcessor::Process()
 {
+    DataInventory &dataInventory = DataInventory::GetInstance();
+
     std::vector<FtraceCpuFile> cpuFiles;
     std::string metaPath;
     std::string threadMapPath;
@@ -60,10 +62,7 @@ bool FtraceGenericEventProcessor::Process(DataInventory &dataInventory)
 
     std::vector<GenericEventBundle> bundles(1);
     const auto saveBundle = [this, &bundles, &dataInventory]()
-    {
-        return SaveToDataInventory<GenericEventBundle>(std::move(bundles), dataInventory,
-                                                       PROCESSOR_NAME_FTRACE_GENERIC_EVENT);
-    };
+    { return SaveToDataInventory<GenericEventBundle>(std::move(bundles), PROCESSOR_NAME_FTRACE_GENERIC_EVENT); };
     if (!hasCpuFiles)
     {
         WARN("No usable CPU trace files in %.", ftraceDir);

@@ -135,7 +135,7 @@ class ProcessControl::Impl
     {
         for (const auto& item : processes_)
         {
-            if (!item.second.creator || !item.second.context || !item.second.inventory)
+            if (!item.second.creator || !item.second.context)
             {
                 ERROR("Invalid runtime binding for %.", ProcessName(item.second));
                 return false;
@@ -377,7 +377,7 @@ class ProcessControl::Impl
                             auto process = node.creator();
                             if (process)
                             {
-                                stat.returnCode = process->Run(*node.inventory, *node.context);
+                                stat.returnCode = process->Run(*node.context);
                             }
                             const auto& stopAt = node.context->GetDfxStopAtName();
                             stat.dfxStop = !stopAt.empty() && (stopAt == node.processName ||
@@ -543,22 +543,17 @@ class ProcessControl::Impl
 
     void ReleaseUnused()
     {
-        using InventoryUse = std::pair<std::shared_ptr<DataInventory>, std::set<std::type_index>>;
-        std::map<DataInventory*, InventoryUse> uses;
+        // 数据中心为进程级单例，未完成节点所需类型之外的都回收。
+        std::set<std::type_index> keeping;
         for (const auto& item : processes_)
         {
-            auto& use = uses[item.second.inventory.get()];
-            use.first = item.second.inventory;
             const auto state = results_.at(item.first).state;
             if (state == RuntimeProcessState::PENDING || state == RuntimeProcessState::RUNNING)
             {
-                use.second.insert(item.second.paramTypes.begin(), item.second.paramTypes.end());
+                keeping.insert(item.second.paramTypes.begin(), item.second.paramTypes.end());
             }
         }
-        for (auto& use : uses)
-        {
-            use.second.first->RemoveRestData(use.second.second);
-        }
+        DataInventory::GetInstance().RemoveRestData(keeping);
     }
     RuntimeProcessCollection processes_;
     ProcessControlOptions options_;

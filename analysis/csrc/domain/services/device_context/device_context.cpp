@@ -58,6 +58,11 @@ bool DeviceContext::Init(const std::string &devicePath)
             [this]() { return this->GetDeviceStart(); }, [this]() { return this->GetStartInfo(); }};
         auto ret = std::all_of(funcList.begin(), funcList.end(), [](std::function<bool()> func) { return func(); });
         this->isInitialized_ = ret;  // 标记已初始化
+        // 数据中心按 deviceId 切分设备数据：info.json 未带 deviceId 时按设备目录名（device_N / host）解析。
+        if (this->deviceContextInfo.deviceInfo.deviceId == 0)
+        {
+            this->SetDeviceId(Analysis::Utils::GetDeviceIdByDevicePath(devicePath));
+        }
         return ret;
     }
     return true;
@@ -97,20 +102,21 @@ std::vector<std::string> GetDeviceDirectories(const std::string &path)
     return subdirs;
 }
 
-std::vector<DataInventory> DeviceContextEntry(const char *targetDir, const char *stopAt)
+std::size_t DeviceContextEntry(const char *targetDir, const char *stopAt)
 {
     Utils::TimeLogger t{"DeviceContextEntry "};
     std::vector<std::string> subdirs = GetDeviceDirectories(targetDir);
-    std::vector<DataInventory> processDataVec(subdirs.size());
     std::vector<std::string> processStats(subdirs.size());
     if (subdirs.empty())
     {
         WARN("No valid device directory, the file name should start with 'device'.");
-        return processDataVec;
+        return 0;
     }
 
+    // 数据中心为进程级单例：并行跑多设备前清空一次，各设备共享同一实例（键按 deviceId 区分）。
+    DataInventory::GetInstance().Reset();
+
     std::function<void()> func;
-    // 旧接口仍返回 Inventory 数组，同时汇总单设备执行结果，便于定位失败设备。
     std::atomic<size_t> failedNum{0};
 
     ThreadPool tp(subdirs.size());
@@ -118,12 +124,11 @@ std::vector<DataInventory> DeviceContextEntry(const char *targetDir, const char 
     for (const auto &subdir : subdirs)
     {
         auto &processStat = processStats[i];
-        auto &processData = processDataVec[i];
         ++i;
-        func = [subdir, &processStat, &processData, stopAt, &failedNum]
+        func = [subdir, &processStat, stopAt, &failedNum]
         {
             auto context = DeviceContext::Create();
-            if (!RunSingleDevice(subdir, *context, processData, processStat, stopAt))
+            if (!RunSingleDevice(subdir, *context, processStat, stopAt))
             {
                 ++failedNum;
             }
@@ -142,7 +147,8 @@ std::vector<DataInventory> DeviceContextEntry(const char *targetDir, const char 
     {
         ERROR("% of % device dir(s) failed, see stat info above", failedNum.load(), subdirs.size());
     }
-    return processDataVec;
+    // 与原来返回 vector<DataInventory> 时的 .size() 语义一致：设备目录数（不因单设备失败而减少）。
+    return subdirs.size();
 }
 }  // namespace Domain
 }  // namespace Analysis

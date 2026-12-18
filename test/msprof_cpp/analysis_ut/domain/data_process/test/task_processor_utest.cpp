@@ -90,6 +90,7 @@ class TaskProcessorUTest : public testing::Test
 
 TEST_F(TaskProcessorUTest, ShouldSelectSqeTypesByChip)
 {
+    DataInventory::GetInstance().Reset();
     TaskProcessor processor(PROF_PATH_A);
     using Analysis::Domain::Environment::Chip;
     const std::map<std::string, std::string> expected{
@@ -111,6 +112,7 @@ TEST_F(TaskProcessorUTest, ShouldSelectSqeTypesByChip)
 
 TEST_F(TaskProcessorUTest, ShouldReadLegacyTaskTableWithoutWriteLatency)
 {
+    DataInventory::GetInstance().Reset();
     auto path = File::PathJoin({TASK_PATH, "legacy_task.db"});
     DBInfo info("legacy_task.db", "AscendTask");
     ASSERT_TRUE(info.ConstructDBRunner(path));
@@ -132,6 +134,7 @@ TEST_F(TaskProcessorUTest, ShouldReadLegacyTaskTableWithoutWriteLatency)
 
 TEST_F(TaskProcessorUTest, ShouldReadLegacyPmuTableWithoutFakeEndTime)
 {
+    DataInventory::GetInstance().Reset();
     auto path = File::PathJoin({TASK_PATH, "legacy_pmu.db"});
     DBInfo info("legacy_pmu.db", "V6BlockPmu");
     ASSERT_TRUE(info.ConstructDBRunner(path));
@@ -152,76 +155,238 @@ TEST_F(TaskProcessorUTest, ShouldReadLegacyPmuTableWithoutFakeEndTime)
 
 TEST_F(TaskProcessorUTest, TestRunShouldReturnTrueWhenProcessorRunSuccess)
 {
-    DataInventory dataInventory;
+    DataInventory::GetInstance().Reset();
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     auto processor = TaskProcessor(PROF_PATH_A);
     MOCKER_CPP(&Analysis::Domain::Environment::Context::GetProfTimeRecordInfo).stubs().will(returnValue(true));
-    EXPECT_TRUE(processor.Run(dataInventory, PROCESSOR_NAME_TASK));
+    EXPECT_TRUE(processor.Run(PROCESSOR_NAME_TASK));
     MOCKER_CPP(&Analysis::Domain::Environment::Context::GetProfTimeRecordInfo).reset();
 }
 
 TEST_F(TaskProcessorUTest, TestRunShouldReturnTrueWhenOriginalDataAllFilteredByLoadData)
 {
-    DataInventory dataInventory;
+    DataInventory::GetInstance().Reset();
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     MOCKER_CPP(&Analysis::Domain::Environment::Context::GetProfTimeRecordInfo).stubs().will(returnValue(true));
     auto processor = TaskProcessor(PROF_PATH_B);
     // LoadData 带有 device_task_type != 'UNKNOWN' 的过滤条件，过滤后为空属于正常场景，不应中断分析
-    EXPECT_TRUE(processor.Run(dataInventory, PROCESSOR_NAME_TASK));
+    EXPECT_TRUE(processor.Run(PROCESSOR_NAME_TASK));
     EXPECT_EQ(nullptr, dataInventory.GetPtr<std::vector<AscendTaskData>>());
     MOCKER_CPP(&Analysis::Domain::Environment::Context::GetProfTimeRecordInfo).reset();
 }
 
 TEST_F(TaskProcessorUTest, TestRunShouldReturnFalseWhenSourceTableNotExist)
 {
-    DataInventory dataInventory;
+    DataInventory::GetInstance().Reset();
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     MOCKER_CPP(&Analysis::Domain::Environment::Context::GetProfTimeRecordInfo).stubs().will(returnValue(true));
     MOCKER_CPP(&DBRunner::CheckTableExists).stubs().will(returnValue(false));
     auto processor = TaskProcessor(PROF_PATH_A);
-    EXPECT_FALSE(processor.Run(dataInventory, PROCESSOR_NAME_TASK));
+    EXPECT_FALSE(processor.Run(PROCESSOR_NAME_TASK));
 }
 
 TEST_F(TaskProcessorUTest, TestRunShouldReturnTrueWhenCheckPathNotExists)
 {
-    DataInventory dataInventory;
+    DataInventory::GetInstance().Reset();
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     auto processor = TaskProcessor(PROF_PATH_A);
     MOCKER_CPP(&Analysis::Domain::Environment::Context::GetProfTimeRecordInfo).stubs().will(returnValue(true));
     MOCKER_CPP(&Analysis::Utils::File::Exist).stubs().will(returnValue(false));
-    EXPECT_TRUE(processor.Run(dataInventory, PROCESSOR_NAME_TASK));
+    EXPECT_TRUE(processor.Run(PROCESSOR_NAME_TASK));
     MOCKER_CPP(&Analysis::Utils::File::Exist).reset();
     MOCKER_CPP(&Analysis::Domain::Environment::Context::GetProfTimeRecordInfo).reset();
 }
 
 TEST_F(TaskProcessorUTest, TestRunShouldReturnFalseWhenReserveFailed)
 {
-    DataInventory dataInventory;
+    DataInventory::GetInstance().Reset();
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     auto processor = TaskProcessor(PROF_PATH_A);
     Analysis::Test::StubReserveFailureForVector<std::vector<AscendTaskData>>();
-    EXPECT_FALSE(processor.Run(dataInventory, PROCESSOR_NAME_TASK));
+    EXPECT_FALSE(processor.Run(PROCESSOR_NAME_TASK));
     Analysis::Test::ResetReserveFailureForVector<std::vector<AscendTaskData>>();
 }
 
 TEST_F(TaskProcessorUTest, TestRunShouldReturnFalseWhenGetProfTimeRecordInfoFailed)
 {
-    DataInventory dataInventory;
+    DataInventory::GetInstance().Reset();
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     auto processor = TaskProcessor(PROF_PATH_A);
     MOCKER_CPP(&Analysis::Domain::Environment::Context::GetProfTimeRecordInfo).stubs().will(returnValue(false));
-    EXPECT_FALSE(processor.Run(dataInventory, PROCESSOR_NAME_TASK));
+    EXPECT_FALSE(processor.Run(PROCESSOR_NAME_TASK));
     MOCKER_CPP(&Analysis::Domain::Environment::Context::GetProfTimeRecordInfo).reset();
 }
 
 TEST_F(TaskProcessorUTest, TestRunShouldReturnFalseWhenGetSyscntConversionParamsFailed)
 {
-    DataInventory dataInventory;
+    DataInventory::GetInstance().Reset();
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     auto processor = TaskProcessor(PROF_PATH_A);
     MOCKER_CPP(&Analysis::Domain::Environment::Context::GetSyscntConversionParams).stubs().will(returnValue(false));
-    EXPECT_FALSE(processor.Run(dataInventory, PROCESSOR_NAME_TASK));
+    EXPECT_FALSE(processor.Run(PROCESSOR_NAME_TASK));
     MOCKER_CPP(&Analysis::Domain::Environment::Context::GetSyscntConversionParams).reset();
 }
 
 TEST_F(TaskProcessorUTest, TestRunShouldReturnFalseWhenSaveToDataInventoryFailed)
 {
-    DataInventory dataInventory;
+    DataInventory::GetInstance().Reset();
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     auto processor = TaskProcessor(PROF_PATH_A);
     MOCKER_CPP(&DataProcessor::SaveToDataInventory<KfcTurnData>).stubs().will(returnValue(false));
-    EXPECT_FALSE(processor.Run(dataInventory, PROCESSOR_NAME_TASK));
+    EXPECT_FALSE(processor.Run(PROCESSOR_NAME_TASK));
     MOCKER_CPP(&DataProcessor::SaveToDataInventory<KfcTurnData>).reset();
+}
+
+namespace
+{
+// AscendTask 表建表/插入列序：model_id, index_id, stream_id, task_id, context_id, batch_id,
+// start_time, duration, host_task_type, device_task_type, connection_id, write_latency
+// start_time 取与采集时间同量级的 ns 值，避免被 FilterDataByStartTime 全部过滤；
+// device_task_type 不能为 UNKNOWN，否则读方 RemoveUnknownDeviceTaskType 会先把它过滤掉。
+DbDataType INV_DATA{{1, -1, 37, 1, 3, 0, 1701069400000000000.0, 680.013671875, "UNKNOWN", "MIX_AIC", 1, 0},
+                    {1, -1, 37, 2, 3, 0, 1701069400000001024.0, 500.0, "FFTS_PLUS", "Write Value", 2, 0},
+                    {1, -1, 37, 3, 3, 0, 1701069400000002048.0, 500.0, "KERNEL_AICORE", "AI_CORE", 3, 125}};
+
+// 数据中心命中用例自己建立 device_info 的 mock，保证每个用例可单独运行、不依赖其它用例残留的 mock
+nlohmann::json MakeTaskDeviceInfo()
+{
+    nlohmann::json record = {
+        {"startCollectionTimeBegin", "1701069323851824"},
+        {"endCollectionTimeEnd", "1701069338041681"},
+        {"startClockMonotonicRaw", "36470610791630"},
+        {"platform_version", "5"},
+        {"CPU", {{{"Frequency", "100.000000"}}}},
+    };
+    return record;
+}
+
+void StubTaskDeviceInfo()
+{
+    nlohmann::json record = MakeTaskDeviceInfo();
+    MOCKER_CPP(&Analysis::Domain::Environment::Context::GetInfoByDeviceId).reset();
+    MOCKER_CPP(&Analysis::Domain::Environment::Context::GetInfoByDeviceId).stubs().will(returnValue(record));
+}
+
+// 落库行 -> 数据中心交接结构体（列序与读方 SELECT 一致），保证两条路径拿到完全相同的输入
+std::vector<AscendTaskRow> ToAscendTaskSamples()
+{
+    std::vector<AscendTaskRow> samples;
+    samples.reserve(INV_DATA.size());
+    for (const auto &row : INV_DATA)
+    {
+        AscendTaskRow sample;
+        sample.startTime = std::get<6>(row);
+        sample.duration = std::get<7>(row);
+        sample.modelId = std::get<0>(row);
+        sample.indexId = std::get<1>(row);
+        sample.streamId = std::get<2>(row);
+        sample.taskId = std::get<3>(row);
+        sample.contextId = std::get<4>(row);
+        sample.batchId = std::get<5>(row);
+        sample.connectionId = std::get<10>(row);
+        sample.hostTaskType = std::get<8>(row);
+        sample.deviceTaskType = std::get<9>(row);
+        sample.writeLatency = std::get<11>(row);
+        samples.emplace_back(std::move(sample));
+    }
+    return samples;
+}
+}  // namespace
+
+// P0：数据中心命中（按 deviceId 命中）与中间库回退两条路径输出必须逐字段一致
+TEST_F(TaskProcessorUTest, InventoryHitMatchesDbPath)
+{
+    DataInventory::GetInstance().Reset();
+    StubTaskDeviceInfo();
+    const std::string profPath = File::PathJoin({TASK_PATH, "PROF_inventory_hit"});
+    const std::string devicePath = File::PathJoin({profPath, DEVICE_SUFFIX});
+    const std::string sqlitePath = File::PathJoin({devicePath, SQLITE_SUFFIX});
+    const std::string dbPath = File::PathJoin({sqlitePath, DB_SUFFIX});
+    ASSERT_TRUE(File::CreateDir(profPath));
+    ASSERT_TRUE(File::CreateDir(devicePath));
+    ASSERT_TRUE(File::CreateDir(sqlitePath));
+    CreateAscendTask(dbPath, INV_DATA);
+
+    // 1) 中间库回退路径基线
+    auto dbProcessor = TaskProcessor(profPath);
+    DataInventory& dbInventory = DataInventory::GetInstance();
+    dbInventory.Reset();
+    ASSERT_TRUE(dbProcessor.Run(PROCESSOR_NAME_TASK));
+    const auto dbData = dbInventory.GetPtr<std::vector<AscendTaskData>>();
+    ASSERT_NE(nullptr, dbData);
+    // 先硬断言基线条数，避免「两条路径都为空」时比较失去意义
+    ASSERT_EQ(INV_DATA.size(), dbData->size());
+
+    // 2) 数据中心命中路径：删掉中间库目录后注入与中间库完全同内容的样本
+    ASSERT_TRUE(File::RemoveDir(sqlitePath, DEPTH));
+    ASSERT_FALSE(File::Exist(dbPath));
+    // 数据中心键即设备号，从 device 目录名解析，不硬编码
+    const uint16_t deviceId = GetDeviceIdByDevicePath(devicePath);
+    ASSERT_EQ(static_cast<uint16_t>(0), deviceId);
+    auto samples = std::make_shared<std::vector<AscendTaskRow>>(ToAscendTaskSamples());
+    DataInventory& dcInventory = DataInventory::GetInstance();
+    dcInventory.Reset();
+    ASSERT_TRUE(dcInventory.Inject(std::move(samples), deviceId));
+    auto dcProcessor = TaskProcessor(profPath);
+    ASSERT_TRUE(dcProcessor.Run(PROCESSOR_NAME_TASK));
+    const auto dcData = dcInventory.GetPtr<std::vector<AscendTaskData>>();
+    ASSERT_NE(nullptr, dcData);
+
+    ASSERT_EQ(dbData->size(), dcData->size());
+    for (std::size_t i = 0; i < dbData->size(); ++i)
+    {
+        const auto &expected = dbData->at(i);
+        const auto &actual = dcData->at(i);
+        EXPECT_EQ(expected.timestamp, actual.timestamp);
+        EXPECT_EQ(expected.end, actual.end);
+        EXPECT_DOUBLE_EQ(expected.duration, actual.duration);
+        EXPECT_EQ(expected.deviceId, actual.deviceId);
+        EXPECT_EQ(expected.modelId, actual.modelId);
+        EXPECT_EQ(expected.indexId, actual.indexId);
+        EXPECT_EQ(expected.streamId, actual.streamId);
+        EXPECT_EQ(expected.taskId, actual.taskId);
+        EXPECT_EQ(expected.contextId, actual.contextId);
+        EXPECT_EQ(expected.batchId, actual.batchId);
+        EXPECT_EQ(expected.connectionId, actual.connectionId);
+        EXPECT_EQ(expected.hostType, actual.hostType);
+        EXPECT_EQ(expected.deviceType, actual.deviceType);
+        EXPECT_EQ(expected.taskType, actual.taskType);
+        EXPECT_DOUBLE_EQ(expected.writeLatency, actual.writeLatency);
+    }
+    EXPECT_TRUE(File::RemoveDir(profPath, DEPTH));
+}
+
+// P1：注入命中后即使中间库文件不存在，Run 仍应成功且输出非空（证明没有依赖 DB）
+TEST_F(TaskProcessorUTest, InventoryHitOmitsDbRead)
+{
+    DataInventory::GetInstance().Reset();
+    StubTaskDeviceInfo();
+    const std::string profPath = File::PathJoin({TASK_PATH, "PROF_inventory_hit_no_db"});
+    const std::string devicePath = File::PathJoin({profPath, DEVICE_SUFFIX});
+    ASSERT_TRUE(File::CreateDir(profPath));
+    ASSERT_TRUE(File::CreateDir(devicePath));
+    // 故意不建 sqlite/ascend_task.db
+    const std::string dbPath = File::PathJoin({devicePath, SQLITE_SUFFIX, DB_SUFFIX});
+    ASSERT_FALSE(File::Exist(dbPath));
+
+    const uint16_t deviceId = GetDeviceIdByDevicePath(devicePath);
+    auto samples = std::make_shared<std::vector<AscendTaskRow>>(ToAscendTaskSamples());
+    DataInventory& inventory = DataInventory::GetInstance();
+    inventory.Reset();
+    ASSERT_TRUE(inventory.Inject(std::move(samples), deviceId));
+
+    auto processor = TaskProcessor(profPath);
+    EXPECT_TRUE(processor.Run(PROCESSOR_NAME_TASK));
+    const auto res = inventory.GetPtr<std::vector<AscendTaskData>>();
+    ASSERT_NE(nullptr, res);
+    EXPECT_EQ(INV_DATA.size(), res->size());
+    EXPECT_TRUE(File::RemoveDir(profPath, DEPTH));
 }

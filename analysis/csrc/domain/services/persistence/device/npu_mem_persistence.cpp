@@ -49,10 +49,12 @@ std::vector<NpuMemRow> GenerateRows(const std::vector<HalNpuMemData> &data)
 }
 }  // namespace
 
-uint32_t NpuMemPersistence::ProcessEntry(Infra::DataInventory &dataInventory, const Infra::Context &context)
+uint32_t NpuMemPersistence::ProcessEntry(const Infra::Context &context)
 {
+    DataInventory &dataInventory = DataInventory::GetInstance();
+
     const auto &deviceContext = static_cast<const DeviceContext &>(context);
-    const auto data = dataInventory.GetPtr<std::vector<HalNpuMemData>>();
+    const auto data = dataInventory.GetPtr<std::vector<HalNpuMemData>>(context.GetDeviceId());
     if (data == nullptr)
     {
         INFO("NPU_MEM raw data is absent, skip persistence.");

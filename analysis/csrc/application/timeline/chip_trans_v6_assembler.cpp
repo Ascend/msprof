@@ -67,14 +67,17 @@ void GeneratePcieInfoV6Trace(const std::vector<PcieInfoV6Data> &pcieInfoV6Data,
     }
 }
 
-uint8_t ChipTransV6Assembler::AssembleData(DataInventory &dataInventory, const std::string &profPath)
+uint8_t ChipTransV6Assembler::AssembleData(const std::string &profPath)
 {
-    return AssembleInto(dataInventory, profPath, events_);
+    DataInventory &dataInventory = DataInventory::GetInstance();
+
+    return AssembleInto(profPath, events_);
 }
 
-uint8_t ChipTransV6Assembler::AssembleInto(DataInventory &dataInventory, const std::string &profPath,
-                                           JsonEventSink &sink)
+uint8_t ChipTransV6Assembler::AssembleInto(const std::string &profPath, JsonEventSink &sink)
 {
+    DataInventory &dataInventory = DataInventory::GetInstance();
+
     auto pcieInfoV6Data = dataInventory.GetPtr<std::vector<PcieInfoV6Data>>();
     if (pcieInfoV6Data == nullptr)
     {

@@ -18,6 +18,9 @@
 
 #include "analysis/csrc/domain/data_process/system/low_power_processor.h"
 
+#include <algorithm>
+#include <set>
+
 #include "analysis/csrc/domain/services/environment/context.h"
 
 namespace Analysis
@@ -30,8 +33,10 @@ using namespace Analysis::Common;
 
 LowPowerProcessor::LowPowerProcessor(const std::string& profPath) : DataProcessor(profPath) {}
 
-bool LowPowerProcessor::Process(DataInventory& dataInventory)
+bool LowPowerProcessor::Process()
 {
+    DataInventory& dataInventory = DataInventory::GetInstance();
+
     auto version = Context::GetInstance().GetPlatformVersion(DEFAULT_DEVICE_ID, profPath_);
     if (!Context::GetInstance().IsChipV6(version))
     {
@@ -40,45 +45,91 @@ bool LowPowerProcessor::Process(DataInventory& dataInventory)
     }
     bool flag = true;
     std::vector<LowPowerData> res;
+    // 数据中心已有 LowPower 采样时一次性取出全部设备（不再按 deviceId 逐个查中间库），
+    // 逐设备只做时间对齐与格式化；数据中心没有的设备再回退读中间库。
+    const auto inventoryData = dataInventory.GetAll<std::vector<LowPowerRow>>();
+    std::set<uint16_t> servedIds;
+    if (inventoryData != nullptr)
+    {
+        for (const auto& item : *inventoryData)
+        {
+            if (item.second == nullptr || item.second->empty())
+            {
+                continue;
+            }
+            const uint16_t deviceId = item.first;
+            ProfTimeRecord timeRecord;
+            if (!Context::GetInstance().GetProfTimeRecordInfo(timeRecord, profPath_, deviceId))
+            {
+                ERROR("Failed to GetProfTimeRecordInfo, fileDir is %, device id is %.", profPath_, deviceId);
+                flag = false;
+                continue;
+            }
+            std::vector<LowPowerData> processedData;
+            if (!FormatData(deviceId, timeRecord, *item.second, processedData))
+            {
+                ERROR("FormatData failed, device id is %.", deviceId);
+                flag = false;
+                continue;
+            }
+            res.insert(res.end(), processedData.begin(), processedData.end());
+            servedIds.insert(deviceId);
+        }
+    }
     auto deviceList = File::GetFilesWithPrefix(profPath_, DEVICE_PREFIX);
     for (const auto& devicePath : deviceList)
     {
-        auto deviceId = GetDeviceIdByDevicePath(devicePath);
-        if (deviceId == INVALID_DEVICE_ID)
+        // 解析不出设备号时按「未由数据中心提供」处理，避免与数据中心里的无效键误匹配。
+        const uint16_t inventoryDeviceId = GetDeviceIdByDevicePath(devicePath);
+        const bool servedByInventory =
+            inventoryDeviceId != Analysis::Common::INVALID_DEVICE_ID && servedIds.count(inventoryDeviceId) > 0;
+        if (!ProcessOneDevice(devicePath, servedByInventory, res))
         {
-            ERROR("The invalid deviceId cannot to be identified.");
             flag = false;
-            continue;
         }
-        ProfTimeRecord timeRecord;
-        if (!Context::GetInstance().GetProfTimeRecordInfo(timeRecord, profPath_, deviceId))
-        {
-            ERROR("Failed to GetProfTimeRecordInfo, fileDir is %, device id is %.", profPath_, deviceId);
-            flag = false;
-            continue;
-        }
-        OriLowPowerDataFormat oriLowPowerData;
-        if (!ProcessData(devicePath, oriLowPowerData))
-        {
-            ERROR("Get original data failed.");
-            flag = false;
-            continue;
-        }
-        std::vector<LowPowerData> processedData;
-        if (!FormatData(deviceId, timeRecord, oriLowPowerData, processedData))
-        {
-            ERROR("FormatData failed, fileDir is %.", devicePath);
-            flag = false;
-            continue;
-        }
-        res.insert(res.end(), processedData.begin(), processedData.end());
     }
-    if (!SaveToDataInventory<LowPowerData>(std::move(res), dataInventory, PROCESSOR_NAME_LOW_POWER))
+    if (!SaveToDataInventory<LowPowerData>(std::move(res), PROCESSOR_NAME_LOW_POWER))
     {
         flag = false;
         ERROR("Save data failed, %.", PROCESSOR_NAME_LOW_POWER);
     }
     return flag;
+}
+
+bool LowPowerProcessor::ProcessOneDevice(const std::string& devicePath, bool skipDetailData,
+                                         std::vector<LowPowerData>& res)
+{
+    auto deviceId = GetDeviceIdByDevicePath(devicePath);
+    if (deviceId == INVALID_DEVICE_ID)
+    {
+        ERROR("The invalid deviceId cannot to be identified.");
+        return false;
+    }
+    // 该设备的 LowPower 采样已由数据中心提供，这里不再读中间库，避免同一份数据被消费两次。
+    if (skipDetailData)
+    {
+        return true;
+    }
+    ProfTimeRecord timeRecord;
+    if (!Context::GetInstance().GetProfTimeRecordInfo(timeRecord, profPath_, deviceId))
+    {
+        ERROR("Failed to GetProfTimeRecordInfo, fileDir is %, device id is %.", profPath_, deviceId);
+        return false;
+    }
+    OriLowPowerDataFormat oriLowPowerData;
+    if (!ProcessData(devicePath, oriLowPowerData))
+    {
+        ERROR("Get original data failed.");
+        return false;
+    }
+    std::vector<LowPowerData> processedData;
+    if (!FormatData(deviceId, timeRecord, ToLowPowerSamples(oriLowPowerData), processedData))
+    {
+        ERROR("FormatData failed, fileDir is %.", devicePath);
+        return false;
+    }
+    res.insert(res.end(), processedData.begin(), processedData.end());
+    return true;
 }
 
 bool LowPowerProcessor::ProcessData(const std::string& devicePath, OriLowPowerDataFormat& oriData)
@@ -124,8 +175,25 @@ LowPowerProcessor::OriLowPowerDataFormat LowPowerProcessor::LoadData(const std::
     return oriData;
 }
 
+std::vector<LowPowerRow> LowPowerProcessor::ToLowPowerSamples(const OriLowPowerDataFormat& oriData)
+{
+    std::vector<LowPowerRow> samples;
+    if (!Reserve(samples, oriData.size()))
+    {
+        return samples;
+    }
+    for (const auto& row : oriData)
+    {
+        // 与 SQL 的列序保持一致：timestamp, die_id, data0_soft
+        LowPowerRow sample;
+        std::tie(sample.timestamp, sample.dieId, sample.data0Soft) = row;
+        samples.push_back(sample);
+    }
+    return samples;
+}
+
 bool LowPowerProcessor::FormatData(const uint16_t& deviceId, const ProfTimeRecord& timeRecord,
-                                   const OriLowPowerDataFormat& oriLowPowerData,
+                                   const std::vector<LowPowerRow>& oriLowPowerData,
                                    std::vector<LowPowerData>& processedData)
 {
     INFO("LowPowerProcessor FormatData.");
@@ -140,10 +208,12 @@ bool LowPowerProcessor::FormatData(const uint16_t& deviceId, const ProfTimeRecor
     }
     LowPowerData lowPowerData;
     lowPowerData.deviceId = deviceId;
-    double oriTimestamp;
-    for (auto& row : oriLowPowerData)
+    for (const auto& sample : oriLowPowerData)
     {
-        std::tie(oriTimestamp, lowPowerData.dieId, lowPowerData.freq) = row;
+        // 保持改造前的取值顺序：时间戳先按落库行的整型取值转成 double，再构造 HPFloat
+        double oriTimestamp = static_cast<double>(sample.timestamp);
+        lowPowerData.dieId = sample.dieId;
+        lowPowerData.freq = sample.data0Soft;
         HPFloat timestamp = oriTimestamp;
         lowPowerData.timestamp = GetLocalTime(timestamp, timeRecord).Uint64();
         processedData.push_back(lowPowerData);

@@ -59,23 +59,24 @@ TopoNodeCreatorFactory SuccessfulCreator()
     return [](const TopoBuildContext&)
     {
         return []() -> std::unique_ptr<Process>
-        { return std::unique_ptr<Process>(new TopoCallbackProcess([](DataInventory&) { return true; })); };
+        { return std::unique_ptr<Process>(new TopoCallbackProcess([]() { return true; })); };
     };
 }
 }  // namespace
 
 TEST(TopoCallbackProcessUTest, ShouldPropagateCallbackResult)
 {
-    DataInventory dataInventory;
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     Context context;
 
-    TopoCallbackProcess success([](DataInventory&) { return true; });
-    TopoCallbackProcess failure([](DataInventory&) { return false; });
+    TopoCallbackProcess success([]() { return true; });
+    TopoCallbackProcess failure([]() { return false; });
     TopoCallbackProcess empty(nullptr);
 
-    EXPECT_EQ(success.Run(dataInventory, context), ANALYSIS_OK);
-    EXPECT_EQ(failure.Run(dataInventory, context), ANALYSIS_ERROR);
-    EXPECT_EQ(empty.Run(dataInventory, context), ANALYSIS_ERROR);
+    EXPECT_EQ(success.Run(context), ANALYSIS_OK);
+    EXPECT_EQ(failure.Run(context), ANALYSIS_ERROR);
+    EXPECT_EQ(empty.Run(context), ANALYSIS_ERROR);
 }
 
 TEST(TopoNodeRegistrationUTest, ShouldRegisterStaticExportNodesWithInputData)
@@ -140,7 +141,7 @@ TEST(TopoGraphBuilderUTest, ShouldResolveControlDependenciesUsingAllocatedNodeKe
     RuntimeProcessCollection processes;
     TopoBuildContext context;
     context.scopeContexts["export"] = std::make_shared<Analysis::Infra::Context>();
-    context.scopeInventories["export"] = std::make_shared<DataInventory>();
+    DataInventory::GetInstance().Reset();
     TopoGraphBuilder builder;
     ASSERT_TRUE(builder.Build(context, {{TopoNodeStage::TIMELINE_EXPORT, "timeline"}, {TopoNodeStage::FLOW_CONTROL, "post"}},
                               processes));
@@ -176,7 +177,7 @@ TEST(TopoGraphBuilderUTest, ShouldClearProcessesWhenRootIsUnregistered)
 
     TopoBuildContext context;
     context.scopeContexts["export"] = std::make_shared<Analysis::Infra::Context>();
-    context.scopeInventories["export"] = std::make_shared<DataInventory>();
+    DataInventory::GetInstance().Reset();
     TopoGraphBuilder builder;
     EXPECT_FALSE(builder.Build(context, {{TopoNodeStage::SUMMARY_GENERATION, "missing"}}, processes));
     EXPECT_TRUE(processes.empty());
@@ -207,7 +208,7 @@ TEST(TopoGraphBuilderUTest, ShouldCreateSharedDependencyOnlyOnce)
     RuntimeProcessCollection processes;
     TopoBuildContext context;
     context.scopeContexts["export"] = std::make_shared<Analysis::Infra::Context>();
-    context.scopeInventories["export"] = std::make_shared<DataInventory>();
+    DataInventory::GetInstance().Reset();
     TopoGraphBuilder builder;
     ASSERT_TRUE(builder.Build(context, {{TopoNodeStage::SUMMARY_GENERATION, "summary"}, {TopoNodeStage::TIMELINE_EXPORT, "timeline"}},
                               processes));
@@ -229,7 +230,7 @@ TEST(TopoGraphBuilderUTest, ShouldContinueWhenOptionalNodeFails)
     optional.creatorFactory = [](const TopoBuildContext&)
     {
         return []() -> std::unique_ptr<Process>
-        { return std::unique_ptr<Process>(new TopoCallbackProcess([](DataInventory&) { return false; })); };
+        { return std::unique_ptr<Process>(new TopoCallbackProcess([]() { return false; })); };
     };
 
     const std::shared_ptr<bool> requiredRan(new bool(false));
@@ -242,7 +243,7 @@ TEST(TopoGraphBuilderUTest, ShouldContinueWhenOptionalNodeFails)
         return [requiredRan]() -> std::unique_ptr<Process>
         {
             return std::unique_ptr<Process>(new TopoCallbackProcess(
-                [requiredRan](DataInventory&) { *requiredRan = true; return true; }));
+                [requiredRan]() { *requiredRan = true; return true; }));
         };
     };
     definitions.emplace(optional.id, std::move(optional));
@@ -251,7 +252,7 @@ TEST(TopoGraphBuilderUTest, ShouldContinueWhenOptionalNodeFails)
     RuntimeProcessCollection processes;
     TopoBuildContext buildContext;
     buildContext.scopeContexts["export"] = std::make_shared<Analysis::Infra::Context>();
-    buildContext.scopeInventories["export"] = std::make_shared<DataInventory>();
+    DataInventory::GetInstance().Reset();
     TopoGraphBuilder builder;
     ASSERT_TRUE(builder.Build(buildContext, {{TopoNodeStage::DATA_PROCESSING, "optional"}, {TopoNodeStage::SUMMARY_GENERATION, "required"}},
                               processes));

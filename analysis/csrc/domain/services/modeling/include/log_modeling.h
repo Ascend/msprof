@@ -46,7 +46,7 @@ struct MergeTaskKeyData
 class LogModeling : public Infra::Process
 {
    private:
-    uint32_t ProcessEntry(Infra::DataInventory& dataInventory, const Infra::Context& context) override;
+    uint32_t ProcessEntry(const Infra::Context& context) override;
 
     void SplitLogGroups(std::vector<HalLogData>& logData, const std::vector<HalTrackData>* flipTrack);
     void OutputLogCounts(const std::vector<HalLogData>& logData) const;

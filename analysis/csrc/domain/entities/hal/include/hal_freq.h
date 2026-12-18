@@ -31,6 +31,25 @@ struct HalFreqLpmData
     uint32_t freq = 0;
 };
 
+// FreqParse 表落库行：FreqPersistence 把 HalFreqLpmData 转成 (syscnt, freq) 写入 freq.db，
+// 同一份行同时作为数据中心交接的业务结构体，供 export 侧 processor 免去「写完立即读回中间库」的 IO。
+// freq 按落库值以 double 保存，与 processor 读库时的列类型一致，两条路径逐值相同。
+// C++11 下不加默认成员初始化，保持聚合类型，便于聚合初始化构造。
+struct FreqRow
+{
+    uint64_t sysCnt;
+    double freq;
+};
+
+// FreqParse 表的第二类写方：LpmInfoPersistence 在 910B 上补充的 AIC 频率同样落进 FreqParse。
+// DataInventory 的 (type, deviceId) 只允许一个生产者，因此用独立类型区分；
+// 读方把两类数据都取出并按 deviceId 合并，保证任一写方的数据都不丢。
+struct FreqLpmRow
+{
+    uint64_t sysCnt;
+    double freq;
+};
+
 // 用于接收二进制转换后数据, 需要在parser中过滤有效数据
 struct HalFreqData
 {

@@ -36,7 +36,9 @@ const int INDEX1 = 1;
 }
 class StepTraceProcessUtest : public testing::Test {
 protected:
-    void SetUp() override {}
+    void SetUp() override {
+        DataInventory::GetInstance().Reset();
+}
     void TearDown() override
     {
         dataInventory_.RemoveRestData({});
@@ -53,7 +55,7 @@ protected:
     }
 
 protected:
-    DataInventory dataInventory_;
+    DataInventory& dataInventory_ = DataInventory::GetInstance();
 };
 
 //  modelId     tagId   timestamp   streamId
@@ -83,7 +85,7 @@ TEST_F(StepTraceProcessUtest, ShouldRunSuccessWhenInputDataIsValid)
     int expectGetNextNum1 = 0;
     int expectAllReduceNum2 = 2;
     int expectGetNextNum2 = 2;
-    DataInventory dataInventory_;
+    DataInventory& dataInventory_ = DataInventory::GetInstance();
     auto data = std::make_shared<std::vector<HalTrackData>>();
     data->emplace_back(CreateHalTrackData(2, 20000, 33)); // 2, 20000, 33
     data->emplace_back(CreateHalTrackData(2, 20001, 36)); // 2, 20001, 36
@@ -109,7 +111,7 @@ TEST_F(StepTraceProcessUtest, ShouldRunSuccessWhenInputDataIsValid)
     context.deviceContextInfo.deviceFilePath = "";
 
     auto process = StepTraceProcess();
-    process.Run(dataInventory_, context);
+    process.Run(context);
 
     auto stepData = dataInventory_.GetPtr<std::map<uint32_t, std::vector<StepTraceTasks>>>();
     auto stepDataRef = *stepData;
@@ -157,7 +159,7 @@ TEST_F(StepTraceProcessUtest, ShouldRunSuccessWhenInputContainsExceptionalData)
     int expectAllReduceNum2 = 2;
     int expectGetNextNum2 = 3;
     int expectIndexNum2 = 2;
-    DataInventory dataInventory_;
+    DataInventory& dataInventory_ = DataInventory::GetInstance();
     auto data = std::make_shared<std::vector<HalTrackData>>();
     data->emplace_back(CreateHalTrackData(2, 20000, 33)); // 2, 20000, 33
     data->emplace_back(CreateHalTrackData(2, 20001, 36)); // 2, 20001, 36
@@ -188,7 +190,7 @@ TEST_F(StepTraceProcessUtest, ShouldRunSuccessWhenInputContainsExceptionalData)
     context.deviceContextInfo.deviceFilePath = "";
 
     auto process = StepTraceProcess();
-    process.Run(dataInventory_, context);
+    process.Run(context);
 
     auto stepData = dataInventory_.GetPtr<std::map<uint32_t, std::vector<StepTraceTasks>>>();
     auto stepDataRef = *stepData;

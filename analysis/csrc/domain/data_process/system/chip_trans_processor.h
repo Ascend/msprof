@@ -17,7 +17,11 @@
 #ifndef ANALYSIS_DOMAIN_CHIP_TRANS_PROCESSOR_H
 #define ANALYSIS_DOMAIN_CHIP_TRANS_PROCESSOR_H
 
+#include <string>
+#include <vector>
+
 #include "analysis/csrc/domain/data_process/data_processor.h"
+#include "analysis/csrc/domain/entities/hal/include/hal_log.h"
 #include "analysis/csrc/domain/entities/viewer_data/system/include/chip_trans_data.h"
 #include "chip_trans_v6_processor.h"
 
@@ -25,11 +29,6 @@ namespace Analysis
 {
 namespace Domain
 {
-// pa_link_id, pa_link_traffic_monit_rx, pa_link_traffic_monit_tx, sys_time
-using OriPaFormat = std::vector<std::tuple<uint32_t, std::string, std::string, uint64_t>>;
-// pcie_id, pcie_write_bandwidth, pcie_read_bandwidth, sys_time
-using OriPcieFormat = std::vector<std::tuple<uint32_t, uint64_t, uint64_t, uint64_t>>;
-
 class ChipTransProcessor : public DataProcessor
 {
    public:
@@ -37,22 +36,23 @@ class ChipTransProcessor : public DataProcessor
     {
         std::vector<PaLinkInfoData> resPaData;
         std::vector<PcieInfoData> resPcieData;
-        OriPaFormat oriPaData;
-        OriPcieFormat oriPcieData;
+        // 中间库行与数据中心业务结构体形状一致，落库回退路径与数据中心路径共用同一个 FormatData
+        std::vector<ChipTransPaLinkRow> oriPaData;
+        std::vector<ChipTransPcieRow> oriPcieData;
         Utils::SyscntConversionParams params;
-        Utils::ProfTimeRecord timeRecord;
     };
     ChipTransProcessor() = default;
     explicit ChipTransProcessor(const std::string& profPaths);
     virtual ~ChipTransProcessor() = default;
 
    private:
-    bool Process(DataInventory& dataInventory) override;
-    OriPaFormat LoadPaData(const DBInfo& paLinkInfo);
-    OriPcieFormat LoadPcieData(const DBInfo& pcieInfo);
-    bool ProcessOneDevice(const std::string& devicePath, ChipTransData& chipTransData);
+    bool Process() override;
+    std::vector<ChipTransPaLinkRow> LoadPaData(const DBInfo& paLinkInfo);
+    std::vector<ChipTransPcieRow> LoadPcieData(const DBInfo& pcieInfo);
+    bool ProcessOneDevice(const std::string& devicePath, bool skipDetailData, ChipTransData& chipTransData);
     bool FormatData(std::vector<PaLinkInfoData>& paFormatData, std::vector<PcieInfoData>& pcieFormatData,
-                    ChipTransData& chipTransData, const uint16_t& deviceId);
+                    const std::vector<ChipTransPaLinkRow>& oriPaData, const std::vector<ChipTransPcieRow>& oriPcieData,
+                    const Utils::LocaltimeContext& localtimeContext);
 };
 }  // namespace Domain
 }  // namespace Analysis

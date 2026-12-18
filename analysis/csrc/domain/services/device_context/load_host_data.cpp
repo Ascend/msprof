@@ -21,6 +21,7 @@
 #include <string>
 
 #include "analysis/csrc/domain/entities/hal/include/device_task.h"
+#include "analysis/csrc/domain/entities/hal/include/hal_host_hash.h"
 #include "analysis/csrc/domain/entities/hccl/include/hccl_task.h"
 #include "analysis/csrc/domain/entities/hccl/include/kfc_task.h"
 #include "analysis/csrc/domain/services/device_context/device_context.h"
@@ -47,6 +48,12 @@ const std::string HCCL_TASK_TABLE = "HCCLTask";
 const std::string GE_HASH_INFO_TABLE = "GeHashInfo";
 const std::string AICPU_KERNEL = "AicpuKernel";
 const std::string MC2_COMM_INFO_TABLE = "Mc2CommInfo";
+
+// 与 DeviceContext::isChipV6() 保持一致；装载 host 数据时只有 chipId，没有 DeviceContext。
+inline bool IsChipV6(uint32_t chipId)
+{
+    return chipId == CHIP_V6_1_0 || chipId == CHIP_V6_1_1 || chipId == CHIP_V6_2_0;
+}
 using OriDataFormat = std::vector<std::tuple<uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t>>;
 using RuntimeOriDataFormat = std::vector<std::tuple<uint32_t, int32_t, uint32_t, uint32_t, std::string, uint64_t,
                                                     std::string, std::string, int64_t, uint16_t>>;
@@ -76,12 +83,12 @@ bool CheckPathAndTableExists(const std::string& path, DBRunner& dbRunner, const 
     return true;
 }
 
-uint32_t ReadHostGEInfo(DataInventory& dataInventory, const DeviceContext& deviceContext)
+uint32_t ReadHostGEInfo(const HostDataTarget& target)
 {
+    DataInventory& dataInventory = DataInventory::GetInstance();
+
     GEInfoDB geInfoDb;
-    DeviceInfo deviceInfo{};
-    deviceContext.Getter(deviceInfo);
-    auto hostPath = deviceContext.GetDeviceFilePath();
+    auto hostPath = target.devicePath;
     std::string hostDbDirectory = Utils::File::PathJoin({hostPath, "..", HOST, SQLITE, geInfoDb.GetDBName()});
     DBRunner hostGeInfoDBRunner(hostDbDirectory);
     if (!CheckPathAndTableExists(hostDbDirectory, hostGeInfoDBRunner, TASK_INFO_TABLE))
@@ -91,7 +98,7 @@ uint32_t ReadHostGEInfo(DataInventory& dataInventory, const DeviceContext& devic
     std::string sql{
         "SELECT stream_id, batch_id, task_id, context_id, block_num, "
         "mix_block_num FROM TaskInfo where device_id = " +
-        std::to_string(deviceInfo.deviceId)};
+        std::to_string(target.sqlDeviceId)};
     OriDataFormat result;
     bool rc = hostGeInfoDBRunner.QueryData(sql, result);
     if (!rc)
@@ -100,12 +107,12 @@ uint32_t ReadHostGEInfo(DataInventory& dataInventory, const DeviceContext& devic
         return ANALYSIS_ERROR;
     }
     int noExistCNt = 0;
-    auto deviceTaskMap = dataInventory.GetCopy<std::map<TaskId, std::vector<DeviceTask>>>();
+    auto deviceTaskMap = dataInventory.GetCopy<std::map<TaskId, std::vector<DeviceTask>>>(target.inventoryKey);
     if (deviceTaskMap == nullptr)
     {
         return ANALYSIS_ERROR;
     }
-    bool isChipV6 = deviceContext.isChipV6();
+    bool isChipV6 = IsChipV6(target.chipId);
     // map 按设备隔离；当前 parser 的 key.deviceId 默认为 0，此处取 map 内的值而非实际设备号
     const uint16_t mapDeviceId = deviceTaskMap->empty() ? 0 : deviceTaskMap->begin()->first.deviceId;
     for (auto row : result)
@@ -150,7 +157,7 @@ uint32_t ReadHostGEInfo(DataInventory& dataInventory, const DeviceContext& devic
         }
     }
     INFO("Read host GE info % not in table.", noExistCNt);
-    if (!dataInventory.Replace(std::move(deviceTaskMap)))
+    if (!dataInventory.Replace(std::move(deviceTaskMap), target.inventoryKey))
     {
         ERROR("Write back deviceTaskMap failed.");
         return ANALYSIS_ERROR;
@@ -245,51 +252,51 @@ bool LoadHostData::ReadTaskOpMapFromDB(const std::string& profPath, const std::s
     return ReadTaskOpName(hostRunner, true, deviceId, names);
 }
 
-uint32_t ReadHostRuntime(DataInventory& dataInventory, const DeviceContext& deviceContext)
+uint32_t ReadHostRuntime(const HostDataTarget& target)
 {
+    DataInventory& dataInventory = DataInventory::GetInstance();
+
     TaskId2HostTask hostRuntime;
-    DeviceInfo deviceInfo{};
-    deviceContext.Getter(deviceInfo);
-    std::string profPath = File::PathJoin({deviceContext.GetDeviceFilePath(), ".."});
-    if (!LoadHostData::ReadHostRuntimeFromDB(profPath, hostRuntime, {std::to_string(deviceInfo.deviceId)}))
+    std::string profPath = File::PathJoin({target.devicePath, ".."});
+    if (!LoadHostData::ReadHostRuntimeFromDB(profPath, hostRuntime, {std::to_string(target.sqlDeviceId)}))
     {
         return ANALYSIS_ERROR;
     }
     std::shared_ptr<HostStreamInfo> streamIdInfo;
     MAKE_SHARED_RETURN_VALUE(streamIdInfo, HostStreamInfo, ANALYSIS_ERROR);
-    if (deviceContext.isChipV6())
+    if (IsChipV6(target.chipId))
     {
         for (auto& task : hostRuntime)
         {
             streamIdInfo->streamIdMap.emplace(task.first.taskId, task.first.streamId);
         }
     }
-    dataInventory.Inject(std::move(streamIdInfo));
+    dataInventory.Inject(std::move(streamIdInfo), target.inventoryKey);
     std::shared_ptr<TaskId2HostTask> data;
     MAKE_SHARED_RETURN_VALUE(data, TaskId2HostTask, ANALYSIS_ERROR, std::move(hostRuntime));
-    dataInventory.Inject(std::move(data));
+    dataInventory.Inject(std::move(data), target.inventoryKey);
     return ANALYSIS_OK;
 }
 
-uint32_t ReadHcclOp(DataInventory& dataInventory, const DeviceContext& deviceContext)
+uint32_t ReadHcclOp(const HostDataTarget& target)
 {
+    DataInventory& dataInventory = DataInventory::GetInstance();
+
     HCCLDB hcclDb;
-    DeviceInfo deviceInfo{};
-    deviceContext.Getter(deviceInfo);
-    auto hostPath = deviceContext.GetDeviceFilePath();
+    auto hostPath = target.devicePath;
     std::string hostDbDirectory = Utils::File::PathJoin({hostPath, "..", HOST, SQLITE, hcclDb.GetDBName()});
     DBRunner hostHcclDBRunner(hostDbDirectory);
     std::string sql{
         "SELECT device_id, model_id, index_id, thread_id, op_name, task_type, op_type, "
         "connection_id, relay, retry, data_type, alg_type, count, group_name, kfc_connection_ids from HCCLOP "
         "where device_id = "};
-    sql += std::to_string(deviceInfo.deviceId);
+    sql += std::to_string(target.sqlDeviceId);
     std::vector<HcclOp> ans;
     std::shared_ptr<std::vector<HcclOp>> data;
     if (!CheckPathAndTableExists(hostDbDirectory, hostHcclDBRunner, HCCL_OP_TABLE))
     {
         MAKE_SHARED_RETURN_VALUE(data, std::vector<HcclOp>, ANALYSIS_ERROR, std::move(ans));
-        dataInventory.Inject(std::move(data));
+        dataInventory.Inject(std::move(data), target.inventoryKey);
         return ANALYSIS_OK;
     }
     HcclOpOriDataFormat result(0);
@@ -314,29 +321,29 @@ uint32_t ReadHcclOp(DataInventory& dataInventory, const DeviceContext& deviceCon
         ans.emplace_back(std::move(hcclOp));
     }
     MAKE_SHARED_RETURN_VALUE(data, std::vector<HcclOp>, ANALYSIS_ERROR, std::move(ans));
-    dataInventory.Inject(std::move(data));
+    dataInventory.Inject(std::move(data), target.inventoryKey);
     return ANALYSIS_OK;
 }
 
-uint32_t ReadHcclTask(DataInventory& dataInventory, const DeviceContext& deviceContext)
+uint32_t ReadHcclTask(const HostDataTarget& target)
 {
+    DataInventory& dataInventory = DataInventory::GetInstance();
+
     HCCLDB hcclDb;
-    DeviceInfo deviceInfo{};
-    deviceContext.Getter(deviceInfo);
-    auto hostPath = deviceContext.GetDeviceFilePath();
+    auto hostPath = target.devicePath;
     std::string hostDbDirectory = Utils::File::PathJoin({hostPath, "..", HOST, SQLITE, hcclDb.GetDBName()});
     DBRunner hostHcclDBRunner(hostDbDirectory);
     std::string sql{
         "SELECT model_id, index_id, name, group_name, plane_id, timestamp, op_id, stream_id, task_id, "
         "context_id, batch_id, device_id, is_master, local_rank, remote_rank, thread_id, transport_type, "
         "size, data_type, link_type, notify_id, rdma_type, rank_size from HCCLTask where device_id = "};
-    sql += std::to_string(deviceInfo.deviceId);
+    sql += std::to_string(target.sqlDeviceId);
     std::vector<HcclTask> ans;
     std::shared_ptr<std::vector<HcclTask>> data;
     if (!CheckPathAndTableExists(hostDbDirectory, hostHcclDBRunner, HCCL_TASK_TABLE))
     {
         MAKE_SHARED_RETURN_VALUE(data, std::vector<HcclTask>, ANALYSIS_ERROR, std::move(ans));
-        dataInventory.Inject(std::move(data));
+        dataInventory.Inject(std::move(data), target.inventoryKey);
         return ANALYSIS_OK;
     }
     HcclTaskOriDataFormat result(0);
@@ -365,16 +372,37 @@ uint32_t ReadHcclTask(DataInventory& dataInventory, const DeviceContext& deviceC
         ans.emplace_back(std::move(hcclTask));
     }
     MAKE_SHARED_RETURN_VALUE(data, std::vector<HcclTask>, ANALYSIS_ERROR, std::move(ans));
-    dataInventory.Inject(std::move(data));
+    dataInventory.Inject(std::move(data), target.inventoryKey);
     return ANALYSIS_OK;
 }
 
-uint32_t ReadHash(DataInventory& dataInventory, const DeviceContext& deviceContext)
+uint32_t ReadHash(const HostDataTarget& target)
 {
+    DataInventory& dataInventory = DataInventory::GetInstance();
+
+    // 写方（HostC 落库节点 HashDBDumper）已把落库行发布到数据中心：优先用样本聚合，
+    // 免去「写完立即读回中间库」；与 hash_init_processor 同构，两个入口谁先跑都只读样本。
+    const auto hashSamples = dataInventory.GetPtr<std::vector<HostGeHashRow>>(Common::HOST_ID);
+    if (hashSamples != nullptr)
+    {
+        GeHashMap hashMap;
+        // 与读库路径语义完全一致：按落库行序逐行赋值，同一 key 后出现者覆盖先出现者。
+        for (const auto& sample : *hashSamples)
+        {
+            hashMap[sample.hashKey] = sample.hashValue;
+        }
+        std::shared_ptr<GeHashMap> sampleRes;
+        MAKE_SHARED_RETURN_VALUE(sampleRes, GeHashMap, ANALYSIS_ERROR, std::move(hashMap));
+        dataInventory.InjectIfAbsent(std::move(sampleRes), Common::HOST_ID);
+        return ANALYSIS_OK;
+    }
+    // 全局 GeHashMap 已由另一入口注册时不再重复读 ge_hash.db。
+    if (dataInventory.GetPtr<GeHashMap>(Common::HOST_ID) != nullptr)
+    {
+        return ANALYSIS_OK;
+    }
     HashDB hashDb;
-    DeviceInfo deviceInfo{};
-    deviceContext.Getter(deviceInfo);
-    auto hostPath = deviceContext.GetDeviceFilePath();
+    auto hostPath = target.devicePath;
     std::string hostDbDirectory = Utils::File::PathJoin({hostPath, "..", HOST, SQLITE, hashDb.GetDBName()});
     DBRunner hostHashDBRunner(hostDbDirectory);
     std::string sql{"SELECT hash_key, hash_value FROM " + GE_HASH_INFO_TABLE};
@@ -383,7 +411,8 @@ uint32_t ReadHash(DataInventory& dataInventory, const DeviceContext& deviceConte
     if (!CheckPathAndTableExists(hostDbDirectory, hostHashDBRunner, GE_HASH_INFO_TABLE))
     {
         MAKE_SHARED_RETURN_VALUE(res, GeHashMap, ANALYSIS_ERROR, std::move(hashMap));
-        dataInventory.Inject(std::move(res));
+        // 全局数据统一用 HOST_ID；首写生效，避免与 hash_init_processor 重复注册同一类型
+        dataInventory.InjectIfAbsent(std::move(res), Common::HOST_ID);
         return ANALYSIS_OK;
     }
     GeHashFormat hashData;
@@ -397,16 +426,16 @@ uint32_t ReadHash(DataInventory& dataInventory, const DeviceContext& deviceConte
         hashMap[std::get<0>(item)] = std::get<1>(item);
     }
     MAKE_SHARED_RETURN_VALUE(res, GeHashMap, ANALYSIS_ERROR, std::move(hashMap));
-    dataInventory.Inject(std::move(res));
+    dataInventory.InjectIfAbsent(std::move(res), Common::HOST_ID);
     return ANALYSIS_OK;
 }
 
-uint32_t ReadAicpuKernelOps(DataInventory& dataInventory, const DeviceContext& deviceContext)
+uint32_t ReadAicpuKernelOps(const HostDataTarget& target)
 {
+    DataInventory& dataInventory = DataInventory::GetInstance();
+
     GEInfoDB geInfoDb;
-    DeviceInfo deviceInfo{};
-    deviceContext.Getter(deviceInfo);
-    auto hostPath = deviceContext.GetDeviceFilePath();
+    auto hostPath = target.devicePath;
     std::string hostDbDirectory = Utils::File::PathJoin({hostPath, "..", HOST, SQLITE, geInfoDb.GetDBName()});
     DBRunner hostGeInfoDBRunner(hostDbDirectory);
     AicpuOpNameMap opNameByTask;
@@ -414,11 +443,11 @@ uint32_t ReadAicpuKernelOps(DataInventory& dataInventory, const DeviceContext& d
     if (!CheckPathAndTableExists(hostDbDirectory, hostGeInfoDBRunner, TASK_INFO_TABLE))
     {
         MAKE_SHARED_RETURN_VALUE(data, AicpuOpNameMap, ANALYSIS_ERROR, std::move(opNameByTask));
-        dataInventory.Inject(std::move(data));
+        dataInventory.Inject(std::move(data), target.inventoryKey);
         return ANALYSIS_OK;
     }
     std::string sql{"SELECT stream_id, batch_id, task_id, context_id, op_name FROM TaskInfo WHERE device_id = " +
-                    std::to_string(deviceInfo.deviceId) + " AND op_name LIKE '%" + AICPU_KERNEL + "%'"};
+                    std::to_string(target.sqlDeviceId) + " AND op_name LIKE '%" + AICPU_KERNEL + "%'"};
     AicpuOpNameDataFormat result(0);
     if (!hostGeInfoDBRunner.QueryData(sql, result))
     {
@@ -433,14 +462,16 @@ uint32_t ReadAicpuKernelOps(DataInventory& dataInventory, const DeviceContext& d
         opNameByTask.emplace(TaskId(streamId, batchId, taskId, contextId), opName);
     }
     MAKE_SHARED_RETURN_VALUE(data, AicpuOpNameMap, ANALYSIS_ERROR, std::move(opNameByTask));
-    dataInventory.Inject(std::move(data));
+    dataInventory.Inject(std::move(data), target.inventoryKey);
     return ANALYSIS_OK;
 }
 
-uint32_t ReadMc2CommInfo(DataInventory& dataInventory, const DeviceContext& deviceContext)
+uint32_t ReadMc2CommInfo(const HostDataTarget& target)
 {
+    DataInventory& dataInventory = DataInventory::GetInstance();
+
     Mc2CommInfoDB mc2CommInfoDb;
-    auto hostPath = deviceContext.GetDeviceFilePath();
+    auto hostPath = target.devicePath;
     std::string hostDbDirectory = Utils::File::PathJoin({hostPath, "..", HOST, SQLITE, mc2CommInfoDb.GetDBName()});
     DBRunner mc2CommInfoDBRunner(hostDbDirectory);
     std::vector<Mc2CommInfo> commInfo;
@@ -448,7 +479,7 @@ uint32_t ReadMc2CommInfo(DataInventory& dataInventory, const DeviceContext& devi
     if (!CheckPathAndTableExists(hostDbDirectory, mc2CommInfoDBRunner, MC2_COMM_INFO_TABLE))
     {
         MAKE_SHARED_RETURN_VALUE(data, std::vector<Mc2CommInfo>, ANALYSIS_ERROR, std::move(commInfo));
-        dataInventory.Inject(std::move(data));
+        dataInventory.InjectIfAbsent(std::move(data), Common::HOST_ID);
         return ANALYSIS_OK;
     }
     std::string sql{"SELECT group_name, rank_size, aicpu_kfc_stream_id, comm_stream_ids FROM Mc2CommInfo"};
@@ -480,23 +511,47 @@ uint32_t ReadMc2CommInfo(DataInventory& dataInventory, const DeviceContext& devi
         commInfo.emplace_back(std::move(info));
     }
     MAKE_SHARED_RETURN_VALUE(data, std::vector<Mc2CommInfo>, ANALYSIS_ERROR, std::move(commInfo));
-    dataInventory.Inject(std::move(data));
+    dataInventory.InjectIfAbsent(std::move(data), Common::HOST_ID);
     return ANALYSIS_OK;
 }
 
-uint32_t LoadHostData::ProcessEntry(DataInventory& dataInventory, const Infra::Context& context)
+uint32_t LoadHostData::ProcessEntry(const Infra::Context& context)
 {
-    auto devTaskSummary = dataInventory.GetPtr<std::map<TaskId, std::vector<DeviceTask>>>();
-    if (!devTaskSummary)
-    {
-        ERROR("LoadHostData get devTaskSummary fail.");
-        return ANALYSIS_ERROR;
-    }
     const auto& deviceContext = dynamic_cast<const DeviceContext&>(context);
-    return ReadHostRuntime(dataInventory, deviceContext) | ReadHostGEInfo(dataInventory, deviceContext) |
-           ReadHcclTask(dataInventory, deviceContext) | ReadHcclOp(dataInventory, deviceContext) |
-           ReadHash(dataInventory, deviceContext) | ReadAicpuKernelOps(dataInventory, deviceContext) |
-           ReadMc2CommInfo(dataInventory, deviceContext);
+    DeviceInfo deviceInfo{};
+    deviceContext.Getter(deviceInfo);
+    HostDataTarget target;
+    target.devicePath = deviceContext.GetDeviceFilePath();
+    target.chipId = deviceContext.GetChipID();
+    target.sqlDeviceId = deviceInfo.deviceId;
+    target.inventoryKey = deviceContext.GetDeviceId();
+    if (gate_ == nullptr)
+    {
+        // 单设备入口（旧接口/单测）：直接按传入的 context 装载。
+        return LoadDeviceHostData(target) | LoadGlobalHostData(target);
+    }
+    // 拓扑里本节点每个设备都会实例化一次，但 host 全局表整个 profile 只有一份，由首个执行到的
+    // 实例装载一次并共享结果；设备级数据仍由各设备节点读取本设备的行，避免提前修改其它设备数据。
+    std::call_once(gate_->flag, [this, target]()
+                   { gate_->status.store(static_cast<int>(LoadGlobalHostData(target)), std::memory_order_release); });
+    const int globalStatus = gate_->status.load(std::memory_order_acquire);
+    if (globalStatus != ANALYSIS_OK)
+    {
+        ERROR("Load host global data failed, deviceId: %, path is %.", target.sqlDeviceId, target.devicePath);
+        return static_cast<uint32_t>(globalStatus);
+    }
+    return LoadDeviceHostData(target);
+}
+
+uint32_t LoadHostData::LoadDeviceHostData(const HostDataTarget& target) const
+{
+    return ReadHostRuntime(target) | ReadHostGEInfo(target) | ReadHcclTask(target) | ReadHcclOp(target) |
+           ReadAicpuKernelOps(target);
+}
+
+uint32_t LoadHostData::LoadGlobalHostData(const HostDataTarget& target) const
+{
+    return ReadHash(target) | ReadMc2CommInfo(target);
 }
 
 }  // namespace Domain

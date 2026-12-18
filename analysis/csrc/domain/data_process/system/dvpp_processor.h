@@ -34,7 +34,7 @@ class DvppProcessor : public DataProcessor
     explicit DvppProcessor(const std::string& profPaths);
 
    private:
-    bool Process(DataInventory& dataInventory) override;
+    bool Process() override;
 };
 }  // namespace Domain
 }  // namespace Analysis

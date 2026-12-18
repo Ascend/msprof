@@ -47,6 +47,8 @@ class NpuMemoryAssemblerUTest : public testing::Test
     }
     virtual void SetUp()
     {
+        DataInventory::GetInstance().Reset();
+
         if (File::Check(BASE_PATH))
         {
             File::RemoveDir(BASE_PATH, DEPTH);
@@ -85,12 +87,13 @@ static std::vector<NpuMemData> GenerateTaskData()
 TEST_F(NpuMemoryAssemblerUTest, ShouldReturnTrueSuccessful)
 {
     NpuMemoryAssembler assembler(PROCESSOR_NAME_NPU_MEM, PROF_PATH);
-    DataInventory dataInventory;
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     std::vector<NpuMemData> data = GenerateTaskData();
     std::shared_ptr<std::vector<NpuMemData>> dataS;
     MAKE_SHARED_NO_OPERATION(dataS, std::vector<NpuMemData>, data);
     dataInventory.Inject(std::move(dataS));
-    EXPECT_TRUE(assembler.Run(dataInventory));
+    EXPECT_TRUE(assembler.Run());
     auto files = File::GetOriginData(RESULT_PATH, {NPU_MEMORY_NAME}, {});
     EXPECT_EQ(1ul, files.size());
     FileReader reader(files.back());
@@ -107,8 +110,9 @@ TEST_F(NpuMemoryAssemblerUTest, ShouldReturnTrueSuccessful)
 TEST_F(NpuMemoryAssemblerUTest, ShouldReturnTrueWhenDataNotExist)
 {
     NpuMemoryAssembler assembler(PROCESSOR_NAME_NPU_MEM, PROF_PATH);
-    DataInventory dataInventory;
-    EXPECT_TRUE(assembler.Run(dataInventory));
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
+    EXPECT_TRUE(assembler.Run());
     auto files = File::GetOriginData(RESULT_PATH, {NPU_MEMORY_NAME}, {});
     EXPECT_EQ(0ul, files.size());
 }
@@ -119,12 +123,13 @@ TEST_F(NpuMemoryAssemblerUTest, ShouldReturnTrueWhenDataNotExist)
 TEST_F(NpuMemoryAssemblerUTest, ShouldReturnFalseWhenDataEmpty)
 {
     NpuMemoryAssembler assembler(PROCESSOR_NAME_NPU_MEM, PROF_PATH);
-    DataInventory dataInventory;
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     std::vector<NpuMemData> emptyData;
     std::shared_ptr<std::vector<NpuMemData>> dataS;
     MAKE_SHARED_NO_OPERATION(dataS, std::vector<NpuMemData>, emptyData);
     dataInventory.Inject(std::move(dataS));
-    EXPECT_FALSE(assembler.Run(dataInventory));
+    EXPECT_FALSE(assembler.Run());
     auto files = File::GetOriginData(RESULT_PATH, {NPU_MEMORY_NAME}, {});
     EXPECT_EQ(0ul, files.size());
 }

@@ -31,10 +31,12 @@ using namespace Analysis::Utils;
 const std::string DEVICE_PATH = "./device_0";
 class DeviceTaskProcessUTest : public testing::Test {
 protected:
-    DataInventory dataInventory_;
+    DataInventory& dataInventory_ = DataInventory::GetInstance();
 protected:
     void SetUp() override
     {
+        DataInventory::GetInstance().Reset();
+
         EXPECT_TRUE(File::CreateDir(DEVICE_PATH));
     }
 
@@ -50,7 +52,7 @@ TEST_F(DeviceTaskProcessUTest, ShouldInitDeviceTaskSuccess)
     DeviceTaskProcess deviceTaskProcess;
     DeviceContext deviceContext;
     deviceContext.deviceContextInfo.deviceFilePath = DEVICE_PATH;
-    ASSERT_EQ(Analysis::ANALYSIS_OK, deviceTaskProcess.Run(dataInventory_, deviceContext));
+    ASSERT_EQ(Analysis::ANALYSIS_OK, deviceTaskProcess.Run(deviceContext));
 }
 
 TEST_F(DeviceTaskProcessUTest, ShouldNotCreateSqliteDir)
@@ -58,6 +60,6 @@ TEST_F(DeviceTaskProcessUTest, ShouldNotCreateSqliteDir)
     DeviceTaskProcess deviceTaskProcess;
     DeviceContext deviceContext;
     deviceContext.deviceContextInfo.deviceFilePath = DEVICE_PATH;
-    ASSERT_EQ(Analysis::ANALYSIS_OK, deviceTaskProcess.Run(dataInventory_, deviceContext));
+    ASSERT_EQ(Analysis::ANALYSIS_OK, deviceTaskProcess.Run(deviceContext));
     EXPECT_FALSE(File::Exist(File::PathJoin({DEVICE_PATH, "sqlite"})));
 }

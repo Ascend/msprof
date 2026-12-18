@@ -50,13 +50,15 @@ std::string JoinEventLists(const HalL2CacheRaw &row)
 }
 }  // namespace
 
-uint32_t L2CachePersistence::ProcessEntry(Infra::DataInventory &inventory, const Infra::Context &context)
+uint32_t L2CachePersistence::ProcessEntry(const Infra::Context &context)
 {
+    DataInventory &inventory = DataInventory::GetInstance();
+
     const auto &device = static_cast<const DeviceContext &>(context);
     const auto dbPath = Utils::File::PathJoin({device.GetDeviceFilePath(), SQLITE, "l2cache.db"});
-    const auto parsed = inventory.GetPtr<std::vector<HalL2CacheRaw>>();
-    const auto summary = inventory.GetPtr<std::vector<L2CacheSummaryRow>>();
-    const auto soc = inventory.GetPtr<std::vector<HalSocPmu>>();
+    const auto parsed = inventory.GetPtr<std::vector<HalL2CacheRaw>>(context.GetDeviceId());
+    const auto summary = inventory.GetPtr<std::vector<L2CacheSummaryRow>>(context.GetDeviceId());
+    const auto soc = inventory.GetPtr<std::vector<HalSocPmu>>(context.GetDeviceId());
     const bool hasHa = soc && std::any_of(soc->begin(), soc->end(),
                                           [](const HalSocPmu &row) { return row.dataType == SOC_PMU_DATA_HA; });
     if ((!parsed || parsed->empty()) && (!summary || summary->empty()) && !hasHa)

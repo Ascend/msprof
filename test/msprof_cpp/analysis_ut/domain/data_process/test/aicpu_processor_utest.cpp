@@ -165,8 +165,9 @@ TaskInfoData MakeTaskInfo(uint16_t deviceId, uint32_t streamId, uint32_t taskId,
 }
 
 template <typename T>
-void InjectVector(DataInventory &dataInventory, const std::vector<T> &data)
+void InjectVector(const std::vector<T> &data)
 {
+    DataInventory& dataInventory = DataInventory::GetInstance();
     std::shared_ptr<std::vector<T>> holder;
     MAKE_SHARED_NO_OPERATION(holder, std::vector<T>, data);
     dataInventory.Inject(std::move(holder));
@@ -189,6 +190,8 @@ class AicpuProcessorUTest : public testing::Test {
 protected:
     void SetUp() override
     {
+        DataInventory::GetInstance().Reset();
+
         if (File::Check(BASE_PATH)) {
             File::RemoveDir(BASE_PATH, DEPTH);
         }
@@ -225,9 +228,10 @@ TEST_F(AicpuProcessorUTest, ShouldLoadAllThreeTypesAndFillDerivedFields)
     WriteDpData(0, dpData);
     WriteMiData(0, miData);
 
-    DataInventory dataInventory;
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     AicpuProcessor processor(PROF_PATH);
-    EXPECT_TRUE(processor.Run(dataInventory, PROCESSOR_NAME_AICPU));
+    EXPECT_TRUE(processor.Run(PROCESSOR_NAME_AICPU));
 
     auto summary = dataInventory.GetPtr<std::vector<AicpuSummaryData>>();
     ASSERT_NE(nullptr, summary);
@@ -282,9 +286,10 @@ TEST_F(AicpuProcessorUTest, ShouldSkipRecordsBeforeCollectStart)
     };
     WriteAiCpuData(0, aicpuData);
 
-    DataInventory dataInventory;
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     AicpuProcessor processor(PROF_PATH);
-    EXPECT_TRUE(processor.Run(dataInventory, PROCESSOR_NAME_AICPU));
+    EXPECT_TRUE(processor.Run(PROCESSOR_NAME_AICPU));
 
     auto summary = dataInventory.GetPtr<std::vector<AicpuSummaryData>>();
     ASSERT_NE(nullptr, summary);
@@ -314,12 +319,13 @@ TEST_F(AicpuProcessorUTest, ShouldFillBatchAndNodeWhenNonV6Matched)
     geInfos.push_back(MakeTaskInfo(0, 10, 20, 8, AI_CPU, "MatMul"));
     geInfos.push_back(MakeTaskInfo(0, 11, 30, 1, "AI_CORE", "ShouldNotMatch"));
 
-    DataInventory dataInventory;
-    InjectVector(dataInventory, tasks);
-    InjectVector(dataInventory, geInfos);
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
+    InjectVector(tasks);
+    InjectVector(geInfos);
 
     AicpuProcessor processor(PROF_PATH);
-    EXPECT_TRUE(processor.Run(dataInventory, PROCESSOR_NAME_AICPU));
+    EXPECT_TRUE(processor.Run(PROCESSOR_NAME_AICPU));
 
     auto summary = dataInventory.GetPtr<std::vector<AicpuSummaryData>>();
     ASSERT_NE(nullptr, summary);
@@ -353,12 +359,13 @@ TEST_F(AicpuProcessorUTest, ShouldSkipUnmatchedAicpuWithoutConsumingLaterTask)
     std::vector<TaskInfoData> geInfos;
     geInfos.push_back(MakeTaskInfo(0, 10, 20, 8, AI_CPU, "MatchedOp"));
 
-    DataInventory dataInventory;
-    InjectVector(dataInventory, tasks);
-    InjectVector(dataInventory, geInfos);
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
+    InjectVector(tasks);
+    InjectVector(geInfos);
 
     AicpuProcessor processor(PROF_PATH);
-    EXPECT_TRUE(processor.Run(dataInventory, PROCESSOR_NAME_AICPU));
+    EXPECT_TRUE(processor.Run(PROCESSOR_NAME_AICPU));
 
     auto summary = dataInventory.GetPtr<std::vector<AicpuSummaryData>>();
     ASSERT_NE(nullptr, summary);
@@ -383,12 +390,13 @@ TEST_F(AicpuProcessorUTest, ShouldMatchNodeByStreamTaskAndSkipBatchOnV6)
     std::vector<TaskInfoData> geInfos;
     geInfos.push_back(MakeTaskInfo(0, 10, 20, 99, "AI_CORE", "V6Op"));
 
-    DataInventory dataInventory;
-    InjectVector(dataInventory, tasks);
-    InjectVector(dataInventory, geInfos);
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
+    InjectVector(tasks);
+    InjectVector(geInfos);
 
     AicpuProcessor processor(PROF_PATH);
-    EXPECT_TRUE(processor.Run(dataInventory, PROCESSOR_NAME_AICPU));
+    EXPECT_TRUE(processor.Run(PROCESSOR_NAME_AICPU));
 
     auto summary = dataInventory.GetPtr<std::vector<AicpuSummaryData>>();
     ASSERT_NE(nullptr, summary);
@@ -417,12 +425,13 @@ TEST_F(AicpuProcessorUTest, ShouldNotCrossMatchDevicesAndShouldSortByTimestamp)
     geInfos.push_back(MakeTaskInfo(0, 10, 20, 7, AI_CPU, "Op0"));
     geInfos.push_back(MakeTaskInfo(1, 10, 20, 8, AI_CPU, "Op1"));
 
-    DataInventory dataInventory;
-    InjectVector(dataInventory, tasks);
-    InjectVector(dataInventory, geInfos);
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
+    InjectVector(tasks);
+    InjectVector(geInfos);
 
     AicpuProcessor processor(PROF_PATH);
-    EXPECT_TRUE(processor.Run(dataInventory, PROCESSOR_NAME_AICPU));
+    EXPECT_TRUE(processor.Run(PROCESSOR_NAME_AICPU));
 
     auto summary = dataInventory.GetPtr<std::vector<AicpuSummaryData>>();
     ASSERT_NE(nullptr, summary);
@@ -453,9 +462,10 @@ TEST_F(AicpuProcessorUTest, ShouldApplyWallClockOffsetToDpAndAicpuTimestamp)
     WriteAiCpuData(0, aicpuData);
     WriteDpData(0, dpData);
 
-    DataInventory dataInventory;
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     AicpuProcessor processor(PROF_PATH);
-    EXPECT_TRUE(processor.Run(dataInventory, PROCESSOR_NAME_AICPU));
+    EXPECT_TRUE(processor.Run(PROCESSOR_NAME_AICPU));
 
     auto summary = dataInventory.GetPtr<std::vector<AicpuSummaryData>>();
     ASSERT_NE(nullptr, summary);
@@ -477,9 +487,10 @@ TEST_F(AicpuProcessorUTest, ShouldKeepEqualTimestampOrderAfterStableSort)
     };
     WriteAiCpuData(0, aicpuData);
 
-    DataInventory dataInventory;
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     AicpuProcessor processor(PROF_PATH);
-    EXPECT_TRUE(processor.Run(dataInventory, PROCESSOR_NAME_AICPU));
+    EXPECT_TRUE(processor.Run(PROCESSOR_NAME_AICPU));
 
     auto summary = dataInventory.GetPtr<std::vector<AicpuSummaryData>>();
     ASSERT_NE(nullptr, summary);
@@ -497,9 +508,10 @@ TEST_F(AicpuProcessorUTest, ShouldSucceedWhenAicpuOnly)
     };
     WriteAiCpuData(0, aicpuData);
 
-    DataInventory dataInventory;
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     AicpuProcessor processor(PROF_PATH);
-    EXPECT_TRUE(processor.Run(dataInventory, PROCESSOR_NAME_AICPU));
+    EXPECT_TRUE(processor.Run(PROCESSOR_NAME_AICPU));
     ASSERT_NE(nullptr, dataInventory.GetPtr<std::vector<AicpuSummaryData>>());
     EXPECT_EQ(nullptr, dataInventory.GetPtr<std::vector<AicpuDpData>>());
     EXPECT_EQ(nullptr, dataInventory.GetPtr<std::vector<AicpuMiData>>());
@@ -513,9 +525,10 @@ TEST_F(AicpuProcessorUTest, ShouldSucceedWhenDpOnly)
     };
     WriteDpData(0, dpData);
 
-    DataInventory dataInventory;
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     AicpuProcessor processor(PROF_PATH);
-    EXPECT_TRUE(processor.Run(dataInventory, PROCESSOR_NAME_AICPU));
+    EXPECT_TRUE(processor.Run(PROCESSOR_NAME_AICPU));
     EXPECT_EQ(nullptr, dataInventory.GetPtr<std::vector<AicpuSummaryData>>());
     ASSERT_NE(nullptr, dataInventory.GetPtr<std::vector<AicpuDpData>>());
     EXPECT_EQ(1ul, dataInventory.GetPtr<std::vector<AicpuDpData>>()->size());
@@ -531,9 +544,10 @@ TEST_F(AicpuProcessorUTest, ShouldSucceedWhenMiOnly)
     };
     WriteMiData(0, miData);
 
-    DataInventory dataInventory;
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     AicpuProcessor processor(PROF_PATH);
-    EXPECT_TRUE(processor.Run(dataInventory, PROCESSOR_NAME_AICPU));
+    EXPECT_TRUE(processor.Run(PROCESSOR_NAME_AICPU));
     EXPECT_EQ(nullptr, dataInventory.GetPtr<std::vector<AicpuSummaryData>>());
     EXPECT_EQ(nullptr, dataInventory.GetPtr<std::vector<AicpuDpData>>());
     ASSERT_NE(nullptr, dataInventory.GetPtr<std::vector<AicpuMiData>>());
@@ -549,9 +563,10 @@ TEST_F(AicpuProcessorUTest, ShouldSucceedWhenTablesMissing)
     InsertTable(File::PathJoin({SqlitePath(0), DB_NAME_DATA_PREPROCESS}), "DummyTable",
                 TableColumns{{"id", SQL_INTEGER_TYPE}});
 
-    DataInventory dataInventory;
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     AicpuProcessor processor(PROF_PATH);
-    EXPECT_TRUE(processor.Run(dataInventory, PROCESSOR_NAME_AICPU));
+    EXPECT_TRUE(processor.Run(PROCESSOR_NAME_AICPU));
     EXPECT_EQ(nullptr, dataInventory.GetPtr<std::vector<AicpuSummaryData>>());
     EXPECT_EQ(nullptr, dataInventory.GetPtr<std::vector<AicpuDpData>>());
     EXPECT_EQ(nullptr, dataInventory.GetPtr<std::vector<AicpuMiData>>());
@@ -559,9 +574,10 @@ TEST_F(AicpuProcessorUTest, ShouldSucceedWhenTablesMissing)
 
 TEST_F(AicpuProcessorUTest, ShouldSucceedWhenNoDeviceDir)
 {
-    DataInventory dataInventory;
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     AicpuProcessor processor(PROF_PATH);
-    EXPECT_TRUE(processor.Run(dataInventory, PROCESSOR_NAME_AICPU));
+    EXPECT_TRUE(processor.Run(PROCESSOR_NAME_AICPU));
     EXPECT_EQ(nullptr, dataInventory.GetPtr<std::vector<AicpuSummaryData>>());
 }
 
@@ -571,9 +587,10 @@ TEST_F(AicpuProcessorUTest, ShouldReturnFalseWhenInvalidDeviceId)
     WriteAiCpuData(0, AiCpuInsert{{1, 1, 1000000.0, 1100000.0, "x", 1.0, 1.0, 0.0, 1.0, 3.0}});
     MOCKER_CPP(&Utils::GetDeviceIdByDevicePath).stubs().will(returnValue(static_cast<uint16_t>(INVALID_DEVICE_ID)));
 
-    DataInventory dataInventory;
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     AicpuProcessor processor(PROF_PATH);
-    EXPECT_FALSE(processor.Run(dataInventory, PROCESSOR_NAME_AICPU));
+    EXPECT_FALSE(processor.Run(PROCESSOR_NAME_AICPU));
 }
 
 TEST_F(AicpuProcessorUTest, ShouldReturnFalseWhenGetProfTimeRecordInfoFailed)
@@ -581,9 +598,10 @@ TEST_F(AicpuProcessorUTest, ShouldReturnFalseWhenGetProfTimeRecordInfoFailed)
     CreateDeviceDir(0);
     MOCKER_CPP(&Environment::Context::GetProfTimeRecordInfo).stubs().will(returnValue(false));
 
-    DataInventory dataInventory;
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     AicpuProcessor processor(PROF_PATH);
-    EXPECT_FALSE(processor.Run(dataInventory, PROCESSOR_NAME_AICPU));
+    EXPECT_FALSE(processor.Run(PROCESSOR_NAME_AICPU));
 }
 
 TEST_F(AicpuProcessorUTest, ShouldReturnFalseWhenConstructDBRunnerFailed)
@@ -592,9 +610,10 @@ TEST_F(AicpuProcessorUTest, ShouldReturnFalseWhenConstructDBRunnerFailed)
     WriteAiCpuData(0, AiCpuInsert{{1, 1, 1000000.0, 1100000.0, "x", 1.0, 1.0, 0.0, 1.0, 3.0}});
     MOCKER_CPP(&DBInfo::ConstructDBRunner).stubs().will(returnValue(false));
 
-    DataInventory dataInventory;
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     AicpuProcessor processor(PROF_PATH);
-    EXPECT_FALSE(processor.Run(dataInventory, PROCESSOR_NAME_AICPU));
+    EXPECT_FALSE(processor.Run(PROCESSOR_NAME_AICPU));
 }
 
 TEST_F(AicpuProcessorUTest, ShouldReturnFalseWhenFileCheckFailed)
@@ -603,9 +622,10 @@ TEST_F(AicpuProcessorUTest, ShouldReturnFalseWhenFileCheckFailed)
     WriteAiCpuData(0, AiCpuInsert{{1, 1, 1000000.0, 1100000.0, "x", 1.0, 1.0, 0.0, 1.0, 3.0}});
     MOCKER_CPP(&FileReader::Check).stubs().will(returnValue(false));
 
-    DataInventory dataInventory;
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     AicpuProcessor processor(PROF_PATH);
-    EXPECT_FALSE(processor.Run(dataInventory, PROCESSOR_NAME_AICPU));
+    EXPECT_FALSE(processor.Run(PROCESSOR_NAME_AICPU));
 }
 
 TEST_F(AicpuProcessorUTest, ShouldReturnFalseWhenSaveToDataInventoryFailed)
@@ -614,9 +634,10 @@ TEST_F(AicpuProcessorUTest, ShouldReturnFalseWhenSaveToDataInventoryFailed)
     WriteAiCpuData(0, AiCpuInsert{{1, 1, 1000000.0, 1100000.0, "x", 1.0, 1.0, 0.0, 1.0, 3.0}});
     MOCKER_CPP(&DataProcessor::SaveToDataInventory<AicpuSummaryData>).stubs().will(returnValue(false));
 
-    DataInventory dataInventory;
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     AicpuProcessor processor(PROF_PATH);
-    EXPECT_FALSE(processor.Run(dataInventory, PROCESSOR_NAME_AICPU));
+    EXPECT_FALSE(processor.Run(PROCESSOR_NAME_AICPU));
 }
 
 TEST_F(AicpuProcessorUTest, ShouldRegisterAicpuProcessor)

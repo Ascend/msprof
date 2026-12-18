@@ -16,8 +16,13 @@
  * -------------------------------------------------------------------------
  */
 
+#include <memory>
+#include <utility>
+#include <vector>
+
 #include "analysis/csrc/application/database/db_constant.h"
 #include "analysis/csrc/domain/data_process/ai_task/hash_init_processor.h"
+#include "analysis/csrc/domain/entities/hal/include/hal_host_hash.h"
 #include "analysis/csrc/infrastructure/utils/file.h"
 #include "gtest/gtest.h"
 #include "mockcpp/mockcpp.hpp"
@@ -49,6 +54,8 @@ class HashInitProcessorUTest : public testing::Test
    protected:
     virtual void SetUp()
     {
+        DataInventory::GetInstance().Reset();
+
         if (File::Check(HASH_PATH))
         {
             File::RemoveDir(HASH_PATH, DEPTH);
@@ -91,12 +98,13 @@ class HashInitProcessorUTest : public testing::Test
 
 TEST_F(HashInitProcessorUTest, ShouldReturnTrueWhenProcessRunSuccess)
 {
-    DataInventory dataInventory;
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     auto processor = HashInitProcessor(PROF_PATH);
-    EXPECT_TRUE(processor.Run(dataInventory, PROCESS_HASH));
-    auto res = dataInventory.GetPtr<GeHashMap>();
+    EXPECT_TRUE(processor.Run(PROCESS_HASH));
+    auto res = dataInventory.GetPtr<GeHashMap>(HOST_ID);
     EXPECT_EQ(3ul, res->size());
-    EXPECT_EQ(2ul, dataInventory.GetPtr<StreamMap>()->size());
+    EXPECT_EQ(2ul, dataInventory.GetPtr<StreamMap>(HOST_ID)->size());
 }
 
 TEST_F(HashInitProcessorUTest, ShouldReturnFalseWhenSourceTableNotExists)
@@ -108,31 +116,134 @@ TEST_F(HashInitProcessorUTest, ShouldReturnFalseWhenSourceTableNotExists)
     auto logicPath = File::PathJoin({PROF_PATH, HOST, SQLITE, LOGIC_DB_SUFFIX});
     MAKE_SHARED0_NO_OPERATION(dbRunner, DBRunner, logicPath);
     dbRunner->DropTable(LOGIC_TABLE_NAME);
-    DataInventory dataInventory;
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     auto processor = HashInitProcessor(PROF_PATH);
-    EXPECT_FALSE(processor.Run(dataInventory, PROCESS_HASH));
-    auto res = dataInventory.GetPtr<GeHashMap>();
+    EXPECT_FALSE(processor.Run(PROCESS_HASH));
+    auto res = dataInventory.GetPtr<GeHashMap>(HOST_ID);
     EXPECT_EQ(0ul, res->size());
-    EXPECT_FALSE(dataInventory.GetPtr<StreamMap>());
+    EXPECT_FALSE(dataInventory.GetPtr<StreamMap>(HOST_ID));
 }
 
 TEST_F(HashInitProcessorUTest, ShouldReturnFalseWhenFileOverMaxSize)
 {
-    DataInventory dataInventory;
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     auto processor = HashInitProcessor(PROF_PATH);
     MOCKER_CPP(&Analysis::Utils::FileReader::Check).stubs().will(returnValue(false));
-    EXPECT_FALSE(processor.Run(dataInventory, PROCESS_HASH));
-    auto res = dataInventory.GetPtr<GeHashMap>();
+    EXPECT_FALSE(processor.Run(PROCESS_HASH));
+    auto res = dataInventory.GetPtr<GeHashMap>(HOST_ID);
     EXPECT_EQ(0ul, res->size());
-    EXPECT_FALSE(dataInventory.GetPtr<StreamMap>());
+    EXPECT_FALSE(dataInventory.GetPtr<StreamMap>(HOST_ID));
 }
 
 TEST_F(HashInitProcessorUTest, ShouldReturnFalseWhenConstructDBRunnerFailed)
 {
-    DataInventory dataInventory;
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     auto processor = HashInitProcessor(PROF_PATH);
     MOCKER_CPP(&DBInfo::ConstructDBRunner).stubs().will(returnValue(false));
-    EXPECT_FALSE(processor.ProcessLogicStream(dataInventory));
-    EXPECT_FALSE(processor.ProcessHashMap(dataInventory));
+    EXPECT_FALSE(processor.ProcessLogicStream());
+    EXPECT_FALSE(processor.ProcessHashMap());
     MOCKER_CPP(&DBInfo::ConstructDBRunner).reset();
+}
+
+// P0：数据中心已有 GeLogicStreamInfo / GeHashInfo 明细样本时，直接按样本聚合，不再读中间库。
+// 注入的样本刻意与中间库内容不同（且含重复 physicStream / 重复 hashKey），
+// 一旦样本路径没被走到而回退读库，断言必然不符。
+TEST_F(HashInitProcessorUTest, AggregatesFromInventorySamplesWhenPresent)
+{
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
+    // 同一 physicStream 重复出现：先出现者生效（与读库路径语义一致）
+    std::vector<HostGeLogicStreamRow> logicStreamSamples;
+    logicStreamSamples.push_back(HostGeLogicStreamRow{1, 2});
+    logicStreamSamples.push_back(HostGeLogicStreamRow{1, 3});
+    logicStreamSamples.push_back(HostGeLogicStreamRow{4, 9});
+    ASSERT_TRUE(dataInventory.Inject(
+        std::make_shared<std::vector<HostGeLogicStreamRow>>(std::move(logicStreamSamples)), HOST_ID));
+    // 同一 hashKey 重复出现：后出现者覆盖（与读库路径语义一致）
+    std::vector<HostGeHashRow> hashSamples;
+    hashSamples.push_back(HostGeHashRow{"11", "Add"});
+    hashSamples.push_back(HostGeHashRow{"12", "Mul"});
+    hashSamples.push_back(HostGeHashRow{"11", "Cast"});
+    ASSERT_TRUE(
+        dataInventory.Inject(std::make_shared<std::vector<HostGeHashRow>>(std::move(hashSamples)), HOST_ID));
+
+    auto processor = HashInitProcessor(PROF_PATH);
+    ASSERT_TRUE(processor.Run(PROCESS_HASH));
+
+    auto streamMapPtr = dataInventory.GetPtr<StreamMap>(HOST_ID);
+    ASSERT_NE(streamMapPtr, nullptr);
+    EXPECT_EQ(streamMapPtr->size(), static_cast<size_t>(2));
+    auto streamIt = streamMapPtr->find(1u);
+    ASSERT_TRUE(streamIt != streamMapPtr->end());
+    EXPECT_EQ(streamIt->second, 2u);  // 先出现者生效
+    streamIt = streamMapPtr->find(4u);
+    ASSERT_TRUE(streamIt != streamMapPtr->end());
+    EXPECT_EQ(streamIt->second, 9u);
+    // 中间库里的 physicStream=3 不应出现（说明没有回退读库）
+    EXPECT_TRUE(streamMapPtr->find(3u) == streamMapPtr->end());
+
+    auto hashMapPtr = dataInventory.GetPtr<GeHashMap>(HOST_ID);
+    ASSERT_NE(hashMapPtr, nullptr);
+    EXPECT_EQ(hashMapPtr->size(), static_cast<size_t>(2));
+    auto hashIt = hashMapPtr->find("11");
+    ASSERT_TRUE(hashIt != hashMapPtr->end());
+    EXPECT_EQ(hashIt->second, "Cast");  // 后出现者覆盖
+    hashIt = hashMapPtr->find("12");
+    ASSERT_TRUE(hashIt != hashMapPtr->end());
+    EXPECT_EQ(hashIt->second, "Mul");
+}
+
+// P1：同一批数据分别走「读中间库」与「用数据中心样本聚合」两条路径，两个聚合结果逐键相等
+TEST_F(HashInitProcessorUTest, InventorySamplesMatchDbAggregation)
+{
+    // ① 读库路径：数据中心没有样本，回退读 ge_hash.db / ge_logic_stream_info.db
+    DataInventory& dbInventory = DataInventory::GetInstance();
+    dbInventory.Reset();
+    auto dbProcessor = HashInitProcessor(PROF_PATH);
+    ASSERT_TRUE(dbProcessor.Run(PROCESS_HASH));
+    auto dbStreamMap = dbInventory.GetPtr<StreamMap>(HOST_ID);
+    auto dbHashMap = dbInventory.GetPtr<GeHashMap>(HOST_ID);
+    ASSERT_NE(dbStreamMap, nullptr);
+    ASSERT_NE(dbHashMap, nullptr);
+    EXPECT_EQ(dbStreamMap->size(), DATA_STREAM.size());
+    EXPECT_EQ(dbHashMap->size(), DATA.size());
+
+    // ② 样本路径：把同一批落库行按读方列序发布到数据中心
+    std::vector<HostGeLogicStreamRow> logicStreamSamples;
+    for (const auto& item : DATA_STREAM) {
+        logicStreamSamples.push_back(HostGeLogicStreamRow{std::get<0>(item), std::get<1>(item)});
+    }
+    std::vector<HostGeHashRow> hashSamples;
+    for (const auto& item : DATA) {
+        hashSamples.push_back(HostGeHashRow{std::get<0>(item), std::get<1>(item)});
+    }
+    DataInventory& sampleInventory = DataInventory::GetInstance();
+    sampleInventory.Reset();
+    ASSERT_TRUE(sampleInventory.Inject(
+        std::make_shared<std::vector<HostGeLogicStreamRow>>(std::move(logicStreamSamples)), HOST_ID));
+    ASSERT_TRUE(
+        sampleInventory.Inject(std::make_shared<std::vector<HostGeHashRow>>(std::move(hashSamples)), HOST_ID));
+    auto sampleProcessor = HashInitProcessor(PROF_PATH);
+    ASSERT_TRUE(sampleProcessor.Run(PROCESS_HASH));
+    auto sampleStreamMap = sampleInventory.GetPtr<StreamMap>(HOST_ID);
+    auto sampleHashMap = sampleInventory.GetPtr<GeHashMap>(HOST_ID);
+    ASSERT_NE(sampleStreamMap, nullptr);
+    ASSERT_NE(sampleHashMap, nullptr);
+
+    // 逐键相等：两条路径的聚合结果必须完全一致
+    ASSERT_EQ(dbStreamMap->size(), sampleStreamMap->size());
+    for (const auto& item : *dbStreamMap) {
+        auto it = sampleStreamMap->find(item.first);
+        ASSERT_TRUE(it != sampleStreamMap->end());
+        EXPECT_EQ(item.second, it->second);
+    }
+    ASSERT_EQ(dbHashMap->size(), sampleHashMap->size());
+    for (const auto& item : *dbHashMap) {
+        auto it = sampleHashMap->find(item.first);
+        ASSERT_TRUE(it != sampleHashMap->end());
+        EXPECT_EQ(item.second, it->second);
+    }
 }

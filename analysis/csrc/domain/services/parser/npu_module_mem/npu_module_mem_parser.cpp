@@ -43,8 +43,9 @@ bool NpuModuleMemParser::ParseDataItem(uint8_t *binaryData,
                       0) == ANALYSIS_OK;
 }
 
-uint32_t NpuModuleMemParser::ParseData(Infra::DataInventory &dataInventory, const Infra::Context &context)
+uint32_t NpuModuleMemParser::ParseData(const Infra::Context &context)
 {
+    Infra::DataInventory &dataInventory = Infra::DataInventory::GetInstance();
     const auto &deviceContext = static_cast<const DeviceContext &>(context);
     DeviceInfo deviceInfo;
     deviceContext.Getter(deviceInfo);
@@ -70,7 +71,7 @@ uint32_t NpuModuleMemParser::ParseData(Infra::DataInventory &dataInventory, cons
     }
     std::shared_ptr<std::vector<HalNpuModuleMemData>> data;
     MAKE_SHARED_RETURN_VALUE(data, std::vector<HalNpuModuleMemData>, ANALYSIS_ERROR, std::move(parsedData));
-    dataInventory.Inject(std::move(data));
+    dataInventory.Inject(std::move(data), DeviceId());
     return ANALYSIS_OK;
 }
 

@@ -79,11 +79,13 @@ void FusionOpAssembler::GenerateFusionOp(const std::vector<FusionOpInfo> &fusion
     }
 }
 
-uint8_t FusionOpAssembler::AssembleData(DataInventory &dataInventory)
+uint8_t FusionOpAssembler::AssembleData()
 {
+    DataInventory &dataInventory = DataInventory::GetInstance();
+
     auto fusionOpData = dataInventory.GetPtr<std::vector<FusionOpInfo>>();
     auto modelNameData = dataInventory.GetPtr<std::vector<ModelName>>();
-    auto hashMap = dataInventory.GetPtr<GeHashMap>();
+    auto hashMap = dataInventory.GetPtr<GeHashMap>(Analysis::Common::HOST_ID);
     if (fusionOpData == nullptr || modelNameData == nullptr || hashMap == nullptr)
     {
         WARN("fusion op data not exist.");

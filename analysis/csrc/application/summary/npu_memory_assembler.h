@@ -35,7 +35,7 @@ class NpuMemoryAssembler : public SummaryAssembler
     NpuMemoryAssembler(const std::string &name, const std::string &profPath);
 
    private:
-    uint8_t AssembleData(DataInventory &dataInventory);
+    uint8_t AssembleData();
 };
 }  // namespace Application
 }  // namespace Analysis

@@ -83,6 +83,8 @@ class KfcProcessorUtest : public testing::Test
 
     virtual void SetUp()
     {
+        DataInventory::GetInstance().Reset();
+
         nlohmann::json record = {
             {"startCollectionTimeBegin", "1701069324370978"},
             {"endCollectionTimeEnd", "1701069338159976"},
@@ -126,8 +128,9 @@ TEST_F(KfcProcessorUtest, TestRunShouldReturnTrueWhenProcessorRunSuccess)
     for (auto path : PROF_PATHS)
     {
         auto processor = KfcTaskProcessor(path);
-        auto dataInventory = DataInventory();
-        EXPECT_TRUE(processor.Run(dataInventory, PROCESSOR_NAME_COMM_STATISTIC));
+        DataInventory& dataInventory = DataInventory::GetInstance();
+        dataInventory.Reset();
+        EXPECT_TRUE(processor.Run(PROCESSOR_NAME_COMM_STATISTIC));
     }
 }
 
@@ -145,8 +148,9 @@ TEST_F(KfcProcessorUtest, TestRunShouldReturnTRUEWhenSourceTableNotExist)
     for (auto path : PROF_PATHS)
     {
         auto processor = KfcTaskProcessor(path);
-        auto dataInventory = DataInventory();
-        EXPECT_TRUE(processor.Run(dataInventory, PROCESSOR_NAME_COMM_STATISTIC));
+        DataInventory& dataInventory = DataInventory::GetInstance();
+        dataInventory.Reset();
+        EXPECT_TRUE(processor.Run(PROCESSOR_NAME_COMM_STATISTIC));
     }
 }
 
@@ -156,8 +160,9 @@ TEST_F(KfcProcessorUtest, TestRunShouldReturnFalseWhenCheckPathNotExist)
     for (auto path : PROF_PATHS)
     {
         auto processor = KfcTaskProcessor(path);
-        auto dataInventory = DataInventory();
-        EXPECT_TRUE(processor.Run(dataInventory, PROCESSOR_NAME_COMM_STATISTIC));
+        DataInventory& dataInventory = DataInventory::GetInstance();
+        dataInventory.Reset();
+        EXPECT_TRUE(processor.Run(PROCESSOR_NAME_COMM_STATISTIC));
     }
     MOCKER_CPP(&Analysis::Utils::File::Exist).reset();
 }
@@ -167,8 +172,9 @@ TEST_F(KfcProcessorUtest, TestRunShouldReturnTrueWhenNoDb)
     std::vector<std::string> deviceList = {File::PathJoin({BASE_PATH, "test", "device_1"})};
     MOCKER_CPP(&Utils::File::GetFilesWithPrefix).stubs().will(returnValue(deviceList));
     auto processor = KfcTaskProcessor({File::PathJoin({BASE_PATH, "test"})});
-    auto dataInventory = DataInventory();
-    EXPECT_TRUE(processor.Run(dataInventory, PROCESSOR_NAME_COMM_STATISTIC));
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
+    EXPECT_TRUE(processor.Run(PROCESSOR_NAME_COMM_STATISTIC));
     MOCKER_CPP(&Utils::File::GetFilesWithPrefix).reset();
 }
 
@@ -178,8 +184,9 @@ TEST_F(KfcProcessorUtest, TestRunShouldReturnFalseWhenConstructDBRunnerFailed)
     for (auto path : PROF_PATHS)
     {
         auto processor = KfcTaskProcessor(path);
-        auto dataInventory = DataInventory();
-        EXPECT_FALSE(processor.Run(dataInventory, PROCESSOR_NAME_COMM_STATISTIC));
+        DataInventory& dataInventory = DataInventory::GetInstance();
+        dataInventory.Reset();
+        EXPECT_FALSE(processor.Run(PROCESSOR_NAME_COMM_STATISTIC));
     }
     MOCKER_CPP(&DBInfo::ConstructDBRunner).reset();
 }
@@ -230,8 +237,9 @@ TEST_F(KfcProcessorUtest, TestCommTurnShouldConvertSyscntTimestampsToLocalTime)
     CreateKfcComputeData(dbPath, KFC_COMPUTE_DATA);
 
     auto processor = KfcTaskProcessor(profDir);
-    DataInventory dataInventory;
-    ASSERT_TRUE(processor.Run(dataInventory, PROCESSOR_NAME_COMM_STATISTIC));
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
+    ASSERT_TRUE(processor.Run(PROCESSOR_NAME_COMM_STATISTIC));
     auto allData = dataInventory.GetPtr<std::vector<KfcTurnData>>();
     ASSERT_NE(allData, nullptr);
     // fixture 中 comm/compute 各 2 条记录：每条 comm 展开 6 个阶段，每条 compute 展开 2 个阶段
@@ -280,8 +288,9 @@ TEST_F(KfcProcessorUtest, TestCommTurnAllTimeFieldsShouldShareSameSyscntBase)
     CreateKfcComputeData(dbPath, KFC_COMPUTE_DATA);
 
     auto processor = KfcTaskProcessor(profDir);
-    DataInventory dataInventory;
-    ASSERT_TRUE(processor.Run(dataInventory, PROCESSOR_NAME_COMM_STATISTIC));
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
+    ASSERT_TRUE(processor.Run(PROCESSOR_NAME_COMM_STATISTIC));
     auto allData = dataInventory.GetPtr<std::vector<KfcTurnData>>();
     ASSERT_NE(allData, nullptr);
     ASSERT_EQ(16U, allData->size());

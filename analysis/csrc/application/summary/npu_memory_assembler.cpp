@@ -34,8 +34,10 @@ NpuMemoryAssembler::NpuMemoryAssembler(const std::string &name, const std::strin
     headers_ = {"Device_id", "event", "ddr(KB)", "hbm(KB)", "memory(KB)", "timestamp(us)"};
 }
 
-uint8_t NpuMemoryAssembler::AssembleData(Analysis::Infra::DataInventory &dataInventory)
+uint8_t NpuMemoryAssembler::AssembleData()
 {
+    DataInventory &dataInventory = DataInventory::GetInstance();
+
     auto npuMemData = dataInventory.GetPtr<std::vector<NpuMemData>>();
     if (npuMemData == nullptr)
     {

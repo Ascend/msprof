@@ -36,6 +36,15 @@ struct HalQosBwData
     int32_t dieId{};
     std::array<uint32_t, 10> metrics{};
 };
+
+// V6 场景的 QoS 带宽：解析阶段没有该数据，由 device 侧从 SOC profile 事件换算得到，
+// 因此单独发布一份，避免与解析侧已发布的 HalQosBwData 使用同一键冲突。
+struct QosProfileBwData
+{
+    double timestamp{};
+    int32_t dieId{};
+    std::array<uint32_t, 10> metrics{};
+};
 }  // namespace Domain
 }  // namespace Analysis
 

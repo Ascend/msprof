@@ -18,6 +18,10 @@
 
 #include "analysis/csrc/domain/services/persistence/device/ts_track_persistence.h"
 
+#include <memory>
+#include <vector>
+
+#include "analysis/csrc/domain/entities/hal/include/hal_trace.h"
 #include "analysis/csrc/domain/services/parser/track/include/ts_track_parser.h"
 #include "analysis/csrc/domain/services/persistence/device/persistence_utils.h"
 #include "analysis/csrc/infrastructure/dfx/error_code.h"
@@ -75,6 +79,27 @@ bool SaveStepTraceData(const std::vector<HalTrackData>& dataS, const DeviceConte
     }
     INFO("Process % done!", tsTrackDB.tableName);
     return SaveData(stepTraceTasks, tsTrackDB, dbPath);
+}
+
+// 与落库行同源同量：StepTrace 表的行由 STEP_TRACE 分组逐条产出（无过滤、无排序），
+// 这里按同一顺序把同一个 HalTrackData 转成交接结构体，字段宽度与读方 SQL 的整型取值保持一致。
+std::vector<StepTraceRow> GenerateStepTraceSamples(const std::vector<HalTrackData>& dataS)
+{
+    std::vector<StepTraceRow> samples;
+    samples.reserve(dataS.size());
+    for (const auto& data : dataS)
+    {
+        const HalStepTrace& stepTraceTask = data.stepTrace;
+        StepTraceRow sample;
+        sample.modelId = static_cast<uint32_t>(stepTraceTask.modelId);
+        sample.indexId = static_cast<uint32_t>(stepTraceTask.indexId);
+        sample.streamId = data.hd.taskId.streamId;
+        sample.taskId = data.hd.taskId.taskId;
+        sample.timestamp = data.hd.timestamp;
+        sample.tagId = stepTraceTask.tagId;
+        samples.push_back(sample);
+    }
+    return samples;
 }
 
 bool SaveTsMemcpyData(const std::vector<HalTrackData>& dataS, const DeviceContext& deviceContext)
@@ -162,10 +187,12 @@ std::unordered_map<HalTrackType, std::vector<HalTrackData>> groupByType(std::vec
     return afterGroupData;
 }
 
-uint32_t TsTrackPersistence::ProcessEntry(DataInventory& dataInventory, const Context& context)
+uint32_t TsTrackPersistence::ProcessEntry(const Context& context)
 {
+    DataInventory& dataInventory = DataInventory::GetInstance();
+
     const DeviceContext& deviceContext = static_cast<const DeviceContext&>(context);
-    auto halTrackTask = dataInventory.GetPtr<std::vector<HalTrackData>>();
+    auto halTrackTask = dataInventory.GetPtr<std::vector<HalTrackData>>(context.GetDeviceId());
     if (!halTrackTask)
     {
         ERROR("hal track task data is null.");
@@ -173,13 +200,25 @@ uint32_t TsTrackPersistence::ProcessEntry(DataInventory& dataInventory, const Co
     }
     auto data = groupByType(*halTrackTask);
     auto res = SaveTrackData(data, deviceContext);
-    if (res)
+    if (!res)
     {
-        INFO("Save tsTrack data success, size is %", halTrackTask->size());
-        return ANALYSIS_OK;
+        ERROR("Save tsTrack data failed");
+        return ANALYSIS_ERROR;
     }
-    ERROR("Save tsTrack data failed");
-    return ANALYSIS_ERROR;
+    // 落库行为不变；额外把 StepTrace 表的同源行发布到数据中心，供 export 侧 processor 免去中间库读回。
+    // 读方 SQL 带 WHERE tag_id = 11 or tag_id = 12，数据中心存全量行，由读方按同一条件过滤。
+    const auto stepTraceGroup = data.find(HalTrackType::STEP_TRACE);
+    if (stepTraceGroup != data.end() && !stepTraceGroup->second.empty())
+    {
+        if (!dataInventory.Inject(
+                std::make_shared<std::vector<StepTraceRow>>(GenerateStepTraceSamples(stepTraceGroup->second)),
+                static_cast<uint16_t>(context.GetDeviceId())))
+        {
+            ERROR("Inject StepTrace data failed, deviceId: %.", static_cast<uint32_t>(context.GetDeviceId()));
+        }
+    }
+    INFO("Save tsTrack data success, size is %", halTrackTask->size());
+    return ANALYSIS_OK;
 }
 }  // namespace Domain
 }  // namespace Analysis

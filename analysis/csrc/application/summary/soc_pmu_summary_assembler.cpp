@@ -36,8 +36,10 @@ SocPmuSummaryAssembler::SocPmuSummaryAssembler(const std::string &name, const st
     headers_ = {"Device_id", "Stream Id", "Task Id", "TLB Hit Rate", "TLB Miss Rate"};
 }
 
-uint8_t SocPmuSummaryAssembler::AssembleData(Infra::DataInventory &inventory)
+uint8_t SocPmuSummaryAssembler::AssembleData()
 {
+    DataInventory &inventory = DataInventory::GetInstance();
+
     const auto data = inventory.GetPtr<std::vector<Domain::SocPmuSummaryData>>();
     if (!data || data->empty())
     {

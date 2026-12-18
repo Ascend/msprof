@@ -79,6 +79,8 @@ class FusionTaskProcessorUTest : public testing::Test {
 protected:
     void SetUp() override
     {
+        DataInventory::GetInstance().Reset();
+
         RebuildBaseDir();
         CreateFusionTaskDb(BuildSeedData(), true);
         MOCKER_CPP(&Context::GetInfoByDeviceId).stubs().will(returnValue(BuildContextRecord()));
@@ -129,9 +131,10 @@ protected:
 
 TEST_F(FusionTaskProcessorUTest, TestRunShouldReturnTrueWhenProcessorRunSuccess)
 {
-    DataInventory dataInventory;
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     FusionTaskProcessor processor(PROF_PATH);
-    EXPECT_TRUE(processor.Run(dataInventory, PROCESSOR_NAME_FUSION_TASK));
+    EXPECT_TRUE(processor.Run(PROCESSOR_NAME_FUSION_TASK));
 
     auto ftData = dataInventory.GetPtr<std::vector<FusionTaskTimelineData>>();
     ASSERT_NE(nullptr, ftData);
@@ -166,9 +169,10 @@ TEST_F(FusionTaskProcessorUTest, TestRunShouldReturnTrueWhenTableEmpty)
     MAKE_SHARED_RETURN_VOID(dbRunner, DBRunner, FT_DB_PATH);
     EXPECT_TRUE(dbRunner->DeleteData("DELETE FROM " + FT_TABLE));
 
-    DataInventory dataInventory;
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     FusionTaskProcessor processor(PROF_PATH);
-    EXPECT_TRUE(processor.Run(dataInventory, PROCESSOR_NAME_FUSION_TASK));
+    EXPECT_TRUE(processor.Run(PROCESSOR_NAME_FUSION_TASK));
     auto ftData = dataInventory.GetPtr<std::vector<FusionTaskTimelineData>>();
     EXPECT_EQ(nullptr, ftData);
 }
@@ -179,35 +183,39 @@ TEST_F(FusionTaskProcessorUTest, TestRunShouldReturnTrueWhenTableNotExist)
     MAKE_SHARED_RETURN_VOID(dbRunner, DBRunner, FT_DB_PATH);
     EXPECT_TRUE(dbRunner->DropTable(FT_TABLE));
 
-    DataInventory dataInventory;
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     FusionTaskProcessor processor(PROF_PATH);
-    EXPECT_TRUE(processor.Run(dataInventory, PROCESSOR_NAME_FUSION_TASK));
+    EXPECT_TRUE(processor.Run(PROCESSOR_NAME_FUSION_TASK));
     auto ftData = dataInventory.GetPtr<std::vector<FusionTaskTimelineData>>();
     EXPECT_EQ(nullptr, ftData);
 }
 
 TEST_F(FusionTaskProcessorUTest, TestRunShouldReturnFalseWhenSaveDataFailed)
 {
-    DataInventory dataInventory;
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     FusionTaskProcessor processor(PROF_PATH);
     MOCKER_CPP(&DataProcessor::SaveToDataInventory<FusionTaskTimelineData>).stubs().will(returnValue(false));
-    EXPECT_FALSE(processor.Run(dataInventory, PROCESSOR_NAME_FUSION_TASK));
+    EXPECT_FALSE(processor.Run(PROCESSOR_NAME_FUSION_TASK));
 }
 
 TEST_F(FusionTaskProcessorUTest, TestRunShouldReturnFalseWhenConstructDBRunnerFailed)
 {
-    DataInventory dataInventory;
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     FusionTaskProcessor processor(PROF_PATH);
     MOCKER_CPP(&DBInfo::ConstructDBRunner).stubs().will(returnValue(false));
-    EXPECT_FALSE(processor.Run(dataInventory, PROCESSOR_NAME_FUSION_TASK));
+    EXPECT_FALSE(processor.Run(PROCESSOR_NAME_FUSION_TASK));
 }
 
 TEST_F(FusionTaskProcessorUTest, TestRunShouldReturnFalseWhenGetProfTimeRecordInfoFailed)
 {
-    DataInventory dataInventory;
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     FusionTaskProcessor processor(PROF_PATH);
     MOCKER_CPP(&Context::GetProfTimeRecordInfo).stubs().will(returnValue(false));
-    EXPECT_FALSE(processor.Run(dataInventory, PROCESSOR_NAME_FUSION_TASK));
+    EXPECT_FALSE(processor.Run(PROCESSOR_NAME_FUSION_TASK));
 }
 
 TEST_F(FusionTaskProcessorUTest, TestRunShouldReturnFalseWhenNoDeviceDir)
@@ -215,9 +223,10 @@ TEST_F(FusionTaskProcessorUTest, TestRunShouldReturnFalseWhenNoDeviceDir)
     if (File::Check(DEVICE_PATH)) {
         File::RemoveDir(DEVICE_PATH, DEPTH);
     }
-    DataInventory dataInventory;
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     FusionTaskProcessor processor(PROF_PATH);
-    EXPECT_FALSE(processor.Run(dataInventory, PROCESSOR_NAME_FUSION_TASK));
+    EXPECT_FALSE(processor.Run(PROCESSOR_NAME_FUSION_TASK));
 }
 
 TEST_F(FusionTaskProcessorUTest, TestFormatDataWithZeroDuration)
@@ -228,9 +237,10 @@ TEST_F(FusionTaskProcessorUTest, TestFormatDataWithZeroDuration)
     EXPECT_TRUE(dbRunner->DeleteData("DELETE FROM " + FT_TABLE));
     EXPECT_TRUE(dbRunner->InsertData(FT_TABLE, seedWithZeroDur));
 
-    DataInventory dataInventory;
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     FusionTaskProcessor processor(PROF_PATH);
-    EXPECT_TRUE(processor.Run(dataInventory, PROCESSOR_NAME_FUSION_TASK));
+    EXPECT_TRUE(processor.Run(PROCESSOR_NAME_FUSION_TASK));
 
     auto ftData = dataInventory.GetPtr<std::vector<FusionTaskTimelineData>>();
     ASSERT_NE(nullptr, ftData);

@@ -28,8 +28,8 @@ namespace Domain
 class KernelParserWorker
 {
    public:
-    // 初始化传入host路径
-    explicit KernelParserWorker(std::string hostFilePath);
+    // 初始化传入host路径；publishInventory 为是否把落库数据发布到数据中心（false 时仅解析场景不发布）。
+    explicit KernelParserWorker(std::string hostFilePath, bool publishInventory = false);
     // 启动流程
     // The unified graph loads Environment once before the HostC node.
     int Run(bool loadEnvironment = true);
@@ -47,6 +47,7 @@ class KernelParserWorker
     void LaunchTraceParser();
 
     std::string hostFilePath_;
+    bool publishInventory_ = false;
     // 用于子线程上报执行结果
     std::atomic<bool> result_;
 };

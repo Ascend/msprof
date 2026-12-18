@@ -57,7 +57,7 @@ class NpuOpMemSummaryProcessor : public DataProcessor
     using OriDataFormat = std::vector<
         std::tuple<std::string, int64_t, double, double, uint64_t, uint64_t, uint64_t, uint64_t, std::string>>;
 
-    bool Process(DataInventory &dataInventory) override;
+    bool Process() override;
     static OriDataFormat LoadData(const DBInfo &npuOpMemDB);
     std::vector<NpuOpMemSummaryData> FormatData(const OriDataFormat &oriData, const Utils::ProfTimeRecord &timeRecord,
                                                 const Utils::SyscntConversionParams &params) const;

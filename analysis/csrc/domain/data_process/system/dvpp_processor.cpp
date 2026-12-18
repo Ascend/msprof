@@ -153,8 +153,10 @@ std::vector<DvppReportData> BuildReportData(const std::vector<HalDvppData> &samp
 
 DvppProcessor::DvppProcessor(const std::string &profPaths) : DataProcessor(profPaths) {}
 
-bool DvppProcessor::Process(DataInventory &dataInventory)
+bool DvppProcessor::Process()
 {
+    DataInventory &dataInventory = DataInventory::GetInstance();
+
     INFO("DvppProcessor Process, dir is %", profPath_);
     auto deviceList = File::GetFilesWithPrefix(profPath_, Analysis::Common::DEVICE_PREFIX);
     std::sort(deviceList.begin(), deviceList.end());
@@ -185,11 +187,11 @@ bool DvppProcessor::Process(DataInventory &dataInventory)
         INFO("No DVPP data, device count is %.", deviceList.size());
         return true;
     }
-    if (!SaveToDataInventory<DvppReportData>(std::move(report), dataInventory, PROCESSOR_NAME_DVPP))
+    if (!SaveToDataInventory<DvppReportData>(std::move(report), PROCESSOR_NAME_DVPP))
     {
         return false;
     }
-    return SaveToDataInventory<HalDvppData>(std::move(samples), dataInventory, PROCESSOR_NAME_DVPP);
+    return SaveToDataInventory<HalDvppData>(std::move(samples), PROCESSOR_NAME_DVPP);
 }
 }  // namespace Domain
 }  // namespace Analysis

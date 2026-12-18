@@ -28,6 +28,7 @@
 #include <utility>
 
 #include "analysis/csrc/infrastructure/utils/common_constant.h"
+#include "analysis/csrc/infrastructure/utils/singleton.h"
 #include "analysis/csrc/infrastructure/utils/utils.h"
 
 using Analysis::Format;
@@ -59,7 +60,7 @@ struct SharedPtrType
     using Type = std::shared_ptr<T>;
 };
 
-class DataInventory
+class DataInventory : public Utils::Singleton<DataInventory>
 {
    public:
     /**
@@ -102,6 +103,19 @@ class DataInventory
     std::shared_ptr<const T> GetPtr(uint16_t deviceId = Common::INVALID_DEVICE_ID) const
     {
         return CastConst<T>(GetRawPtr(typeid(T), deviceId));
+    }
+
+    /**
+     * @brief 取 host 侧全局数据（整表一份，键固定为 Common::HOST_ID）
+     *
+     * @return 只读视图；该类型在数据中心不存在时返回 nullptr
+     * @note 供 host 侧整表型数据（api_event / dpu / mc2 / memcpy 等）使用，
+     *       业务层无需再自己 `GetAll` 后按 HOST_ID 检索和判空。
+     */
+    template <typename T>
+    std::shared_ptr<const T> GetHostPtr() const
+    {
+        return GetPtr<T>(Common::HOST_ID);
     }
 
     /**

@@ -84,8 +84,9 @@ AssociatedTaskInput makeAssociatedTask(uint16_t deviceId, uint32_t streamId, uin
             makeAscendTask(deviceId, streamId, taskId, 100, 100 + durationNs), true};
 }
 
-void injectAssociatedTasks(DataInventory &dataInventory, std::vector<AssociatedTaskInput> associatedTasks)
+void injectAssociatedTasks(std::vector<AssociatedTaskInput> associatedTasks)
 {
+    DataInventory& dataInventory = DataInventory::GetInstance();
     std::vector<TaskInfoData> taskInfoData;
     std::vector<AscendTaskData> ascendTaskData;
     taskInfoData.reserve(associatedTasks.size());
@@ -113,9 +114,10 @@ void injectAssociatedTasks(DataInventory &dataInventory, std::vector<AssociatedT
     dataInventory.Inject(std::move(associatedTaskCollection));
 }
 
-void injectSourceData(DataInventory &dataInventory, std::vector<TaskInfoData> taskInfo,
+void injectSourceData(std::vector<TaskInfoData> taskInfo,
                       std::vector<AscendTaskData> ascendTask)
 {
+    DataInventory& dataInventory = DataInventory::GetInstance();
     std::shared_ptr<std::vector<TaskInfoData>> taskInfoPtr;
     MAKE_SHARED_NO_OPERATION(taskInfoPtr, std::vector<TaskInfoData>, std::move(taskInfo));
     dataInventory.Inject(std::move(taskInfoPtr));
@@ -140,28 +142,34 @@ const OpStatisticData *findStatistic(const std::vector<OpStatisticData> &data, u
 
 TEST(OpStatisticProcessorUTest, TestRunShouldReturnTrueWhenSourceDataNotExist)
 {
-    DataInventory dataInventory;
-    EXPECT_TRUE(OpStatisticProcessor(PROF_PATH).Run(dataInventory, PROCESSOR_NAME_OP_STATISTIC));
+    DataInventory::GetInstance().Reset();
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
+    EXPECT_TRUE(OpStatisticProcessor(PROF_PATH).Run(PROCESSOR_NAME_OP_STATISTIC));
     EXPECT_EQ(nullptr, dataInventory.GetPtr<std::vector<OpStatisticData>>());
 }
 
 TEST(OpStatisticProcessorUTest, TestRunShouldReturnTrueWhenAssociatedTaskDataEmpty)
 {
-    DataInventory dataInventory;
-    injectAssociatedTasks(dataInventory, {});
-    EXPECT_TRUE(OpStatisticProcessor(PROF_PATH).Run(dataInventory, PROCESSOR_NAME_OP_STATISTIC));
+    DataInventory::GetInstance().Reset();
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
+    injectAssociatedTasks({});
+    EXPECT_TRUE(OpStatisticProcessor(PROF_PATH).Run(PROCESSOR_NAME_OP_STATISTIC));
     EXPECT_EQ(nullptr, dataInventory.GetPtr<std::vector<OpStatisticData>>());
 }
 
 TEST(OpStatisticProcessorUTest, TestRunShouldAggregateAssociatedTasks)
 {
-    DataInventory dataInventory;
-    injectAssociatedTasks(dataInventory,
+    DataInventory::GetInstance().Reset();
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
+    injectAssociatedTasks(
                           {makeAssociatedTask(0, 1, 1, "MatMul", "AI_CORE", 2000),
                            makeAssociatedTask(0, 1, 2, "MatMul", "AI_CORE", 4000),
                            makeAssociatedTask(0, 2, 1, "Add", "MIX_AIC", 4000)});
 
-    EXPECT_TRUE(OpStatisticProcessor(PROF_PATH).Run(dataInventory, PROCESSOR_NAME_OP_STATISTIC));
+    EXPECT_TRUE(OpStatisticProcessor(PROF_PATH).Run(PROCESSOR_NAME_OP_STATISTIC));
     auto result = dataInventory.GetPtr<std::vector<OpStatisticData>>();
     ASSERT_NE(nullptr, result);
     ASSERT_EQ(2ul, result->size());
@@ -184,12 +192,14 @@ TEST(OpStatisticProcessorUTest, TestRunShouldAggregateAssociatedTasks)
 
 TEST(OpStatisticProcessorUTest, TestRunShouldComputeRatioPerDevice)
 {
-    DataInventory dataInventory;
-    injectAssociatedTasks(dataInventory,
+    DataInventory::GetInstance().Reset();
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
+    injectAssociatedTasks(
                           {makeAssociatedTask(0, 1, 1, "MatMul", "AI_CORE", 1000),
                            makeAssociatedTask(1, 1, 1, "Add", "AI_CORE", 2000)});
 
-    EXPECT_TRUE(OpStatisticProcessor(PROF_PATH).Run(dataInventory, PROCESSOR_NAME_OP_STATISTIC));
+    EXPECT_TRUE(OpStatisticProcessor(PROF_PATH).Run(PROCESSOR_NAME_OP_STATISTIC));
     auto result = dataInventory.GetPtr<std::vector<OpStatisticData>>();
     ASSERT_NE(nullptr, result);
     ASSERT_EQ(2ul, result->size());
@@ -199,17 +209,18 @@ TEST(OpStatisticProcessorUTest, TestRunShouldComputeRatioPerDevice)
 
 TEST(OpStatisticProcessorUTest, TestRunShouldUseCompleteOpReportForRatioAndFilterCsvRows)
 {
-    DataInventory dataInventory;
+    DataInventory::GetInstance().Reset();
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     auto communication = makeAssociatedTask(0, 1, 2, "AllReduce", "COMMUNICATION", 3000);
     communication.taskInfo.opName = "opAivKernel";
     injectAssociatedTasks(
-        dataInventory,
         {makeAssociatedTask(0, 1, 1, "N/A", "AI_CORE", 1000), communication,
          makeAssociatedTask(0, 1, 3, "MatMul", "AI_CORE", 2000),
          makeAssociatedTask(0, 1, 4, "Write", "WRITE_BACK", 3000),
          makeAssociatedTask(0, 1, 5, "Invalid", "INVALID", 4000)});
 
-    EXPECT_TRUE(OpStatisticProcessor(PROF_PATH).Run(dataInventory, PROCESSOR_NAME_OP_STATISTIC));
+    EXPECT_TRUE(OpStatisticProcessor(PROF_PATH).Run(PROCESSOR_NAME_OP_STATISTIC));
     auto result = dataInventory.GetPtr<std::vector<OpStatisticData>>();
     ASSERT_NE(nullptr, result);
     ASSERT_EQ(1ul, result->size());
@@ -220,15 +231,17 @@ TEST(OpStatisticProcessorUTest, TestRunShouldUseCompleteOpReportForRatioAndFilte
 
 TEST(OpStatisticProcessorUTest, TestRunShouldConsumeAssociatedTasksFromPredecessor)
 {
-    DataInventory dataInventory;
-    injectSourceData(dataInventory,
+    DataInventory::GetInstance().Reset();
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
+    injectSourceData(
                      {makeTaskInfo(0, 1, 1, "MatMul", "AI_CORE"),
                       makeTaskInfo(0, 1, 2, "Write", "WRITE_BACK")},
                      {makeAscendTask(0, 1, 1, 0, 1000), makeAscendTask(0, 1, 2, 0, 3000)});
 
-    EXPECT_TRUE(TaskAssociationProcessor(PROF_PATH).Run(dataInventory, PROCESSOR_NAME_TASK_ASSOCIATION));
+    EXPECT_TRUE(TaskAssociationProcessor(PROF_PATH).Run(PROCESSOR_NAME_TASK_ASSOCIATION));
     dataInventory.RemoveRestData({typeid(AssociatedTaskCollection)});
-    EXPECT_TRUE(OpStatisticProcessor(PROF_PATH).Run(dataInventory, PROCESSOR_NAME_OP_STATISTIC));
+    EXPECT_TRUE(OpStatisticProcessor(PROF_PATH).Run(PROCESSOR_NAME_OP_STATISTIC));
     auto result = dataInventory.GetPtr<std::vector<OpStatisticData>>();
     ASSERT_NE(nullptr, result);
     ASSERT_EQ(1ul, result->size());

@@ -31,7 +31,7 @@ class PcieParser : public Parser
    private:
     std::vector<std::string> GetFilePattern() override;
     uint32_t GetTrunkSize() override;
-    uint32_t ParseData(Infra::DataInventory &dataInventory, const Infra::Context &context) override;
+    uint32_t ParseData(const Infra::Context &context) override;
 
     std::vector<std::string> filePrefix_{"pcie.data"};
 };

@@ -62,9 +62,9 @@ class SioAssemblerUTest : public testing::Test
     virtual void SetUp() { GlobalMockObject::verify(); }
 
    protected:
-    static DataInventory dataInventory_;
+    static DataInventory& dataInventory_;
 };
-DataInventory SioAssemblerUTest::dataInventory_;
+DataInventory& SioAssemblerUTest::dataInventory_ = DataInventory::GetInstance();
 
 static std::vector<SioData> GenerateSioData()
 {
@@ -121,7 +121,7 @@ static std::vector<SioData> GenerateSioData()
 TEST_F(SioAssemblerUTest, ShouldReturnTrueWhenDataNotExists)
 {
     SioAssembler assembler;
-    EXPECT_TRUE(assembler.Run(dataInventory_, PROF_PATH));
+    EXPECT_TRUE(assembler.Run(PROF_PATH));
 }
 
 TEST_F(SioAssemblerUTest, ShouldReturnTrueWhenDataAssembleSuccess)
@@ -133,7 +133,7 @@ TEST_F(SioAssemblerUTest, ShouldReturnTrueWhenDataAssembleSuccess)
     dataInventory_.Inject(std::move(dataS));
     MOCKER_CPP(&Context::GetPidFromInfoJson).stubs().will(returnValue(2328086));  // pid 2328086
     MOCKER_CPP(&Context::GetPlatformVersion).stubs().will(returnValue(static_cast<unsigned short>(0)));
-    EXPECT_TRUE(assembler.Run(dataInventory_, PROF_PATH));
+    EXPECT_TRUE(assembler.Run(PROF_PATH));
     auto files = File::GetOriginData(RESULT_PATH, {"msprof"}, {});
     EXPECT_EQ(1ul, files.size());
     FileReader reader(files.back());
@@ -180,5 +180,5 @@ TEST_F(SioAssemblerUTest, ShouldReturnFalseWhenDataAssembleFail)
     dataInventory_.Inject(std::move(dataS));
     MOCKER_CPP(&Context::GetPidFromInfoJson).stubs().will(returnValue(2328086));  // pid 2328086
     MOCKER_CPP(&JsonEventSink::empty).stubs().will(returnValue(true));
-    EXPECT_FALSE(assembler.Run(dataInventory_, PROF_PATH));
+    EXPECT_FALSE(assembler.Run(PROF_PATH));
 }

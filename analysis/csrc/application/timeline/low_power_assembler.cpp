@@ -52,8 +52,10 @@ std::unordered_map<uint16_t, uint32_t> LowPowerAssembler::GenerateFreqTrace(cons
     return pidMap;
 }
 
-uint8_t LowPowerAssembler::AssembleData(DataInventory &dataInventory, const std::string &profPath)
+uint8_t LowPowerAssembler::AssembleData(const std::string &profPath)
 {
+    DataInventory &dataInventory = DataInventory::GetInstance();
+
     INFO("Begin to assemble % data.", PROCESS_LOW_POWER);
     auto freqData = dataInventory.GetPtr<std::vector<LowPowerData>>();
     if (freqData == nullptr)

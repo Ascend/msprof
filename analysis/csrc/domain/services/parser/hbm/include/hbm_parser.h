@@ -31,7 +31,7 @@ class HbmParser : public Parser
     uint32_t Prepare(const DeviceContext &deviceContext) override;
     std::vector<std::string> GetFilePattern() override;
     uint32_t GetTrunkSize() override;
-    uint32_t ParseData(Infra::DataInventory &dataInventory, const Infra::Context &context) override;
+    uint32_t ParseData(const Infra::Context &context) override;
 
     uint32_t recordSize_{Analysis::HBM_STRUCT_SIZE_V1};
     uint32_t parserItemType_{HBM_V1_ITEM_TYPE};

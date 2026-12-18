@@ -95,11 +95,23 @@ DeviceContext CreateContext(const std::string &version = "1.0", const std::strin
     return context;
 }
 
+namespace
+{
+// 数据中心按 deviceId 切分数据，测试读取键必须与 CreateContext() 一致。
+uint16_t DeviceKey()
+{
+    return CreateContext().GetDeviceId();
+}
+}  // namespace
+
+
 class HbmNetDevParserUTest : public testing::Test
 {
    protected:
     void SetUp() override
     {
+        Infra::DataInventory::GetInstance().Reset();
+
         ASSERT_TRUE(Utils::File::CreateDir(ROOT_DIR));
         ASSERT_TRUE(Utils::File::CreateDir(DATA_DIR));
         ASSERT_TRUE(Utils::File::CreateDir(SQLITE_DIR));
@@ -113,9 +125,10 @@ class HbmNetDevParserUTest : public testing::Test
         writer.WriteText(record);
         writer.Close();
         NetDevStatsParser parser;
-        Infra::DataInventory inventory;
-        EXPECT_EQ(ANALYSIS_ERROR, parser.Run(inventory, CreateContext()));
-        EXPECT_EQ(nullptr, inventory.GetPtr<std::vector<HalNetDevStatsData>>());
+        Infra::DataInventory& inventory = Infra::DataInventory::GetInstance();
+        inventory.Reset();
+        EXPECT_EQ(ANALYSIS_ERROR, parser.Run(CreateContext()));
+        EXPECT_EQ(nullptr, inventory.GetPtr<std::vector<HalNetDevStatsData>>(DeviceKey()));
     }
 
     void CheckRejectedHbmTime(uint64_t samplingTimestamp, const DeviceContext &context)
@@ -124,9 +137,10 @@ class HbmNetDevParserUTest : public testing::Test
         ASSERT_TRUE(WriteBin(record, DATA_DIR, "hbm.data.0.slice_0"));
         HbmParser parser;
         HbmPersistence persistence;
-        Infra::DataInventory inventory;
-        ASSERT_EQ(ANALYSIS_OK, parser.Run(inventory, context));
-        EXPECT_EQ(ANALYSIS_ERROR, persistence.Run(inventory, context));
+        Infra::DataInventory& inventory = Infra::DataInventory::GetInstance();
+        inventory.Reset();
+        ASSERT_EQ(ANALYSIS_OK, parser.Run(context));
+        EXPECT_EQ(ANALYSIS_ERROR, persistence.Run(context));
     }
 
     void CheckHbmBandwidth(const std::vector<HbmSample> &samples, const std::vector<HbmBandwidth> &expected,
@@ -142,10 +156,11 @@ class HbmNetDevParserUTest : public testing::Test
         ASSERT_TRUE(WriteBin(records, DATA_DIR, "hbm.data.0.slice_0"));
         HbmParser parser;
         HbmPersistence persistence;
-        Infra::DataInventory inventory;
+        Infra::DataInventory& inventory = Infra::DataInventory::GetInstance();
+        inventory.Reset();
         const auto context = CreateContext("2.0", events);
-        ASSERT_EQ(ANALYSIS_OK, parser.Run(inventory, context));
-        ASSERT_EQ(ANALYSIS_OK, persistence.Run(inventory, context));
+        ASSERT_EQ(ANALYSIS_OK, parser.Run(context));
+        ASSERT_EQ(ANALYSIS_OK, persistence.Run(context));
         Infra::DBRunner runner(Utils::File::PathJoin({SQLITE_DIR, "hbm.db"}));
         std::vector<std::tuple<uint64_t>> originalCount;
         ASSERT_TRUE(runner.QueryData("SELECT COUNT(*) FROM HBMOriginalData", originalCount));
@@ -189,15 +204,16 @@ TEST_F(HbmNetDevParserUTest, ShouldParseHbmAcrossSlicesAndCreatePythonCompatible
     ASSERT_TRUE(WriteBin(first, DATA_DIR, "hbm.data.0.slice_2"));
     HbmParser parser;
     HbmPersistence persistence;
-    Infra::DataInventory inventory;
+    Infra::DataInventory& inventory = Infra::DataInventory::GetInstance();
+    inventory.Reset();
 
-    ASSERT_EQ(ANALYSIS_OK, parser.Run(inventory, CreateContext()));
-    const auto parsed = inventory.GetPtr<std::vector<HalHbmData>>();
+    ASSERT_EQ(ANALYSIS_OK, parser.Run(CreateContext()));
+    const auto parsed = inventory.GetPtr<std::vector<HalHbmData>>(DeviceKey());
     ASSERT_NE(nullptr, parsed);
     ASSERT_EQ(2UL, parsed->size());
     EXPECT_EQ(10U, parsed->at(0).timestamp);
     EXPECT_EQ(200U, parsed->at(1).count);
-    ASSERT_EQ(ANALYSIS_OK, persistence.Run(inventory, CreateContext()));
+    ASSERT_EQ(ANALYSIS_OK, persistence.Run(CreateContext()));
 
     Infra::DBRunner runner(Utils::File::PathJoin({SQLITE_DIR, "hbm.db"}));
     EXPECT_TRUE(runner.CheckTableExists("HBMOriginalData"));
@@ -232,10 +248,11 @@ TEST_F(HbmNetDevParserUTest, ShouldParseHbmV2TimestampWithoutConversion)
     ASSERT_TRUE(WriteBin(record, DATA_DIR, "hbm.data.0.slice_0"));
     HbmParser parser;
     HbmPersistence persistence;
-    Infra::DataInventory inventory;
+    Infra::DataInventory& inventory = Infra::DataInventory::GetInstance();
+    inventory.Reset();
 
-    ASSERT_EQ(ANALYSIS_OK, parser.Run(inventory, CreateContext("2.0", "read")));
-    ASSERT_EQ(ANALYSIS_OK, persistence.Run(inventory, CreateContext("2.0", "read")));
+    ASSERT_EQ(ANALYSIS_OK, parser.Run(CreateContext("2.0", "read")));
+    ASSERT_EQ(ANALYSIS_OK, persistence.Run(CreateContext("2.0", "read")));
     Infra::DBRunner runner(Utils::File::PathJoin({SQLITE_DIR, "hbm.db"}));
     std::vector<std::tuple<double>> rows;
     ASSERT_TRUE(runner.QueryData("SELECT timestamp FROM HBMOriginalData", rows));
@@ -254,10 +271,11 @@ TEST_F(HbmNetDevParserUTest, ShouldConvertLargeHbmTimestampWithSharedTimeUtiliti
     context.deviceContextInfo.startInfo.clockMonotonicRaw = 1500000531969374;
     HbmParser parser;
     HbmPersistence persistence;
-    Infra::DataInventory inventory;
+    Infra::DataInventory& inventory = Infra::DataInventory::GetInstance();
+    inventory.Reset();
 
-    ASSERT_EQ(ANALYSIS_OK, parser.Run(inventory, context));
-    ASSERT_EQ(ANALYSIS_OK, persistence.Run(inventory, context));
+    ASSERT_EQ(ANALYSIS_OK, parser.Run(context));
+    ASSERT_EQ(ANALYSIS_OK, persistence.Run(context));
     Infra::DBRunner runner(Utils::File::PathJoin({SQLITE_DIR, "hbm.db"}));
     std::vector<std::tuple<double>> rows;
     ASSERT_TRUE(runner.QueryData("SELECT timestamp FROM HBMOriginalData", rows));
@@ -278,10 +296,11 @@ TEST_F(HbmNetDevParserUTest, ShouldConvertHbmV1TimestampWithSharedTimeUtilities)
     context.deviceContextInfo.startInfo.clockMonotonicRaw = 1005751763293860;
     HbmParser parser;
     HbmPersistence persistence;
-    Infra::DataInventory inventory;
+    Infra::DataInventory& inventory = Infra::DataInventory::GetInstance();
+    inventory.Reset();
 
-    ASSERT_EQ(ANALYSIS_OK, parser.Run(inventory, context));
-    ASSERT_EQ(ANALYSIS_OK, persistence.Run(inventory, context));
+    ASSERT_EQ(ANALYSIS_OK, parser.Run(context));
+    ASSERT_EQ(ANALYSIS_OK, persistence.Run(context));
     Infra::DBRunner runner(Utils::File::PathJoin({SQLITE_DIR, "hbm.db"}));
     std::vector<std::tuple<double>> rows;
     ASSERT_TRUE(runner.QueryData("SELECT timestamp FROM HBMOriginalData", rows));
@@ -299,9 +318,10 @@ TEST_F(HbmNetDevParserUTest, ShouldUseSharedHostClockCorrectionForHbm)
     context.deviceContextInfo.hostStartLog.cntVctDiff = 7;
     HbmParser parser;
     HbmPersistence persistence;
-    Infra::DataInventory inventory;
-    ASSERT_EQ(ANALYSIS_OK, parser.Run(inventory, context));
-    ASSERT_EQ(ANALYSIS_OK, persistence.Run(inventory, context));
+    Infra::DataInventory& inventory = Infra::DataInventory::GetInstance();
+    inventory.Reset();
+    ASSERT_EQ(ANALYSIS_OK, parser.Run(context));
+    ASSERT_EQ(ANALYSIS_OK, persistence.Run(context));
     Infra::DBRunner runner(Utils::File::PathJoin({SQLITE_DIR, "hbm.db"}));
     std::vector<std::tuple<double>> rows;
     ASSERT_TRUE(runner.QueryData("SELECT timestamp FROM HBMOriginalData", rows));
@@ -344,10 +364,11 @@ TEST_F(HbmNetDevParserUTest, ShouldFallbackToHbmV1AndSkipLeadingIncompleteBytes)
     source.insert(source.end(), record.begin(), record.end());
     ASSERT_TRUE(WriteBin(source, DATA_DIR, "hbm.data.0.slice_0"));
     HbmParser parser;
-    Infra::DataInventory inventory;
+    Infra::DataInventory& inventory = Infra::DataInventory::GetInstance();
+    inventory.Reset();
 
-    ASSERT_EQ(ANALYSIS_OK, parser.Run(inventory, CreateContext("unknown")));
-    const auto parsed = inventory.GetPtr<std::vector<HalHbmData>>();
+    ASSERT_EQ(ANALYSIS_OK, parser.Run(CreateContext("unknown")));
+    const auto parsed = inventory.GetPtr<std::vector<HalHbmData>>(DeviceKey());
     ASSERT_NE(nullptr, parsed);
     ASSERT_EQ(1UL, parsed->size());
     EXPECT_EQ(9U, parsed->at(0).timestamp);
@@ -366,9 +387,10 @@ TEST_F(HbmNetDevParserUTest, ShouldCalculateHbmBandwidthWithPythonWindowSemantic
     ASSERT_TRUE(WriteBin(records, DATA_DIR, "hbm.data.0.slice_0"));
     HbmParser parser;
     HbmPersistence persistence;
-    Infra::DataInventory inventory;
-    ASSERT_EQ(ANALYSIS_OK, parser.Run(inventory, CreateContext("1.0", "read")));
-    ASSERT_EQ(ANALYSIS_OK, persistence.Run(inventory, CreateContext("1.0", "read")));
+    Infra::DataInventory& inventory = Infra::DataInventory::GetInstance();
+    inventory.Reset();
+    ASSERT_EQ(ANALYSIS_OK, parser.Run(CreateContext("1.0", "read")));
+    ASSERT_EQ(ANALYSIS_OK, persistence.Run(CreateContext("1.0", "read")));
 
     Infra::DBRunner runner(Utils::File::PathJoin({SQLITE_DIR, "hbm.db"}));
     std::vector<std::tuple<double>> rows;
@@ -449,10 +471,11 @@ TEST_F(HbmNetDevParserUTest, ShouldRejectInvalidHbmEventCountWithoutChangingBand
     ASSERT_TRUE(WriteBin(record, DATA_DIR, "hbm.data.0.slice_0"));
     HbmParser parser;
     HbmPersistence persistence;
-    Infra::DataInventory inventory;
-    ASSERT_EQ(ANALYSIS_OK, parser.Run(inventory, CreateContext("2.0", "read")));
-    ASSERT_EQ(ANALYSIS_OK, persistence.Run(inventory, CreateContext("2.0", "read")));
-    EXPECT_EQ(ANALYSIS_ERROR, persistence.Run(inventory, CreateContext("2.0", "read,write,invalid")));
+    Infra::DataInventory& inventory = Infra::DataInventory::GetInstance();
+    inventory.Reset();
+    ASSERT_EQ(ANALYSIS_OK, parser.Run(CreateContext("2.0", "read")));
+    ASSERT_EQ(ANALYSIS_OK, persistence.Run(CreateContext("2.0", "read")));
+    EXPECT_EQ(ANALYSIS_ERROR, persistence.Run(CreateContext("2.0", "read,write,invalid")));
 
     Infra::DBRunner runner(Utils::File::PathJoin({SQLITE_DIR, "hbm.db"}));
     std::vector<std::tuple<uint64_t>> originalCount;
@@ -472,15 +495,16 @@ TEST_F(HbmNetDevParserUTest, ShouldAppendHbmRowsWhenRawDataChanges)
     ASSERT_TRUE(WriteBin(record, DATA_DIR, "hbm.data.0.slice_0"));
     HbmParser parser;
     HbmPersistence persistence;
-    Infra::DataInventory inventory;
+    Infra::DataInventory& inventory = Infra::DataInventory::GetInstance();
+    inventory.Reset();
     const auto context = CreateContext("2.0", "read");
-    ASSERT_EQ(ANALYSIS_OK, parser.Run(inventory, context));
-    ASSERT_EQ(ANALYSIS_OK, persistence.Run(inventory, context));
-    auto records = inventory.GetCopy<std::vector<HalHbmData>>();
+    ASSERT_EQ(ANALYSIS_OK, parser.Run(context));
+    ASSERT_EQ(ANALYSIS_OK, persistence.Run(context));
+    auto records = inventory.GetCopy<std::vector<HalHbmData>>(DeviceKey());
     ASSERT_NE(nullptr, records);
     records->at(0).count = 99;
-    inventory.Replace(std::move(records));
-    ASSERT_EQ(ANALYSIS_OK, persistence.Run(inventory, context));
+    inventory.Replace(std::move(records), DeviceKey());
+    ASSERT_EQ(ANALYSIS_OK, persistence.Run(context));
 
     Infra::DBRunner runner(Utils::File::PathJoin({SQLITE_DIR, "hbm.db"}));
     std::vector<std::tuple<uint64_t>> original;
@@ -502,19 +526,20 @@ TEST_F(HbmNetDevParserUTest, ShouldKeepOldBandwidthWhenSecondInsertFails)
     ASSERT_TRUE(WriteBin(record, DATA_DIR, "hbm.data.0.slice_0"));
     HbmParser parser;
     HbmPersistence persistence;
-    Infra::DataInventory inventory;
+    Infra::DataInventory& inventory = Infra::DataInventory::GetInstance();
+    inventory.Reset();
     const auto context = CreateContext("2.0", "read");
-    ASSERT_EQ(ANALYSIS_OK, parser.Run(inventory, context));
-    ASSERT_EQ(ANALYSIS_OK, persistence.Run(inventory, context));
+    ASSERT_EQ(ANALYSIS_OK, parser.Run(context));
+    ASSERT_EQ(ANALYSIS_OK, persistence.Run(context));
 
     Infra::DBRunner runner(Utils::File::PathJoin({SQLITE_DIR, "hbm.db"}));
     ASSERT_TRUE(runner.UpdateData("CREATE TRIGGER FailHbmBwInsert BEFORE INSERT ON HBMbwData "
                                   "BEGIN SELECT RAISE(ABORT, 'test failure'); END;"));
-    auto records = inventory.GetCopy<std::vector<HalHbmData>>();
+    auto records = inventory.GetCopy<std::vector<HalHbmData>>(DeviceKey());
     ASSERT_NE(nullptr, records);
     records->at(0).count = 99;
-    inventory.Replace(std::move(records));
-    EXPECT_EQ(ANALYSIS_ERROR, persistence.Run(inventory, context));
+    inventory.Replace(std::move(records), DeviceKey());
+    EXPECT_EQ(ANALYSIS_ERROR, persistence.Run(context));
 
     std::vector<std::tuple<uint64_t>> original;
     std::vector<std::tuple<double>> bandwidth;
@@ -538,16 +563,17 @@ TEST_F(HbmNetDevParserUTest, ShouldRecoverAfterOriginalInsertFailure)
     ASSERT_TRUE(WriteBin(record, DATA_DIR, "hbm.data.0.slice_0"));
     HbmParser parser;
     HbmPersistence persistence;
-    Infra::DataInventory inventory;
+    Infra::DataInventory& inventory = Infra::DataInventory::GetInstance();
+    inventory.Reset();
     const auto context = CreateContext("2.0", "read");
-    ASSERT_EQ(ANALYSIS_OK, parser.Run(inventory, context));
+    ASSERT_EQ(ANALYSIS_OK, parser.Run(context));
 
     Infra::DBRunner runner(Utils::File::PathJoin({SQLITE_DIR, "hbm.db"}));
     Infra::HBMDB database;
     ASSERT_TRUE(runner.CreateTable("HBMOriginalData", database.GetTableCols("HBMOriginalData")));
     ASSERT_TRUE(runner.UpdateData("CREATE TRIGGER FailHbmOriginalInsert BEFORE INSERT ON HBMOriginalData "
                                   "BEGIN SELECT RAISE(ABORT, 'test failure'); END;"));
-    EXPECT_EQ(ANALYSIS_ERROR, persistence.Run(inventory, context));
+    EXPECT_EQ(ANALYSIS_ERROR, persistence.Run(context));
 
     // SaveData creates the tables before inserting; the failed insert leaves them empty.
     std::vector<std::tuple<uint64_t>> originalCount;
@@ -560,7 +586,7 @@ TEST_F(HbmNetDevParserUTest, ShouldRecoverAfterOriginalInsertFailure)
     EXPECT_EQ(0U, std::get<0>(bandwidthCount[0]));
 
     ASSERT_TRUE(runner.UpdateData("DROP TRIGGER FailHbmOriginalInsert"));
-    ASSERT_EQ(ANALYSIS_OK, persistence.Run(inventory, context));
+    ASSERT_EQ(ANALYSIS_OK, persistence.Run(context));
     originalCount.clear();
     bandwidthCount.clear();
     ASSERT_TRUE(runner.QueryData("SELECT COUNT(*) FROM HBMOriginalData", originalCount));
@@ -577,17 +603,18 @@ TEST_F(HbmNetDevParserUTest, ShouldRejectHbmCountOutsideSqliteSignedIntegerRange
     ASSERT_TRUE(WriteBin(record, DATA_DIR, "hbm.data.0.slice_0"));
     HbmParser parser;
     HbmPersistence persistence;
-    Infra::DataInventory inventory;
+    Infra::DataInventory& inventory = Infra::DataInventory::GetInstance();
+    inventory.Reset();
     const auto context = CreateContext("2.0", "read");
-    ASSERT_EQ(ANALYSIS_OK, parser.Run(inventory, context));
-    ASSERT_EQ(ANALYSIS_OK, persistence.Run(inventory, context));
+    ASSERT_EQ(ANALYSIS_OK, parser.Run(context));
+    ASSERT_EQ(ANALYSIS_OK, persistence.Run(context));
 
-    auto parsed = inventory.GetCopy<std::vector<HalHbmData>>();
+    auto parsed = inventory.GetCopy<std::vector<HalHbmData>>(DeviceKey());
     ASSERT_NE(nullptr, parsed);
     ASSERT_EQ(1UL, parsed->size());
     parsed->at(0).count = UINT64_MAX;
-    inventory.Replace(std::move(parsed));
-    EXPECT_EQ(ANALYSIS_ERROR, persistence.Run(inventory, context));
+    inventory.Replace(std::move(parsed), DeviceKey());
+    EXPECT_EQ(ANALYSIS_ERROR, persistence.Run(context));
 
     Infra::DBRunner runner(Utils::File::PathJoin({SQLITE_DIR, "hbm.db"}));
     std::vector<std::tuple<uint64_t>> originalCounts;
@@ -610,15 +637,16 @@ TEST_F(HbmNetDevParserUTest, ShouldParseAndPersistNetDevStatsSlices)
     second.Close();
     NetDevStatsParser parser;
     NetDevStatsPersistence persistence;
-    Infra::DataInventory inventory;
+    Infra::DataInventory& inventory = Infra::DataInventory::GetInstance();
+    inventory.Reset();
 
-    ASSERT_EQ(ANALYSIS_OK, parser.Run(inventory, CreateContext()));
-    const auto parsed = inventory.GetPtr<std::vector<HalNetDevStatsData>>();
+    ASSERT_EQ(ANALYSIS_OK, parser.Run(CreateContext()));
+    const auto parsed = inventory.GetPtr<std::vector<HalNetDevStatsData>>(DeviceKey());
     ASSERT_NE(nullptr, parsed);
     ASSERT_EQ(2UL, parsed->size());
     EXPECT_EQ(10U, parsed->at(0).fields[0]);
     EXPECT_EQ(20U, parsed->at(1).fields[0]);
-    ASSERT_EQ(ANALYSIS_OK, persistence.Run(inventory, CreateContext()));
+    ASSERT_EQ(ANALYSIS_OK, persistence.Run(CreateContext()));
 
     Infra::DBRunner runner(Utils::File::PathJoin({SQLITE_DIR, "netdev_stats.db"}));
     using Row = std::tuple<uint32_t, uint64_t, uint64_t>;
@@ -638,16 +666,17 @@ TEST_F(HbmNetDevParserUTest, ShouldAppendNetDevStatsRowsWhenRawDataChanges)
     writer.Close();
     NetDevStatsParser parser;
     NetDevStatsPersistence persistence;
-    Infra::DataInventory inventory;
+    Infra::DataInventory& inventory = Infra::DataInventory::GetInstance();
+    inventory.Reset();
     const auto context = CreateContext();
-    ASSERT_EQ(ANALYSIS_OK, parser.Run(inventory, context));
-    ASSERT_EQ(ANALYSIS_OK, persistence.Run(inventory, context));
+    ASSERT_EQ(ANALYSIS_OK, parser.Run(context));
+    ASSERT_EQ(ANALYSIS_OK, persistence.Run(context));
 
-    auto records = inventory.GetCopy<std::vector<HalNetDevStatsData>>();
+    auto records = inventory.GetCopy<std::vector<HalNetDevStatsData>>(DeviceKey());
     ASSERT_NE(nullptr, records);
     records->at(0).fields[0] = 99;
-    inventory.Replace(std::move(records));
-    ASSERT_EQ(ANALYSIS_OK, persistence.Run(inventory, context));
+    inventory.Replace(std::move(records), DeviceKey());
+    ASSERT_EQ(ANALYSIS_OK, persistence.Run(context));
 
     Infra::DBRunner runner(Utils::File::PathJoin({SQLITE_DIR, "netdev_stats.db"}));
     std::vector<std::tuple<uint32_t, uint64_t>> rows;
@@ -666,19 +695,20 @@ TEST_F(HbmNetDevParserUTest, ShouldKeepOldNetDevStatsRowsWhenReplacementFails)
     writer.Close();
     NetDevStatsParser parser;
     NetDevStatsPersistence persistence;
-    Infra::DataInventory inventory;
+    Infra::DataInventory& inventory = Infra::DataInventory::GetInstance();
+    inventory.Reset();
     const auto context = CreateContext();
-    ASSERT_EQ(ANALYSIS_OK, parser.Run(inventory, context));
-    ASSERT_EQ(ANALYSIS_OK, persistence.Run(inventory, context));
+    ASSERT_EQ(ANALYSIS_OK, parser.Run(context));
+    ASSERT_EQ(ANALYSIS_OK, persistence.Run(context));
 
     Infra::DBRunner runner(Utils::File::PathJoin({SQLITE_DIR, "netdev_stats.db"}));
     ASSERT_TRUE(runner.UpdateData("CREATE TRIGGER FailNetDevInsert BEFORE INSERT ON NetDevStatsOriginalData "
                                   "BEGIN SELECT RAISE(ABORT, 'test failure'); END;"));
-    auto records = inventory.GetCopy<std::vector<HalNetDevStatsData>>();
+    auto records = inventory.GetCopy<std::vector<HalNetDevStatsData>>(DeviceKey());
     ASSERT_NE(nullptr, records);
     records->at(0).fields[0] = 99;
-    inventory.Replace(std::move(records));
-    EXPECT_EQ(ANALYSIS_ERROR, persistence.Run(inventory, context));
+    inventory.Replace(std::move(records), DeviceKey());
+    EXPECT_EQ(ANALYSIS_ERROR, persistence.Run(context));
 
     std::vector<std::tuple<uint64_t>> timestamps;
     ASSERT_TRUE(runner.QueryData("SELECT timestamp FROM NetDevStatsOriginalData", timestamps));
@@ -728,13 +758,14 @@ TEST_F(HbmNetDevParserUTest, ShouldAcceptNetDevStatsIntegerLimitAndExtraWhitespa
     writer.Close();
     NetDevStatsParser parser;
     NetDevStatsPersistence persistence;
-    Infra::DataInventory inventory;
-    ASSERT_EQ(ANALYSIS_OK, parser.Run(inventory, CreateContext()));
-    const auto parsed = inventory.GetPtr<std::vector<HalNetDevStatsData>>();
+    Infra::DataInventory& inventory = Infra::DataInventory::GetInstance();
+    inventory.Reset();
+    ASSERT_EQ(ANALYSIS_OK, parser.Run(CreateContext()));
+    const auto parsed = inventory.GetPtr<std::vector<HalNetDevStatsData>>(DeviceKey());
     ASSERT_NE(nullptr, parsed);
     ASSERT_EQ(1UL, parsed->size());
     EXPECT_EQ(9223372036854775807ULL, parsed->at(0).fields[15]);
-    ASSERT_EQ(ANALYSIS_OK, persistence.Run(inventory, CreateContext()));
+    ASSERT_EQ(ANALYSIS_OK, persistence.Run(CreateContext()));
     Infra::DBRunner runner(Utils::File::PathJoin({SQLITE_DIR, "netdev_stats.db"}));
     std::vector<std::tuple<uint64_t>> rows;
     ASSERT_TRUE(runner.QueryData("SELECT nic_rx_all_oct FROM NetDevStatsOriginalData", rows));
@@ -758,24 +789,27 @@ TEST_F(HbmNetDevParserUTest, ShouldNotInjectEarlierNetDevStatsSlicesWhenLaterSli
     second.WriteText("invalid\n");
     second.Close();
     NetDevStatsParser parser;
-    Infra::DataInventory inventory;
-    EXPECT_EQ(ANALYSIS_ERROR, parser.Run(inventory, CreateContext()));
-    EXPECT_EQ(nullptr, inventory.GetPtr<std::vector<HalNetDevStatsData>>());
+    Infra::DataInventory& inventory = Infra::DataInventory::GetInstance();
+    inventory.Reset();
+    EXPECT_EQ(ANALYSIS_ERROR, parser.Run(CreateContext()));
+    EXPECT_EQ(nullptr, inventory.GetPtr<std::vector<HalNetDevStatsData>>(DeviceKey()));
 }
 
 TEST_F(HbmNetDevParserUTest, ShouldNotCreateDatabaseWhenSourceIsMissing)
 {
-    Infra::DataInventory hbmInventory;
+    Infra::DataInventory& hbmInventory = Infra::DataInventory::GetInstance();
+    hbmInventory.Reset();
     HbmParser hbmParser;
     HbmPersistence hbmPersistence;
-    ASSERT_EQ(ANALYSIS_OK, hbmParser.Run(hbmInventory, CreateContext()));
-    ASSERT_EQ(ANALYSIS_OK, hbmPersistence.Run(hbmInventory, CreateContext()));
+    ASSERT_EQ(ANALYSIS_OK, hbmParser.Run(CreateContext()));
+    ASSERT_EQ(ANALYSIS_OK, hbmPersistence.Run(CreateContext()));
 
-    Infra::DataInventory netdevInventory;
+    Infra::DataInventory& netdevInventory = Infra::DataInventory::GetInstance();
+    netdevInventory.Reset();
     NetDevStatsParser netdevParser;
     NetDevStatsPersistence netdevPersistence;
-    ASSERT_EQ(ANALYSIS_OK, netdevParser.Run(netdevInventory, CreateContext()));
-    ASSERT_EQ(ANALYSIS_OK, netdevPersistence.Run(netdevInventory, CreateContext()));
+    ASSERT_EQ(ANALYSIS_OK, netdevParser.Run(CreateContext()));
+    ASSERT_EQ(ANALYSIS_OK, netdevPersistence.Run(CreateContext()));
     EXPECT_FALSE(Utils::File::Exist(Utils::File::PathJoin({SQLITE_DIR, "hbm.db"})));
     EXPECT_FALSE(Utils::File::Exist(Utils::File::PathJoin({SQLITE_DIR, "netdev_stats.db"})));
 }

@@ -171,6 +171,8 @@ class DPUProcessorUTest : public testing::Test
 
     virtual void SetUp()
     {
+        DataInventory::GetInstance().Reset();
+
         nlohmann::json record = {
             {"startCollectionTimeBegin", "1701069324370978"},
             {"endCollectionTimeEnd", "1701069338159976"},
@@ -235,53 +237,54 @@ void CheckDPUDataValid(const std::vector<DPUData>& checkData)
 
 TEST_F(DPUProcessorUTest, TestRunShouldReturnTrueWhenProcessorRunSuccess)
 {
-    std::vector<DataInventory> res(PROF_PATHS.size());
-    size_t i = 0;
+    size_t index = 0;
     for (const auto& profPath : PROF_PATHS)
     {
+        DataInventory& node = DataInventory::GetInstance();
+        node.Reset();
         auto processor = DPUProcessor(profPath);
-        EXPECT_TRUE(processor.Run(res[i], PROCESSOR_NAME_DPU));
-        ++i;
-    }
-
-    // 最后一份PROF3未生成db数据
-    for (size_t i = 0; i < res.size() - 1; ++i)
-    {
-        auto& node = res[i];
-        auto checkData = node.GetPtr<std::vector<DPUData>>();
-        ASSERT_NE(checkData, nullptr);
-        EXPECT_EQ(TRACK_DATA.size() + HCCL_TRACK_DATA.size(), checkData->size());
-        CheckDPUDataValid(*checkData);
+        EXPECT_TRUE(processor.Run(PROCESSOR_NAME_DPU));
+        // 最后一份PROF3未生成db数据
+        if (index + 1 < PROF_PATHS.size())
+        {
+            auto checkData = node.GetPtr<std::vector<DPUData>>();
+            ASSERT_NE(checkData, nullptr);
+            EXPECT_EQ(TRACK_DATA.size() + HCCL_TRACK_DATA.size(), checkData->size());
+            CheckDPUDataValid(*checkData);
+        }
         node.RemoveRestData({});
+        ++index;
     }
 }
 
 TEST_F(DPUProcessorUTest, TestRunShouldReturnFalseWhenProcessorFail)
 {
     auto processor = DPUProcessor(PROF0);
-    DataInventory dataInventory;
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
 
     MOCKER_CPP(&Context::GetSyscntConversionParams).stubs().will(returnValue(false));
-    EXPECT_FALSE(processor.Run(dataInventory, PROCESSOR_NAME_DPU));
+    EXPECT_FALSE(processor.Run(PROCESSOR_NAME_DPU));
     MOCKER_CPP(&Context::GetSyscntConversionParams).reset();
 
     MOCKER_CPP(&Context::GetSyscntConversionParams).stubs().will(returnValue(true));
     MOCKER_CPP(&Context::GetProfTimeRecordInfo).stubs().will(returnValue(false));
-    EXPECT_FALSE(processor.Run(dataInventory, PROCESSOR_NAME_DPU));
+    EXPECT_FALSE(processor.Run(PROCESSOR_NAME_DPU));
     MOCKER_CPP(&Context::GetSyscntConversionParams).reset();
     MOCKER_CPP(&Context::GetProfTimeRecordInfo).reset();
 
     MOCKER_CPP(&DataProcessor::SaveToDataInventory<DPUData>).stubs().will(returnValue(false));
-    EXPECT_FALSE(processor.Run(dataInventory, PROCESSOR_NAME_DPU));
+    EXPECT_FALSE(processor.Run(PROCESSOR_NAME_DPU));
     MOCKER_CPP(&DataProcessor::SaveToDataInventory<DPUData>).reset();
 }
 
 TEST_F(DPUProcessorUTest, TestRunShouldReturnFalseWhenReserveFail)
 {
     auto processor = DPUProcessor(PROF0);
-    DataInventory dataInventory;
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     StubReserveFailureForVector<std::vector<DPUData>>();
-    EXPECT_FALSE(processor.Run(dataInventory, PROCESSOR_NAME_DPU));
+    EXPECT_FALSE(processor.Run(PROCESSOR_NAME_DPU));
     ResetReserveFailureForVector<std::vector<DPUData>>();
 }
 
@@ -316,13 +319,173 @@ TEST_F(DPUProcessorUTest, TestLoadHcclTrackDataShouldGetHcclSize)
 TEST_F(DPUProcessorUTest, TestProcessWithEmptyData)
 {
     auto processor = DPUProcessor(PROF3);
-    DataInventory dataInventory;
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
 
     MOCKER_CPP(&DPUProcessor::LoadTrackData).stubs().will(returnValue(DPUProcessor::TrackFormat{}));
     MOCKER_CPP(&DPUProcessor::LoadHcclTrackData).stubs().will(returnValue(DPUProcessor::HcclTrackFormat{}));
 
-    EXPECT_TRUE(processor.Run(dataInventory, PROCESSOR_NAME_DPU));
+    EXPECT_TRUE(processor.Run(PROCESSOR_NAME_DPU));
 
     MOCKER_CPP(&DPUProcessor::LoadTrackData).reset();
     MOCKER_CPP(&DPUProcessor::LoadHcclTrackData).reset();
+}
+
+namespace
+{
+// 中间库行 -> 数据中心交接结构体（列序与读方 SQL 一致），两类型都与落库行一一对应
+std::vector<DpuTaskTrackRow> ToDpuTaskSamples()
+{
+    std::vector<DpuTaskTrackRow> samples;
+    samples.reserve(TRACK_DATA.size());
+    for (const auto& row : TRACK_DATA)
+    {
+        DpuTaskTrackRow sample;
+        sample.dpuDeviceId = std::get<0>(row);
+        sample.threadId = std::get<1>(row);
+        sample.startTime = std::get<2>(row);
+        sample.endTime = std::get<3>(row);
+        sample.taskType = std::get<4>(row);
+        sample.streamId = std::get<5>(row);
+        sample.taskId = std::get<6>(row);
+        sample.kernelName = std::get<7>(row);
+        samples.emplace_back(std::move(sample));
+    }
+    return samples;
+}
+
+std::vector<DpuHcclTrackRow> ToDpuHcclTrackSamples()
+{
+    std::vector<DpuHcclTrackRow> samples;
+    samples.reserve(HCCL_TRACK_DATA.size());
+    for (const auto& row : HCCL_TRACK_DATA)
+    {
+        DpuHcclTrackRow sample;
+        sample.npuDeviceId = std::get<0>(row);
+        sample.dpuDeviceId = std::get<1>(row);
+        sample.threadId = std::get<2>(row);
+        sample.startTime = std::get<3>(row);
+        sample.endTime = std::get<4>(row);
+        sample.opName = std::get<5>(row);
+        sample.groupName = std::get<6>(row);
+        sample.groupNameId = std::get<7>(row);
+        sample.localRank = std::get<8>(row);
+        sample.remoteRank = std::get<9>(row);
+        sample.rankSize = std::get<10>(row);
+        sample.srcAddr = std::get<11>(row);
+        sample.dstAddr = std::get<12>(row);
+        sample.dataSize = std::get<13>(row);
+        sample.streamId = std::get<14>(row);
+        sample.taskId = std::get<15>(row);
+        sample.aicpuTaskId = std::get<16>(row);
+        sample.planeId = std::get<17>(row);
+        sample.opType = std::get<18>(row);
+        sample.dataType = std::get<19>(row);
+        sample.linkType = std::get<20>(row);
+        sample.transportType = std::get<21>(row);
+        sample.rdmaType = std::get<22>(row);
+        // 落库列序中 role、ccl_tag 之后才是 notify_id，读方按列名取第 25 个元素
+        sample.notifyId = std::get<25>(row);
+        samples.emplace_back(std::move(sample));
+    }
+    return samples;
+}
+
+void CheckDpuDataEqual(const std::vector<DPUData>& expect, const std::vector<DPUData>& actual)
+{
+    ASSERT_EQ(expect.size(), actual.size());
+    for (std::size_t i = 0; i < expect.size(); ++i)
+    {
+        SCOPED_TRACE(testing::Message() << "dpu index: " << i);
+        EXPECT_EQ(expect[i].isHccl, actual[i].isHccl);
+        EXPECT_EQ(expect[i].timestamp, actual[i].timestamp);
+        EXPECT_EQ(expect[i].endTime, actual[i].endTime);
+        EXPECT_EQ(expect[i].npuDeviceId, actual[i].npuDeviceId);
+        EXPECT_EQ(expect[i].dpuDeviceId, actual[i].dpuDeviceId);
+        EXPECT_EQ(expect[i].threadId, actual[i].threadId);
+        EXPECT_EQ(expect[i].localRank, actual[i].localRank);
+        EXPECT_EQ(expect[i].remoteRank, actual[i].remoteRank);
+        EXPECT_EQ(expect[i].rankSize, actual[i].rankSize);
+        EXPECT_EQ(expect[i].planeId, actual[i].planeId);
+        EXPECT_EQ(expect[i].streamId, actual[i].streamId);
+        EXPECT_EQ(expect[i].taskId, actual[i].taskId);
+        EXPECT_EQ(expect[i].aicpuTaskId, actual[i].aicpuTaskId);
+        EXPECT_EQ(expect[i].dataSize, actual[i].dataSize);
+        EXPECT_EQ(expect[i].taskType, actual[i].taskType);
+        EXPECT_EQ(expect[i].opName, actual[i].opName);
+        EXPECT_EQ(expect[i].opType, actual[i].opType);
+        EXPECT_EQ(expect[i].dataType, actual[i].dataType);
+        EXPECT_EQ(expect[i].linkType, actual[i].linkType);
+        EXPECT_EQ(expect[i].transportType, actual[i].transportType);
+        EXPECT_EQ(expect[i].rdmaType, actual[i].rdmaType);
+        EXPECT_EQ(expect[i].groupName, actual[i].groupName);
+        EXPECT_EQ(expect[i].groupNameId, actual[i].groupNameId);
+        EXPECT_EQ(expect[i].srcAddr, actual[i].srcAddr);
+        EXPECT_EQ(expect[i].dstAddr, actual[i].dstAddr);
+        EXPECT_EQ(expect[i].notifyId, actual[i].notifyId);
+    }
+}
+}  // namespace
+
+// P0：数据中心命中（GetAll 命中 HOST_ID，TaskTrack/HcclTrack 两类型）与中间库回退两条路径输出须逐字段一致
+TEST_F(DPUProcessorUTest, InventoryHitMatchesDbPath)
+{
+    const std::string profPath = File::PathJoin({DPU_DIR, "PROF_inventory_hit"});
+    const std::string hostPath = File::PathJoin({profPath, HOST});
+    const std::string sqlitePath = File::PathJoin({hostPath, SQLITE});
+    ASSERT_TRUE(File::CreateDir(profPath));
+    ASSERT_TRUE(File::CreateDir(hostPath));
+    // 内部会创建 sqlite 目录并写入 DPUTaskTrack / DPUHcclTrack 两张表
+    ASSERT_TRUE(CreateDPUDb(sqlitePath));
+
+    // 1) 中间库回退路径基线
+    auto dbProcessor = DPUProcessor(profPath);
+    DataInventory& dbInventory = DataInventory::GetInstance();
+    dbInventory.Reset();
+    ASSERT_TRUE(dbProcessor.Run(PROCESSOR_NAME_DPU));
+    const auto dbData = dbInventory.GetPtr<std::vector<DPUData>>();
+    ASSERT_NE(nullptr, dbData);
+    // 先硬断言基线条数，避免「两条路径都为空」时比较失去意义
+    ASSERT_EQ(TRACK_DATA.size() + HCCL_TRACK_DATA.size(), dbData->size());
+
+    // 2) 数据中心命中路径：删掉中间库目录后注入与中间库完全同内容的样本（两类型都注入）
+    ASSERT_TRUE(File::RemoveDir(sqlitePath, 0));
+    ASSERT_FALSE(File::Exist(File::PathJoin({sqlitePath, "dpu.db"})));
+    auto trackSamples = std::make_shared<std::vector<DpuTaskTrackRow>>(ToDpuTaskSamples());
+    auto hcclTrackSamples = std::make_shared<std::vector<DpuHcclTrackRow>>(ToDpuHcclTrackSamples());
+    DataInventory& dcInventory = DataInventory::GetInstance();
+    dcInventory.Reset();
+    ASSERT_TRUE(dcInventory.Inject(std::move(trackSamples), HOST_ID));
+    ASSERT_TRUE(dcInventory.Inject(std::move(hcclTrackSamples), HOST_ID));
+    auto dcProcessor = DPUProcessor(profPath);
+    ASSERT_TRUE(dcProcessor.Run(PROCESSOR_NAME_DPU));
+    const auto dcData = dcInventory.GetPtr<std::vector<DPUData>>();
+    ASSERT_NE(nullptr, dcData);
+
+    CheckDpuDataEqual(*dbData, *dcData);
+    EXPECT_TRUE(File::RemoveDir(profPath, 0));
+}
+
+// P1：注入命中后即使中间库文件不存在，Run 仍应成功且输出非空（证明没有依赖 DB）
+TEST_F(DPUProcessorUTest, InventoryHitOmitsDbRead)
+{
+    const std::string profPath = File::PathJoin({DPU_DIR, "PROF_inventory_hit_no_db"});
+    ASSERT_TRUE(File::CreateDir(profPath));
+    // 故意不建 host/sqlite/dpu.db
+    const std::string dbPath = File::PathJoin({profPath, HOST, SQLITE, "dpu.db"});
+    ASSERT_FALSE(File::Exist(dbPath));
+
+    auto trackSamples = std::make_shared<std::vector<DpuTaskTrackRow>>(ToDpuTaskSamples());
+    auto hcclTrackSamples = std::make_shared<std::vector<DpuHcclTrackRow>>(ToDpuHcclTrackSamples());
+    DataInventory& inventory = DataInventory::GetInstance();
+    inventory.Reset();
+    ASSERT_TRUE(inventory.Inject(std::move(trackSamples), HOST_ID));
+    ASSERT_TRUE(inventory.Inject(std::move(hcclTrackSamples), HOST_ID));
+
+    auto processor = DPUProcessor(profPath);
+    EXPECT_TRUE(processor.Run(PROCESSOR_NAME_DPU));
+    const auto res = inventory.GetPtr<std::vector<DPUData>>();
+    ASSERT_NE(nullptr, res);
+    EXPECT_EQ(TRACK_DATA.size() + HCCL_TRACK_DATA.size(), res->size());
+    EXPECT_TRUE(File::RemoveDir(profPath, 0));
 }

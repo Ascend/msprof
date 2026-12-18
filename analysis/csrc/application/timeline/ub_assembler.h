@@ -28,7 +28,7 @@ class UbAssembler : public JsonAssembler
     UbAssembler();
 
    private:
-    uint8_t AssembleData(DataInventory& dataInventory, const std::string& profPath) override;
+    uint8_t AssembleData(const std::string& profPath) override;
 
    private:
 };

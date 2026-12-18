@@ -30,7 +30,7 @@ class TaskAssociationProcessor : public DataProcessor
     explicit TaskAssociationProcessor(const std::string &profPaths);
 
    private:
-    bool Process(DataInventory &dataInventory) override;
+    bool Process() override;
 };
 }  // namespace Domain
 }  // namespace Analysis

@@ -55,7 +55,23 @@ NpuOpMemProcessor::OriDataFormat NpuOpMemProcessor::LoadData(const DBInfo &npuOp
     return oriData;
 }
 
-std::vector<NpuOpMemData> NpuOpMemProcessor::FormatData(const OriDataFormat &oriData,
+std::vector<NpuOpMemRawRow> NpuOpMemProcessor::ToSamples(const OriDataFormat &oriData)
+{
+    std::vector<NpuOpMemRawRow> samples;
+    samples.reserve(oriData.size());
+    for (const auto &row : oriData)
+    {
+        // 与 SQL 读取的列序保持一致：operator, addr, size, timestamp, thread_id,
+        // total_allocate_memory, total_reserve_memory, device_type
+        NpuOpMemRawRow sample;
+        std::tie(sample.operatorName, sample.addr, sample.size, sample.timestamp, sample.threadId,
+                 sample.totalAllocateMemory, sample.totalReserveMemory, sample.deviceType) = row;
+        samples.push_back(sample);
+    }
+    return samples;
+}
+
+std::vector<NpuOpMemData> NpuOpMemProcessor::FormatData(const std::vector<NpuOpMemRawRow> &oriData,
                                                         const Utils::ProfTimeRecord &timeRecord,
                                                         Utils::SyscntConversionParams &params,
                                                         const GeHashMap &hashMap) const
@@ -67,14 +83,14 @@ std::vector<NpuOpMemData> NpuOpMemProcessor::FormatData(const OriDataFormat &ori
         return formatData;
     }
     NpuOpMemData tempData;
-    std::string addr;
-    double oriTimestamp;
-    std::string deviceType;
-    for (auto &row : oriData)
+    for (const auto &sample : oriData)
     {
-        std::tie(tempData.operatorName, addr, tempData.size, oriTimestamp, tempData.threadId,
-                 tempData.totalAllocateMemory, tempData.totalReserveMemory, deviceType) = row;
-        HPFloat timestamp{GetTimeFromSyscnt(static_cast<uint64_t>(oriTimestamp), params)};
+        tempData.operatorName = sample.operatorName;
+        tempData.size = sample.size;
+        tempData.threadId = sample.threadId;
+        tempData.totalAllocateMemory = sample.totalAllocateMemory;
+        tempData.totalReserveMemory = sample.totalReserveMemory;
+        HPFloat timestamp{GetTimeFromSyscnt(static_cast<uint64_t>(sample.timestamp), params)};
         if (tempData.size < 0)
         {
             tempData.size = std::abs(tempData.size);
@@ -84,7 +100,7 @@ std::vector<NpuOpMemData> NpuOpMemProcessor::FormatData(const OriDataFormat &ori
         {
             tempData.type = stringAllocateId_;
         }
-        if (Utils::StrToU64(tempData.addr, addr) == ANALYSIS_ERROR)
+        if (Utils::StrToU64(tempData.addr, sample.addr) == ANALYSIS_ERROR)
         {  // 转uint64失败默认值为UINT64_MAX
             WARN("Converting string(addr) to integer failed.");
         }
@@ -95,32 +111,50 @@ std::vector<NpuOpMemData> NpuOpMemProcessor::FormatData(const OriDataFormat &ori
             tempData.operatorName = it->second;
         }
         tempData.timestamp = GetLocalTime(timestamp, timeRecord).Uint64();
-        tempData.deviceId = GetDeviceId(deviceType);
+        tempData.deviceId = GetDeviceId(sample.deviceType);
         formatData.push_back(tempData);
     }
     return formatData;
 }
 
-bool NpuOpMemProcessor::Process(DataInventory &dataInventory)
+bool NpuOpMemProcessor::Process()
 {
+    DataInventory &dataInventory = DataInventory::GetInstance();
+
     Utils::ProfTimeRecord timeRecord;
     Utils::SyscntConversionParams params;
+    // 数据中心优先：写方（NpuOpMemRawDBDumper）在落库成功后发布了与落库行同源同量的全量样本，
+    // host 侧整表只有一份，键为 HOST_ID；命中时不再读中间库，缺失则回退原 DB 路径。
+    // 数据中心命中时直接引用其中的容器，避免整表深拷贝；仅回退读库时才需要本地容器。
+    const std::vector<NpuOpMemRawRow> *oriDataPtr = nullptr;
+    std::vector<NpuOpMemRawRow> dbRows;
+    bool servedByInventory = false;
+    // host 整表只有一份（键为 HOST_ID）：指针非空即表示数据中心有该类型数据，不再自己检索/判空。
+    const auto hostRows = dataInventory.GetHostPtr<std::vector<NpuOpMemRawRow>>();
+    if (hostRows != nullptr)
+    {
+        oriDataPtr = hostRows.get();
+        servedByInventory = true;
+    }
     DBInfo npuOpMemDB("task_memory.db", "NpuOpMemRaw");
     std::string dbPath = Utils::File::PathJoin({profPath_, HOST, SQLITE, npuOpMemDB.dbName});
-    if (!npuOpMemDB.ConstructDBRunner(dbPath) || npuOpMemDB.dbRunner == nullptr)
+    if (!servedByInventory)
     {
-        ERROR("Create % connection failed.", dbPath);
-        return false;
-    }
-    // 并不是所有场景都有NpuOpMemRaw数据
-    auto status = CheckPathAndTable(dbPath, npuOpMemDB);
-    if (status != CHECK_SUCCESS)
-    {
-        if (status == CHECK_FAILED)
+        if (!npuOpMemDB.ConstructDBRunner(dbPath) || npuOpMemDB.dbRunner == nullptr)
         {
+            ERROR("Create % connection failed.", dbPath);
             return false;
         }
-        return true;
+        // 并不是所有场景都有NpuOpMemRaw数据
+        auto status = CheckPathAndTable(dbPath, npuOpMemDB);
+        if (status != CHECK_SUCCESS)
+        {
+            if (status == CHECK_FAILED)
+            {
+                return false;
+            }
+            return true;
+        }
     }
     if (!Context::GetInstance().GetSyscntConversionParams(params, HOST_ID, profPath_))
     {
@@ -132,26 +166,35 @@ bool NpuOpMemProcessor::Process(DataInventory &dataInventory)
         ERROR("Failed to obtain the time in start_info and end_info.");
         return false;
     }
-    auto oriData = LoadData(npuOpMemDB);
-    if (oriData.empty())
+    if (!servedByInventory)
     {
-        ERROR("Get % data failed in %.", npuOpMemDB.tableName, dbPath);
+        dbRows = ToSamples(LoadData(npuOpMemDB));
+        if (dbRows.empty())
+        {
+            ERROR("Get % data failed in %.", npuOpMemDB.tableName, dbPath);
+            return false;
+        }
+        oriDataPtr = &dbRows;
+    }
+    if (oriDataPtr == nullptr)
+    {
+        ERROR("No NpuOpMemRaw data available, dbPath is %.", dbPath);
         return false;
     }
-    auto hashMapPtr = dataInventory.GetPtr<GeHashMap>();
+    auto hashMapPtr = dataInventory.GetPtr<GeHashMap>(HOST_ID);
     if (hashMapPtr == nullptr)
     {
         ERROR("Can't get hash data.");
         return false;
     }
-    std::vector<NpuOpMemData> processedData = FormatData(oriData, timeRecord, params, *hashMapPtr);
+    std::vector<NpuOpMemData> processedData = FormatData(*oriDataPtr, timeRecord, params, *hashMapPtr);
     if (processedData.empty())
     {
         ERROR("Format NpuOpMem data error, dbPath is %.", dbPath);
         return false;
     }
     FilterDataByStartTime(processedData, timeRecord.startTimeNs, PROCESSOR_NAME_NPU_OP_MEM);
-    if (!SaveToDataInventory<NpuOpMemData>(std::move(processedData), dataInventory, PROCESSOR_NAME_NPU_OP_MEM))
+    if (!SaveToDataInventory<NpuOpMemData>(std::move(processedData), PROCESSOR_NAME_NPU_OP_MEM))
     {
         ERROR("Save NpuOpMem Data To DataInventory failed, profPath is %.", profPath_);
         return false;

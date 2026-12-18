@@ -38,7 +38,7 @@ class FusionOpAssembler : public SummaryAssembler
     FusionOpAssembler(const std::string &name, const std::string &profPath);
 
    private:
-    uint8_t AssembleData(DataInventory &dataInventory);
+    uint8_t AssembleData();
     void GenerateFusionOp(const std::vector<FusionOpInfo> &fusionOpData, const std::vector<ModelName> &modelNameData,
                           const std::unordered_map<std::string, std::string> &hashMap);
 };

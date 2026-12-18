@@ -38,6 +38,8 @@ namespace Analysis {
     protected:
         void SetUp() override
         {
+        DataInventory::GetInstance().Reset();
+
             EXPECT_TRUE(File::CreateDir(DEVICE_PATH));
             EXPECT_TRUE(File::CreateDir(File::PathJoin({DEVICE_PATH, "sqlite"})));
         }
@@ -59,7 +61,7 @@ namespace Analysis {
         }
 
     protected:
-        DataInventory dataInventory_;
+        DataInventory& dataInventory_ = DataInventory::GetInstance();
     };
 
 
@@ -93,7 +95,7 @@ namespace Analysis {
 //  2           1       80          2
 TEST_F(StepTracePersistenceUtest, ShouldSaveStepTraceDBSuccess)
 {
-    DataInventory dataInventory_;
+    DataInventory& dataInventory_ = DataInventory::GetInstance();
     auto data = std::make_shared<std::vector<HalTrackData>>();
     data->emplace_back(CreateHalTrackData(2, 20000, 33)); // 2, 20000, 33
     data->emplace_back(CreateHalTrackData(2, 20001, 36)); // 2, 20001, 36
@@ -128,15 +130,15 @@ TEST_F(StepTracePersistenceUtest, ShouldSaveStepTraceDBSuccess)
     context.deviceContextInfo.deviceFilePath = DEVICE_PATH;
 
     auto process = StepTraceProcess();
-    ASSERT_EQ(ANALYSIS_OK, process.Run(dataInventory_, context));
+    ASSERT_EQ(ANALYSIS_OK, process.Run(context));
 
     auto stepTraceProcess = StepTracePersistence();
-    ASSERT_EQ(ANALYSIS_OK, stepTraceProcess.Run(dataInventory_, context));
+    ASSERT_EQ(ANALYSIS_OK, stepTraceProcess.Run(context));
 }
 
 TEST_F(StepTracePersistenceUtest, ShouldSaveStepTraceDBSuccessWhenDataIsAged)
 {
-    DataInventory dataInventory_;
+    DataInventory& dataInventory_ = DataInventory::GetInstance();
     auto data = std::make_shared<std::vector<HalTrackData>>();
     data->emplace_back(CreateHalTrackData(0, 3, 3)); // 0, 3, 3
     data->emplace_back(CreateHalTrackData(1, 0, 10)); // 1, 0, 10
@@ -154,25 +156,25 @@ TEST_F(StepTracePersistenceUtest, ShouldSaveStepTraceDBSuccessWhenDataIsAged)
     context.deviceContextInfo.deviceFilePath = DEVICE_PATH;
 
     auto process = StepTraceProcess();
-    ASSERT_EQ(ANALYSIS_OK, process.Run(dataInventory_, context));
+    ASSERT_EQ(ANALYSIS_OK, process.Run(context));
 
     auto stepTraceProcess = StepTracePersistence();
-    ASSERT_EQ(ANALYSIS_OK, stepTraceProcess.Run(dataInventory_, context));
+    ASSERT_EQ(ANALYSIS_OK, stepTraceProcess.Run(context));
 }
 
 TEST_F(StepTracePersistenceUtest, ShouldRunSuccessWhenStepDataIsEmpty)
 {
-    DataInventory dataInventory_;
+    DataInventory& dataInventory_ = DataInventory::GetInstance();
     auto data = std::make_shared<std::vector<HalTrackData>>();
     dataInventory_.Inject(std::move(data));
     DeviceContext context;
     context.deviceContextInfo.deviceFilePath = DEVICE_PATH;
 
     auto process = StepTraceProcess();
-    ASSERT_EQ(ANALYSIS_OK, process.Run(dataInventory_, context));
+    ASSERT_EQ(ANALYSIS_OK, process.Run(context));
 
     auto stepTraceProcess = StepTracePersistence();
-    ASSERT_EQ(ANALYSIS_OK, stepTraceProcess.Run(dataInventory_, context));
+    ASSERT_EQ(ANALYSIS_OK, stepTraceProcess.Run(context));
 }
 
 TEST_F(StepTracePersistenceUtest, ShouldAssignGlobalIterationIdByStepEnd)
@@ -194,7 +196,7 @@ TEST_F(StepTracePersistenceUtest, ShouldAssignGlobalIterationIdByStepEnd)
     DeviceContext context;
     context.deviceContextInfo.deviceFilePath = DEVICE_PATH;
     StepTracePersistence persistence;
-    ASSERT_EQ(ANALYSIS_OK, persistence.Run(dataInventory_, context));
+    ASSERT_EQ(ANALYSIS_OK, persistence.Run(context));
 
     using StepDataFormat = std::tuple<uint32_t, uint64_t, uint64_t, uint64_t, uint64_t>;
     std::shared_ptr<DBRunner> dbRunner;

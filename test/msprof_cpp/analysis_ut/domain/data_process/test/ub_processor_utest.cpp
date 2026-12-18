@@ -45,6 +45,28 @@ using ProcessedFormat = std::vector<UbData>;
 
 OriUbFormat DATA_A{{0, 0, 3758215093862910, 100, 200, 1000, 0, 0, 0, 0, 0, 2000, 0, 0, 0, 0, 0},
                    {0, 1, 3758215114581640, 150, 250, 1500, 0, 0, 0, 0, 0, 2500, 0, 0, 0, 0, 0}};
+
+// 中间库行(device_id, port_id, time_stamp 及 14 列 metrics) -> 数据中心交接结构体。
+// 与 ub_processor.cpp 的 ToSamples 列序一致：metrics[0]=udma_rx_bind、metrics[1]=udma_tx_bind、
+// metrics[2]=rx_port_band_width、metrics[8]=tx_port_band_width。
+std::vector<HalUbBwData> ToUbSamples(const OriUbFormat &rows)
+{
+    std::vector<HalUbBwData> samples;
+    samples.reserve(rows.size());
+    for (const auto &row : rows)
+    {
+        HalUbBwData sample;
+        sample.deviceId = std::get<0>(row);
+        sample.portId = std::get<1>(row);
+        sample.timestamp = std::get<2>(row);
+        sample.metrics[0] = std::get<3>(row);
+        sample.metrics[1] = std::get<4>(row);
+        sample.metrics[2] = std::get<5>(row);
+        sample.metrics[8] = std::get<11>(row);
+        samples.emplace_back(sample);
+    }
+    return samples;
+}
 }  // namespace
 
 class UbProcessorUTest : public testing::Test
@@ -52,6 +74,8 @@ class UbProcessorUTest : public testing::Test
    protected:
     virtual void SetUp()
     {
+        DataInventory::GetInstance().Reset();
+
         if (File::Check(BASE_PATH))
         {
             File::RemoveDir(BASE_PATH, DEPTH);
@@ -91,8 +115,9 @@ class UbProcessorUTest : public testing::Test
 TEST_F(UbProcessorUTest, TestRunShouldReturnTrueWhenProcessorRunSuccess)
 {
     auto processor = UbProcessor(PROF_PATH_A);
-    DataInventory dataInventory;
-    EXPECT_TRUE(processor.Run(dataInventory, PROCESSOR_NAME_UB));
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
+    EXPECT_TRUE(processor.Run(PROCESSOR_NAME_UB));
     auto res = dataInventory.GetPtr<ProcessedFormat>();
     EXPECT_EQ(DATA_A.size(), res->size());
 }
@@ -100,54 +125,60 @@ TEST_F(UbProcessorUTest, TestRunShouldReturnTrueWhenProcessorRunSuccess)
 TEST_F(UbProcessorUTest, TestRunShouldReturnFalseWhenGetClockMonotonicRawFailed)
 {
     auto processor = UbProcessor(PROF_PATH_A);
-    DataInventory dataInventory;
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     MOCKER_CPP(&Analysis::Domain::Environment::Context::GetClockMonotonicRaw).stubs().will(returnValue(false));
-    EXPECT_FALSE(processor.Run(dataInventory, PROCESSOR_NAME_UB));
+    EXPECT_FALSE(processor.Run(PROCESSOR_NAME_UB));
     MOCKER_CPP(&Analysis::Domain::Environment::Context::GetClockMonotonicRaw).reset();
 }
 
 TEST_F(UbProcessorUTest, TestRunShouldReturnFalseWhenGetProfTimeRecordInfoFailed)
 {
     auto processor = UbProcessor(PROF_PATH_A);
-    DataInventory dataInventory;
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     MOCKER_CPP(&Analysis::Domain::Environment::Context::GetProfTimeRecordInfo).stubs().will(returnValue(false));
-    EXPECT_FALSE(processor.Run(dataInventory, PROCESSOR_NAME_UB));
+    EXPECT_FALSE(processor.Run(PROCESSOR_NAME_UB));
     MOCKER_CPP(&Analysis::Domain::Environment::Context::GetProfTimeRecordInfo).reset();
 }
 
 TEST_F(UbProcessorUTest, TestRunShouldReturnFalseWhenConstructDBRunnerFailed)
 {
     auto processor = UbProcessor(PROF_PATH_A);
-    DataInventory dataInventory;
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     MOCKER_CPP(&DBInfo::ConstructDBRunner).stubs().will(returnValue(false));
-    EXPECT_FALSE(processor.Run(dataInventory, PROCESSOR_NAME_UB));
+    EXPECT_FALSE(processor.Run(PROCESSOR_NAME_UB));
     MOCKER_CPP(&DBInfo::ConstructDBRunner).reset();
 }
 
 TEST_F(UbProcessorUTest, TestRunShouldReturnTrueWhenDbFileNotExist)
 {
     auto processor = UbProcessor(PROF_PATH_A);
-    DataInventory dataInventory;
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     MOCKER_CPP(&Utils::File::Exist).stubs().will(returnValue(false));
-    EXPECT_TRUE(processor.Run(dataInventory, PROCESSOR_NAME_UB));
+    EXPECT_TRUE(processor.Run(PROCESSOR_NAME_UB));
     MOCKER_CPP(&Utils::File::Exist).reset();
 }
 
 TEST_F(UbProcessorUTest, TestRunShouldReturnFalseWhenFileReaderCheckFailed)
 {
     auto processor = UbProcessor(PROF_PATH_A);
-    DataInventory dataInventory;
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     MOCKER_CPP(&Utils::FileReader::Check).stubs().will(returnValue(false));
-    EXPECT_FALSE(processor.Run(dataInventory, PROCESSOR_NAME_UB));
+    EXPECT_FALSE(processor.Run(PROCESSOR_NAME_UB));
     MOCKER_CPP(&Utils::FileReader::Check).reset();
 }
 
 TEST_F(UbProcessorUTest, TestRunShouldReturnFalseWhenSaveToDataInventoryFailed)
 {
     auto processor = UbProcessor(PROF_PATH_A);
-    DataInventory dataInventory;
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     MOCKER_CPP(&DataProcessor::SaveToDataInventory<UbData>).stubs().will(returnValue(false));
-    EXPECT_FALSE(processor.Run(dataInventory, PROCESSOR_NAME_UB));
+    EXPECT_FALSE(processor.Run(PROCESSOR_NAME_UB));
     MOCKER_CPP(&DataProcessor::SaveToDataInventory<UbData>).reset();
 }
 
@@ -155,8 +186,9 @@ TEST_F(UbProcessorUTest, TestRunShouldReturnFalseWhenReserveFailed)
 {
     StubReserveFailureForVector<ProcessedFormat>();
     auto processor = UbProcessor(PROF_PATH_A);
-    DataInventory dataInventory;
-    EXPECT_FALSE(processor.Run(dataInventory, PROCESSOR_NAME_UB));
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
+    EXPECT_FALSE(processor.Run(PROCESSOR_NAME_UB));
     ResetReserveFailureForVector<ProcessedFormat>();
 }
 
@@ -165,15 +197,17 @@ TEST_F(UbProcessorUTest, TestRunShouldReturnTrueWhenNoDeviceFound)
     std::vector<std::string> emptyList;
     MOCKER_CPP(&Utils::File::GetFilesWithPrefix).stubs().will(returnValue(emptyList));
     auto processor = UbProcessor(PROF_PATH_A);
-    DataInventory dataInventory;
-    EXPECT_TRUE(processor.Run(dataInventory, PROCESSOR_NAME_UB));
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
+    EXPECT_TRUE(processor.Run(PROCESSOR_NAME_UB));
     MOCKER_CPP(&Utils::File::GetFilesWithPrefix).reset();
 }
 
 TEST_F(UbProcessorUTest, TestRunShouldReturnFalseWhenLoadUbDataReturnsEmpty)
 {
     auto processor = UbProcessor(PROF_PATH_A);
-    DataInventory dataInventory;
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     // Recreate DB with empty data so LoadUbData returns empty
     if (File::Check(BASE_PATH))
     {
@@ -184,14 +218,15 @@ TEST_F(UbProcessorUTest, TestRunShouldReturnFalseWhenLoadUbDataReturnsEmpty)
     File::CreateDir(File::PathJoin({PROF_PATH_A, DEVICE_SUFFIX}));
     File::CreateDir(File::PathJoin({PROF_PATH_A, DEVICE_SUFFIX, SQLITE_SUFFIX}));
     CreateUbData(File::PathJoin({PROF_PATH_A, DEVICE_SUFFIX, SQLITE_SUFFIX, DB_NAME}), OriUbFormat{});
-    EXPECT_FALSE(processor.Run(dataInventory, PROCESSOR_NAME_UB));
+    EXPECT_FALSE(processor.Run(PROCESSOR_NAME_UB));
 }
 
 TEST_F(UbProcessorUTest, TestRunShouldKeepColumnMappingOfUbData)
 {
     auto processor = UbProcessor(PROF_PATH_A);
-    DataInventory dataInventory;
-    EXPECT_TRUE(processor.Run(dataInventory, PROCESSOR_NAME_UB));
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
+    EXPECT_TRUE(processor.Run(PROCESSOR_NAME_UB));
     auto res = dataInventory.GetPtr<ProcessedFormat>();
     ASSERT_NE(nullptr, res);
     ASSERT_EQ(DATA_A.size(), res->size());
@@ -215,8 +250,9 @@ TEST_F(UbProcessorUTest, TestRunShouldKeepColumnMappingOfUbData)
 TEST_F(UbProcessorUTest, TestRunShouldConvertTimeStampToLocalTime)
 {
     auto processor = UbProcessor(PROF_PATH_A);
-    DataInventory dataInventory;
-    EXPECT_TRUE(processor.Run(dataInventory, PROCESSOR_NAME_UB));
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
+    EXPECT_TRUE(processor.Run(PROCESSOR_NAME_UB));
     auto res = dataInventory.GetPtr<ProcessedFormat>();
     ASSERT_NE(nullptr, res);
     ASSERT_EQ(DATA_A.size(), res->size());
@@ -228,4 +264,68 @@ TEST_F(UbProcessorUTest, TestRunShouldConvertTimeStampToLocalTime)
     constexpr double TOLERANCE_NS = 4096.0;
     EXPECT_LT(res->at(0).timestamp, res->at(1).timestamp);
     EXPECT_NEAR(EXPECTED_DELTA_NS, static_cast<double>(res->at(1).timestamp - res->at(0).timestamp), TOLERANCE_NS);
+}
+
+// P0：数据中心命中路径与中间库回退路径的输出必须逐字段一致
+TEST_F(UbProcessorUTest, InventoryHitMatchesDbPath)
+{
+    // 1) 中间库回退路径基线（SetUp 已建好 ub.db/UBBwData 与 device_info mock）
+    UbProcessor dbProcessor(PROF_PATH_A);
+    DataInventory& dbInventory = DataInventory::GetInstance();
+    dbInventory.Reset();
+    ASSERT_TRUE(dbProcessor.Run(PROCESSOR_NAME_UB));
+    const auto dbData = dbInventory.GetPtr<ProcessedFormat>();
+    ASSERT_NE(nullptr, dbData);
+    ASSERT_EQ(DATA_A.size(), dbData->size());
+
+    // 2) 数据中心命中路径：注入与中间库完全相同的数据
+    const std::string devicePath = File::PathJoin({PROF_PATH_A, DEVICE_SUFFIX});
+    const uint16_t deviceId = GetDeviceIdByDevicePath(devicePath);
+    ASSERT_EQ(static_cast<uint16_t>(0), deviceId);
+    auto samples = std::make_shared<std::vector<HalUbBwData>>(ToUbSamples(DATA_A));
+    DataInventory& dcInventory = DataInventory::GetInstance();
+    dcInventory.Reset();
+    ASSERT_TRUE(dcInventory.Inject(std::move(samples), deviceId));
+    UbProcessor dcProcessor(PROF_PATH_A);
+    ASSERT_TRUE(dcProcessor.Run(PROCESSOR_NAME_UB));
+    const auto dcData = dcInventory.GetPtr<ProcessedFormat>();
+    ASSERT_NE(nullptr, dcData);
+
+    ASSERT_EQ(dbData->size(), dcData->size());
+    for (std::size_t i = 0; i < dbData->size(); ++i)
+    {
+        const auto &expected = dbData->at(i);
+        const auto &actual = dcData->at(i);
+        EXPECT_EQ(expected.timestamp, actual.timestamp);
+        EXPECT_EQ(expected.deviceId, actual.deviceId);
+        EXPECT_EQ(expected.portId, actual.portId);
+        EXPECT_EQ(expected.udmaRxBind, actual.udmaRxBind);
+        EXPECT_EQ(expected.udmaTxBind, actual.udmaTxBind);
+        EXPECT_EQ(expected.rxPortBandWidth, actual.rxPortBandWidth);
+        EXPECT_EQ(expected.txPortBandWidth, actual.txPortBandWidth);
+    }
+}
+
+// P1：注入命中后即使中间库文件不存在，Run 仍应成功且输出非空（证明没有依赖 DB）
+TEST_F(UbProcessorUTest, InventoryHitOmitsDbRead)
+{
+    const std::string profPath = File::PathJoin({BASE_PATH, "PROF_inventory_hit_no_db"});
+    const std::string devicePath = File::PathJoin({profPath, DEVICE_SUFFIX});
+    ASSERT_TRUE(File::CreateDir(profPath));
+    ASSERT_TRUE(File::CreateDir(devicePath));
+    // 故意不建 sqlite/ub.db
+    const std::string dbPath = File::PathJoin({devicePath, SQLITE_SUFFIX, DB_NAME});
+    ASSERT_FALSE(File::Exist(dbPath));
+
+    const uint16_t deviceId = GetDeviceIdByDevicePath(devicePath);
+    auto samples = std::make_shared<std::vector<HalUbBwData>>(ToUbSamples(DATA_A));
+    DataInventory& inventory = DataInventory::GetInstance();
+    inventory.Reset();
+    ASSERT_TRUE(inventory.Inject(std::move(samples), deviceId));
+
+    UbProcessor processor(profPath);
+    EXPECT_TRUE(processor.Run(PROCESSOR_NAME_UB));
+    const auto res = inventory.GetPtr<ProcessedFormat>();
+    ASSERT_NE(nullptr, res);
+    EXPECT_EQ(DATA_A.size(), res->size());
 }

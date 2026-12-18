@@ -33,7 +33,7 @@ class BiuPerfProcessor : public DataProcessor
     explicit BiuPerfProcessor(const std::string& profPath);
 
    private:
-    bool Process(DataInventory& dataInventory) override;
+    bool Process() override;
     bool ProcessSingleDevice(const std::string& devicePath, std::vector<BiuPerfData>& allProcessedData,
                              LocaltimeContext& localtimeContext, SyscntConversionParams& params);
 };

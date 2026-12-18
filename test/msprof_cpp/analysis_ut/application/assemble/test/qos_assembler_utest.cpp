@@ -44,6 +44,8 @@ class QosAssemblerUTest : public testing::Test
    protected:
     virtual void SetUp()
     {
+        DataInventory::GetInstance().Reset();
+
         if (File::Check(BASE_PATH))
         {
             File::RemoveDir(BASE_PATH, DEPTH);
@@ -61,7 +63,7 @@ class QosAssemblerUTest : public testing::Test
     }
 
    protected:
-    DataInventory dataInventory_;
+    DataInventory& dataInventory_ = DataInventory::GetInstance();
 };
 
 static std::string ReadTraceContent()
@@ -75,8 +77,9 @@ static std::string ReadTraceContent()
     return res.empty() ? "" : res.back();
 }
 
-static void InjectQosData(DataInventory &dataInventory, const std::vector<QosData> &qosData)
+static void InjectQosData(const std::vector<QosData> &qosData)
 {
+    DataInventory& dataInventory = DataInventory::GetInstance();
     std::shared_ptr<std::vector<QosData>> dataS;
     MAKE_SHARED_NO_OPERATION(dataS, std::vector<QosData>, qosData);
     dataInventory.Inject(std::move(dataS));
@@ -148,19 +151,19 @@ static std::vector<QosData> GenerateQosV6Data()
 TEST_F(QosAssemblerUTest, ShouldReturnTrueWhenDataNotExists)
 {
     QosAssembler assembler;
-    EXPECT_TRUE(assembler.Run(dataInventory_, PROF_PATH));
+    EXPECT_TRUE(assembler.Run(PROF_PATH));
 }
 
 TEST_F(QosAssemblerUTest, ShouldReturnTrueWhenDataAssembleSuccess)
 {
     QosAssembler assembler;
     auto data = GenerateQosData();
-    InjectQosData(dataInventory_, data);
+    InjectQosData(data);
     MOCKER_CPP(&Context::GetPidFromInfoJson).stubs().will(returnValue(2328086));  // pid 2328086
     std::vector<std::string> qosEvents{"OTHERS", "DVPP"};
     MOCKER_CPP(&Context::GetQosEvents).stubs().will(returnValue(qosEvents));
     MOCKER_CPP(&Context::GetPlatformVersion).stubs().will(returnValue(static_cast<unsigned short>(0)));
-    EXPECT_TRUE(assembler.Run(dataInventory_, PROF_PATH));
+    EXPECT_TRUE(assembler.Run(PROF_PATH));
     auto files = File::GetOriginData(RESULT_PATH, {"msprof"}, {});
     EXPECT_EQ(1ul, files.size());
     FileReader reader(files.back());
@@ -179,16 +182,16 @@ TEST_F(QosAssemblerUTest, ShouldReturnFalseWhenDataAssembleFail)
 {
     QosAssembler assembler;
     auto data = GenerateQosData();
-    InjectQosData(dataInventory_, data);
+    InjectQosData(data);
     MOCKER_CPP(&Context::GetPidFromInfoJson).stubs().will(returnValue(2328086));  // pid 2328086
     MOCKER_CPP(&JsonEventSink::empty).stubs().will(returnValue(true));
-    EXPECT_FALSE(assembler.Run(dataInventory_, PROF_PATH));
+    EXPECT_FALSE(assembler.Run(PROF_PATH));
 }
 
 TEST_F(QosAssemblerUTest, ShouldGenerateMergedDieSeriesForV6Platform)
 {
     QosAssembler assembler;
-    InjectQosData(dataInventory_, GenerateQosV6Data());
+    InjectQosData(GenerateQosV6Data());
     std::vector<std::string> qosEvents{"OTHERS", "DVPP"};
     MOCKER_CPP(&Context::GetPidFromInfoJson).stubs().will(returnValue(2328086));
     MOCKER_CPP(&Context::GetQosEvents).stubs().will(returnValue(qosEvents));
@@ -196,7 +199,7 @@ TEST_F(QosAssemblerUTest, ShouldGenerateMergedDieSeriesForV6Platform)
     MOCKER_CPP(&Context::IsChipV6).stubs().will(returnValue(true));
     MOCKER_CPP(&Context::IsChipV4).stubs().will(returnValue(false));
 
-    EXPECT_TRUE(assembler.Run(dataInventory_, PROF_PATH));
+    EXPECT_TRUE(assembler.Run(PROF_PATH));
 
     std::string content = ReadTraceContent();
     std::string expectMeta =
@@ -225,7 +228,7 @@ TEST_F(QosAssemblerUTest, ShouldGenerateCounterSeriesForV4Platform)
 {
     QosAssembler assembler;
     auto data = GenerateQosData();
-    InjectQosData(dataInventory_, data);
+    InjectQosData(data);
     MOCKER_CPP(&Context::GetPidFromInfoJson).stubs().will(returnValue(2328086));
     std::vector<std::string> qosEvents{"OTHERS", "DVPP"};
     MOCKER_CPP(&Context::GetQosEvents).stubs().will(returnValue(qosEvents));
@@ -233,7 +236,7 @@ TEST_F(QosAssemblerUTest, ShouldGenerateCounterSeriesForV4Platform)
     MOCKER_CPP(&Context::IsChipV6).stubs().will(returnValue(false));
     MOCKER_CPP(&Context::IsChipV4).stubs().will(returnValue(true));
 
-    EXPECT_TRUE(assembler.Run(dataInventory_, PROF_PATH));
+    EXPECT_TRUE(assembler.Run(PROF_PATH));
 
     std::string content = ReadTraceContent();
     std::string expectStr =

@@ -42,6 +42,8 @@ class StarsSocParserUtest : public testing::Test {
 protected:
     void SetUp() override
     {
+        DataInventory::GetInstance().Reset();
+
         GlobalMockObject::verify();
         EXPECT_TRUE(File::CreateDir(SOC_LOG_PATH));
         EXPECT_TRUE(File::CreateDir(File::PathJoin({SOC_LOG_PATH, "data"})));
@@ -91,7 +93,7 @@ protected:
     }
 
 protected:
-    DataInventory dataInventory_;
+    DataInventory& dataInventory_ = DataInventory::GetInstance();
 };
 
 
@@ -105,7 +107,7 @@ TEST_F(StarsSocParserUtest, ShouldReturnAcsqLogDataWhenParserRun)
     EXPECT_TRUE(WriteBin(log, File::PathJoin({SOC_LOG_PATH, "data"}), "stars_soc.data.0.slice_0"));
     std::vector<AccPmu> accPmu{CreateAccPmu(0b011010, 3, 10, 100, 200)};
     EXPECT_TRUE(WriteBin(accPmu, File::PathJoin({SOC_LOG_PATH, "data"}), "stars_soc.data.0.slice_0"));
-    ASSERT_EQ(starsSocParser.Run(dataInventory_, context), Analysis::ANALYSIS_OK);
+    ASSERT_EQ(starsSocParser.Run(context), Analysis::ANALYSIS_OK);
     auto logData = dataInventory_.GetPtr<std::vector<HalLogData>>();
     ASSERT_EQ(logData->size(), 3ul);
     for (int i = 0; i < logData->size(); i++) {
@@ -121,7 +123,7 @@ TEST_F(StarsSocParserUtest, ShouldReturnFftsPlusLogDataWhenParserRun)
     context.deviceContextInfo.deviceFilePath = SOC_LOG_PATH;
     std::vector<FftsPlusLog> log{CreateFftsPlusLog(0b100010, 1, 1, 1, 200), CreateFftsPlusLog(0b100011, 2, 1, 1, 220)};
     EXPECT_TRUE(WriteBin(log, File::PathJoin({SOC_LOG_PATH, "data"}), "stars_soc.data.0.slice_0"));
-    ASSERT_EQ(starsSocParser.Run(dataInventory_, context), Analysis::ANALYSIS_OK);
+    ASSERT_EQ(starsSocParser.Run(context), Analysis::ANALYSIS_OK);
     auto logData = dataInventory_.GetPtr<std::vector<HalLogData>>();
     ASSERT_EQ(logData->size(), 2ul);
     for (int i = 0; i < logData->size(); i++) {
@@ -140,7 +142,7 @@ TEST_F(StarsSocParserUtest, ShouldReturnAcsqLogDataAndFftsPlusLogDataWhenParserR
     std::vector<FftsPlusLog> fftsLog{CreateFftsPlusLog(0b100010, 3, 1, 1, 200),
                                      CreateFftsPlusLog(0b100011, 4, 1, 1, 220)};
     EXPECT_TRUE(WriteBin(fftsLog, File::PathJoin({SOC_LOG_PATH, "data"}), "stars_soc.data.0.slice_0"));
-    ASSERT_EQ(starsSocParser.Run(dataInventory_, context), Analysis::ANALYSIS_OK);
+    ASSERT_EQ(starsSocParser.Run(context), Analysis::ANALYSIS_OK);
     auto logData = dataInventory_.GetPtr<std::vector<HalLogData>>();
     ASSERT_EQ(logData->size(), 4ul);
     for (int i = 0; i < logData->size(); i++) {
@@ -165,7 +167,7 @@ TEST_F(StarsSocParserUtest, ShouldReturnAcsqLogDataAndFftsPlusLogDataWhenMultiDa
                                      CreateFftsPlusLog(0b100011, 8, 1, 1, 220)};
     EXPECT_TRUE(WriteBin(fftsLog, File::PathJoin({SOC_LOG_PATH, "data"}), "stars_soc.data.0.slice_0"));
     EXPECT_TRUE(WriteBin(fftsLog2, File::PathJoin({SOC_LOG_PATH, "data"}), "stars_soc.data.0.slice_1"));
-    ASSERT_EQ(starsSocParser.Run(dataInventory_, context), Analysis::ANALYSIS_OK);
+    ASSERT_EQ(starsSocParser.Run(context), Analysis::ANALYSIS_OK);
     auto logData = dataInventory_.GetPtr<std::vector<HalLogData>>();
     ASSERT_EQ(logData->size(), 8ul);
     for (int i = 0; i < logData->size(); i++) {
@@ -178,7 +180,7 @@ TEST_F(StarsSocParserUtest, ShouldReturnNoDataWhenPathError)
     StarsSocParser starsSocParser;
     DeviceContext context;
     context.deviceContextInfo.deviceFilePath = "";
-    ASSERT_EQ(Analysis::ANALYSIS_OK, starsSocParser.Run(dataInventory_, context));
+    ASSERT_EQ(Analysis::ANALYSIS_OK, starsSocParser.Run(context));
     auto logData = dataInventory_.GetPtr<std::vector<HalLogData>>();
     ASSERT_EQ(0ul, logData->size());
 }
@@ -190,7 +192,7 @@ TEST_F(StarsSocParserUtest, ShouldParseErrorWhenNumOfLogLessThanTwo)
     context.deviceContextInfo.deviceFilePath = SOC_LOG_PATH;
     std::vector<AcsqLog> acsqLog{CreateAcsqLog(0b000000, 1, 1, 1, 100)};
     EXPECT_TRUE(WriteBin(acsqLog, File::PathJoin({SOC_LOG_PATH, "data"}), "stars_soc.data.0.slice_0"));
-    ASSERT_EQ(Analysis::PARSER_PARSE_DATA_ERROR, starsSocParser.Run(dataInventory_, context));
+    ASSERT_EQ(Analysis::PARSER_PARSE_DATA_ERROR, starsSocParser.Run(context));
     auto logData = dataInventory_.GetPtr<std::vector<HalLogData>>();
     ASSERT_EQ(1ul, logData->size());
 }
@@ -203,7 +205,7 @@ TEST_F(StarsSocParserUtest, ShouldParseErrorWhenResizeException)
     std::vector<FftsPlusLog> log{CreateFftsPlusLog(0b100010, 1, 1, 1, 200), CreateFftsPlusLog(0b100011, 2, 1, 1, 220)};
     EXPECT_TRUE(WriteBin(log, File::PathJoin({SOC_LOG_PATH, "data"}), "stars_soc.data.0.slice_0"));
     MOCKER_CPP(&Resize<HalLogData>).stubs().will(returnValue(false));
-    ASSERT_EQ(Analysis::PARSER_PARSE_DATA_ERROR, starsSocParser.Run(dataInventory_, context));
+    ASSERT_EQ(Analysis::PARSER_PARSE_DATA_ERROR, starsSocParser.Run(context));
     MOCKER_CPP(&Resize<HalLogData>).reset();
 }
 
@@ -216,7 +218,7 @@ TEST_F(StarsSocParserUtest, ShouldSkipSingleInvalidMagicChunk)
     invalid.resv2 = 0x0000;  // corrupt magic
     std::vector<AcsqLog> log{invalid};
     EXPECT_TRUE(WriteBin(log, File::PathJoin({SOC_LOG_PATH, "data"}), "stars_soc.data.0.slice_0"));
-    ASSERT_EQ(Analysis::PARSER_PARSE_DATA_ERROR, starsSocParser.Run(dataInventory_, context));
+    ASSERT_EQ(Analysis::PARSER_PARSE_DATA_ERROR, starsSocParser.Run(context));
     auto logData = dataInventory_.GetPtr<std::vector<HalLogData>>();
     ASSERT_EQ(1ul, logData->size());
     ASSERT_EQ(0, logData->data()[0].hd.timestamp);  // skipped, stays zero
@@ -236,7 +238,7 @@ TEST_F(StarsSocParserUtest, ShouldSkipInvalidMagicAndKeepValid)
     AcsqLog valid2 = CreateAcsqLog(0b000001, 4, 1, 1, 120);
     std::vector<AcsqLog> log{invalid1, valid1, invalid2, valid2};
     EXPECT_TRUE(WriteBin(log, File::PathJoin({SOC_LOG_PATH, "data"}), "stars_soc.data.0.slice_0"));
-    ASSERT_EQ(Analysis::PARSER_PARSE_DATA_ERROR, starsSocParser.Run(dataInventory_, context));
+    ASSERT_EQ(Analysis::PARSER_PARSE_DATA_ERROR, starsSocParser.Run(context));
     auto logData = dataInventory_.GetPtr<std::vector<HalLogData>>();
     ASSERT_EQ(4ul, logData->size());
     ASSERT_EQ(0, logData->data()[0].hd.timestamp);    // invalid skipped
@@ -256,7 +258,7 @@ TEST_F(StarsSocParserUtest, ShouldReturnErrorWhenAllMagicInvalid)
     b.resv2 = 0xBBBB;
     std::vector<AcsqLog> log{a, b};
     EXPECT_TRUE(WriteBin(log, File::PathJoin({SOC_LOG_PATH, "data"}), "stars_soc.data.0.slice_0"));
-    ASSERT_EQ(Analysis::PARSER_PARSE_DATA_ERROR, starsSocParser.Run(dataInventory_, context));
+    ASSERT_EQ(Analysis::PARSER_PARSE_DATA_ERROR, starsSocParser.Run(context));
     auto logData = dataInventory_.GetPtr<std::vector<HalLogData>>();
     ASSERT_EQ(2ul, logData->size());
     ASSERT_EQ(0, logData->data()[0].hd.timestamp);  // all skipped

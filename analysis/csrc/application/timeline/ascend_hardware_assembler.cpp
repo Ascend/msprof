@@ -114,9 +114,10 @@ void KfcTurnTraceEvent::ProcessArgs(JsonWriter &ostream)
     ostream["Task Id"] << taskId_;
 }
 
-void AscendHardwareAssembler::InitData(DataInventory &dataInventory, const std::vector<AscendTaskData> &taskData)
+void AscendHardwareAssembler::InitData(const std::vector<AscendTaskData> &taskData)
 {
-    logicStream_ = dataInventory.GetPtr<std::unordered_map<uint32_t, uint32_t>>();
+    DataInventory &dataInventory = DataInventory::GetInstance();
+    logicStream_ = dataInventory.GetPtr<std::unordered_map<uint32_t, uint32_t>>(Analysis::Common::HOST_ID);
     auto taskInfo = dataInventory.GetPtr<std::vector<TaskInfoData>>();
     if (taskInfo != nullptr)
     {
@@ -128,7 +129,7 @@ void AscendHardwareAssembler::InitData(DataInventory &dataInventory, const std::
             simtInfoMap_.emplace(taskId, std::make_pair(node.gridDim, node.blockDim));
         }
     }
-    auto apiData = dataInventory.GetPtr<std::vector<ApiData>>();
+    auto apiData = dataInventory.GetPtr<std::vector<ApiData>>(Analysis::Common::HOST_ID);
     if (apiData != nullptr)
     {
         for (const auto &node : *apiData)
@@ -327,10 +328,10 @@ void AscendHardwareAssembler::GenerateKfcTrace(const std::vector<KfcTurnData> &k
     }
 }
 
-void AscendHardwareAssembler::GenerateMemcpyAsyncTrace(DataInventory &dataInventory, const std::string &profPath,
-                                                       const LayerInfo &layer,
+void AscendHardwareAssembler::GenerateMemcpyAsyncTrace(const std::string &profPath, const LayerInfo &layer,
                                                        std::unordered_map<uint16_t, uint32_t> &pidMap)
 {
+    DataInventory &dataInventory = DataInventory::GetInstance();
     uint32_t formatPid;
     std::string traceName;
     uint64_t dataSize;
@@ -420,8 +421,10 @@ void AscendHardwareAssembler::GenerateMemcpyAsyncConnectionTrace(const AscendTas
     events_.push_back(end);
 }
 
-uint8_t AscendHardwareAssembler::AssembleData(DataInventory &dataInventory, const std::string &profPath)
+uint8_t AscendHardwareAssembler::AssembleData(const std::string &profPath)
 {
+    DataInventory &dataInventory = DataInventory::GetInstance();
+
     auto taskData = dataInventory.GetPtr<std::vector<AscendTaskData>>();
     auto kfcTurnData = dataInventory.GetPtr<std::vector<KfcTurnData>>();
     auto blockDetailData = dataInventory.GetPtr<std::vector<BlockDetailData>>();
@@ -435,13 +438,13 @@ uint8_t AscendHardwareAssembler::AssembleData(DataInventory &dataInventory, cons
     auto layer = GetLayerInfo(PROCESS_TASK);
     if (taskData != nullptr)
     {
-        InitData(dataInventory, *taskData);
+        InitData(*taskData);
         const std::vector<BlockDetailData> emptyBlockDetails;
         GenerateTaskTrace(*taskData, blockDetailData == nullptr ? emptyBlockDetails : *blockDetailData, profPath, layer,
                           devicePid);
         if (!memcpyAsyncDeviceTasks_.empty())
         {
-            GenerateMemcpyAsyncTrace(dataInventory, profPath, layer, devicePid);
+            GenerateMemcpyAsyncTrace(profPath, layer, devicePid);
         }
     }
     if (kfcTurnData != nullptr)
@@ -449,7 +452,7 @@ uint8_t AscendHardwareAssembler::AssembleData(DataInventory &dataInventory, cons
         GenerateKfcTrace(*kfcTurnData, profPath, layer, devicePid);
     }
     GenerateHWMetaData(devicePid, layer, events_);
-    if (!WriteStreamTitles(dataInventory))
+    if (!WriteStreamTitles())
     {
         return ASSEMBLE_FAILED;
     }

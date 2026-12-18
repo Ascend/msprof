@@ -81,38 +81,44 @@ class NpuMemProcessorUTest : public testing::Test
 
 TEST_F(NpuMemProcessorUTest, TestRunShouldReturnTrueWhenProcessorRunSuccess)
 {
+    DataInventory::GetInstance().Reset();
     auto processor = NpuMemProcessor(PROF0);
-    DataInventory dataInventory;
-    EXPECT_TRUE(processor.Run(dataInventory, PROCESSOR_NAME_NPU_MEM));
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
+    EXPECT_TRUE(processor.Run(PROCESSOR_NAME_NPU_MEM));
 }
 
 TEST_F(NpuMemProcessorUTest, TestRunShouldReturnFalseWhenProcessorFail)
 {
+    DataInventory::GetInstance().Reset();
     auto processor = NpuMemProcessor(PROF0);
-    DataInventory dataInventory;
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     MOCKER_CPP(&Context::GetProfTimeRecordInfo).stubs().will(returnValue(false));
-    EXPECT_FALSE(processor.Run(dataInventory, PROCESSOR_NAME_NPU_MEM));
+    EXPECT_FALSE(processor.Run(PROCESSOR_NAME_NPU_MEM));
     MOCKER_CPP(&Context::GetProfTimeRecordInfo).reset();
     MOCKER_CPP(&DBInfo::ConstructDBRunner).stubs().will(returnValue(false));
-    EXPECT_FALSE(processor.Run(dataInventory, PROCESSOR_NAME_NPU_MEM));
+    EXPECT_FALSE(processor.Run(PROCESSOR_NAME_NPU_MEM));
     MOCKER_CPP(&DBInfo::ConstructDBRunner).reset();
     MOCKER_CPP(&DataProcessor::CheckPathAndTable).stubs().will(returnValue(CHECK_FAILED));
-    EXPECT_FALSE(processor.Run(dataInventory, PROCESSOR_NAME_NPU_MEM));
+    EXPECT_FALSE(processor.Run(PROCESSOR_NAME_NPU_MEM));
     MOCKER_CPP(&DataProcessor::CheckPathAndTable).reset();
     MOCKER_CPP(&Utils::GetDeviceIdByDevicePath).stubs().will(returnValue(static_cast<uint16_t>(UINT16_MAX)));
-    EXPECT_FALSE(processor.Run(dataInventory, PROCESSOR_NAME_NPU_MEM));
+    EXPECT_FALSE(processor.Run(PROCESSOR_NAME_NPU_MEM));
     MOCKER_CPP(&Utils::GetDeviceIdByDevicePath).reset();
     // save inventory failed
     MOCKER_CPP(&DataProcessor::SaveToDataInventory<NpuMemData>).stubs().will(returnValue(false));
-    EXPECT_FALSE(processor.Run(dataInventory, PROCESSOR_NAME_NPU_MEM));
+    EXPECT_FALSE(processor.Run(PROCESSOR_NAME_NPU_MEM));
     MOCKER_CPP(&DataProcessor::SaveToDataInventory<NpuMemData>).reset();
 }
 
 TEST_F(NpuMemProcessorUTest, TestRunShouldReturnFalseWhenFormatDataFail)
 {
+    DataInventory::GetInstance().Reset();
     auto processor = NpuMemProcessor(PROF0);
-    DataInventory dataInventory;
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     Analysis::Test::StubReserveFailureForVector<std::vector<NpuMemData>>();
-    EXPECT_FALSE(processor.Run(dataInventory, PROCESSOR_NAME_NPU_MEM));
+    EXPECT_FALSE(processor.Run(PROCESSOR_NAME_NPU_MEM));
     Analysis::Test::ResetReserveFailureForVector<std::vector<NpuMemData>>();
 }

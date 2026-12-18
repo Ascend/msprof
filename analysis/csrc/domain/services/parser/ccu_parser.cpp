@@ -397,8 +397,10 @@ bool CcuMissionParser::DecodeV6_1(const uint8_t* data, size_t size, std::vector<
     return true;
 }
 
-uint32_t CcuMissionParser::ProcessEntry(DataInventory& dataInventory, const Infra::Context& context)
+uint32_t CcuMissionParser::ProcessEntry(const Infra::Context& context)
 {
+    DataInventory& dataInventory = DataInventory::GetInstance();
+
     if (context.GetChipID() != CHIP_V6_1_0 && context.GetChipID() != CHIP_V6_1_1)
     {
         ERROR("Unsupported chip id for CCU v6.1 mission parser: %", context.GetChipID());
@@ -423,7 +425,7 @@ uint32_t CcuMissionParser::ProcessEntry(DataInventory& dataInventory, const Infr
     *result = std::move(parsedData);
     const size_t missionRows = result->records.size();
     const size_t missionFiles = result->completedFiles.size();
-    if (!dataInventory.Inject(std::move(result)))
+    if (!dataInventory.Inject(std::move(result), context.GetDeviceId()))
     {
         ERROR("Inject CCU mission data failed");
         return ANALYSIS_ERROR;
@@ -466,8 +468,10 @@ bool CcuChannelParser::DecodeV6_1(const uint8_t* data, size_t size, std::vector<
     return records.size() - initialSize == CCU_V6_1_CHANNEL_COUNT;
 }
 
-uint32_t CcuChannelParser::ProcessEntry(DataInventory& dataInventory, const Infra::Context& context)
+uint32_t CcuChannelParser::ProcessEntry(const Infra::Context& context)
 {
+    DataInventory& dataInventory = DataInventory::GetInstance();
+
     if (context.GetChipID() != CHIP_V6_1_0 && context.GetChipID() != CHIP_V6_1_1)
     {
         ERROR("Unsupported chip id for CCU v6.1 channel parser: %", context.GetChipID());
@@ -488,7 +492,7 @@ uint32_t CcuChannelParser::ProcessEntry(DataInventory& dataInventory, const Infr
     *result = std::move(parsedData);
     const size_t channelRows = result->records.size();
     const size_t channelFiles = result->completedFiles.size();
-    if (!dataInventory.Inject(std::move(result)))
+    if (!dataInventory.Inject(std::move(result), context.GetDeviceId()))
     {
         ERROR("Inject CCU channel data failed");
         return ANALYSIS_ERROR;

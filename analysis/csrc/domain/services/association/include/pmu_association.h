@@ -64,16 +64,13 @@ class PmuAssociation : public Process
    private:
     void SplitPmu(std::vector<HalPmuData>& pmuData);
     void MergeContextPmuToDeviceTask(std::vector<HalPmuData*>& pmuVec, std::vector<DeviceTask>& deviceVec,
-                                     DataInventory& dataInventory, const DeviceContext& context, uint64_t& filterEnd);
+                                     const DeviceContext& context, uint64_t& filterEnd);
     size_t MergeBlockPmuToDeviceTask(std::vector<HalPmuData*>& pmuData, DeviceTask& deviceTask,
-                                     DataInventory& dataInventory, const DeviceContext& context, uint64_t& filterEnd);
-    void AssociationByPmuType(std::map<TaskId, std::vector<DeviceTask>>& deviceTask, DataInventory& dataInventory,
-                              const DeviceContext& context);
-    void CalculateContextPmu(HalPmuData& pmu, DeviceTask& task, DataInventory& dataInventory,
-                             const DeviceContext& context);
-    void CalculateContextPmuV6(HalPmuData& pmu, DeviceTask& task, DataInventory& dataInventory,
-                               const DeviceContext& context);
-    uint32_t ProcessEntry(Infra::DataInventory& dataInventory, const Infra::Context& context) override;
+                                     const DeviceContext& context, uint64_t& filterEnd);
+    void AssociationByPmuType(std::map<TaskId, std::vector<DeviceTask>>& deviceTask, const DeviceContext& context);
+    void CalculateContextPmu(HalPmuData& pmu, DeviceTask& task, const DeviceContext& context);
+    void CalculateContextPmuV6(HalPmuData& pmu, DeviceTask& task, const DeviceContext& context);
+    uint32_t ProcessEntry(const Infra::Context& context) override;
 
    private:
     std::map<TaskId, std::vector<HalPmuData*>> contextPmuTask_;

@@ -73,14 +73,15 @@ uint32_t AicpuParser::ParseDataItem(uint8_t *binaryData, uint32_t binaryDataSize
     return parser(binaryData, binaryDataSize, data, expandStatus);
 }
 
-uint32_t AicpuParser::ParseData(DataInventory &dataInventory, const Infra::Context &context)
+uint32_t AicpuParser::ParseData(const Infra::Context &context)
 {
+    DataInventory &dataInventory = DataInventory::GetInstance();
     // V6 下 taskId 为 32bit（16bit taskId 左移 16 位拼 streamId），streamId 保持上报原值，
     // 与 V5 及更早芯片的 16bit 展开规则不同，需切换到 AICPU_PARSER_V6 的解析项。
     const DeviceContext &deviceContext = static_cast<const DeviceContext &>(context);
     const bool isChipV6 = deviceContext.isChipV6();
     parserType_ = isChipV6 ? AICPU_PARSER_V6 : AICPU_PARSER;
-    auto streamExpandSpecData = dataInventory.GetPtr<StreamExpandSpec>();
+    auto streamExpandSpecData = dataInventory.GetPtr<StreamExpandSpec>(Common::HOST_ID);
     uint16_t expandStatus =
         streamExpandSpecData && streamExpandSpecData->expandStatus ? streamExpandSpecData->expandStatus : 0;
     auto trunkSize = this->GetTrunkSize();
@@ -108,12 +109,12 @@ uint32_t AicpuParser::ParseData(DataInventory &dataInventory, const Infra::Conte
     std::shared_ptr<DeviceStreamInfo> streamIdMapPtr;
     MAKE_SHARED_RETURN_VALUE(streamIdMapPtr, DeviceStreamInfo, ANALYSIS_ERROR, std::move(streamIdMap_));
     INFO("AicpuParser inject streamIdMap, size=%.", streamIdMapPtr->streamIdMap.size());
-    dataInventory.Inject(std::move(streamIdMapPtr));
+    dataInventory.Inject(std::move(streamIdMapPtr), DeviceId());
 
     std::shared_ptr<std::vector<AicpuData>> aicpuData;
     MAKE_SHARED_RETURN_VALUE(aicpuData, std::vector<AicpuData>, ANALYSIS_ERROR, std::move(aicpuData_));
     INFO("AicpuParser inject aicpuData, count=%.", aicpuData->size());
-    dataInventory.Inject(std::move(aicpuData));
+    dataInventory.Inject(std::move(aicpuData), DeviceId());
     return stat;
 }
 

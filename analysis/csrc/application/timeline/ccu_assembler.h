@@ -63,7 +63,7 @@ class CCUAssembler : public JsonAssembler
 
    private:
     void GenerateMetaData(std::unordered_map<uint16_t, uint32_t> &pidMap, const LayerInfo &layer);
-    uint8_t AssembleData(DataInventory &dataInventory, const std::string &profPath) override;
+    uint8_t AssembleData(const std::string &profPath) override;
 
    private:
 };

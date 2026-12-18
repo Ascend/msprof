@@ -225,10 +225,12 @@ void StepTraceProcess::SaveStepTraceTask()
     }
 }
 
-uint32_t StepTraceProcess::ProcessEntry(Infra::DataInventory& dataInventory, const Infra::Context&)
+uint32_t StepTraceProcess::ProcessEntry(const Infra::Context& context)
 {
+    DataInventory& dataInventory = DataInventory::GetInstance();
+
     INFO("Start to process step trace data");
-    auto trackData = dataInventory.GetPtr<std::vector<HalTrackData>>();
+    auto trackData = dataInventory.GetPtr<std::vector<HalTrackData>>(context.GetDeviceId());
     if (!trackData)
     {
         ERROR("Ts track data is null");
@@ -260,7 +262,7 @@ uint32_t StepTraceProcess::ProcessEntry(Infra::DataInventory& dataInventory, con
     SaveStepTraceTask();
     std::shared_ptr<StepTraceTaskMap> data;
     MAKE_SHARED_RETURN_VALUE(data, StepTraceTaskMap, ANALYSIS_ERROR, std::move(stepTraceTasks_));
-    dataInventory.Inject(std::move(data));
+    dataInventory.Inject(std::move(data), context.GetDeviceId());
     return Analysis::ANALYSIS_OK;
 }
 

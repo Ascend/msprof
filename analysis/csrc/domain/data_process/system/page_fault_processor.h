@@ -20,6 +20,7 @@
 #include <map>
 
 #include "analysis/csrc/domain/data_process/data_processor.h"
+#include "analysis/csrc/domain/entities/hal/include/hal_host_ge.h"
 #include "analysis/csrc/domain/entities/viewer_data/system/include/page_fault_data.h"
 #include "analysis/csrc/domain/valueobject/include/task_id.h"
 
@@ -37,11 +38,15 @@ class PageFaultProcessor : public DataProcessor
     explicit PageFaultProcessor(const std::string& profPath);
 
    private:
-    bool Process(DataInventory& dataInventory) override;
+    bool Process() override;
     bool ProcessSingleDevice(const std::string& devicePath, const std::map<TaskId, std::string>& taskOpMap,
                              std::vector<PageFaultData>& res);
     OriPageFaultData LoadData(const DBInfo& socPmuDB, const std::string& dbPath);
+    // 回退读库路径：TaskInfo 表组装 task -> op_name 映射
     bool LoadTaskOpMap(std::map<TaskId, std::string>& taskOpMap);
+    // 数据中心路径：用交接样本按同样的键规则组装 task -> op_name 映射（复现读库 SQL 的列与顺序）
+    static void FormatTaskOpMap(const std::vector<HostGeTaskInfoRow>& samples,
+                                std::map<TaskId, std::string>& taskOpMap);
     std::vector<PageFaultData> FormatData(const OriPageFaultData& oriData, uint16_t deviceId,
                                           const std::map<TaskId, std::string>& taskOpMap);
 };

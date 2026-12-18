@@ -18,8 +18,10 @@
 #include "analysis/csrc/domain/services/persistence/host/memcpy_info_dumper.h"
 
 #include <map>
+#include <utility>
 
 #include "analysis/csrc/domain/services/persistence/host/number_mapping.h"
+#include "analysis/csrc/infrastructure/data_inventory/include/data_inventory.h"
 
 namespace Analysis
 {
@@ -96,9 +98,32 @@ MemcpyRecord GenerateMemcpyRecordByTimestamp(MEMCPY_ASYNC_FORMAT &memcpyRecordMa
     return tmpMemcpyRecord;
 }
 
-MemcpyInfoDumper::MemcpyInfoDumper(const std::string &hostPath) : BaseDumper<MemcpyInfoDumper>(hostPath, "MemcpyInfo")
+MemcpyInfoDumper::MemcpyInfoDumper(const std::string &hostPath, bool publishInventory)
+    : BaseDumper<MemcpyInfoDumper>(hostPath, "MemcpyInfo"), publishInventory_(publishInventory)
 {
     MAKE_SHARED0_NO_OPERATION(database_, RuntimeDB);
+}
+
+bool MemcpyInfoDumper::DumpData(const MemcpyInfos &memcpyInfos)
+{
+    pendingSamples_.clear();
+    // 落库逻辑完全复用 BaseDumper::DumpData：建表/INSERT 语句与原有行为不变。
+    if (!BaseDumper<MemcpyInfoDumper>::DumpData(memcpyInfos))
+    {
+        pendingSamples_.clear();
+        return false;
+    }
+    if (publishInventory_ && !pendingSamples_.empty())
+    {
+        // 发布失败只影响优化效果（读方回退读库），不影响落库结果。
+        if (!Infra::DataInventory::GetInstance().Inject(
+                std::make_shared<std::vector<MemcpyInfoRow>>(std::move(pendingSamples_)), Common::HOST_ID))
+        {
+            ERROR("Inject MemcpyInfo samples failed, host data");
+        }
+    }
+    pendingSamples_.clear();
+    return true;
 }
 
 std::vector<MemcpyAsyncTask> MemcpyInfoDumper::GetMemcpyAsyncTasks()
@@ -153,6 +178,13 @@ MemcpyInfoData MemcpyInfoDumper::GenerateData(const MemcpyInfos &memcpyInfos)
     if (data.empty())
     {
         data.emplace_back(UINT32_MAX, UINT16_MAX, UINT32_MAX, UINT32_MAX, UINT16_MAX, UINT64_MAX, UINT16_MAX);
+    }
+    // 与落库行同源同量、零过滤（含兜底行）：按读方 SQL 列序生成数据中心样本。
+    pendingSamples_.reserve(data.size());
+    for (const auto &row : data)
+    {
+        pendingSamples_.push_back(MemcpyInfoRow{std::get<0>(row), std::get<1>(row), std::get<2>(row), std::get<3>(row),
+                                                std::get<4>(row), std::get<5>(row), std::get<6>(row)});
     }
     return data;
 }

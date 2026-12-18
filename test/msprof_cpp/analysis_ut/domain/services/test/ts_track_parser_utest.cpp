@@ -48,6 +48,8 @@ class TsTrackParserUtest : public Test {
 protected:
     void SetUp() override
     {
+        Infra::DataInventory::GetInstance().Reset();
+
         GlobalMockObject::verify();
         EXPECT_TRUE(File::CreateDir(TS_TRACK_PATH));
         EXPECT_TRUE(File::CreateDir(File::PathJoin({TS_TRACK_PATH, "data"})));
@@ -113,7 +115,7 @@ protected:
     }
 
 protected:
-    Infra::DataInventory dataInventory_;
+    Infra::DataInventory& dataInventory_ = Infra::DataInventory::GetInstance();
 };
 
 TEST_F(TsTrackParserUtest, ShouldReturnTaskFlipDataWhenParserRun)
@@ -125,7 +127,7 @@ TEST_F(TsTrackParserUtest, ShouldReturnTaskFlipDataWhenParserRun)
     std::vector<TaskFlip> taskFlip{CreateTaskFlip(0x0e, 1, 1, 100, 5),
                                    CreateTaskFlip(0x0e, 1, 1, INVALID_TIMESTAMP, 5)};
     WriteBin(taskFlip, File::PathJoin({TS_TRACK_PATH, "data"}), "ts_track.data.0.slice_0");
-    ASSERT_EQ(Analysis::ANALYSIS_OK, tsTrackParser.Run(dataInventory_, context));
+    ASSERT_EQ(Analysis::ANALYSIS_OK, tsTrackParser.Run(context));
     auto data = dataInventory_.GetPtr<std::vector<HalTrackData>>();
     ASSERT_EQ(2ul, data->size());
     for (int i = 0; i < data->size(); i++) {
@@ -143,7 +145,7 @@ TEST_F(TsTrackParserUtest, ShouldKeepFullTaskFlipStreamId)
     std::vector<TaskFlip> taskFlip{CreateTaskFlip(0x0e, 1, expectedStreamId, 100, 5)};
     WriteBin(taskFlip, File::PathJoin({TS_TRACK_PATH, "data"}), "ts_track.data.0.slice_0");
 
-    ASSERT_EQ(ANALYSIS_OK, tsTrackParser.Run(dataInventory_, context));
+    ASSERT_EQ(ANALYSIS_OK, tsTrackParser.Run(context));
     auto data = dataInventory_.GetPtr<std::vector<HalTrackData>>();
     ASSERT_NE(nullptr, data);
     ASSERT_EQ(1ul, data->size());
@@ -193,7 +195,7 @@ TEST_F(TsTrackParserUtest, ShouldDecodeShared16BitTrackLayoutsOnV6)
         context.deviceContextInfo.deviceFilePath = TS_TRACK_PATH;
         context.deviceContextInfo.deviceInfo.chipID = chip;
         TsTrackParser parser;
-        ASSERT_EQ(ANALYSIS_OK, parser.Run(dataInventory_, context));
+        ASSERT_EQ(ANALYSIS_OK, parser.Run(context));
         auto data = dataInventory_.GetPtr<std::vector<HalTrackData>>();
         ASSERT_NE(nullptr, data);
         ASSERT_EQ(3ul, data->size());
@@ -225,7 +227,7 @@ TEST_F(TsTrackParserUtest, ShouldReturnTaskFlipDataWhenMultiData)
     std::vector<TaskFlip> taskFlip2{CreateTaskFlip(0x0e, 1, 1, 100,  5),
                                     CreateTaskFlip(0x0e, 1, 1, INVALID_TIMESTAMP, 5)};
     WriteBin(taskFlip2, File::PathJoin({TS_TRACK_PATH, "data"}), "ts_track.data.0.slice_1");
-    ASSERT_EQ(tsTrackParser.Run(dataInventory_, context), Analysis::ANALYSIS_OK);
+    ASSERT_EQ(tsTrackParser.Run(context), Analysis::ANALYSIS_OK);
     auto data = dataInventory_.GetPtr<std::vector<HalTrackData>>();
     ASSERT_EQ(4ul, data->size());
     for (int i = 0; i < data->size(); i++) {
@@ -243,7 +245,7 @@ TEST_F(TsTrackParserUtest, ShouldReturnStepTraceDataWhenParser)
     std::vector<StepTrace> taskFlip1{CreateStepTrace(0x0A, 1, 0x8123, 10, 1),
                                      CreateStepTrace(0x0A, 1, 1, 20, 2)};
     WriteBin(taskFlip1, File::PathJoin({TS_TRACK_PATH, "data"}), "ts_track.data.0.slice_0");
-    ASSERT_EQ(tsTrackParser.Run(dataInventory_, context), Analysis::ANALYSIS_OK);
+    ASSERT_EQ(tsTrackParser.Run(context), Analysis::ANALYSIS_OK);
     auto data = dataInventory_.GetPtr<std::vector<HalTrackData>>();
     ASSERT_EQ(2ul, data->size());
     for (int i = 0; i < data->size(); i++) {
@@ -272,7 +274,7 @@ TEST_F(TsTrackParserUtest, ShouldDecodeNativeStepTraceForChipV6)
     std::vector<StepTraceV6> stepTrace{record};
     WriteBin(stepTrace, File::PathJoin({TS_TRACK_PATH, "data"}), "ts_track.data.0.slice_0");
 
-    ASSERT_EQ(ANALYSIS_OK, tsTrackParser.Run(dataInventory_, context));
+    ASSERT_EQ(ANALYSIS_OK, tsTrackParser.Run(context));
     auto data = dataInventory_.GetPtr<std::vector<HalTrackData>>();
     ASSERT_NE(nullptr, data);
     ASSERT_EQ(1ul, data->size());
@@ -292,7 +294,7 @@ TEST_F(TsTrackParserUtest, ShouldReturnParseErrorForUnsupportedTrackTag)
     std::vector<StepTrace> unsupported{CreateStepTrace(0x10, 1, 1, 10, 1)};
     WriteBin(unsupported, File::PathJoin({TS_TRACK_PATH, "data"}), "ts_track.data.0.slice_0");
 
-    ASSERT_EQ(PARSER_PARSE_DATA_ERROR, tsTrackParser.Run(dataInventory_, context));
+    ASSERT_EQ(PARSER_PARSE_DATA_ERROR, tsTrackParser.Run(context));
     auto data = dataInventory_.GetPtr<std::vector<HalTrackData>>();
     ASSERT_NE(nullptr, data);
     EXPECT_TRUE(data->empty());
@@ -307,7 +309,7 @@ TEST_F(TsTrackParserUtest, ShouldReturnTaskMemcpyDataWhenParser)
     std::vector<TaskMemcpy> taskFlip1{CreateTsTaskMemcpy(0x0B, 1, 10, 1, 0x8123),
                                       CreateTsTaskMemcpy(0x0B, 1, 20, 1)};
     WriteBin(taskFlip1, File::PathJoin({TS_TRACK_PATH, "data"}), "ts_track.data.0.slice_0");
-    ASSERT_EQ(tsTrackParser.Run(dataInventory_, context), Analysis::ANALYSIS_OK);
+    ASSERT_EQ(tsTrackParser.Run(context), Analysis::ANALYSIS_OK);
     auto data = dataInventory_.GetPtr<std::vector<HalTrackData>>();
     ASSERT_EQ(2ul, data->size());
     for (int i = 0; i < data->size(); i++) {
@@ -325,7 +327,7 @@ TEST_F(TsTrackParserUtest, ShouldReturnTaskTypeDataWhenParser)
     std::vector<TaskType> taskFlip1{CreateTsTaskType(0x0C, 1, 0x8123, 10, 1),
                                     CreateTsTaskType(0x0C, 1, 1, 20, 2)};
     WriteBin(taskFlip1, File::PathJoin({TS_TRACK_PATH, "data"}), "ts_track.data.0.slice_0");
-    ASSERT_EQ(tsTrackParser.Run(dataInventory_, context), Analysis::ANALYSIS_OK);
+    ASSERT_EQ(tsTrackParser.Run(context), Analysis::ANALYSIS_OK);
     auto data = dataInventory_.GetPtr<std::vector<HalTrackData>>();
     ASSERT_EQ(2ul, data->size());
     for (int i = 0; i < data->size(); i++) {
@@ -345,7 +347,7 @@ TEST_F(TsTrackParserUtest, ShouldReturnTaskFlipAndStepTraceDataWhenParser)
     std::vector<StepTrace> stepTrace{CreateStepTrace(0x0A, 1, 1, 100, 1),
                                      CreateStepTrace(0x0A, 1, 1, INVALID_TIMESTAMP, 2)};
     WriteBin(stepTrace, File::PathJoin({TS_TRACK_PATH, "data"}), "ts_track.data.0.slice_0");
-    ASSERT_EQ(tsTrackParser.Run(dataInventory_, context), Analysis::ANALYSIS_OK);
+    ASSERT_EQ(tsTrackParser.Run(context), Analysis::ANALYSIS_OK);
     auto data = dataInventory_.GetPtr<std::vector<HalTrackData>>();
     ASSERT_EQ(4ul, data->size());
     for (int i = 0; i < data->size(); i++) {
@@ -358,7 +360,7 @@ TEST_F(TsTrackParserUtest, ShouldReturnNoDataWhenPathError)
     TsTrackParser tsTrackParser;
     DeviceContext context;
     context.deviceContextInfo.deviceFilePath = "";
-    ASSERT_EQ(Analysis::ANALYSIS_OK, tsTrackParser.Run(dataInventory_, context));
+    ASSERT_EQ(Analysis::ANALYSIS_OK, tsTrackParser.Run(context));
     auto data = dataInventory_.GetPtr<std::vector<HalTrackData>>();
     ASSERT_EQ(0ul, data->size());
 }
@@ -371,7 +373,7 @@ TEST_F(TsTrackParserUtest, ShouldParseErrorWhenReserveException)
     std::vector<StepTrace> taskFlip1{CreateStepTrace(0x0A, 1, 1, 10, 1), CreateStepTrace(0x0A, 1, 1, 20, 2)};
     WriteBin(taskFlip1, File::PathJoin({TS_TRACK_PATH, "data"}), "ts_track.data.0.slice_0");
     MOCKER_CPP(&Reserve<HalTrackData>).stubs().will(returnValue(false));
-    ASSERT_EQ(Analysis::PARSER_PARSE_DATA_ERROR, tsTrackParser.Run(dataInventory_, context));
+    ASSERT_EQ(Analysis::PARSER_PARSE_DATA_ERROR, tsTrackParser.Run(context));
     MOCKER_CPP(&Reserve<HalTrackData>).reset();
 }
 
@@ -383,7 +385,7 @@ TEST_F(TsTrackParserUtest, ShouldNormalRunWhenGetOneFileSizeFail)
     std::vector<StepTrace> taskFlip1{CreateStepTrace(0x0A, 1, 1, 10, 1), CreateStepTrace(0x0A, 1, 1, 20, 2)};
     WriteBin(taskFlip1, File::PathJoin({TS_TRACK_PATH, "data"}), "ts_track.data.0.slice_0");
     MOCKER_CPP(&ftell).stubs().will(returnValue(INVALID_FILE_SIZE));
-    ASSERT_EQ(Analysis::ANALYSIS_OK, tsTrackParser.Run(dataInventory_, context));
+    ASSERT_EQ(Analysis::ANALYSIS_OK, tsTrackParser.Run(context));
 }
 
 TEST_F(TsTrackParserUtest, ShouldReturnBlockNumDataWhenParser)
@@ -394,7 +396,7 @@ TEST_F(TsTrackParserUtest, ShouldReturnBlockNumDataWhenParser)
     context.deviceContextInfo.deviceFilePath = TS_TRACK_PATH;
     std::vector<BlockNum> blockNumData{CreateTsBlockNum(0x0F, 1, 1, 10), CreateTsBlockNum(0x0F, 1, 2, 20)};
     WriteBin(blockNumData, File::PathJoin({TS_TRACK_PATH, "data"}), "ts_track.data.0.slice_0");
-    ASSERT_EQ(Analysis::ANALYSIS_OK, tsTrackParser.Run(dataInventory_, context));
+    ASSERT_EQ(Analysis::ANALYSIS_OK, tsTrackParser.Run(context));
     auto data = dataInventory_.GetPtr<std::vector<HalTrackData>>();
     ASSERT_EQ(2ul, data->size());
     for (int i = 0; i < data->size(); i++) {
@@ -413,7 +415,7 @@ TEST_F(TsTrackParserUtest, ShouldDecodeNativeBlockNumForChipV6)
     std::vector<BlockNum> blockNumData{CreateTsBlockNum(0x0F, taskId, streamId, 10)};
     WriteBin(blockNumData, File::PathJoin({TS_TRACK_PATH, "data"}), "ts_track.data.0.slice_0");
 
-    ASSERT_EQ(ANALYSIS_OK, tsTrackParser.Run(dataInventory_, context));
+    ASSERT_EQ(ANALYSIS_OK, tsTrackParser.Run(context));
     auto data = dataInventory_.GetPtr<std::vector<HalTrackData>>();
     ASSERT_NE(nullptr, data);
     ASSERT_EQ(1ul, data->size());
@@ -426,11 +428,11 @@ TEST_F(TsTrackParserUtest, ShouldApplyStreamExpansionToBlockNum)
     TsTrackParser tsTrackParser;
     DeviceContext context;
     context.deviceContextInfo.deviceFilePath = TS_TRACK_PATH;
-    ASSERT_TRUE(dataInventory_.Inject(std::make_shared<StreamExpandSpec>(StreamExpandSpec{1})));
+    ASSERT_TRUE(dataInventory_.Inject(std::make_shared<StreamExpandSpec>(StreamExpandSpec{1}), Common::HOST_ID));
     std::vector<BlockNum> blockNumData{CreateTsBlockNum(0x0F, 0x8007, 0x8005, 10)};
     WriteBin(blockNumData, File::PathJoin({TS_TRACK_PATH, "data"}), "ts_track.data.0.slice_0");
 
-    ASSERT_EQ(ANALYSIS_OK, tsTrackParser.Run(dataInventory_, context));
+    ASSERT_EQ(ANALYSIS_OK, tsTrackParser.Run(context));
     auto data = dataInventory_.GetPtr<std::vector<HalTrackData>>();
     ASSERT_NE(nullptr, data);
     ASSERT_EQ(1ul, data->size());
@@ -446,6 +448,6 @@ TEST_F(TsTrackParserUtest, ShouldAnalyzeErrorWhenReadDataFailed)
     std::vector<StepTrace> taskFlip1{CreateStepTrace(0x0A, 1, 1, 10, 1), CreateStepTrace(0x0A, 1, 1, 20, 2)};
     WriteBin(taskFlip1, File::PathJoin({TS_TRACK_PATH, "data"}), "ts_track.data.0.slice_0");
     MOCKER_CPP(&fread).stubs().will(returnValue(static_cast<size_t>(0)));
-    ASSERT_EQ(Analysis::PARSER_READ_DATA_ERROR, tsTrackParser.Run(dataInventory_, context));
+    ASSERT_EQ(Analysis::PARSER_READ_DATA_ERROR, tsTrackParser.Run(context));
 }
 }

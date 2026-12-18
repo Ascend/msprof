@@ -32,8 +32,10 @@ DdrSummaryAssembler::DdrSummaryAssembler(const std::string &name, const std::str
     headers_ = {"Device_id", "Metric", "Read(MB/s)", "Write(MB/s)"};
 }
 
-uint8_t DdrSummaryAssembler::AssembleData(Infra::DataInventory &dataInventory)
+uint8_t DdrSummaryAssembler::AssembleData()
 {
+    DataInventory &dataInventory = DataInventory::GetInstance();
+
     const auto data = dataInventory.GetPtr<std::vector<Domain::DDRData>>();
     if (data == nullptr || data->empty())
     {

@@ -56,6 +56,8 @@ class NpuModuleMemParserUTest : public testing::Test
    protected:
     void SetUp() override
     {
+        Infra::DataInventory::GetInstance().Reset();
+
         ASSERT_TRUE(Utils::File::CreateDir(ROOT_DIR));
         ASSERT_TRUE(Utils::File::CreateDir(DATA_DIR));
         ASSERT_TRUE(Utils::File::CreateDir(SQLITE_DIR));
@@ -111,15 +113,16 @@ TEST_F(NpuModuleMemParserUTest, ShouldParseAndPersistModuleMemory)
     ASSERT_TRUE(WriteBin(record, DATA_DIR, "npu_module_mem.data.0.slice_0"));
     NpuModuleMemParser parser;
     NpuModuleMemPersistence persistence;
-    Infra::DataInventory inventory;
+    Infra::DataInventory& inventory = Infra::DataInventory::GetInstance();
+    inventory.Reset();
     const DeviceContext context = CreateContext();
 
-    ASSERT_EQ(ANALYSIS_OK, parser.Run(inventory, context));
-    const auto parsedData = inventory.GetPtr<std::vector<HalNpuModuleMemData>>();
+    ASSERT_EQ(ANALYSIS_OK, parser.Run(context));
+    const auto parsedData = inventory.GetPtr<std::vector<HalNpuModuleMemData>>(context.GetDeviceId());
     ASSERT_NE(nullptr, parsedData);
     ASSERT_EQ(1UL, parsedData->size());
     EXPECT_EQ("NPU:3", parsedData->at(0).deviceType);
-    ASSERT_EQ(ANALYSIS_OK, persistence.Run(inventory, context));
+    ASSERT_EQ(ANALYSIS_OK, persistence.Run(context));
 
     const std::vector<NpuModuleMemRow> rows = QueryRows();
     ASSERT_EQ(1UL, rows.size());
@@ -132,9 +135,10 @@ TEST_F(NpuModuleMemParserUTest, ShouldParseAndPersistModuleMemory)
 TEST_F(NpuModuleMemParserUTest, ShouldSkipPersistenceWhenRawDataIsAbsent)
 {
     NpuModuleMemPersistence persistence;
-    Infra::DataInventory inventory;
+    Infra::DataInventory& inventory = Infra::DataInventory::GetInstance();
+    inventory.Reset();
 
-    EXPECT_EQ(ANALYSIS_OK, persistence.Run(inventory, CreateContext()));
+    EXPECT_EQ(ANALYSIS_OK, persistence.Run(CreateContext()));
     EXPECT_FALSE(Utils::File::Exist(Utils::File::PathJoin({SQLITE_DIR, "npu_module_mem.db"})));
 }
 
@@ -145,11 +149,12 @@ TEST_F(NpuModuleMemParserUTest, ShouldPersistTooLargeTotalSizeAsMinusOne)
     ASSERT_TRUE(WriteBin(record, DATA_DIR, "npu_module_mem.data.0.slice_0"));
     NpuModuleMemParser parser;
     NpuModuleMemPersistence persistence;
-    Infra::DataInventory inventory;
+    Infra::DataInventory& inventory = Infra::DataInventory::GetInstance();
+    inventory.Reset();
     const DeviceContext context = CreateContext();
 
-    ASSERT_EQ(ANALYSIS_OK, parser.Run(inventory, context));
-    ASSERT_EQ(ANALYSIS_OK, persistence.Run(inventory, context));
+    ASSERT_EQ(ANALYSIS_OK, parser.Run(context));
+    ASSERT_EQ(ANALYSIS_OK, persistence.Run(context));
     const std::vector<NpuModuleMemRow> rows = QueryRows();
     ASSERT_EQ(1UL, rows.size());
     EXPECT_EQ(-1, std::get<2>(rows[0]));

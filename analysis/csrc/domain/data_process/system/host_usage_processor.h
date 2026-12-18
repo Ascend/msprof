@@ -54,8 +54,8 @@ class HostUsageProcessor : public DataProcessor
     std::string processorName_;
 
    private:
-    bool Process(DataInventory &dataInventory) override;
-    virtual bool ProcessData(DataInventory &dataInventory, const ProfTimeRecord &record, const std::string &dbPath) = 0;
+    bool Process() override;
+    virtual bool ProcessData(const ProfTimeRecord &record, const std::string &dbPath) = 0;
 };
 
 class HostCpuUsageProcessor : public HostUsageProcessor
@@ -65,7 +65,7 @@ class HostCpuUsageProcessor : public HostUsageProcessor
     explicit HostCpuUsageProcessor(const std::string &profPath_);
 
    private:
-    bool ProcessData(DataInventory &dataInventory, const ProfTimeRecord &record, const std::string &dbPath) override;
+    bool ProcessData(const ProfTimeRecord &record, const std::string &dbPath) override;
 };
 
 class HostCpuFreqProcessor : public HostUsageProcessor
@@ -75,7 +75,7 @@ class HostCpuFreqProcessor : public HostUsageProcessor
     explicit HostCpuFreqProcessor(const std::string &profPath_);
 
    private:
-    bool ProcessData(DataInventory &dataInventory, const ProfTimeRecord &record, const std::string &dbPath) override;
+    bool ProcessData(const ProfTimeRecord &record, const std::string &dbPath) override;
 };
 
 class HostMemUsageProcessor : public HostUsageProcessor
@@ -85,7 +85,7 @@ class HostMemUsageProcessor : public HostUsageProcessor
     explicit HostMemUsageProcessor(const std::string &profPath_);
 
    private:
-    bool ProcessData(DataInventory &dataInventory, const ProfTimeRecord &record, const std::string &dbPath) override;
+    bool ProcessData(const ProfTimeRecord &record, const std::string &dbPath) override;
 };
 
 class HostDiskUsageProcessor : public HostUsageProcessor
@@ -95,7 +95,7 @@ class HostDiskUsageProcessor : public HostUsageProcessor
     explicit HostDiskUsageProcessor(const std::string &profPath_);
 
    private:
-    bool ProcessData(DataInventory &dataInventory, const ProfTimeRecord &record, const std::string &dbPath) override;
+    bool ProcessData(const ProfTimeRecord &record, const std::string &dbPath) override;
 };
 
 class HostNetworkUsageProcessor : public HostUsageProcessor
@@ -105,7 +105,7 @@ class HostNetworkUsageProcessor : public HostUsageProcessor
     explicit HostNetworkUsageProcessor(const std::string &profPath_);
 
    private:
-    bool ProcessData(DataInventory &dataInventory, const ProfTimeRecord &record, const std::string &dbPath) override;
+    bool ProcessData(const ProfTimeRecord &record, const std::string &dbPath) override;
 };
 
 class OSRuntimeApiProcessor : public HostUsageProcessor
@@ -115,7 +115,7 @@ class OSRuntimeApiProcessor : public HostUsageProcessor
     explicit OSRuntimeApiProcessor(const std::string &profPath_);
 
    private:
-    bool ProcessData(DataInventory &dataInventory, const ProfTimeRecord &record, const std::string &dbPath) override;
+    bool ProcessData(const ProfTimeRecord &record, const std::string &dbPath) override;
 };
 }  // namespace Domain
 }  // namespace Analysis

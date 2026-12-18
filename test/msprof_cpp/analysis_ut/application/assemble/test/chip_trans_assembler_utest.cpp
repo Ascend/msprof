@@ -62,9 +62,9 @@ class ChipTransAssemblerUTest : public testing::Test
     virtual void SetUp() { GlobalMockObject::verify(); }
 
    protected:
-    static DataInventory dataInventory_;
+    static DataInventory& dataInventory_;
 };
-DataInventory ChipTransAssemblerUTest::dataInventory_;
+DataInventory& ChipTransAssemblerUTest::dataInventory_ = DataInventory::GetInstance();
 
 static std::vector<PaLinkInfoData> GeneratePaLinkInfoData()
 {
@@ -125,7 +125,7 @@ static std::vector<PcieInfoData> GeneratePcieInfoData()
 TEST_F(ChipTransAssemblerUTest, ShouldReturnTrueWhenDataNotExists)
 {
     ChipTransAssembler assembler;
-    EXPECT_TRUE(assembler.Run(dataInventory_, PROF_PATH));
+    EXPECT_TRUE(assembler.Run(PROF_PATH));
 }
 
 std::string expectStr =
@@ -176,7 +176,7 @@ TEST_F(ChipTransAssemblerUTest, ShouldReturnTrueWhenDataAssembleSuccess)
     MAKE_SHARED_NO_OPERATION(dataS1, std::vector<PcieInfoData>, data1);
     dataInventory_.Inject(std::move(dataS1));
     MOCKER_CPP(&Context::GetPidFromInfoJson).stubs().will(returnValue(2328086));  // pid 2328086
-    EXPECT_TRUE(assembler.Run(dataInventory_, PROF_PATH));
+    EXPECT_TRUE(assembler.Run(PROF_PATH));
     auto files = File::GetOriginData(RESULT_PATH, {"msprof"}, {});
     EXPECT_EQ(1ul, files.size());
     FileReader reader(files.back());
@@ -194,5 +194,5 @@ TEST_F(ChipTransAssemblerUTest, ShouldReturnFalseWhenDataAssembleFail)
     dataInventory_.Inject(std::move(dataS));
     MOCKER_CPP(&Context::GetPidFromInfoJson).stubs().will(returnValue(2328086));  // pid 2328086
     MOCKER_CPP(&JsonEventSink::empty).stubs().will(returnValue(true));
-    EXPECT_FALSE(assembler.Run(dataInventory_, PROF_PATH));
+    EXPECT_FALSE(assembler.Run(PROF_PATH));
 }

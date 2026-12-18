@@ -93,13 +93,16 @@ class NetDevStatsProcessorUTest : public testing::Test
 
 TEST_F(NetDevStatsProcessorUTest, TestRunShouldReturnTrueWhenRunSuccess)
 {
+    DataInventory::GetInstance().Reset();
     auto processor = NetDevStatsProcessor(PROF_DIR);
-    DataInventory dataInventory;
-    EXPECT_TRUE(processor.Run(dataInventory, PROCESSOR_NAME_NETDEV_STATS));
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
+    EXPECT_TRUE(processor.Run(PROCESSOR_NAME_NETDEV_STATS));
 }
 
 TEST_F(NetDevStatsProcessorUTest, FewerThanTwoSamplesCannotProduceEventData)
 {
+    DataInventory::GetInstance().Reset();
     for (size_t sampleCount : {0UL, 1UL})
     {
         const auto profile = File::PathJoin({NETDEV_STATS_DIR, "PROF_" + std::to_string(sampleCount) + "_samples"});
@@ -117,8 +120,9 @@ TEST_F(NetDevStatsProcessorUTest, FewerThanTwoSamplesCannotProduceEventData)
         }
 
         NetDevStatsProcessor processor(profile);
-        DataInventory dataInventory;
-        EXPECT_FALSE(processor.Run(dataInventory, PROCESSOR_NAME_NETDEV_STATS));
+        DataInventory& dataInventory = DataInventory::GetInstance();
+        dataInventory.Reset();
+        EXPECT_FALSE(processor.Run(PROCESSOR_NAME_NETDEV_STATS));
         EXPECT_EQ(nullptr, dataInventory.GetPtr<std::vector<NetDevStatsEventData>>());
         EXPECT_TRUE(File::RemoveDir(profile, 0));
     }
@@ -126,6 +130,7 @@ TEST_F(NetDevStatsProcessorUTest, FewerThanTwoSamplesCannotProduceEventData)
 
 TEST_F(NetDevStatsProcessorUTest, MissingFormalTableAfterFailedParseFails)
 {
+    DataInventory::GetInstance().Reset();
     const auto profile = File::PathJoin({NETDEV_STATS_DIR, "PROF_missing_netdev"});
     const auto device = File::PathJoin({profile, DEVICE_SUFFIX});
     const auto sqliteDir = File::PathJoin({device, SQLITE});
@@ -134,75 +139,86 @@ TEST_F(NetDevStatsProcessorUTest, MissingFormalTableAfterFailedParseFails)
     ASSERT_TRUE(File::CreateDir(sqliteDir));
     DBRunner runner(File::PathJoin({sqliteDir, DB_SUFFIX}));
     ASSERT_TRUE(runner.CreateTable("NetDevStatsOriginalDataStage_interrupted", {{"value", "INTEGER"}}));
-    DataInventory dataInventory;
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     NetDevStatsProcessor processor(profile);
-    EXPECT_FALSE(processor.Run(dataInventory, PROCESSOR_NAME_NETDEV_STATS));
+    EXPECT_FALSE(processor.Run(PROCESSOR_NAME_NETDEV_STATS));
     EXPECT_TRUE(File::RemoveDir(profile, 0));
 }
 
 TEST_F(NetDevStatsProcessorUTest, TestRunShouldReturnFalseWhenGetOriginalDataFailed)
 {
+    DataInventory::GetInstance().Reset();
     auto processor = NetDevStatsProcessor(PROF_DIR);
-    DataInventory dataInventory;
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     MOCKER_CPP(&Context::GetProfTimeRecordInfo).stubs().will(returnValue(false));
-    EXPECT_FALSE(processor.Run(dataInventory, PROCESSOR_NAME_NETDEV_STATS));
+    EXPECT_FALSE(processor.Run(PROCESSOR_NAME_NETDEV_STATS));
     MOCKER_CPP(&Context::GetProfTimeRecordInfo).reset();
     // make DBRunner shared ptr failed
     MOCKER_CPP(&DBInfo::ConstructDBRunner).stubs().will(returnValue(false));
-    EXPECT_FALSE(processor.Run(dataInventory, PROCESSOR_NAME_NETDEV_STATS));
+    EXPECT_FALSE(processor.Run(PROCESSOR_NAME_NETDEV_STATS));
     MOCKER_CPP(&DBInfo::ConstructDBRunner).reset();
     // db里面表不存在
     MOCKER_CPP(&DataProcessor::CheckPathAndTable).stubs().will(returnValue(CHECK_FAILED));
-    EXPECT_FALSE(processor.Run(dataInventory, PROCESSOR_NAME_NETDEV_STATS));
+    EXPECT_FALSE(processor.Run(PROCESSOR_NAME_NETDEV_STATS));
     MOCKER_CPP(&DataProcessor::CheckPathAndTable).reset();
 }
 
 TEST_F(NetDevStatsProcessorUTest, TestRunShouldReturnFalseWhenProcessDataFailed)
 {
+    DataInventory::GetInstance().Reset();
     auto processor = NetDevStatsProcessor(PROF_DIR);
-    DataInventory dataInventory;
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     // QueryData failed
     // Keep the table-existence check successful so QueryCmd fails in ProcessData.
     MOCKER_CPP(&DataProcessor::CheckPathAndTable).stubs().will(returnValue(CHECK_SUCCESS));
     MOCKER_CPP(&Analysis::Infra::Connection::QueryCmd).stubs().will(returnValue(false));
-    EXPECT_FALSE(processor.Run(dataInventory, PROCESSOR_NAME_NETDEV_STATS));
+    EXPECT_FALSE(processor.Run(PROCESSOR_NAME_NETDEV_STATS));
     MOCKER_CPP(&Analysis::Infra::Connection::QueryCmd).reset();
     MOCKER_CPP(&DataProcessor::CheckPathAndTable).reset();
     // Reserve failed
     Analysis::Test::StubReserveFailureForVector<std::vector<NetDevStatsEventData>>();
-    EXPECT_FALSE(processor.Run(dataInventory, PROCESSOR_NAME_NETDEV_STATS));
+    EXPECT_FALSE(processor.Run(PROCESSOR_NAME_NETDEV_STATS));
     Analysis::Test::ResetReserveFailureForVector<std::vector<NetDevStatsEventData>>();
     // SaveToDataInventory failed
     MOCKER_CPP(&DataProcessor::SaveToDataInventory<NetDevStatsEventData>).stubs().will(returnValue(false));
-    EXPECT_FALSE(processor.Run(dataInventory, PROCESSOR_NAME_NETDEV_STATS));
+    EXPECT_FALSE(processor.Run(PROCESSOR_NAME_NETDEV_STATS));
     MOCKER_CPP(&DataProcessor::SaveToDataInventory<NetDevStatsEventData>).reset();
 }
 
 TEST_F(NetDevStatsProcessorUTest, TestRunShouldReturnFalseWhenComputeEventDataFailed)
 {
+    DataInventory::GetInstance().Reset();
     auto processor = NetDevStatsProcessor(PROF_DIR);
-    DataInventory dataInventory;
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     // 取到的数据为空
     MOCKER_CPP(&std::vector<NetDevStatsEventData>::empty).stubs().will(returnValue(true));
-    EXPECT_FALSE(processor.Run(dataInventory, PROCESSOR_NAME_NETDEV_STATS));
+    EXPECT_FALSE(processor.Run(PROCESSOR_NAME_NETDEV_STATS));
     MOCKER_CPP(&std::vector<NetDevStatsEventData>::empty).reset();
 }
 
 TEST_F(NetDevStatsProcessorUTest, TestRunShouldReturnFalseWhenProcessSingleDeviceFailed)
 {
+    DataInventory::GetInstance().Reset();
     auto processor = NetDevStatsProcessor(PROF_DIR);
-    DataInventory dataInventory;
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
 
     MOCKER_CPP(&Utils::GetDeviceIdByDevicePath).stubs().will(returnValue(static_cast<uint16_t>(UINT16_MAX)));
-    EXPECT_FALSE(processor.Run(dataInventory, PROCESSOR_NAME_NETDEV_STATS));
+    EXPECT_FALSE(processor.Run(PROCESSOR_NAME_NETDEV_STATS));
     MOCKER_CPP(&Utils::GetDeviceIdByDevicePath).reset();
 }
 
 TEST_F(NetDevStatsProcessorUTest, TestRunShouldComputeByteDiffAndBandwidthBetweenSamples)
 {
+    DataInventory::GetInstance().Reset();
     auto processor = NetDevStatsProcessor(PROF_DIR);
-    DataInventory dataInventory;
-    ASSERT_TRUE(processor.Run(dataInventory, PROCESSOR_NAME_NETDEV_STATS));
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
+    ASSERT_TRUE(processor.Run(PROCESSOR_NAME_NETDEV_STATS));
     auto res = dataInventory.GetPtr<std::vector<NetDevStatsEventData>>();
     ASSERT_NE(res, nullptr);
     // N 个采样产生 N-1 个相邻差分事件
@@ -237,6 +253,7 @@ TEST_F(NetDevStatsProcessorUTest, TestRunShouldComputeByteDiffAndBandwidthBetwee
 
 TEST_F(NetDevStatsProcessorUTest, TestRunShouldClampCounterResetAndSkipNonIncreasingSample)
 {
+    DataInventory::GetInstance().Reset();
     const auto profile = File::PathJoin({NETDEV_STATS_DIR, "PROF_counter_reset"});
     const auto device = File::PathJoin({profile, DEVICE_SUFFIX});
     const auto sqliteDir = File::PathJoin({device, SQLITE});
@@ -259,8 +276,9 @@ TEST_F(NetDevStatsProcessorUTest, TestRunShouldClampCounterResetAndSkipNonIncrea
     }
 
     auto processor = NetDevStatsProcessor(profile);
-    DataInventory dataInventory;
-    ASSERT_TRUE(processor.Run(dataInventory, PROCESSOR_NAME_NETDEV_STATS));
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
+    ASSERT_TRUE(processor.Run(PROCESSOR_NAME_NETDEV_STATS));
     auto res = dataInventory.GetPtr<std::vector<NetDevStatsEventData>>();
     ASSERT_NE(res, nullptr);
     ASSERT_EQ(res->size(), 1UL);
@@ -283,10 +301,12 @@ TEST_F(NetDevStatsProcessorUTest, TestRunShouldClampCounterResetAndSkipNonIncrea
 
 TEST_F(NetDevStatsProcessorUTest, TestRunShouldReturnTrueWhenCheckPathAndTableSuccess)
 {
+    DataInventory::GetInstance().Reset();
     auto processor = NetDevStatsProcessor(PROF_DIR);
-    DataInventory dataInventory;
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
 
     MOCKER_CPP(&DataProcessor::CheckPathAndTable).stubs().will(returnValue(NOT_EXIST));
-    EXPECT_TRUE(processor.Run(dataInventory, PROCESSOR_NAME_NETDEV_STATS));
+    EXPECT_TRUE(processor.Run(PROCESSOR_NAME_NETDEV_STATS));
     MOCKER_CPP(&DataProcessor::CheckPathAndTable).reset();
 }

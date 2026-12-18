@@ -127,8 +127,8 @@ class HcclCalculator : public Process
     static void FilterRecordsBeforeStartTime(std::vector<T>& data, double startTime, const std::string& dataName);
 
    private:
-    uint32_t ProcessEntry(DataInventory& dataInventory, const Context& context) override;
-    bool GetHcclData(DataInventory& dataInventory, uint64_t startTimeRawTimestamp);
+    uint32_t ProcessEntry(const Context& context) override;
+    bool GetHcclData(uint64_t startTimeRawTimestamp, uint16_t deviceId);
     bool MergeHcclTaskData(const std::shared_ptr<const std::vector<TopDownTask>>& ascendTasks,
                            const std::shared_ptr<const std::vector<HcclTask>>& hcclTasks,
                            std::vector<DeviceHcclTask>& deviceHcclTasks, uint64_t startTimeRawTimestamp);
@@ -146,7 +146,7 @@ class HcclCalculator : public Process
     static double CalculateBandwidth(double size, double duration);
     static uint16_t FindConsecutivePayloadTask(std::vector<DeviceHcclTask*> tasks, size_t idx);
     bool GetHcclStatisticsData(uint64_t clockMonotonicRaw, SampleInfo sampleInfo);
-    bool InjectData(DataInventory& inventory);
+    bool InjectData(uint16_t deviceId);
 
    private:
     std::vector<DeviceHcclOp> opData_;

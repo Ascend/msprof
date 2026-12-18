@@ -18,9 +18,12 @@
 
 #include "analysis/csrc/domain/services/persistence/device/lpm_info_persistence.h"
 
+#include <memory>
 #include <tuple>
+#include <utility>
 #include <vector>
 
+#include "analysis/csrc/domain/entities/hal/include/hal_freq.h"
 #include "analysis/csrc/domain/services/parser/freq/include/lpm_info_parser.h"
 #include "analysis/csrc/domain/services/persistence/device/persistence_utils.h"
 #include "analysis/csrc/infrastructure/dfx/error_code.h"
@@ -68,10 +71,12 @@ bool SaveSingleTable(const ProcessedData& data, const std::string& dbName, const
 }
 }  // namespace
 
-uint32_t LpmInfoPersistence::ProcessEntry(DataInventory& dataInventory, const Context& context)
+uint32_t LpmInfoPersistence::ProcessEntry(const Context& context)
 {
+    DataInventory& dataInventory = DataInventory::GetInstance();
+
     const auto& deviceContext = static_cast<const DeviceContext&>(context);
-    auto lpmInfoData = dataInventory.GetPtr<HalLpmInfoData>();
+    auto lpmInfoData = dataInventory.GetPtr<HalLpmInfoData>(context.GetDeviceId());
     if (lpmInfoData == nullptr)
     {
         ERROR("There is no LpmInfo data to persistence");
@@ -103,6 +108,18 @@ uint32_t LpmInfoPersistence::ProcessEntry(DataInventory& dataInventory, const Co
         {
             ERROR("Save FreqParse data failed: %", freqPath);
             return ANALYSIS_ERROR;
+        }
+        // 落库行不变；AIC 频率补充数据同样落进 FreqParse，发布独立类型避免与 FreqPersistence
+        // 争抢同一个 (type, deviceId)，读方取两份后按 deviceId 合并，不丢任一写方的数据。
+        std::vector<FreqLpmRow> samples;
+        samples.reserve(freqData.size());
+        for (const auto& row : freqData)
+        {
+            samples.push_back(FreqLpmRow{std::get<0>(row), static_cast<double>(std::get<1>(row))});
+        }
+        if (!dataInventory.Inject(std::make_shared<std::vector<FreqLpmRow>>(std::move(samples)), context.GetDeviceId()))
+        {
+            ERROR("Inject FreqParse lpm data failed, deviceId: %.", static_cast<uint32_t>(context.GetDeviceId()));
         }
     }
 

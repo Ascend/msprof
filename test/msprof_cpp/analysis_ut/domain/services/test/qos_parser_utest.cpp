@@ -86,6 +86,8 @@ class QosParserUTest : public testing::Test
    protected:
     void SetUp() override
     {
+        Infra::DataInventory::GetInstance().Reset();
+
         ASSERT_TRUE(Utils::File::CreateDir(ROOT_DIR));
         ASSERT_TRUE(Utils::File::CreateDir(DATA_DIR));
         ASSERT_TRUE(Utils::File::CreateDir(SQLITE_DIR));
@@ -121,9 +123,10 @@ TEST_F(QosParserUTest, ShouldParseV4Qos)
     ASSERT_TRUE(WriteBin(record, DATA_DIR, fileName));
     QosParser parser;
     QosPersistence persistence;
-    Infra::DataInventory inventory;
+    Infra::DataInventory& inventory = Infra::DataInventory::GetInstance();
+    inventory.Reset();
 
-    ASSERT_EQ(ANALYSIS_OK, parser.Run(inventory, CreateContext(CHIP_V4_1_0)));
+    ASSERT_EQ(ANALYSIS_OK, parser.Run(CreateContext(CHIP_V4_1_0)));
     EXPECT_FALSE(Utils::File::Exist(Utils::File::PathJoin({SQLITE_DIR, "qos.db"})));
     const auto parsedData = inventory.GetPtr<std::vector<HalQosBwData>>();
     ASSERT_NE(nullptr, parsedData);
@@ -132,7 +135,7 @@ TEST_F(QosParserUTest, ShouldParseV4Qos)
     EXPECT_EQ(INVALID_VALUE, parsedData->at(0).dieId);
     EXPECT_EQ(10U, parsedData->at(0).metrics.front());
     EXPECT_EQ(19U, parsedData->at(0).metrics.back());
-    ASSERT_EQ(ANALYSIS_OK, persistence.Run(inventory, CreateContext(CHIP_V4_1_0)));
+    ASSERT_EQ(ANALYSIS_OK, persistence.Run(CreateContext(CHIP_V4_1_0)));
     const std::vector<QosBwRow> rows = QueryRows();
     ASSERT_EQ(1UL, rows.size());
     EXPECT_EQ(1100U, std::get<0>(rows[0]));
@@ -155,10 +158,11 @@ TEST_F(QosParserUTest, ShouldParseContinuousQosRecordAcrossSlicesAndSkipComplete
     ASSERT_TRUE(WriteBin(completed, DATA_DIR, "qos.data.0.slice_3.done"));
     QosParser parser;
     QosPersistence persistence;
-    Infra::DataInventory inventory;
+    Infra::DataInventory& inventory = Infra::DataInventory::GetInstance();
+    inventory.Reset();
 
-    ASSERT_EQ(ANALYSIS_OK, parser.Run(inventory, CreateContext(CHIP_V4_1_0)));
-    ASSERT_EQ(ANALYSIS_OK, persistence.Run(inventory, CreateContext(CHIP_V4_1_0)));
+    ASSERT_EQ(ANALYSIS_OK, parser.Run(CreateContext(CHIP_V4_1_0)));
+    ASSERT_EQ(ANALYSIS_OK, persistence.Run(CreateContext(CHIP_V4_1_0)));
     const std::vector<QosBwRow> rows = QueryRows();
     ASSERT_EQ(2UL, rows.size());
     EXPECT_EQ(1100U, std::get<0>(rows[0]));
@@ -171,10 +175,11 @@ TEST_F(QosParserUTest, ShouldReturnSuccessWhenQosSourceDoesNotExist)
 {
     QosParser parser;
     QosPersistence persistence;
-    Infra::DataInventory inventory;
+    Infra::DataInventory& inventory = Infra::DataInventory::GetInstance();
+    inventory.Reset();
 
-    EXPECT_EQ(ANALYSIS_OK, parser.Run(inventory, CreateContext(CHIP_V4_1_0)));
-    EXPECT_EQ(ANALYSIS_OK, persistence.Run(inventory, CreateContext(CHIP_V4_1_0)));
+    EXPECT_EQ(ANALYSIS_OK, parser.Run(CreateContext(CHIP_V4_1_0)));
+    EXPECT_EQ(ANALYSIS_OK, persistence.Run(CreateContext(CHIP_V4_1_0)));
     EXPECT_FALSE(Utils::File::Exist(Utils::File::PathJoin({SQLITE_DIR, "qos.db"})));
 }
 
@@ -184,20 +189,22 @@ TEST_F(QosParserUTest, ShouldReturnErrorWhenQosPersistenceFails)
     ASSERT_TRUE(WriteBin(record, DATA_DIR, "qos.data.0.slice_0"));
     QosParser parser;
     QosPersistence persistence;
-    Infra::DataInventory inventory;
+    Infra::DataInventory& inventory = Infra::DataInventory::GetInstance();
+    inventory.Reset();
 
     MOCKER_CPP(&Infra::DBRunner::CreateTable).stubs().will(returnValue(false));
-    EXPECT_EQ(ANALYSIS_OK, parser.Run(inventory, CreateContext(CHIP_V4_1_0)));
-    EXPECT_EQ(ANALYSIS_ERROR, persistence.Run(inventory, CreateContext(CHIP_V4_1_0)));
+    EXPECT_EQ(ANALYSIS_OK, parser.Run(CreateContext(CHIP_V4_1_0)));
+    EXPECT_EQ(ANALYSIS_ERROR, persistence.Run(CreateContext(CHIP_V4_1_0)));
     MOCKER_CPP(&Infra::DBRunner::CreateTable).reset();
 }
 
 TEST_F(QosParserUTest, ShouldReturnErrorWhenQosPersistenceHasNoInputData)
 {
     QosPersistence persistence;
-    Infra::DataInventory inventory;
+    Infra::DataInventory& inventory = Infra::DataInventory::GetInstance();
+    inventory.Reset();
 
-    EXPECT_EQ(ANALYSIS_ERROR, persistence.Run(inventory, CreateContext(CHIP_V4_1_0)));
+    EXPECT_EQ(ANALYSIS_ERROR, persistence.Run(CreateContext(CHIP_V4_1_0)));
 }
 
 TEST_F(QosParserUTest, ShouldParseV6StarsQosWithoutCompletingSharedSourceFile)
@@ -210,10 +217,11 @@ TEST_F(QosParserUTest, ShouldParseV6StarsQosWithoutCompletingSharedSourceFile)
     ASSERT_TRUE(WriteBin(source, DATA_DIR, fileName));
     StarsSocProfileParser parser;
     QosPersistence persistence;
-    Infra::DataInventory inventory;
+    Infra::DataInventory& inventory = Infra::DataInventory::GetInstance();
+    inventory.Reset();
 
-    ASSERT_EQ(ANALYSIS_OK, parser.Run(inventory, CreateContext(CHIP_V6_1_0)));
-    ASSERT_EQ(ANALYSIS_OK, persistence.Run(inventory, CreateContext(CHIP_V6_1_0)));
+    ASSERT_EQ(ANALYSIS_OK, parser.Run(CreateContext(CHIP_V6_1_0)));
+    ASSERT_EQ(ANALYSIS_OK, persistence.Run(CreateContext(CHIP_V6_1_0)));
     const std::vector<QosBwRow> rows = QueryRows();
     ASSERT_EQ(1UL, rows.size());
     EXPECT_EQ(1300U, std::get<0>(rows[0]));
@@ -233,10 +241,11 @@ TEST_F(QosParserUTest, ShouldIgnoreV6StarsRecordWithInvalidMagicOrFunctionType)
     ASSERT_TRUE(WriteBin(invalidMagic, DATA_DIR, "stars_soc_profile.data.0.slice_0"));
     StarsSocProfileParser parser;
     QosPersistence persistence;
-    Infra::DataInventory inventory;
+    Infra::DataInventory& inventory = Infra::DataInventory::GetInstance();
+    inventory.Reset();
 
-    EXPECT_EQ(ANALYSIS_OK, parser.Run(inventory, CreateContext(CHIP_V6_2_0)));
-    EXPECT_EQ(ANALYSIS_OK, persistence.Run(inventory, CreateContext(CHIP_V6_2_0)));
+    EXPECT_EQ(ANALYSIS_OK, parser.Run(CreateContext(CHIP_V6_2_0)));
+    EXPECT_EQ(ANALYSIS_OK, persistence.Run(CreateContext(CHIP_V6_2_0)));
     EXPECT_FALSE(Utils::File::Exist(Utils::File::PathJoin({SQLITE_DIR, "qos.db"})));
 }
 }  // namespace

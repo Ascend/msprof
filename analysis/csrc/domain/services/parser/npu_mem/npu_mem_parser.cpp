@@ -108,8 +108,9 @@ bool NpuMemParser::ConvertTimestamp(HalNpuMemData &data, const DeviceContext &de
     return true;
 }
 
-uint32_t NpuMemParser::ParseData(Infra::DataInventory &dataInventory, const Infra::Context &context)
+uint32_t NpuMemParser::ParseData(const Infra::Context &context)
 {
+    Infra::DataInventory &dataInventory = Infra::DataInventory::GetInstance();
     const auto &deviceContext = static_cast<const DeviceContext &>(context);
     const auto parserItem = ParserItemFactory::GetParseItem(NPU_MEM_PARSER, GetParserItemType(deviceContext));
     if (parserItem == nullptr)
@@ -147,7 +148,7 @@ uint32_t NpuMemParser::ParseData(Infra::DataInventory &dataInventory, const Infr
     }
     std::shared_ptr<std::vector<HalNpuMemData>> data;
     MAKE_SHARED_RETURN_VALUE(data, std::vector<HalNpuMemData>, ANALYSIS_ERROR, std::move(parsedData));
-    dataInventory.Inject(std::move(data));
+    dataInventory.Inject(std::move(data), DeviceId());
     return ANALYSIS_OK;
 }
 

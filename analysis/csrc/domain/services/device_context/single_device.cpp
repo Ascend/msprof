@@ -24,8 +24,7 @@ namespace Analysis
 namespace Domain
 {
 
-bool RunSingleDevice(const std::string &devicePath, DeviceContext &context, Infra::DataInventory &inventory,
-                     std::string &statistics, const char *stopAt)
+bool RunSingleDevice(const std::string &devicePath, DeviceContext &context, std::string &statistics, const char *stopAt)
 {
     statistics.clear();
     const auto expectedChip = context.GetChipID();
@@ -55,7 +54,6 @@ bool RunSingleDevice(const std::string &devicePath, DeviceContext &context, Infr
     const auto scope = Utils::File::BaseName(scopePath);
     bindings.scopeChips[scope] = context.GetChipID();
     bindings.scopeContexts[scope] = std::shared_ptr<Infra::Context>(&context, [](Infra::Context *) {});
-    bindings.scopeInventories[scope] = std::shared_ptr<Infra::DataInventory>(&inventory, [](Infra::DataInventory *) {});
     bindings.scopePaths[scope] = devicePath;
     Application::TopoNodeCollection definitions;
     std::vector<Application::TopoNodeId> roots;
@@ -77,10 +75,7 @@ bool RunSingleDevice(const std::string &devicePath, DeviceContext &context, Infr
     init.creatorFactory = [](const Application::TopoBuildContext &) -> Infra::ProcessCreator
     {
         return []() -> std::unique_ptr<Infra::Process>
-        {
-            return std::unique_ptr<Infra::Process>(
-                new Application::TopoCallbackProcess([](Infra::DataInventory &) { return true; }));
-        };
+        { return std::unique_ptr<Infra::Process>(new Application::TopoCallbackProcess([]() { return true; })); };
     };
     definitions.emplace(init.id, std::move(init));
     Infra::RuntimeProcessCollection processes;
@@ -91,7 +86,7 @@ bool RunSingleDevice(const std::string &devicePath, DeviceContext &context, Infr
         return false;
     }
     Infra::ProcessControlOptions options;
-    options.releaseUnusedData = false;  // The legacy caller receives the completed inventory.
+    options.releaseUnusedData = false;  // 单设备旧路径不回收，行为与原来一致。
     Infra::ProcessControl control(processes, options);
     const bool success = control.ExecuteProcess();
     Infra::RecordProcessStat(control.GetExecuteStat(), devicePath, statistics);

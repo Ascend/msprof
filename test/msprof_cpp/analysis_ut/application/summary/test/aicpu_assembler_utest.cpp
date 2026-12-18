@@ -75,8 +75,9 @@ std::vector<std::string> ReadCsvLines(const std::string &filePath)
 }
 
 template <typename T>
-void InjectVector(DataInventory &dataInventory, const std::vector<T> &data)
+void InjectVector(const std::vector<T> &data)
 {
+    DataInventory& dataInventory = DataInventory::GetInstance();
     std::shared_ptr<std::vector<T>> holder;
     MAKE_SHARED_NO_OPERATION(holder, std::vector<T>, data);
     dataInventory.Inject(std::move(holder));
@@ -160,6 +161,8 @@ class AicpuAssemblerUTest : public testing::Test {
 protected:
     void SetUp() override
     {
+        DataInventory::GetInstance().Reset();
+
         if (File::Check(BASE_PATH)) {
             File::RemoveDir(BASE_PATH, DEPTH);
         }
@@ -178,8 +181,9 @@ protected:
 TEST_F(AicpuAssemblerUTest, ShouldReturnTrueWhenDataNotExist)
 {
     AicpuAssembler assembler(PROCESSOR_NAME_AICPU, PROF_PATH);
-    DataInventory dataInventory;
-    EXPECT_TRUE(assembler.Run(dataInventory));
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
+    EXPECT_TRUE(assembler.Run());
     EXPECT_TRUE(FindCsvByName(AICPU_NAME).empty());
     EXPECT_TRUE(FindCsvByName(AICPU_DP_NAME).empty());
     EXPECT_TRUE(FindCsvByName(AICPU_MI_NAME).empty());
@@ -187,13 +191,14 @@ TEST_F(AicpuAssemblerUTest, ShouldReturnTrueWhenDataNotExist)
 
 TEST_F(AicpuAssemblerUTest, ShouldReturnTrueWhenEmptyVectorsInjected)
 {
-    DataInventory dataInventory;
-    InjectVector(dataInventory, std::vector<AicpuSummaryData>());
-    InjectVector(dataInventory, std::vector<AicpuDpData>());
-    InjectVector(dataInventory, std::vector<AicpuMiData>());
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
+    InjectVector(std::vector<AicpuSummaryData>());
+    InjectVector(std::vector<AicpuDpData>());
+    InjectVector(std::vector<AicpuMiData>());
 
     AicpuAssembler assembler(PROCESSOR_NAME_AICPU, PROF_PATH);
-    EXPECT_TRUE(assembler.Run(dataInventory));
+    EXPECT_TRUE(assembler.Run());
     EXPECT_TRUE(FindCsvByName(AICPU_NAME).empty());
     EXPECT_TRUE(FindCsvByName(AICPU_DP_NAME).empty());
     EXPECT_TRUE(FindCsvByName(AICPU_MI_NAME).empty());
@@ -201,13 +206,14 @@ TEST_F(AicpuAssemblerUTest, ShouldReturnTrueWhenEmptyVectorsInjected)
 
 TEST_F(AicpuAssemblerUTest, ShouldWriteThreeCsvWhenAllDataExist)
 {
-    DataInventory dataInventory;
-    InjectVector(dataInventory, GenerateAicpuData());
-    InjectVector(dataInventory, GenerateDpData());
-    InjectVector(dataInventory, GenerateMiData());
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
+    InjectVector(GenerateAicpuData());
+    InjectVector(GenerateDpData());
+    InjectVector(GenerateMiData());
 
     AicpuAssembler assembler(PROCESSOR_NAME_AICPU, PROF_PATH);
-    EXPECT_TRUE(assembler.Run(dataInventory));
+    EXPECT_TRUE(assembler.Run());
 
     const std::string aicpuFile = FindCsvByName(AICPU_NAME);
     const std::string dpFile = FindCsvByName(AICPU_DP_NAME);
@@ -238,11 +244,12 @@ TEST_F(AicpuAssemblerUTest, ShouldWriteThreeCsvWhenAllDataExist)
 
 TEST_F(AicpuAssemblerUTest, ShouldWriteAicpuOnly)
 {
-    DataInventory dataInventory;
-    InjectVector(dataInventory, GenerateAicpuData());
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
+    InjectVector(GenerateAicpuData());
 
     AicpuAssembler assembler(PROCESSOR_NAME_AICPU, PROF_PATH);
-    EXPECT_TRUE(assembler.Run(dataInventory));
+    EXPECT_TRUE(assembler.Run());
     EXPECT_FALSE(FindCsvByName(AICPU_NAME).empty());
     EXPECT_TRUE(FindCsvByName(AICPU_DP_NAME).empty());
     EXPECT_TRUE(FindCsvByName(AICPU_MI_NAME).empty());
@@ -250,11 +257,12 @@ TEST_F(AicpuAssemblerUTest, ShouldWriteAicpuOnly)
 
 TEST_F(AicpuAssemblerUTest, ShouldWriteDpOnly)
 {
-    DataInventory dataInventory;
-    InjectVector(dataInventory, GenerateDpData());
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
+    InjectVector(GenerateDpData());
 
     AicpuAssembler assembler(PROCESSOR_NAME_AICPU, PROF_PATH);
-    EXPECT_TRUE(assembler.Run(dataInventory));
+    EXPECT_TRUE(assembler.Run());
     EXPECT_TRUE(FindCsvByName(AICPU_NAME).empty());
     EXPECT_FALSE(FindCsvByName(AICPU_DP_NAME).empty());
     EXPECT_TRUE(FindCsvByName(AICPU_MI_NAME).empty());
@@ -262,11 +270,12 @@ TEST_F(AicpuAssemblerUTest, ShouldWriteDpOnly)
 
 TEST_F(AicpuAssemblerUTest, ShouldWriteMiOnly)
 {
-    DataInventory dataInventory;
-    InjectVector(dataInventory, GenerateMiData());
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
+    InjectVector(GenerateMiData());
 
     AicpuAssembler assembler(PROCESSOR_NAME_AICPU, PROF_PATH);
-    EXPECT_TRUE(assembler.Run(dataInventory));
+    EXPECT_TRUE(assembler.Run());
     EXPECT_TRUE(FindCsvByName(AICPU_NAME).empty());
     EXPECT_TRUE(FindCsvByName(AICPU_DP_NAME).empty());
     EXPECT_FALSE(FindCsvByName(AICPU_MI_NAME).empty());

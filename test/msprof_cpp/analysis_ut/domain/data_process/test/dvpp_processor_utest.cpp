@@ -28,21 +28,25 @@ using namespace Analysis::Infra;
 
 TEST(DvppProcessorUTest, ShouldProduceNothingWhenProfilePathIsEmpty)
 {
-    DataInventory inventory;
+    DataInventory::GetInstance().Reset();
+    DataInventory& inventory = DataInventory::GetInstance();
+    inventory.Reset();
     DvppProcessor processor("");
-    EXPECT_TRUE(processor.Process(inventory));
+    EXPECT_TRUE(processor.Process());
     EXPECT_EQ(inventory.GetPtr<std::vector<DvppReportData>>(), nullptr);
 }
 
 TEST(DvppProcessorUTest, ShouldProduceNothingWhenDeviceHasNoPeripheralDb)
 {
+    DataInventory::GetInstance().Reset();
     const std::string profPath = "./dvpp_processor_utest_prof";
     ASSERT_TRUE(Analysis::Utils::File::CreateDir(profPath));
     ASSERT_TRUE(Analysis::Utils::File::CreateDir(profPath + "/device_0"));
 
-    DataInventory inventory;
+    DataInventory& inventory = DataInventory::GetInstance();
+    inventory.Reset();
     DvppProcessor processor(profPath);
-    EXPECT_TRUE(processor.Process(inventory));
+    EXPECT_TRUE(processor.Process());
     const auto output = inventory.GetPtr<std::vector<DvppReportData>>();
     EXPECT_TRUE(output == nullptr || output->empty());
 

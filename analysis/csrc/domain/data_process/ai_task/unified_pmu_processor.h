@@ -19,6 +19,7 @@
 #include <tuple>
 
 #include "analysis/csrc/domain/data_process/data_processor.h"
+#include "analysis/csrc/domain/entities/hal/include/hal_metric.h"
 #include "analysis/csrc/domain/entities/viewer_data/ai_task/include/unified_pmu_data.h"
 #include "analysis/csrc/domain/valueobject/include/task_id.h"
 #include "analysis/csrc/infrastructure/utils/time_utils.h"
@@ -45,30 +46,32 @@ class UnifiedPmuProcessor : public DataProcessor
     explicit UnifiedPmuProcessor(const std::string &profPath);
 
    private:
-    bool Process(DataInventory &dataInventory) override;
-    bool TaskBasedProcess(DataInventory &data_inventory);
-    bool SampleBasedProcess(DataInventory &data_inventory);
+    bool Process() override;
+    bool TaskBasedProcess();
+    bool SampleBasedProcess();
     static std::vector<std::string> GetAndCheckTableColumns(
         const std::unordered_map<std::string, uint16_t> &dbPathAndDeviceID, Analysis::Infra::DBInfo &metricDB);
     bool ProcessTaskBasedData(const std::unordered_map<std::string, uint16_t> &dbPathAndDeviceId,
                               Analysis::Infra::DBInfo &metricDB, std::vector<std::string> &headers,
-                              DataInventory &dataInventory);
+                              const std::shared_ptr<const MetricSummaryInventory> &inventory);
     bool ProcessTaskBasedDataByHeader(const std::pair<std::string, uint16_t> &dbPathAndDeviceId,
                                       Analysis::Infra::DBInfo &metricDB, const Utils::ProfTimeRecord &record,
                                       const std::string &header, std::vector<UnifiedTaskPmu> &processedData);
     UnifiedPmuProcessor::OTFormat GetTaskBasedData(const std::string &dbPath, const std::string &columnName,
                                                    DBInfo &metricDB);
+    // 数据中心交接行 -> 中间库单列取数拼出的原始行，与 GetTaskBasedData 的输出口径一致，
+    // 返回 false 表示交接行无法提供该列，调用方应回退读中间库。
+    bool ToOriData(const std::vector<MetricSummaryRow> &samples, const std::vector<std::string> &columnNames,
+                   const std::string &columnName, OTFormat &oriData);
     static uint64_t UpdateColumnName(std::string &columnName);
     bool FormatTaskBasedData(const OTFormat &oriData, std::vector<UnifiedTaskPmu> &processedData,
                              std::string columnName, const uint16_t &deviceId, const Utils::ProfTimeRecord &record);
-    bool SampleBasedTimelineProcess(const std::unordered_map<std::string, std::tuple<uint16_t, uint64_t>> &dbPathTable,
-                                    DataInventory &dataInventory);
+    bool SampleBasedTimelineProcess(const std::unordered_map<std::string, std::tuple<uint16_t, uint64_t>> &dbPathTable);
     UnifiedPmuProcessor::OSTFormat GetSampleBasedTimelineData(const std::string &dbPath);
     bool FormatSampleBasedTimelineData(const OSTFormat &oriData, std::vector<UnifiedSampleTimelinePmu> &processedData,
                                        const Utils::LocaltimeContext &localtimeContext, const double freq,
                                        const uint64_t coreType);
-    bool SampleBasedSummaryProcess(const std::unordered_map<std::string, std::tuple<uint16_t, uint64_t>> &dbPathTable,
-                                   DataInventory &dataInventory);
+    bool SampleBasedSummaryProcess(const std::unordered_map<std::string, std::tuple<uint16_t, uint64_t>> &dbPathTable);
     UnifiedPmuProcessor::OSSFormat GetSampleBasedSummaryData(const std::string &dbPath);
     bool FormatSampleBasedSummaryData(const OSSFormat &oriData, std::vector<UnifiedSampleSummaryPmu> &processedData,
                                       const uint16_t deviceId, const uint64_t coreType);

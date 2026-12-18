@@ -141,8 +141,8 @@ class MetricCalculator
         return flag;
     }
 
-    std::vector<double> CalculatePmuMetric(DataInventory &dataInventory, const DeviceContext &context,
-                                           CalculationElements &allParams, HalPmuData &pmuData, DeviceTask &task);
+    std::vector<double> CalculatePmuMetric(const DeviceContext &context, CalculationElements &allParams,
+                                           HalPmuData &pmuData, DeviceTask &task);
     virtual ~MetricCalculator() = default;
     virtual std::vector<std::string> GetPmuHeader() = 0;
     virtual bool CheckMetricEventValid(std::vector<uint32_t> &event) = 0;

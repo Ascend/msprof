@@ -17,6 +17,7 @@
 #define ANALYSIS_DOMAIN_SOC_BANDWIDTH_PROCESSOR_H
 
 #include "analysis/csrc/domain/data_process/data_processor.h"
+#include "analysis/csrc/domain/entities/hal/include/hal_log.h"
 #include "analysis/csrc/domain/entities/viewer_data/system/include/soc_bandwidth_data.h"
 
 namespace Analysis
@@ -34,11 +35,11 @@ class SocBandwidthProcessor : public DataProcessor
     explicit SocBandwidthProcessor(const std::string& profPaths);
 
    private:
-    bool Process(DataInventory& dataInventory) override;
-    bool ProcessSingleDevice(const std::string& devicePath, std::vector<SocBandwidthData>& res);
+    bool Process() override;
+    bool ProcessSingleDevice(const std::string& devicePath, bool skipDetailData, std::vector<SocBandwidthData>& res);
     OriSocDataFormat LoadData(const DBInfo& socProfilerDB, const std::string& dbPath);
-    std::vector<SocBandwidthData> FormatData(const OriSocDataFormat& oriData, const Utils::ProfTimeRecord& timeRecord,
-                                             const uint16_t deviceId);
+    std::vector<SocBandwidthData> FormatData(const std::vector<InterSocRow>& oriData,
+                                             const Utils::ProfTimeRecord& timeRecord, const uint16_t deviceId);
 };
 }  // namespace Domain
 }  // namespace Analysis

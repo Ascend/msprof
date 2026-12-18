@@ -18,13 +18,14 @@
 #define ANALYSIS_DOMAIN_MODEL_NAME_PROCESSOR_H
 
 #include "analysis/csrc/domain/data_process/data_processor.h"
+#include "analysis/csrc/domain/entities/hal/include/hal_host_ge.h"
 #include "analysis/csrc/domain/entities/viewer_data/ai_task/include/model_name_data.h"
 
 namespace Analysis
 {
 namespace Domain
 {
-// model_id, model_name
+// 中间库行（读库 SQL 列序）：model_id, model_name
 using OriModelNameDataFormat = std::vector<std::tuple<uint64_t, std::string>>;
 class ModelNameProcessor : public DataProcessor
 {
@@ -33,9 +34,17 @@ class ModelNameProcessor : public DataProcessor
     explicit ModelNameProcessor(const std::string &profPath);
 
    private:
-    bool Process(DataInventory &dataInventory) override;
-    OriModelNameDataFormat LoadData(const DBInfo &modelNameDB, const std::string &dbPath);
-    std::vector<ModelName> FormatData(const OriModelNameDataFormat &oriData);
+    bool Process() override;
+    // 数据中心路径：直接消费交接行（host 侧整表一份，键 HOST_ID）。
+    bool ProcessFromInventory(const std::vector<HostGeModelNameRow> &rows);
+    // 读库路径：独立实现，后续数据中心全覆盖后可直接删除本方法与 LoadData。
+    bool ProcessFromSqlite();
+    // 两条路径共用的格式化与落数收尾。
+    bool FormatAndSave(const std::vector<HostGeModelNameRow> &rows);
+    // 回退读库路径：行 tuple 平移为交接结构体
+    std::vector<HostGeModelNameRow> LoadData(const DBInfo &modelNameDB, const std::string &dbPath);
+    // 唯一的数据格式化入口：数据中心路径与读库回退路径都走这里
+    std::vector<ModelName> FormatData(const std::vector<HostGeModelNameRow> &samples);
 };
 }  // namespace Domain
 }  // namespace Analysis

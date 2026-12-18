@@ -69,8 +69,10 @@ void GenerateNpuMemTrace(const std::vector<NpuMemData> &npuMemData,
     }
 }
 
-uint8_t NpuMemAssembler::AssembleData(DataInventory &dataInventory, const std::string &profPath)
+uint8_t NpuMemAssembler::AssembleData(const std::string &profPath)
 {
+    DataInventory &dataInventory = DataInventory::GetInstance();
+
     auto npuMemData = dataInventory.GetPtr<std::vector<NpuMemData>>();
     if (npuMemData == nullptr)
     {

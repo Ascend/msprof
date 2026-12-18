@@ -49,6 +49,8 @@ class MsprofTxAssemblerUTest : public testing::Test
     }
     virtual void SetUp()
     {
+        DataInventory::GetInstance().Reset();
+
         if (File::Check(BASE_PATH))
         {
             File::RemoveDir(BASE_PATH, DEPTH);
@@ -59,14 +61,15 @@ class MsprofTxAssemblerUTest : public testing::Test
     }
 
    protected:
-    DataInventory dataInventory_;
+    DataInventory& dataInventory_ = DataInventory::GetInstance();
 };
 
-static void InjectTxData(DataInventory &dataInventory, const std::vector<MsprofTxHostData> &txData)
+static void InjectTxData(const std::vector<MsprofTxHostData> &txData)
 {
+    DataInventory& dataInventory = DataInventory::GetInstance();
     std::shared_ptr<std::vector<MsprofTxHostData>> txDataS;
     MAKE_SHARED_NO_OPERATION(txDataS, std::vector<MsprofTxHostData>, txData);
-    dataInventory.Inject(std::move(txDataS));
+    dataInventory.Inject(std::move(txDataS), Analysis::Common::HOST_ID);
 }
 
 static std::string ReadTraceContent(const std::string &prefix)
@@ -146,15 +149,15 @@ static std::vector<MsprofTxHostData> GenerateMultiThreadTxData()
 TEST_F(MsprofTxAssemblerUTest, ShouldReturnTrueWhenDataNotExists)
 {
     MsprofTxAssembler assembler;
-    EXPECT_TRUE(assembler.Run(dataInventory_, PROF_PATH));
+    EXPECT_TRUE(assembler.Run(PROF_PATH));
 }
 
 TEST_F(MsprofTxAssemblerUTest, ShouldReturnTrueWhenDataAssembleSuccess)
 {
     MsprofTxAssembler assembler;
     auto txData = GenerateTxAndExData();
-    InjectTxData(dataInventory_, txData);
-    EXPECT_TRUE(assembler.Run(dataInventory_, PROF_PATH));
+    InjectTxData(txData);
+    EXPECT_TRUE(assembler.Run(PROF_PATH));
     auto files = File::GetOriginData(RESULT_PATH, {"msprof"}, {});
     EXPECT_EQ(2ul, files.size());
     FileReader reader(files.back());
@@ -181,11 +184,11 @@ TEST_F(MsprofTxAssemblerUTest, ShouldReturnFalseWhenDataAssembleFail)
 {
     MsprofTxAssembler assembler;
     auto txData = GenerateTxAndExData();
-    InjectTxData(dataInventory_, txData);
+    InjectTxData(txData);
     std::string name = "main";
     MOCKER_CPP(&Context::GetPidNameFromInfoJson).stubs().will(returnValue(name));
     MOCKER_CPP(&JsonEventSink::empty).stubs().will(returnValue(true));
-    EXPECT_FALSE(assembler.Run(dataInventory_, PROF_PATH));
+    EXPECT_FALSE(assembler.Run(PROF_PATH));
 }
 
 TEST_F(MsprofTxAssemblerUTest, ShouldGenerateFlowStartWhenConnectionIdIsNotDefault)
@@ -201,9 +204,9 @@ TEST_F(MsprofTxAssemblerUTest, ShouldGenerateFlowStartWhenConnectionIdIsNotDefau
     exData.domain = "trace_domain";
     exData.message = "tx_ex_only";
     txData.push_back(exData);
-    InjectTxData(dataInventory_, txData);
+    InjectTxData(txData);
 
-    EXPECT_TRUE(assembler.Run(dataInventory_, PROF_PATH));
+    EXPECT_TRUE(assembler.Run(PROF_PATH));
 
     std::string content = ReadTraceContent(MSPROF_TX_FILE);
     std::string expectStr =
@@ -225,11 +228,11 @@ TEST_F(MsprofTxAssemblerUTest, ShouldUseContextPidNameAsProcessName)
 {
     MsprofTxAssembler assembler;
     auto txData = GenerateDefaultConnectionTxData();
-    InjectTxData(dataInventory_, txData);
+    InjectTxData(txData);
     std::string processName = "python_main";
     MOCKER_CPP(&Context::GetPidNameFromInfoJson).stubs().will(returnValue(processName));
 
-    EXPECT_TRUE(assembler.Run(dataInventory_, PROF_PATH));
+    EXPECT_TRUE(assembler.Run(PROF_PATH));
 
     std::string content = ReadTraceContent(MSPROF_TX_FILE);
     std::string expectStr =
@@ -249,9 +252,9 @@ TEST_F(MsprofTxAssemblerUTest, ShouldUseContextPidNameAsProcessName)
 TEST_F(MsprofTxAssemblerUTest, ShouldGenerateThreadMetadataForDistinctTids)
 {
     MsprofTxAssembler assembler;
-    InjectTxData(dataInventory_, GenerateMultiThreadTxData());
+    InjectTxData(GenerateMultiThreadTxData());
 
-    EXPECT_TRUE(assembler.Run(dataInventory_, PROF_PATH));
+    EXPECT_TRUE(assembler.Run(PROF_PATH));
 
     std::string content = ReadTraceContent(MSPROF_TX_FILE);
     std::string expectStr =
@@ -282,9 +285,9 @@ TEST_F(MsprofTxAssemblerUTest, ShouldKeepUnknownEventTypeEmpty)
     auto txData = GenerateDefaultConnectionTxData();
     txData.front().eventType = 65530;
     txData.front().message = "unknown_type";
-    InjectTxData(dataInventory_, txData);
+    InjectTxData(txData);
 
-    EXPECT_TRUE(assembler.Run(dataInventory_, PROF_PATH));
+    EXPECT_TRUE(assembler.Run(PROF_PATH));
 
     std::string content = ReadTraceContent(MSPROF_TX_FILE);
     std::string expectStr =

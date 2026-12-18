@@ -321,8 +321,10 @@ void OpSummaryAssembler::EmitOpSummary(std::vector<SortedOpRow> &rows, const Ass
     consumer.FinishCsv(fileName);
 }
 
-uint8_t OpSummaryAssembler::AssembleData(DataInventory &dataInventory)
+uint8_t OpSummaryAssembler::AssembleData()
 {
+    DataInventory &dataInventory = DataInventory::GetInstance();
+
     auto associatedTasks = dataInventory.GetPtr<AssociatedTaskCollection>();
     auto hcclOpData = dataInventory.GetPtr<std::vector<CommunicationOpData>>();
     auto metricData = dataInventory.GetPtr<MetricSummary>();

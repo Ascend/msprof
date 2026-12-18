@@ -49,8 +49,9 @@ bool QosParserBase::ParseDataItem(uint8_t *binaryData,
     return true;
 }
 
-uint32_t QosParserBase::ParseData(Infra::DataInventory &dataInventory, const Infra::Context &context)
+uint32_t QosParserBase::ParseData(const Infra::Context &context)
 {
+    Infra::DataInventory &dataInventory = Infra::DataInventory::GetInstance();
     const DeviceContext &deviceContext = static_cast<const DeviceContext &>(context);
     const Utils::SyscntConversionParams timeParams = deviceContext.GetSyscntConversionParams();
     const size_t recordCount = binaryDataSize / Analysis::QOS_STRUCT_SIZE;
@@ -87,7 +88,7 @@ uint32_t QosParserBase::ParseData(Infra::DataInventory &dataInventory, const Inf
     }
     std::shared_ptr<std::vector<HalQosBwData>> data;
     MAKE_SHARED_RETURN_VALUE(data, std::vector<HalQosBwData>, ANALYSIS_ERROR, std::move(parsedData));
-    dataInventory.Inject(std::move(data));
+    dataInventory.Inject(std::move(data), DeviceId());
     return ANALYSIS_OK;
 }
 

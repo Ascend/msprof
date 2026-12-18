@@ -76,11 +76,13 @@ std::vector<QosBwRow> GenerateProfileQosRows(const std::vector<HalLogData> &item
 }
 }  // namespace
 
-uint32_t QosPersistence::ProcessEntry(Infra::DataInventory &dataInventory, const Infra::Context &context)
+uint32_t QosPersistence::ProcessEntry(const Infra::Context &context)
 {
+    DataInventory &dataInventory = DataInventory::GetInstance();
+
     const auto &deviceContext = static_cast<const DeviceContext &>(context);
-    const auto v4Data = dataInventory.GetPtr<std::vector<HalQosBwData>>();
-    const auto socProfile = dataInventory.GetPtr<HalSocProfileData>();
+    const auto v4Data = dataInventory.GetPtr<std::vector<HalQosBwData>>(context.GetDeviceId());
+    const auto socProfile = dataInventory.GetPtr<HalSocProfileData>(context.GetDeviceId());
     INFO("start c model qos data process");
     if (v4Data == nullptr && socProfile == nullptr)
     {
@@ -89,6 +91,7 @@ uint32_t QosPersistence::ProcessEntry(Infra::DataInventory &dataInventory, const
     }
 
     std::vector<QosBwRow> rows;
+    std::vector<QosBwRow> profileRows;
     if (v4Data != nullptr)
     {
         auto v4Rows = GenerateQosRows(*v4Data);
@@ -97,7 +100,7 @@ uint32_t QosPersistence::ProcessEntry(Infra::DataInventory &dataInventory, const
     if (socProfile != nullptr)
     {
         const auto params = deviceContext.GetSyscntConversionParams();
-        auto profileRows = GenerateProfileQosRows(socProfile->items, params);
+        profileRows = GenerateProfileQosRows(socProfile->items, params);
         rows.insert(rows.end(), profileRows.begin(), profileRows.end());
     }
     if (rows.empty())
@@ -113,6 +116,26 @@ uint32_t QosPersistence::ProcessEntry(Infra::DataInventory &dataInventory, const
     {
         ERROR("Persist QoS raw data failed.");
         return ANALYSIS_ERROR;
+    }
+    // 落库行为不变；额外把 V6 派生的带宽数据发布到数据中心（V4 数据由解析侧 HalQosBwData 提供）。
+    std::vector<QosProfileBwData> samples;
+    if (!Utils::Reserve(samples, profileRows.size()))
+    {
+        return ANALYSIS_OK;
+    }
+    for (const auto &row : profileRows)
+    {
+        QosProfileBwData sample;
+        sample.timestamp = std::get<0>(row);
+        sample.dieId = std::get<1>(row);
+        sample.metrics = {std::get<2>(row), std::get<3>(row), std::get<4>(row), std::get<5>(row),  std::get<6>(row),
+                          std::get<7>(row), std::get<8>(row), std::get<9>(row), std::get<10>(row), std::get<11>(row)};
+        samples.emplace_back(sample);
+    }
+    if (!samples.empty() &&
+        !dataInventory.Inject(std::make_shared<std::vector<QosProfileBwData>>(samples), context.GetDeviceId()))
+    {
+        ERROR("Inject QoS profile data failed, deviceId: %.", context.GetDeviceId());
     }
     return ANALYSIS_OK;
 }

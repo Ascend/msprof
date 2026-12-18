@@ -57,8 +57,10 @@ void GenerateStarsSocTrace(const std::vector<SocBandwidthData> &socBandwidthData
     }
 }
 
-uint8_t StarsSocAssembler::AssembleData(DataInventory &dataInventory, const std::string &profPath)
+uint8_t StarsSocAssembler::AssembleData(const std::string &profPath)
 {
+    DataInventory &dataInventory = DataInventory::GetInstance();
+
     auto socBandwidthData = dataInventory.GetPtr<std::vector<SocBandwidthData>>();
     if (socBandwidthData == nullptr)
     {

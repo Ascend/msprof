@@ -46,6 +46,8 @@ class UbLlcSummaryAssemblerUTest : public testing::Test
    protected:
     void SetUp() override
     {
+        Infra::DataInventory::GetInstance().Reset();
+
         ASSERT_TRUE(Utils::File::CreateDir(BASE_PATH));
         ASSERT_TRUE(Utils::File::CreateDir(PROF_PATH));
         ASSERT_TRUE(Utils::File::CreateDir(RESULT_PATH));
@@ -58,14 +60,14 @@ class TestableUbSummaryAssembler : public UbSummaryAssembler
 {
    public:
     using UbSummaryAssembler::UbSummaryAssembler;
-    uint8_t Assemble(Infra::DataInventory &inventory) { return AssembleData(inventory); }
+    uint8_t Assemble() { return AssembleData(); }
 };
 
 class TestableLlcSummaryAssembler : public LlcSummaryAssembler
 {
    public:
     using LlcSummaryAssembler::LlcSummaryAssembler;
-    uint8_t Assemble(Infra::DataInventory &inventory) { return AssembleData(inventory); }
+    uint8_t Assemble() { return AssembleData(); }
 };
 
 TEST_F(UbLlcSummaryAssemblerUTest, ShouldExportUbTimestampAndBandwidthLikePython)
@@ -76,11 +78,12 @@ TEST_F(UbLlcSummaryAssemblerUTest, ShouldExportUbTimestampAndBandwidthLikePython
     row.timestamp = 1234567890123456789ULL;
     row.udmaRxBind = 123;
     row.udmaTxBind = 456;
-    Infra::DataInventory inventory;
+    Infra::DataInventory& inventory = Infra::DataInventory::GetInstance();
+    inventory.Reset();
     ASSERT_TRUE(inventory.Inject(std::make_shared<std::vector<Domain::UbData>>(1, row)));
     UbSummaryAssembler assembler(PROCESSOR_NAME_UB, PROF_PATH);
 
-    ASSERT_TRUE(assembler.Run(inventory));
+    ASSERT_TRUE(assembler.Run());
     const auto files = Utils::File::GetOriginData(RESULT_PATH, {UB_SUMMARY_NAME}, {});
     ASSERT_EQ(1UL, files.size());
     Utils::FileReader reader(files[0]);
@@ -105,11 +108,12 @@ TEST_F(UbLlcSummaryAssemblerUTest, ShouldExportUbRowsAcrossCsvBatches)
         row.udmaTxBind = 456;
         rows.push_back(row);
     }
-    Infra::DataInventory inventory;
+    Infra::DataInventory& inventory = Infra::DataInventory::GetInstance();
+    inventory.Reset();
     ASSERT_TRUE(inventory.Inject(std::make_shared<std::vector<Domain::UbData>>(std::move(rows))));
     UbSummaryAssembler assembler(PROCESSOR_NAME_UB, PROF_PATH);
 
-    ASSERT_TRUE(assembler.Run(inventory));
+    ASSERT_TRUE(assembler.Run());
     const auto files = Utils::File::GetOriginData(RESULT_PATH, {UB_SUMMARY_NAME}, {});
     ASSERT_EQ(1UL, files.size());
     Utils::FileReader reader(files[0]);
@@ -138,13 +142,14 @@ TEST_F(UbLlcSummaryAssemblerUTest, ShouldExportLlcAverageAndRealIds255And256)
     id255.throughput = 100;
     Domain::LLcSummaryData id256 = id255;
     id256.llcId = 256;
-    Infra::DataInventory inventory;
+    Infra::DataInventory& inventory = Infra::DataInventory::GetInstance();
+    inventory.Reset();
     ASSERT_TRUE(inventory.Inject(
         std::make_shared<std::vector<Domain::LLcSummaryData>>(
             std::vector<Domain::LLcSummaryData>{average, id255, id256})));
     LlcSummaryAssembler assembler(PROCESSOR_NAME_LLC, PROF_PATH);
 
-    ASSERT_TRUE(assembler.Run(inventory));
+    ASSERT_TRUE(assembler.Run());
     const auto files = Utils::File::GetOriginData(RESULT_PATH, {LLC_READ_WRITE_SUMMARY_NAME}, {});
     ASSERT_EQ(1UL, files.size());
     Utils::FileReader reader(files[0]);
@@ -171,11 +176,12 @@ TEST_F(UbLlcSummaryAssemblerUTest, ShouldExportLlcRowsAcrossCsvBatches)
         row.throughput = 100;
         rows.push_back(row);
     }
-    Infra::DataInventory inventory;
+    Infra::DataInventory& inventory = Infra::DataInventory::GetInstance();
+    inventory.Reset();
     ASSERT_TRUE(inventory.Inject(std::make_shared<std::vector<Domain::LLcSummaryData>>(std::move(rows))));
     LlcSummaryAssembler assembler(PROCESSOR_NAME_LLC, PROF_PATH);
 
-    ASSERT_TRUE(assembler.Run(inventory));
+    ASSERT_TRUE(assembler.Run());
     const auto files = Utils::File::GetOriginData(RESULT_PATH, {LLC_READ_WRITE_SUMMARY_NAME}, {});
     ASSERT_EQ(1UL, files.size());
     Utils::FileReader reader(files[0]);
@@ -189,29 +195,31 @@ TEST_F(UbLlcSummaryAssemblerUTest, ShouldExportLlcRowsAcrossCsvBatches)
 
 TEST_F(UbLlcSummaryAssemblerUTest, ShouldSkipMissingUbDataAndFailOnEmptyUbData)
 {
-    Infra::DataInventory inventory;
+    Infra::DataInventory& inventory = Infra::DataInventory::GetInstance();
+    inventory.Reset();
     TestableUbSummaryAssembler assembler(PROCESSOR_NAME_UB, PROF_PATH);
-    EXPECT_EQ(DATA_NOT_EXIST, assembler.Assemble(inventory));
-    EXPECT_TRUE(assembler.Run(inventory));
+    EXPECT_EQ(DATA_NOT_EXIST, assembler.Assemble());
+    EXPECT_TRUE(assembler.Run());
     EXPECT_TRUE(Utils::File::GetOriginData(RESULT_PATH, {UB_SUMMARY_NAME}, {}).empty());
 
     ASSERT_TRUE(inventory.Inject(std::make_shared<std::vector<Domain::UbData>>()));
-    EXPECT_EQ(ASSEMBLE_FAILED, assembler.Assemble(inventory));
-    EXPECT_FALSE(assembler.Run(inventory));
+    EXPECT_EQ(ASSEMBLE_FAILED, assembler.Assemble());
+    EXPECT_FALSE(assembler.Run());
     EXPECT_TRUE(Utils::File::GetOriginData(RESULT_PATH, {UB_SUMMARY_NAME}, {}).empty());
 }
 
 TEST_F(UbLlcSummaryAssemblerUTest, ShouldSkipMissingLlcDataAndFailOnEmptyLlcData)
 {
-    Infra::DataInventory inventory;
+    Infra::DataInventory& inventory = Infra::DataInventory::GetInstance();
+    inventory.Reset();
     TestableLlcSummaryAssembler assembler(PROCESSOR_NAME_LLC, PROF_PATH);
-    EXPECT_EQ(DATA_NOT_EXIST, assembler.Assemble(inventory));
-    EXPECT_TRUE(assembler.Run(inventory));
+    EXPECT_EQ(DATA_NOT_EXIST, assembler.Assemble());
+    EXPECT_TRUE(assembler.Run());
     EXPECT_TRUE(Utils::File::GetOriginData(RESULT_PATH, {LLC_READ_WRITE_SUMMARY_NAME}, {}).empty());
 
     ASSERT_TRUE(inventory.Inject(std::make_shared<std::vector<Domain::LLcSummaryData>>()));
-    EXPECT_EQ(ASSEMBLE_FAILED, assembler.Assemble(inventory));
-    EXPECT_FALSE(assembler.Run(inventory));
+    EXPECT_EQ(ASSEMBLE_FAILED, assembler.Assemble());
+    EXPECT_FALSE(assembler.Run());
     EXPECT_TRUE(Utils::File::GetOriginData(RESULT_PATH, {LLC_READ_WRITE_SUMMARY_NAME}, {}).empty());
 }
 }  // namespace

@@ -88,7 +88,9 @@ Mc2CommInfo MakeCommInfo(const std::string& groupName, int64_t rankSize, uint32_
 class KfcCalculatorUTest : public testing::Test
 {
    protected:
-    void SetUp() override { calculator_ = std::make_shared<KfcCalculator>(); }
+    void SetUp() override {
+        Analysis::Infra::DataInventory::GetInstance().Reset();
+ calculator_ = std::make_shared<KfcCalculator>(); }
 
     void TearDown() override { calculator_.reset(); }
 
@@ -736,7 +738,8 @@ TEST_F(KfcCalculatorUTest, TestCalculateWhenLevel0SkipsReport)
 // ProcessEntry：无 mc2 通信域 → 优雅跳过，返回 ANALYSIS_OK，不注入数据
 TEST_F(KfcCalculatorUTest, TestProcessEntryWhenMc2CommInfoMissingThenSkipOk)
 {
-    Analysis::Infra::DataInventory dataInventory;
+    Analysis::Infra::DataInventory& dataInventory = Analysis::Infra::DataInventory::GetInstance();
+    dataInventory.Reset();
 
     std::vector<HcclOp> hcclOps;
     HcclOp op;
@@ -753,7 +756,7 @@ TEST_F(KfcCalculatorUTest, TestProcessEntryWhenMc2CommInfoMissingThenSkipOk)
 
     KfcCalculator calculator;
     Analysis::Domain::DeviceContext context;
-    ASSERT_EQ(Analysis::ANALYSIS_OK, calculator.Run(dataInventory, context));
+    ASSERT_EQ(Analysis::ANALYSIS_OK, calculator.Run(context));
     EXPECT_EQ(dataInventory.GetPtr<std::vector<KfcTaskRecord>>(), nullptr);
     EXPECT_EQ(dataInventory.GetPtr<std::vector<KfcOpRecord>>(), nullptr);
     EXPECT_EQ(dataInventory.GetPtr<std::vector<KfcOpStatistics>>(), nullptr);
@@ -762,7 +765,8 @@ TEST_F(KfcCalculatorUTest, TestProcessEntryWhenMc2CommInfoMissingThenSkipOk)
 // ProcessEntry：无 aicpu kernel（op_name 缺失）→ 优雅跳过，返回 ANALYSIS_OK
 TEST_F(KfcCalculatorUTest, TestProcessEntryWhenNoAicpuKernelThenSkipOk)
 {
-    Analysis::Infra::DataInventory dataInventory;
+    Analysis::Infra::DataInventory& dataInventory = Analysis::Infra::DataInventory::GetInstance();
+    dataInventory.Reset();
 
     std::vector<HcclOp> hcclOps;
     HcclOp op;
@@ -779,11 +783,11 @@ TEST_F(KfcCalculatorUTest, TestProcessEntryWhenNoAicpuKernelThenSkipOk)
 
     std::vector<Mc2CommInfo> commInfos;
     commInfos.emplace_back(MakeCommInfo("g1", 8, 1, {1}));
-    dataInventory.Inject(std::make_shared<std::vector<Mc2CommInfo>>(commInfos));
+    dataInventory.Inject(std::make_shared<std::vector<Mc2CommInfo>>(commInfos), Analysis::Common::HOST_ID);
 
     KfcCalculator calculator;
     Analysis::Domain::DeviceContext context;
-    ASSERT_EQ(Analysis::ANALYSIS_OK, calculator.Run(dataInventory, context));
+    ASSERT_EQ(Analysis::ANALYSIS_OK, calculator.Run(context));
     EXPECT_EQ(dataInventory.GetPtr<std::vector<KfcTaskRecord>>(), nullptr);
     EXPECT_EQ(dataInventory.GetPtr<std::vector<KfcOpRecord>>(), nullptr);
     EXPECT_EQ(dataInventory.GetPtr<std::vector<KfcOpStatistics>>(), nullptr);
@@ -792,16 +796,18 @@ TEST_F(KfcCalculatorUTest, TestProcessEntryWhenNoAicpuKernelThenSkipOk)
 // ProcessEntry：上游数据缺失（无 ASCEND_TASK / HCCL_OP）→ 返回 ANALYSIS_ERROR
 TEST_F(KfcCalculatorUTest, TestProcessEntryWhenDataMissingThenError)
 {
-    Analysis::Infra::DataInventory dataInventory;
+    Analysis::Infra::DataInventory& dataInventory = Analysis::Infra::DataInventory::GetInstance();
+    dataInventory.Reset();
     KfcCalculator calculator;
     Analysis::Domain::DeviceContext context;
-    ASSERT_EQ(Analysis::ANALYSIS_ERROR, calculator.Run(dataInventory, context));
+    ASSERT_EQ(Analysis::ANALYSIS_ERROR, calculator.Run(context));
 }
 
 // ProcessEntry：全链路注入上游数据 → HCCL/MC2 任务、MC2 算子与报表均注入 DataInventory
 TEST_F(KfcCalculatorUTest, TestProcessEntryWhenSuccessThenInjectData)
 {
-    Analysis::Infra::DataInventory dataInventory;
+    Analysis::Infra::DataInventory& dataInventory = Analysis::Infra::DataInventory::GetInstance();
+    dataInventory.Reset();
 
     std::vector<HcclOp> hcclOps;
     HcclOp op;
@@ -825,7 +831,7 @@ TEST_F(KfcCalculatorUTest, TestProcessEntryWhenSuccessThenInjectData)
     std::vector<Mc2CommInfo> commInfos;
     commInfos.emplace_back(MakeCommInfo("g1", 8, 1, {1, 2}));
     commInfos.emplace_back(MakeCommInfo("g2", 4, 2, {1, 2}));
-    dataInventory.Inject(std::make_shared<std::vector<Mc2CommInfo>>(commInfos));
+    dataInventory.Inject(std::make_shared<std::vector<Mc2CommInfo>>(commInfos), Analysis::Common::HOST_ID);
 
     AicpuOpNameMap opMap;
     opMap[TaskId(1u, 0u, 100u, 0u)] = "kfc_hccl_op";
@@ -859,7 +865,7 @@ TEST_F(KfcCalculatorUTest, TestProcessEntryWhenSuccessThenInjectData)
 
     KfcCalculator calculator;
     Analysis::Domain::DeviceContext context;
-    ASSERT_EQ(Analysis::ANALYSIS_OK, calculator.Run(dataInventory, context));
+    ASSERT_EQ(Analysis::ANALYSIS_OK, calculator.Run(context));
 
     auto taskData = dataInventory.GetPtr<std::vector<KfcTaskRecord>>();
     ASSERT_NE(taskData, nullptr);

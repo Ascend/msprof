@@ -26,8 +26,32 @@ using namespace Analysis::Application;
 using namespace Analysis::Common;
 ComputeTaskInfoProcessor::ComputeTaskInfoProcessor(const std::string &profPath) : DataProcessor(profPath) {}
 
-bool ComputeTaskInfoProcessor::Process(DataInventory &dataInventory)
+bool ComputeTaskInfoProcessor::Process()
 {
+    DataInventory &dataInventory = DataInventory::GetInstance();
+
+    // host 侧整表只有一份（键 HOST_ID）：指针非空即表示数据中心有该类型数据（即便表为空），
+    // 不再以「数据是否为空」判断来源，避免「数据中心命中但无数据」被误判为未命中而回退读库。
+    const auto hostRows = dataInventory.GetHostPtr<std::vector<HostGeTaskInfoRow>>();
+    if (hostRows != nullptr)
+    {
+        return ProcessFromInventory(*hostRows);
+    }
+    return ProcessFromSqlite();
+}
+
+bool ComputeTaskInfoProcessor::ProcessFromInventory(const std::vector<HostGeTaskInfoRow> &rows)
+{
+    DataInventory &dataInventory = DataInventory::GetInstance();
+
+    return FormatAndSave(rows);
+}
+
+bool ComputeTaskInfoProcessor::ProcessFromSqlite()
+{
+    DataInventory &dataInventory = DataInventory::GetInstance();
+
+    // 数据中心没有该类型数据（未写成功、host 解析被跳过或复用中间库）时回退原读库路径。
     DBInfo geInfoDB("ge_info.db", "TaskInfo");
     std::string dbPath = Utils::File::PathJoin({profPath_, HOST, SQLITE, geInfoDB.dbName});
     if (!geInfoDB.ConstructDBRunner(dbPath))
@@ -44,19 +68,37 @@ bool ComputeTaskInfoProcessor::Process(DataInventory &dataInventory)
     {
         return true;
     }
-    auto hashMap = dataInventory.GetPtr<std::unordered_map<std::string, std::string>>();
+    auto rows = LoadData(geInfoDB, dbPath);
+    if (rows.empty())
+    {
+        ERROR("TaskInfo original data is empty. DBPath is %", dbPath);
+        return false;
+    }
+    return FormatAndSave(rows);
+}
+
+bool ComputeTaskInfoProcessor::FormatAndSave(const std::vector<HostGeTaskInfoRow> &samples)
+{
+    DataInventory &dataInventory = DataInventory::GetInstance();
+
+    if (samples.empty())
+    {
+        WARN("No task info data to format.");
+        return true;
+    }
+    auto hashMap = dataInventory.GetPtr<std::unordered_map<std::string, std::string>>(Common::HOST_ID);
     if (hashMap == nullptr)
     {
         ERROR("Can't get hash data.");
         return false;
     }
-    auto formatData = LoadData(geInfoDB, dbPath, *hashMap);
+    auto formatData = FormatData(samples, *hashMap);
     if (formatData.empty())
     {
-        ERROR("TaskInfo format data is empty. DBPath is %", dbPath);
+        ERROR("TaskInfo format data is empty. profPath is %", profPath_);
         return false;
     }
-    if (!SaveToDataInventory<TaskInfoData>(std::move(formatData), dataInventory, PROCESSOR_NAME_COMPUTE_TASK_INFO))
+    if (!SaveToDataInventory<TaskInfoData>(std::move(formatData), PROCESSOR_NAME_COMPUTE_TASK_INFO))
     {
         ERROR("Save data failed, %.", PROCESSOR_NAME_COMPUTE_TASK_INFO);
         return false;
@@ -64,11 +106,10 @@ bool ComputeTaskInfoProcessor::Process(DataInventory &dataInventory)
     return true;
 }
 
-std::vector<TaskInfoData> ComputeTaskInfoProcessor::LoadData(
-    const DBInfo &taskInfoDB, const std::string &dbPath, const std::unordered_map<std::string, std::string> &hashMap)
+std::vector<HostGeTaskInfoRow> ComputeTaskInfoProcessor::LoadData(const DBInfo &taskInfoDB, const std::string &dbPath)
 {
     std::vector<TaskInfoFormat> oriData;
-    std::vector<TaskInfoData> res;
+    std::vector<HostGeTaskInfoRow> res;
     if (taskInfoDB.dbRunner == nullptr)
     {
         ERROR("Create % connection failed.", dbPath);
@@ -96,20 +137,63 @@ std::vector<TaskInfoData> ComputeTaskInfoProcessor::LoadData(
         ERROR("Reserve for TaskInfo data failed");
         return res;
     }
+    for (const auto &row : oriData)
+    {
+        // 读库 SQL 列序与交接结构体字段序一致，逐列平移
+        HostGeTaskInfoRow sample;
+        std::tie(sample.hashId, sample.modelId, sample.opName, sample.streamId, sample.taskId, sample.blockNum,
+                 sample.mixBlockNum, sample.taskType, sample.opType, sample.opFlag, sample.batchId, sample.inputFormats,
+                 sample.inputDataTypes, sample.inputShapes, sample.outputFormats, sample.outputDataTypes,
+                 sample.outputShapes, sample.deviceId, sample.contextId, sample.opState, sample.gridDim,
+                 sample.blockDim) = row;
+        res.push_back(sample);
+    }
+    return res;
+}
+
+std::vector<TaskInfoData> ComputeTaskInfoProcessor::FormatData(
+    const std::vector<HostGeTaskInfoRow> &samples, const std::unordered_map<std::string, std::string> &hashMap)
+{
+    std::vector<TaskInfoData> res;
+    if (!Utils::Reserve(res, samples.size()))
+    {
+        ERROR("Reserve for TaskInfo data failed");
+        return res;
+    }
     TaskInfoData data;
     ShapeInfo info;
-    std::string hashId;
-    for (auto &node : oriData)
+    for (const auto &sample : samples)
     {
-        std::tie(hashId, data.modelId, data.opName, data.streamId, data.taskId, data.blockNum, data.mixBlockNum,
-                 data.taskType, data.opType, data.opFlag, data.batchId, info.inputFormats, info.inputDataTypes,
-                 info.inputShapes, info.outputFormats, info.outputDataTypes, info.outputShapes, data.deviceId,
-                 data.contextId, data.opState, data.gridDim, data.blockDim) = node;
-        if (hashMap.find(hashId) != hashMap.end())
+        // 与原实现一致：TaskInfoData 跨行复用，hashId 只在命中哈希表时更新，
+        // 未命中时沿用上一行的值（保持与读库路径逐字节相同的输出）。
+        if (hashMap.find(sample.hashId) != hashMap.end())
         {
-            data.hashId = hashMap.at(hashId);
+            data.hashId = hashMap.at(sample.hashId);
         }
+        data.modelId = sample.modelId;
+        data.opName = sample.opName;
+        data.streamId = sample.streamId;
+        data.taskId = sample.taskId;
+        data.blockNum = sample.blockNum;
+        data.mixBlockNum = sample.mixBlockNum;
+        data.taskType = sample.taskType;
+        data.opType = sample.opType;
+        data.opFlag = sample.opFlag;
+        data.batchId = sample.batchId;
+        info.inputFormats = sample.inputFormats;
+        info.inputDataTypes = sample.inputDataTypes;
+        info.inputShapes = sample.inputShapes;
+        info.outputFormats = sample.outputFormats;
+        info.outputDataTypes = sample.outputDataTypes;
+        info.outputShapes = sample.outputShapes;
+        // 复用 TaskInfoData::operator=(const ShapeInfo &)：shape 字段需要做 " -> """ 转义，
+        // 与原实现（先取 hashId 再整体赋值 ShapeInfo）保持一致。
         data = info;
+        data.deviceId = sample.deviceId;
+        data.contextId = sample.contextId;
+        data.opState = sample.opState;
+        data.gridDim = sample.gridDim;
+        data.blockDim = sample.blockDim;
         res.push_back(data);
     }
     return res;

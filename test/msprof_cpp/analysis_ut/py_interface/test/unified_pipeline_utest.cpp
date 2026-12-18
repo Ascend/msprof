@@ -56,11 +56,31 @@ using namespace Analysis::Application;
 using namespace Analysis::Infra;
 using namespace Analysis::Utils;
 
+namespace
+{
+// 共用一个数据中心后，各设备的数据必须按 deviceId 区分。Init 被 mock 时 context 拿不到
+// info.json，这里按设备目录名补齐，使被测节点与测试断言看到同一个键。
+void AssignDeviceIds(const TopoBuildContext& context)
+{
+    for (const auto& item : context.scopeContexts)
+    {
+        const auto path = context.scopePaths.find(item.first);
+        if (path == context.scopePaths.end() || item.second == nullptr)
+        {
+            continue;
+        }
+        item.second->SetDeviceId(GetDeviceIdByDevicePath(path->second));
+    }
+}
+}  // namespace
+
 class UnifiedPipelinePlanUTest : public testing::Test {
 protected:
     std::string root = "./PROF_unified_plan_utest";
     void SetUp() override
     {
+        // 数据中心为进程级单例：每个用例开始前清空，保证用例间互不影响。
+        DataInventory::GetInstance().Reset();
         if (File::Exist(root)) { ASSERT_TRUE(File::RemoveDir(root, 0)); }
         File::CreateDir(root);
         File::CreateDir(File::PathJoin({root, "host"}));
@@ -174,9 +194,8 @@ TEST_F(UnifiedPipelinePlanUTest, LegacySingleDeviceStillBuildsWithoutHostLifecyc
         .expects(once()).will(returnValue(true));
     MOCKER_CPP(&ProcessControl::GetExecuteStat).stubs().will(returnValue(ExecuteProcessStat{}));
     auto context = Domain::DeviceContext::Create(CHIP_V6_1_0);
-    DataInventory inventory;
-    std::string statistics;
-    EXPECT_TRUE(Domain::RunSingleDevice(root + "/device_0", *context, inventory, statistics));
+        std::string statistics;
+    EXPECT_TRUE(Domain::RunSingleDevice(root + "/device_0", *context, statistics));
     EXPECT_FALSE(statistics.empty());
 }
 
@@ -205,9 +224,8 @@ TEST_F(UnifiedPipelinePlanUTest, LegacySingleDeviceKeepsPersistenceFailurePolicy
         SCOPED_TRACE(mandatory ? "mandatory persistence" : "optional persistence");
         TopoNodeRegistry::MutableDefinitions().at(id).mandatory = mandatory;
         auto context = Domain::DeviceContext::Create(CHIP_V4_1_0);
-        DataInventory inventory;
-        std::string statistics;
-        EXPECT_EQ(Domain::RunSingleDevice(root + "/device_0", *context, inventory, statistics), !mandatory);
+                std::string statistics;
+        EXPECT_EQ(Domain::RunSingleDevice(root + "/device_0", *context, statistics), !mandatory);
         EXPECT_NE(statistics.find(persistenceLabel), std::string::npos);
         EXPECT_NE(statistics.find("return: 0x1"), std::string::npos);
     }
@@ -233,7 +251,7 @@ TEST_F(UnifiedPipelinePlanUTest, IndependentDeviceParsersRunWhileHostIsStillRunn
         const auto name = entry.second.processName;
         entry.second.creator = [&, name]() -> std::unique_ptr<Process>
         {
-            return std::unique_ptr<Process>(new TopoCallbackProcess([&, name](DataInventory&)
+            return std::unique_ptr<Process>(new TopoCallbackProcess([&, name]()
             {
                 std::unique_lock<std::mutex> lock(mutex);
                 if (name == "HostC")
@@ -285,7 +303,7 @@ TEST_F(UnifiedPipelinePlanUTest, HostFailureBlocksItsReadersButIndependentDevice
         const bool host = entry.second.processName == "HostC";
         entry.second.creator = [host]() -> std::unique_ptr<Process>
         {
-            return std::unique_ptr<Process>(new TopoCallbackProcess([host](DataInventory&) { return !host; }));
+            return std::unique_ptr<Process>(new TopoCallbackProcess([host]() { return !host; }));
         };
     }
     ProcessControlOptions options;
@@ -444,7 +462,7 @@ TEST_F(UnifiedPipelinePlanUTest, FullDeviceRootsAndExportDependenciesExecuteShar
         const auto name = node.second.processName;
         node.second.creator = [&, name]() -> std::unique_ptr<Process>
         {
-            return std::unique_ptr<Process>(new TopoCallbackProcess([&, name](DataInventory&)
+            return std::unique_ptr<Process>(new TopoCallbackProcess([&, name]()
             {
                 if (name == "TracePersistence") { ++traceCalls; }
                 if (name == "NpuMemPersistence") { ++memoryCalls; }
@@ -487,7 +505,7 @@ TEST_F(UnifiedPipelinePlanUTest, SelectedSummaryKeepsExportSelectionAndIncludesD
     EXPECT_EQ(names["host"], (std::set<std::string>{"HostC"}));
     EXPECT_EQ(names["export"], (std::set<std::string>{"Export.Init", "STEP_TRACE", "Export.Finalize"}));
     EXPECT_NE(context.scopeContexts.at("device_0"), context.scopeContexts.at("device_1"));
-    EXPECT_NE(context.scopeInventories.at("device_0"), context.scopeInventories.at("device_1"));
+    // 全拓扑共用一个数据中心，设备之间靠 deviceId 切分数据，各 scope 因此绑定同一个实例。
     const auto processor = builder.GetRuntimeNodeKeys().at({TopoNodeStage::DATA_PROCESSING, "STEP_TRACE", "export"});
     for (const auto& scope : {"device_0", "device_1"}) {
         const auto persistence = builder.GetRuntimeNodeKeys().at({TopoNodeStage::DEVICE_PERSISTENCE, "TracePersistence", scope});
@@ -514,7 +532,7 @@ TEST_F(UnifiedPipelinePlanUTest, SelectedChainRunsWithOneActiveDeviceAndNoNested
         const auto name = node.second.processName;
         if (node.second.scope.find("device_") == 0 && name != "Device.Init") {
             node.second.creator = [&, name]() -> std::unique_ptr<Process> {
-                return std::unique_ptr<Process>(new TopoCallbackProcess([&, name](DataInventory&) {
+                return std::unique_ptr<Process>(new TopoCallbackProcess([&, name]() {
                     if (name == "TracePersistence") { ++persisted; }
                     return true;
                 }));
@@ -523,7 +541,7 @@ TEST_F(UnifiedPipelinePlanUTest, SelectedChainRunsWithOneActiveDeviceAndNoNested
         if (node.second.scope == "export") {
             const bool isProcessor = node.first == processor;
             node.second.creator = [&, isProcessor]() -> std::unique_ptr<Process> {
-                return std::unique_ptr<Process>(new TopoCallbackProcess([&, isProcessor](DataInventory&) {
+                return std::unique_ptr<Process>(new TopoCallbackProcess([&, isProcessor]() {
                     if (isProcessor) { EXPECT_EQ(persisted.load(), 2U); ++processed; }
                     return true;
                 }));
@@ -570,7 +588,7 @@ TEST_F(UnifiedPipelinePlanUTest, FailedDeviceWorkReleasesSingleSlotWithoutWritin
         const bool fail = node.first == failed;
         node.second.creator = [&, name, fail]() -> std::unique_ptr<Process>
         {
-            return std::unique_ptr<Process>(new TopoCallbackProcess([&, name, fail](DataInventory&)
+            return std::unique_ptr<Process>(new TopoCallbackProcess([&, name, fail]()
             {
                 if (fail) { return false; }
                 if (name == "TracePersistence") { ++persisted; }
@@ -663,7 +681,7 @@ TEST_F(UnifiedPipelinePlanUTest, DbOnlyExportWritesDatabaseWithoutFileOutputDire
                 continue;
             }
             node.second.creator = []() -> std::unique_ptr<Process>
-            { return std::unique_ptr<Process>(new TopoCallbackProcess([](DataInventory&) { return true; })); };
+            { return std::unique_ptr<Process>(new TopoCallbackProcess([]() { return true; })); };
         }
         ASSERT_TRUE(ExecuteTopoGraph(builder, graph, root));
         EXPECT_FALSE(File::Exist(root + "/mindstudio_profiler_output"));
@@ -713,9 +731,10 @@ TEST_F(UnifiedPipelinePlanUTest, TimelineAndSummaryInitializationStillCreatesFil
         const auto init = builder.GetRuntimeNodeKeys().at({TopoNodeStage::FLOW_CONTROL, "Export.Init", "export"});
         auto process = graph.at(init).creator();
         ASSERT_NE(process, nullptr);
-        DataInventory inventory;
-        Infra::Context context;
-        EXPECT_EQ(process->Run(inventory, context), ANALYSIS_OK);
+                DataInventory& inventory = DataInventory::GetInstance();
+                inventory.Reset();
+                Infra::Context context;
+        EXPECT_EQ(process->Run(context), ANALYSIS_OK);
         const auto output = root + "/mindstudio_profiler_output";
         EXPECT_TRUE(File::Exist(output));
         EXPECT_TRUE(File::RemoveDir(output, 0));
@@ -734,9 +753,10 @@ TEST_F(UnifiedPipelinePlanUTest, DbOnlyInitializationPreservesExistingFileOutput
     const auto init = builder.GetRuntimeNodeKeys().at({TopoNodeStage::FLOW_CONTROL, "Export.Init", "export"});
     auto process = graph.at(init).creator();
     ASSERT_NE(process, nullptr);
-    DataInventory inventory;
-    Infra::Context context;
-    EXPECT_EQ(process->Run(inventory, context), ANALYSIS_OK);
+        DataInventory& inventory = DataInventory::GetInstance();
+        inventory.Reset();
+        Infra::Context context;
+    EXPECT_EQ(process->Run(context), ANALYSIS_OK);
     std::vector<std::string> content;
     ASSERT_EQ(FileReader(existing).ReadText(content), ANALYSIS_OK);
     EXPECT_EQ(content, (std::vector<std::string>{"value", "7"}));
@@ -857,7 +877,7 @@ TEST_F(UnifiedPipelinePlanUTest, ExportManagerRunKeepsPlannedSummaryAndExistingD
         definition.creatorFactory = [](const TopoBuildContext&) -> ProcessCreator
         {
             return []() -> std::unique_ptr<Process>
-            { return std::unique_ptr<Process>(new TopoCallbackProcess([](DataInventory&) { return true; })); };
+            { return std::unique_ptr<Process>(new TopoCallbackProcess([]() { return true; })); };
         };
     }
     ExportManager manager(root, request.reportsJson);
@@ -925,7 +945,7 @@ TEST_F(UnifiedPipelinePlanUTest, ExportManagerRunRecordsFailedExecutionBeforeRet
             return [stage]() -> std::unique_ptr<Process>
             {
                 return std::unique_ptr<Process>(new TopoCallbackProcess(
-                    [stage](DataInventory&) { return stage != TopoNodeStage::SUMMARY_GENERATION; }));
+                    [stage]() { return stage != TopoNodeStage::SUMMARY_GENERATION; }));
             };
         };
     }
@@ -990,7 +1010,7 @@ TEST_F(UnifiedPipelinePlanUTest, ExportManagerContinuesIndependentSummaryAfterPr
                 return [stage, name, artifact]() -> std::unique_ptr<Process>
                 {
                     return std::unique_ptr<Process>(new TopoCallbackProcess(
-                        [stage, name, artifact](DataInventory&)
+                        [stage, name, artifact]()
                         {
                             if (name == "STEP_TRACE") { return false; }
                             if (stage == TopoNodeStage::SUMMARY_GENERATION)
@@ -1048,7 +1068,7 @@ TEST_F(UnifiedPipelinePlanUTest, GraphDumpIsDisabledByDefaultWithoutChangingExec
             const bool host = entry.second.processName == "HostC";
             entry.second.creator = [host, processSuccess]() -> std::unique_ptr<Process>
             {
-                return std::unique_ptr<Process>(new TopoCallbackProcess([host, processSuccess](DataInventory&)
+                return std::unique_ptr<Process>(new TopoCallbackProcess([host, processSuccess]()
                 {
                     return !host || processSuccess;
                 }));
@@ -1065,7 +1085,7 @@ TEST_F(UnifiedPipelinePlanUTest, ExecuteTopoGraphContinuesIndependentWorkAndKeep
     MOCKER(IsTopoGraphDumpEnabled).stubs().will(returnValue(true));
     TopoBuildContext context;
     context.scopeContexts["export"] = std::make_shared<Infra::Context>();
-    context.scopeInventories["export"] = std::make_shared<DataInventory>();
+    DataInventory::GetInstance().Reset();
     TopoNodeCollection definitions;
     const TopoNodeId failed{TopoNodeStage::DATA_PROCESSING, "Failed", "export"};
     const TopoNodeId blocked{TopoNodeStage::SUMMARY_GENERATION, "Blocked", "export"};
@@ -1080,7 +1100,7 @@ TEST_F(UnifiedPipelinePlanUTest, ExecuteTopoGraphContinuesIndependentWorkAndKeep
         {
             return [&, id]() -> std::unique_ptr<Process>
             {
-                return std::unique_ptr<Process>(new TopoCallbackProcess([&, id](DataInventory&)
+                return std::unique_ptr<Process>(new TopoCallbackProcess([&, id]()
                 {
                     if (id == good) { ++completed; }
                     return !(id == failed);
@@ -1163,7 +1183,7 @@ TEST_F(UnifiedPipelinePlanUTest, IndependentExportNodesPrepareConcurrentlyAndFin
             }
             entry.second.creator = []() -> std::unique_ptr<Process>
             {
-                return std::unique_ptr<Process>(new TopoCallbackProcess([](DataInventory&) { return true; }));
+                return std::unique_ptr<Process>(new TopoCallbackProcess([]() { return true; }));
             };
             continue;
         }
@@ -1172,7 +1192,7 @@ TEST_F(UnifiedPipelinePlanUTest, IndependentExportNodesPrepareConcurrentlyAndFin
         if (id <= 2) { expectedRows.insert(name); }
         entry.second.creator = [&, id, name]() -> std::unique_ptr<Process>
         {
-            return std::unique_ptr<Process>(new TopoCallbackProcess([&, id, name](DataInventory&)
+            return std::unique_ptr<Process>(new TopoCallbackProcess([&, id, name]()
             {
                 {
                     std::unique_lock<std::mutex> lock(mutex);
@@ -1258,7 +1278,7 @@ TEST_F(UnifiedPipelinePlanUTest, TimelineControlNodesRunAfterInjectedExportIniti
     const auto output = root + "/mindstudio_profiler_output";
     graph.at(init).creator = [output]() -> std::unique_ptr<Process>
     {
-        return std::unique_ptr<Process>(new TopoCallbackProcess([output](DataInventory&)
+        return std::unique_ptr<Process>(new TopoCallbackProcess([output]()
         {
             EXPECT_TRUE(File::CreateDir(output));
             return false;
@@ -1318,7 +1338,7 @@ TEST_F(UnifiedPipelinePlanUTest, ExportBuildReusesPreparedEnvironmentAndDbPath)
             return [dbPath, boundDbPath]() -> std::unique_ptr<Process>
             {
                 return std::unique_ptr<Process>(new TopoCallbackProcess(
-                    [dbPath, boundDbPath](DataInventory&) { return boundDbPath == dbPath; }));
+                    [dbPath, boundDbPath]() { return boundDbPath == dbPath; }));
             };
         };
         roots.push_back(definition.id);
@@ -1336,7 +1356,7 @@ TEST_F(UnifiedPipelinePlanUTest, ExportBuildReusesPreparedEnvironmentAndDbPath)
         {
             node.second.creator = []() -> std::unique_ptr<Process>
             {
-                return std::unique_ptr<Process>(new TopoCallbackProcess([](DataInventory&) { return true; }));
+                return std::unique_ptr<Process>(new TopoCallbackProcess([]() { return true; }));
             };
         }
     }
@@ -1828,7 +1848,7 @@ TEST_F(UnifiedPipelinePlanUTest, LegacyUnifiedMarkersDoNotBlockExecutionOrGetMod
         if (deviceBusiness || exportBusiness)
         {
             node.second.creator = []() -> std::unique_ptr<Process>
-            { return std::unique_ptr<Process>(new TopoCallbackProcess([](DataInventory&) { return true; })); };
+            { return std::unique_ptr<Process>(new TopoCallbackProcess([]() { return true; })); };
         }
     }
     ASSERT_TRUE(ExecuteTopoGraph(builder, graph, root));
@@ -1923,18 +1943,26 @@ TEST_F(UnifiedPipelinePlanUTest, RepeatedSelectedExportsReuseDatabasesWithoutDro
         }
         const auto name = definition.id.name;
         definition.inputDataTypes = {typeid(std::string)};
-        definition.creatorFactory = [name](const TopoBuildContext&) -> ProcessCreator
+        definition.creatorFactory = [name](const TopoBuildContext& instanceContext) -> ProcessCreator
         {
-            return [name]() -> std::unique_ptr<Process>
+            // 共用一个数据中心后，各设备的数据按 deviceId 区分。creatorFactory 在 Build 阶段执行，
+            // 而测试在 Build 之后才补齐 deviceId，因此这里捕获 context，执行时再取键。
+            const auto scopeContext = instanceContext.scopeContexts.find(instanceContext.currentScope);
+            const auto context =
+                scopeContext == instanceContext.scopeContexts.end() ? nullptr : scopeContext->second;
+            return [name, context]() -> std::unique_ptr<Process>
             {
                 return std::unique_ptr<Process>(new TopoCallbackProcess(
-                    [name](DataInventory& data)
+                    [name, context]()
                     {
+                        DataInventory& data = DataInventory::GetInstance();
                         if (name != "TracePersistence")
                         {
                             return true;
                         }
-                        const auto path = data.GetPtr<std::string>();
+                        const uint16_t deviceId =
+                            context == nullptr ? Common::INVALID_DEVICE_ID : context->GetDeviceId();
+                        const auto path = data.GetPtr<std::string>(deviceId);
                         if (!path)
                         {
                             return false;
@@ -1956,12 +1984,14 @@ TEST_F(UnifiedPipelinePlanUTest, RepeatedSelectedExportsReuseDatabasesWithoutDro
         RuntimeProcessCollection graph;
         TopoGraphBuilder builder;
         ASSERT_TRUE(Build(request, context, definitions, roots, graph, builder));
+        AssignDeviceIds(context);
         for (const auto& scope : {"device_0", "device_1"}) {
             EXPECT_EQ(context.scopeReuse.at(scope), run != 0);
             EXPECT_EQ(builder.GetRuntimeNodeKeys().count({TopoNodeStage::DEVICE_PERSISTENCE, "TracePersistence", scope}),
                       run == 0 ? 1U : 0U);
             const auto path = context.scopePaths.at(scope);
-            ASSERT_TRUE(context.scopeInventories.at(scope)->Inject(std::make_shared<std::string>(path)));
+            ASSERT_TRUE(DataInventory::GetInstance().Inject(std::make_shared<std::string>(path),
+                                                                  context.scopeContexts.at(scope)->GetDeviceId()));
             if (run == 0) {
                 ASSERT_TRUE(File::CreateDir(File::PathJoin({path, "sqlite"})));
                 DBRunner db(File::PathJoin({path, "sqlite", "trace.db"}));
@@ -1972,7 +2002,7 @@ TEST_F(UnifiedPipelinePlanUTest, RepeatedSelectedExportsReuseDatabasesWithoutDro
         for (auto& node : graph) {
             if (node.second.scope == "export") {
                 node.second.creator = []() -> std::unique_ptr<Process> {
-                    return std::unique_ptr<Process>(new TopoCallbackProcess([](DataInventory&) { return true; }));
+                    return std::unique_ptr<Process>(new TopoCallbackProcess([]() { return true; }));
                 };
             }
         }
@@ -2062,7 +2092,7 @@ TEST_F(UnifiedPipelinePlanUTest, MissingOptionalQosDoesNotFailFullParseOrHoldDev
         }
         // Keep real QoS persistence: no reader injects QoS data, so its existing missing-input path fails.
         node.second.creator = []() -> std::unique_ptr<Process>
-        { return std::unique_ptr<Process>(new TopoCallbackProcess([](DataInventory&) { return true; })); };
+        { return std::unique_ptr<Process>(new TopoCallbackProcess([]() { return true; })); };
     }
     ProcessControlOptions options;
     options.maxActiveDevices = 1;
@@ -2102,7 +2132,7 @@ TEST_F(UnifiedPipelinePlanUTest, PipelineDoneStillHonorsGlobalDfxStop)
     for (auto& node : graph)
     {
         node.second.creator = []() -> std::unique_ptr<Process>
-        { return std::unique_ptr<Process>(new TopoCallbackProcess([](DataInventory&) { return true; })); };
+        { return std::unique_ptr<Process>(new TopoCallbackProcess([]() { return true; })); };
     }
     ProcessControl executor(graph);
     EXPECT_FALSE(executor.ExecuteProcess());
@@ -2218,7 +2248,7 @@ TEST_F(UnifiedPipelinePlanUTest, HbmOrNetDevFailureFailsPipeline)
             const bool fail = node.first == failed;
             node.second.creator = [fail]() -> std::unique_ptr<Process>
             {
-                return std::unique_ptr<Process>(new TopoCallbackProcess([fail](DataInventory&) { return !fail; }));
+                return std::unique_ptr<Process>(new TopoCallbackProcess([fail]() { return !fail; }));
             };
         }
         ProcessControl executor(graph);
@@ -2319,6 +2349,7 @@ TEST_F(UnifiedPipelinePlanUTest, NoAscendTaskSkipsTaskChainButKeepsApiLayer)
     request.reportsJson = root + "/reports.json";
     FileWriter(request.reportsJson).WriteText("{\"json_process\":{\"cann\":true}}");
     ASSERT_TRUE(Build(request, context, definitions, roots, graph, builder));
+    AssignDeviceIds(context);
     const auto& keys = builder.GetRuntimeNodeKeys();
     for (const auto& scope : {"device_0", "device_1"})
     {
@@ -2343,18 +2374,20 @@ TEST_F(UnifiedPipelinePlanUTest, NoAscendTaskSkipsTaskChainButKeepsApiLayer)
         // Keep the real association: empty task maps are normal no-data and skip the task consumers.
         if (node.second.processName == "AscendTaskAssociation")
         {
+            // 共用一个数据中心后，每设备的数据要按各自 deviceId 注入，否则第二个设备会冲突。
+            const uint16_t deviceId = node.second.context->GetDeviceId();
             auto hostTasks = std::make_shared<std::map<Domain::TaskId, std::vector<Domain::HostTask>>>();
-            ASSERT_TRUE(node.second.inventory->Inject(std::move(hostTasks)));
-            ASSERT_TRUE(node.second.inventory->Inject(
-                std::make_shared<std::map<Domain::TaskId, std::vector<Domain::DeviceTask>>>()));
+            ASSERT_TRUE(DataInventory::GetInstance().Inject(std::move(hostTasks), deviceId));
+            ASSERT_TRUE(DataInventory::GetInstance().Inject(
+                std::make_shared<std::map<Domain::TaskId, std::vector<Domain::DeviceTask>>>(), deviceId));
             continue;
         }
         node.second.creator = []() -> std::unique_ptr<Process>
-        { return std::unique_ptr<Process>(new TopoCallbackProcess([](DataInventory&) { return true; })); };
+        { return std::unique_ptr<Process>(new TopoCallbackProcess([]() { return true; })); };
     }
     std::atomic<int> apiRuns{0};
     graph.at(api).creator = [&]() -> std::unique_ptr<Process>
-    { return std::unique_ptr<Process>(new TopoCallbackProcess([&](DataInventory&) { ++apiRuns; return true; })); };
+    { return std::unique_ptr<Process>(new TopoCallbackProcess([&]() { ++apiRuns; return true; })); };
     // The executor takes ownership of the process collection, so capture the planned graph before it runs.
     const auto description = DescribeTopoGraph(builder, graph);
     ProcessControl executor(graph);
@@ -2534,15 +2567,17 @@ TEST_F(UnifiedPipelinePlanUTest, HostDataLoadsWithRealTaskInitializationWithoutL
     const std::map<std::string, uint32_t> chips{{"device_0", CHIP_V6_2_0}, {"device_1", CHIP_V1_1_1}};
     TopoBuildContext context;
     std::vector<TopoNodeId> roots;
-    for (const auto& chip : chips)
-    {
-        auto device = Domain::DeviceContext::Create(chip.second);
-        device->deviceContextInfo.deviceFilePath = root + "/" + chip.first;
-        context.scopeContexts[chip.first] = device;
-        context.scopeInventories[chip.first] = std::make_shared<DataInventory>();
-        context.scopeChips[chip.first] = chip.second;
-        roots.push_back({TopoNodeStage::DEVICE_PROCESSING, "LoadHostData", chip.first});
-    }
+        for (const auto& chip : chips)
+        {
+            auto device = Domain::DeviceContext::Create(chip.second);
+            device->deviceContextInfo.deviceFilePath = root + "/" + chip.first;
+            // 数据中心为进程级单例：同一设备目录必须绑定各自的 deviceId，否则两个设备的
+            // LoadHostData 会按同一键写入同一份 inventory 而冲突（原来每 scope 一份 inventory 掩盖了这一点）。
+            device->SetDeviceId(Analysis::Utils::GetDeviceIdByDevicePath(root + "/" + chip.first));
+            context.scopeContexts[chip.first] = device;
+            context.scopeChips[chip.first] = chip.second;
+            roots.push_back({TopoNodeStage::DEVICE_PROCESSING, "LoadHostData", chip.first});
+        }
     // Isolate the real producer/consumer chain from metadata loading and raw parsing.
     TopoNodeDefinition init;
     init.id = TOPO_NODE(DEVICE_PROCESSING, "Device.Init");
@@ -2552,7 +2587,7 @@ TEST_F(UnifiedPipelinePlanUTest, HostDataLoadsWithRealTaskInitializationWithoutL
     {
         return []() -> std::unique_ptr<Process>
         {
-            return std::unique_ptr<Process>(new TopoCallbackProcess([](DataInventory&) { return true; }));
+            return std::unique_ptr<Process>(new TopoCallbackProcess([]() { return true; }));
         };
     };
     TopoNodeCollection definitions{{init.id, init}};
@@ -2561,7 +2596,9 @@ TEST_F(UnifiedPipelinePlanUTest, HostDataLoadsWithRealTaskInitializationWithoutL
     ASSERT_TRUE(builder.Build(context, roots, graph, &definitions));
     for (const auto& chip : chips)
     {
-        EXPECT_EQ(context.scopeInventories.at(chip.first)->GetPtr<DeviceTasks>(), nullptr);
+        EXPECT_EQ(DataInventory::GetInstance().GetPtr<DeviceTasks>(
+                      context.scopeContexts.at(chip.first)->GetDeviceId()),
+                  nullptr);
     }
     ProcessControlOptions options;
     options.releaseUnusedData = false;
@@ -2574,13 +2611,18 @@ TEST_F(UnifiedPipelinePlanUTest, HostDataLoadsWithRealTaskInitializationWithoutL
         SCOPED_TRACE(chip.first);
         const auto key = builder.GetRuntimeNodeKeys().at({TopoNodeStage::DEVICE_PROCESSING, "LoadHostData", chip.first});
         EXPECT_EQ(results.at(key).state, RuntimeProcessState::SUCCEEDED);
-        const auto tasks = context.scopeInventories.at(chip.first)->GetPtr<DeviceTasks>();
+        const auto tasks = DataInventory::GetInstance().GetPtr<DeviceTasks>(
+            context.scopeContexts.at(chip.first)->GetDeviceId());
         ASSERT_NE(tasks, nullptr);
         EXPECT_TRUE(tasks->empty());
-        EXPECT_NE(context.scopeInventories.at(chip.first)->GetPtr<Domain::TaskId2HostTask>(), nullptr);
+        EXPECT_NE(DataInventory::GetInstance().GetPtr<Domain::TaskId2HostTask>(
+                      context.scopeContexts.at(chip.first)->GetDeviceId()),
+                  nullptr);
     }
-    EXPECT_NE(context.scopeInventories.at("device_0")->GetPtr<DeviceTasks>(),
-              context.scopeInventories.at("device_1")->GetPtr<DeviceTasks>());
+    EXPECT_NE(DataInventory::GetInstance().GetPtr<DeviceTasks>(
+                  context.scopeContexts.at("device_0")->GetDeviceId()),
+              DataInventory::GetInstance().GetPtr<DeviceTasks>(
+                  context.scopeContexts.at("device_1")->GetDeviceId()));
 }
 
 TEST_F(UnifiedPipelinePlanUTest, SelectedV6TsTrackProducerUsesNativeTopology)
@@ -2657,7 +2699,7 @@ TEST_F(UnifiedPipelinePlanUTest, FusionTaskWithRawDataAndMissingIntermediateUses
         {
             node.second.creator = []() -> std::unique_ptr<Process>
             {
-                return std::unique_ptr<Process>(new TopoCallbackProcess([](DataInventory&) { return true; }));
+                return std::unique_ptr<Process>(new TopoCallbackProcess([]() { return true; }));
             };
         }
     }
@@ -2689,7 +2731,7 @@ TEST_F(UnifiedPipelinePlanUTest, StringIdsPersistAfterSaverFailureButDoNotRunAft
         TopoBuildContext context;
         context.profPath = directory;
         context.scopeContexts["export"] = std::make_shared<Infra::Context>();
-        context.scopeInventories["export"] = std::make_shared<DataInventory>();
+        DataInventory::GetInstance().Reset();
         context.dbPath = DBAssembler::MakeDBPath(directory);
         const TopoNodeId good{TopoNodeStage::DATABASE_PERSISTENCE, "DB:TestSuccess"};
         const TopoNodeId failed{TopoNodeStage::DATABASE_PERSISTENCE, "DB:TestFailure"};
@@ -2706,7 +2748,7 @@ TEST_F(UnifiedPipelinePlanUTest, StringIdsPersistAfterSaverFailureButDoNotRunAft
             {
                 return [&, id, stop]() -> std::unique_ptr<Process>
                 {
-                    return std::unique_ptr<Process>(new TopoCallbackProcess([&, id, stop](DataInventory&)
+                    return std::unique_ptr<Process>(new TopoCallbackProcess([&, id, stop]()
                     {
                         if (id == good)
                         {
@@ -2770,7 +2812,7 @@ TEST_F(UnifiedPipelinePlanUTest, ExecutionFinalizesConsumerOnSuccessAndFailure)
             const bool host = entry.second.processName == "HostC";
             entry.second.creator = [this, dbPath, host, processSuccess]() -> std::unique_ptr<Process>
             {
-                return std::unique_ptr<Process>(new TopoCallbackProcess([this, dbPath, host, processSuccess](DataInventory&)
+                return std::unique_ptr<Process>(new TopoCallbackProcess([this, dbPath, host, processSuccess]()
                 {
                     if (!host) { return true; }
                     auto& consumer = DeliverableConsumer::Instance();
@@ -2806,7 +2848,7 @@ TEST_F(UnifiedPipelinePlanUTest, ExecutionReportsConsumerFailureAndResetsForNext
             const bool host = entry.second.processName == "HostC";
             entry.second.creator = [blocker, host, failWrite]() -> std::unique_ptr<Process>
             {
-                return std::unique_ptr<Process>(new TopoCallbackProcess([blocker, host, failWrite](DataInventory&)
+                return std::unique_ptr<Process>(new TopoCallbackProcess([blocker, host, failWrite]()
                 {
                     if (host && failWrite)
                     {

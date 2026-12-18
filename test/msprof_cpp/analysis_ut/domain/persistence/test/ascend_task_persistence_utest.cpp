@@ -39,6 +39,8 @@ class AscendTaskPersistenceUTest : public Test {
 protected:
     void SetUp()
     {
+        DataInventory::GetInstance().Reset();
+
         EXPECT_TRUE(File::CreateDir(DEVICE_PATH));
         EXPECT_TRUE(File::CreateDir(File::PathJoin({DEVICE_PATH, "sqlite"})));
         auto data = std::make_shared<std::vector<TopDownTask>>();
@@ -52,7 +54,7 @@ protected:
     }
 
 protected:
-    DataInventory dataInventory_;
+    DataInventory& dataInventory_ = DataInventory::GetInstance();
 };
 
 static std::vector<TopDownTask> GenerateTopDownTask()
@@ -74,7 +76,7 @@ TEST_F(AscendTaskPersistenceUTest, ShouldSaveAscendTaskDataSuccess)
     auto ascendTask = GenerateTopDownTask();
     ascendTaskS->swap(ascendTask);
     dataInventory_.Replace(std::move(ascendTaskS));
-    ASSERT_EQ(ANALYSIS_OK, taskPersistence.Run(dataInventory_, context));
+    ASSERT_EQ(ANALYSIS_OK, taskPersistence.Run(context));
 }
 
 TEST_F(AscendTaskPersistenceUTest, TestRunShouldReturnErrorWhenDataIsNull)
@@ -83,7 +85,7 @@ TEST_F(AscendTaskPersistenceUTest, TestRunShouldReturnErrorWhenDataIsNull)
     AscendTaskPersistence taskPersistence;
     DeviceContext context;
     context.deviceContextInfo.deviceFilePath = DEVICE_PATH;
-    ASSERT_EQ(ANALYSIS_ERROR, taskPersistence.Run(dataInventory_, context));
+    ASSERT_EQ(ANALYSIS_ERROR, taskPersistence.Run(context));
 }
 
 TEST_F(AscendTaskPersistenceUTest, ShouldPreserveFractionalWriteLatency)
@@ -96,7 +98,7 @@ TEST_F(AscendTaskPersistenceUTest, ShouldPreserveFractionalWriteLatency)
     tasks->front().writeLatency = 12.5;
     tasks->back().writeLatency = 0;
     dataInventory_.Replace(std::move(tasks));
-    ASSERT_EQ(ANALYSIS_OK, taskPersistence.Run(dataInventory_, context));
+    ASSERT_EQ(ANALYSIS_OK, taskPersistence.Run(context));
     DBRunner runner(File::PathJoin({DEVICE_PATH, "sqlite", "ascend_task.db"}));
     std::vector<std::tuple<double>> rows;
     ASSERT_TRUE(runner.QueryData("SELECT write_latency FROM AscendTask ORDER BY rowid", rows));
@@ -110,7 +112,7 @@ TEST_F(AscendTaskPersistenceUTest, TestShouldReturnOKWhenDataIsEmpty)
     AscendTaskPersistence taskPersistence;
     DeviceContext context;
     context.deviceContextInfo.deviceFilePath = DEVICE_PATH;
-    ASSERT_EQ(ANALYSIS_OK, taskPersistence.Run(dataInventory_, context));
+    ASSERT_EQ(ANALYSIS_OK, taskPersistence.Run(context));
 }
 
 TEST_F(AscendTaskPersistenceUTest, ShouldReturnSuccessButNotSaveDataWhenDynamicWithOnlyTask)
@@ -124,7 +126,7 @@ TEST_F(AscendTaskPersistenceUTest, ShouldReturnSuccessButNotSaveDataWhenDynamicW
     ascendTask.pop_back();
     ascendTaskS->swap(ascendTask);
     dataInventory_.Replace(std::move(ascendTaskS));
-    ASSERT_EQ(ANALYSIS_OK, taskPersistence.Run(dataInventory_, context));
+    ASSERT_EQ(ANALYSIS_OK, taskPersistence.Run(context));
     auto path = File::PathJoin({DEVICE_PATH, "sqlite"});
     auto files = File::GetOriginData(path, {"ascend_task.db"}, {});
     EXPECT_EQ(0, files.size());

@@ -30,7 +30,7 @@ HostUsageProcessor::HostUsageProcessor(const std::string &profPath_, const std::
 {
 }
 
-bool HostUsageProcessor::Process(DataInventory &dataInventory)
+bool HostUsageProcessor::Process()
 {
     INFO("Start process %.", processorName_);
     ProfTimeRecord record;
@@ -53,7 +53,7 @@ bool HostUsageProcessor::Process(DataInventory &dataInventory)
     {
         return true;
     }
-    return ProcessData(dataInventory, record, dbPath);
+    return ProcessData(record, dbPath);
 }
 
 HostCpuUsageProcessor::HostCpuUsageProcessor(const std::string &profPath_)
@@ -61,8 +61,7 @@ HostCpuUsageProcessor::HostCpuUsageProcessor(const std::string &profPath_)
 {
 }
 
-bool HostCpuUsageProcessor::ProcessData(DataInventory &dataInventory, const ProfTimeRecord &record,
-                                        const std::string &dbPath)
+bool HostCpuUsageProcessor::ProcessData(const ProfTimeRecord &record, const std::string &dbPath)
 {
     OriCpuUsage oriData;
     std::vector<CpuUsageData> res;
@@ -91,7 +90,7 @@ bool HostCpuUsageProcessor::ProcessData(DataInventory &dataInventory, const Prof
         res.push_back(data);
     }
     FilterDataByStartTime(res, record.startTimeNs, processorName_);
-    if (!SaveToDataInventory<CpuUsageData>(std::move(res), dataInventory, processorName_))
+    if (!SaveToDataInventory<CpuUsageData>(std::move(res), processorName_, Analysis::Common::HOST_ID))
     {
         ERROR("Save data failed, %.", processorName_);
         return false;
@@ -104,8 +103,7 @@ HostCpuFreqProcessor::HostCpuFreqProcessor(const std::string &profPath_)
 {
 }
 
-bool HostCpuFreqProcessor::ProcessData(DataInventory &dataInventory, const ProfTimeRecord &record,
-                                       const std::string &dbPath)
+bool HostCpuFreqProcessor::ProcessData(const ProfTimeRecord &record, const std::string &dbPath)
 {
     OriCpuFreq oriData;
     std::vector<CpuFreqData> res;
@@ -140,7 +138,7 @@ bool HostCpuFreqProcessor::ProcessData(DataInventory &dataInventory, const ProfT
         res.push_back(data);
     }
     FilterDataByStartTime(res, record.startTimeNs, processorName_);
-    if (!SaveToDataInventory<CpuFreqData>(std::move(res), dataInventory, processorName_))
+    if (!SaveToDataInventory<CpuFreqData>(std::move(res), processorName_, Analysis::Common::HOST_ID))
     {
         ERROR("Save data failed, %.", processorName_);
         return false;
@@ -153,8 +151,7 @@ HostMemUsageProcessor::HostMemUsageProcessor(const std::string &profPath_)
 {
 }
 
-bool HostMemUsageProcessor::ProcessData(DataInventory &dataInventory, const ProfTimeRecord &record,
-                                        const std::string &dbPath)
+bool HostMemUsageProcessor::ProcessData(const ProfTimeRecord &record, const std::string &dbPath)
 {
     OriMemUsage oriData;
     std::vector<MemUsageData> res;
@@ -182,7 +179,7 @@ bool HostMemUsageProcessor::ProcessData(DataInventory &dataInventory, const Prof
         res.push_back(data);
     }
     FilterDataByStartTime(res, record.startTimeNs, processorName_);
-    if (!SaveToDataInventory<MemUsageData>(std::move(res), dataInventory, processorName_))
+    if (!SaveToDataInventory<MemUsageData>(std::move(res), processorName_, Analysis::Common::HOST_ID))
     {
         ERROR("Save data failed, %.", processorName_);
         return false;
@@ -195,8 +192,7 @@ HostDiskUsageProcessor::HostDiskUsageProcessor(const std::string &profPath_)
 {
 }
 
-bool HostDiskUsageProcessor::ProcessData(DataInventory &dataInventory, const ProfTimeRecord &record,
-                                         const std::string &dbPath)
+bool HostDiskUsageProcessor::ProcessData(const ProfTimeRecord &record, const std::string &dbPath)
 {
     OriDiskUsage oriData;
     std::vector<DiskUsageData> res;
@@ -224,7 +220,7 @@ bool HostDiskUsageProcessor::ProcessData(DataInventory &dataInventory, const Pro
         res.push_back(data);
     }
     FilterDataByStartTime(res, record.startTimeNs, processorName_);
-    if (!SaveToDataInventory<DiskUsageData>(std::move(res), dataInventory, processorName_))
+    if (!SaveToDataInventory<DiskUsageData>(std::move(res), processorName_, Analysis::Common::HOST_ID))
     {
         ERROR("Save data failed, %.", processorName_);
         return false;
@@ -237,8 +233,7 @@ HostNetworkUsageProcessor::HostNetworkUsageProcessor(const std::string &profPath
 {
 }
 
-bool HostNetworkUsageProcessor::ProcessData(DataInventory &dataInventory, const ProfTimeRecord &record,
-                                            const std::string &dbPath)
+bool HostNetworkUsageProcessor::ProcessData(const ProfTimeRecord &record, const std::string &dbPath)
 {
     OriNetworkUsage oriData;
     std::vector<NetWorkUsageData> res;
@@ -266,7 +261,7 @@ bool HostNetworkUsageProcessor::ProcessData(DataInventory &dataInventory, const 
         res.push_back(data);
     }
     FilterDataByStartTime(res, record.startTimeNs, processorName_);
-    if (!SaveToDataInventory<NetWorkUsageData>(std::move(res), dataInventory, processorName_))
+    if (!SaveToDataInventory<NetWorkUsageData>(std::move(res), processorName_, Analysis::Common::HOST_ID))
     {
         ERROR("Save data failed, %.", processorName_);
         return false;
@@ -279,8 +274,7 @@ OSRuntimeApiProcessor::OSRuntimeApiProcessor(const std::string &profPath_)
 {
 }
 
-bool OSRuntimeApiProcessor::ProcessData(DataInventory &dataInventory, const ProfTimeRecord &record,
-                                        const std::string &dbPath)
+bool OSRuntimeApiProcessor::ProcessData(const ProfTimeRecord &record, const std::string &dbPath)
 {
     OriSysCall oriData;
     std::vector<OSRuntimeApiData> res;
@@ -313,7 +307,7 @@ bool OSRuntimeApiProcessor::ProcessData(DataInventory &dataInventory, const Prof
         res.push_back(data);
     }
     FilterDataByStartTime(res, record.startTimeNs, processorName_);
-    if (!SaveToDataInventory<OSRuntimeApiData>(std::move(res), dataInventory, processorName_))
+    if (!SaveToDataInventory<OSRuntimeApiData>(std::move(res), processorName_, Analysis::Common::HOST_ID))
     {
         ERROR("Save data failed, %.", processorName_);
         return false;

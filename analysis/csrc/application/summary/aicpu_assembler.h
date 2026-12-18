@@ -31,7 +31,7 @@ class AicpuAssembler : public SummaryAssembler
     AicpuAssembler(const std::string &name, const std::string &profPath);
 
    private:
-    uint8_t AssembleData(DataInventory &dataInventory) override;
+    uint8_t AssembleData() override;
     bool WriteAicpuCsv(const std::vector<Domain::AicpuSummaryData> &data);
     bool WriteDpCsv(const std::vector<Domain::AicpuDpData> &data);
     bool WriteMiCsv(const std::vector<Domain::AicpuMiData> &data);

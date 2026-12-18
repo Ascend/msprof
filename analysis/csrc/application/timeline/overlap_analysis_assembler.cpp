@@ -100,8 +100,10 @@ std::vector<std::shared_ptr<TraceEvent>> OverlapAnalysisAssembler::GenerateOverl
     return overlapEvents;
 }
 
-uint8_t OverlapAnalysisAssembler::AssembleData(DataInventory &dataInventory, const std::string &profPath)
+uint8_t OverlapAnalysisAssembler::AssembleData(const std::string &profPath)
 {
+    DataInventory &dataInventory = DataInventory::GetInstance();
+
     auto overlapData = dataInventory.GetPtr<std::vector<OverlapAnalysisData>>();
     if (!overlapData || overlapData->empty())
     {

@@ -67,12 +67,13 @@ class HostUsageAssemblerUTest : public testing::Test
     }
 
    protected:
-    static DataInventory dataInventory_;
+    static DataInventory& dataInventory_;
 };
-DataInventory HostUsageAssemblerUTest::dataInventory_;
+DataInventory& HostUsageAssemblerUTest::dataInventory_ = DataInventory::GetInstance();
 
-static void GenerateHostUsageData(DataInventory &dataInventory)
+static void GenerateHostUsageData()
 {
+    DataInventory& dataInventory = DataInventory::GetInstance();
     std::shared_ptr<std::vector<CpuUsageData>> cpuResS;
     std::vector<CpuUsageData> cpuRes;
     CpuUsageData cpuData;
@@ -81,7 +82,7 @@ static void GenerateHostUsageData(DataInventory &dataInventory)
     cpuData.cpuNo = "1";                      // cpuNo 1
     cpuRes.push_back(cpuData);
     MAKE_SHARED_NO_OPERATION(cpuResS, std::vector<CpuUsageData>, cpuRes);
-    dataInventory.Inject(std::move(cpuResS));
+    dataInventory.Inject(std::move(cpuResS), Analysis::Common::HOST_ID);
 
     std::shared_ptr<std::vector<MemUsageData>> memResS;
     std::vector<MemUsageData> memRes;
@@ -90,7 +91,7 @@ static void GenerateHostUsageData(DataInventory &dataInventory)
     memData.usage = 26;                       // usage 26
     memRes.push_back(memData);
     MAKE_SHARED_NO_OPERATION(memResS, std::vector<MemUsageData>, memRes);
-    dataInventory.Inject(std::move(memResS));
+    dataInventory.Inject(std::move(memResS), Analysis::Common::HOST_ID);
 
     std::shared_ptr<std::vector<DiskUsageData>> diskResS;
     std::vector<DiskUsageData> diskRes;
@@ -99,7 +100,7 @@ static void GenerateHostUsageData(DataInventory &dataInventory)
     diskData.usage = 25;                       // usage 25
     diskRes.push_back(diskData);
     MAKE_SHARED_NO_OPERATION(diskResS, std::vector<DiskUsageData>, diskRes);
-    dataInventory.Inject(std::move(diskResS));
+    dataInventory.Inject(std::move(diskResS), Analysis::Common::HOST_ID);
 
     std::shared_ptr<std::vector<NetWorkUsageData>> networkResS;
     std::vector<NetWorkUsageData> networkRes;
@@ -108,7 +109,7 @@ static void GenerateHostUsageData(DataInventory &dataInventory)
     networkData.usage = 20;                       // usage 20
     networkRes.push_back(networkData);
     MAKE_SHARED_NO_OPERATION(networkResS, std::vector<NetWorkUsageData>, networkRes);
-    dataInventory.Inject(std::move(networkResS));
+    dataInventory.Inject(std::move(networkResS), Analysis::Common::HOST_ID);
 
     std::shared_ptr<std::vector<OSRuntimeApiData>> runtimeApiResS;
     std::vector<OSRuntimeApiData> runtimeApiRes;
@@ -120,19 +121,21 @@ static void GenerateHostUsageData(DataInventory &dataInventory)
     runtimeApiData.endTime = 1719621074669040430;    // end 1719621074669040430
     runtimeApiRes.push_back(runtimeApiData);
     MAKE_SHARED_NO_OPERATION(runtimeApiResS, std::vector<OSRuntimeApiData>, runtimeApiRes);
-    dataInventory.Inject(std::move(runtimeApiResS));
+    dataInventory.Inject(std::move(runtimeApiResS), Analysis::Common::HOST_ID);
 }
 
-static void GenerateEmptyCpuUsageData(DataInventory &dataInventory)
+static void GenerateEmptyCpuUsageData()
 {
+    DataInventory& dataInventory = DataInventory::GetInstance();
     std::shared_ptr<std::vector<CpuUsageData>> cpuResS;
     std::vector<CpuUsageData> cpuRes;
     MAKE_SHARED_NO_OPERATION(cpuResS, std::vector<CpuUsageData>, cpuRes);
-    dataInventory.Inject(std::move(cpuResS));
+    dataInventory.Inject(std::move(cpuResS), Analysis::Common::HOST_ID);
 }
 
-static void GenerateMultipleCpuUsageData(DataInventory &dataInventory)
+static void GenerateMultipleCpuUsageData()
 {
+    DataInventory& dataInventory = DataInventory::GetInstance();
     std::shared_ptr<std::vector<CpuUsageData>> cpuResS;
     std::vector<CpuUsageData> cpuRes;
     CpuUsageData cpuData1;
@@ -148,11 +151,12 @@ static void GenerateMultipleCpuUsageData(DataInventory &dataInventory)
     cpuRes.push_back(cpuData2);
 
     MAKE_SHARED_NO_OPERATION(cpuResS, std::vector<CpuUsageData>, cpuRes);
-    dataInventory.Inject(std::move(cpuResS));
+    dataInventory.Inject(std::move(cpuResS), Analysis::Common::HOST_ID);
 }
 
-static void GenerateRuntimeApiDataWithDuplicateTid(DataInventory &dataInventory)
+static void GenerateRuntimeApiDataWithDuplicateTid()
 {
+    DataInventory& dataInventory = DataInventory::GetInstance();
     std::shared_ptr<std::vector<OSRuntimeApiData>> runtimeApiResS;
     std::vector<OSRuntimeApiData> runtimeApiRes;
 
@@ -178,33 +182,33 @@ static void GenerateRuntimeApiDataWithDuplicateTid(DataInventory &dataInventory)
     runtimeApiRes.push_back(runtimeApiData3);
 
     MAKE_SHARED_NO_OPERATION(runtimeApiResS, std::vector<OSRuntimeApiData>, runtimeApiRes);
-    dataInventory.Inject(std::move(runtimeApiResS));
+    dataInventory.Inject(std::move(runtimeApiResS), Analysis::Common::HOST_ID);
 }
 
 TEST_F(HostUsageAssemblerUTest, ShouldReturnTrueWhenDataNotExists)
 {
     CpuUsageAssembler cpu;
-    EXPECT_TRUE(cpu.Run(dataInventory_, PROF_PATH));
+    EXPECT_TRUE(cpu.Run(PROF_PATH));
 
     MemUsageAssembler mem;
-    EXPECT_TRUE(mem.Run(dataInventory_, PROF_PATH));
+    EXPECT_TRUE(mem.Run(PROF_PATH));
 
     DiskUsageAssembler disk;
-    EXPECT_TRUE(disk.Run(dataInventory_, PROF_PATH));
+    EXPECT_TRUE(disk.Run(PROF_PATH));
 
     NetworkUsageAssembler network;
-    EXPECT_TRUE(network.Run(dataInventory_, PROF_PATH));
+    EXPECT_TRUE(network.Run(PROF_PATH));
 
     OSRuntimeApiAssembler runtimeApi;
-    EXPECT_TRUE(runtimeApi.Run(dataInventory_, PROF_PATH));
+    EXPECT_TRUE(runtimeApi.Run(PROF_PATH));
 }
 
 TEST_F(HostUsageAssemblerUTest, ShouldReturnTrueWhenCpuSuccess)
 {
     CpuUsageAssembler assembler;
-    GenerateHostUsageData(dataInventory_);
+    GenerateHostUsageData();
     MOCKER_CPP(&Context::GetPidFromInfoJson).stubs().will(returnValue(2328086));  // pid 2328086
-    EXPECT_TRUE(assembler.Run(dataInventory_, PROF_PATH));
+    EXPECT_TRUE(assembler.Run(PROF_PATH));
     auto files = File::GetOriginData(RESULT_PATH, {"msprof"}, {});
     EXPECT_EQ(1ul, files.size());
     FileReader reader(files.back());
@@ -223,9 +227,9 @@ TEST_F(HostUsageAssemblerUTest, ShouldReturnTrueWhenCpuSuccess)
 TEST_F(HostUsageAssemblerUTest, ShouldReturnTrueWhenMemSuccess)
 {
     MemUsageAssembler assembler;
-    GenerateHostUsageData(dataInventory_);
+    GenerateHostUsageData();
     MOCKER_CPP(&Context::GetPidFromInfoJson).stubs().will(returnValue(2328086));  // pid 2328086
-    EXPECT_TRUE(assembler.Run(dataInventory_, PROF_PATH));
+    EXPECT_TRUE(assembler.Run(PROF_PATH));
     auto files = File::GetOriginData(RESULT_PATH, {"msprof"}, {});
     EXPECT_EQ(1ul, files.size());
     FileReader reader(files.back());
@@ -244,9 +248,9 @@ TEST_F(HostUsageAssemblerUTest, ShouldReturnTrueWhenMemSuccess)
 TEST_F(HostUsageAssemblerUTest, ShouldReturnTrueWhenDiskSuccess)
 {
     DiskUsageAssembler assembler;
-    GenerateHostUsageData(dataInventory_);
+    GenerateHostUsageData();
     MOCKER_CPP(&Context::GetPidFromInfoJson).stubs().will(returnValue(2328086));  // pid 2328086
-    EXPECT_TRUE(assembler.Run(dataInventory_, PROF_PATH));
+    EXPECT_TRUE(assembler.Run(PROF_PATH));
     auto files = File::GetOriginData(RESULT_PATH, {"msprof"}, {});
     EXPECT_EQ(1ul, files.size());
     FileReader reader(files.back());
@@ -265,9 +269,9 @@ TEST_F(HostUsageAssemblerUTest, ShouldReturnTrueWhenDiskSuccess)
 TEST_F(HostUsageAssemblerUTest, ShouldReturnTrueWhenNetworkSuccess)
 {
     NetworkUsageAssembler assembler;
-    GenerateHostUsageData(dataInventory_);
+    GenerateHostUsageData();
     MOCKER_CPP(&Context::GetPidFromInfoJson).stubs().will(returnValue(2328086));  // pid 2328086
-    EXPECT_TRUE(assembler.Run(dataInventory_, PROF_PATH));
+    EXPECT_TRUE(assembler.Run(PROF_PATH));
     auto files = File::GetOriginData(RESULT_PATH, {"msprof"}, {});
     EXPECT_EQ(1ul, files.size());
     FileReader reader(files.back());
@@ -286,9 +290,9 @@ TEST_F(HostUsageAssemblerUTest, ShouldReturnTrueWhenNetworkSuccess)
 TEST_F(HostUsageAssemblerUTest, ShouldReturnTrueWhenRuntimeApiSuccess)
 {
     OSRuntimeApiAssembler assembler;
-    GenerateHostUsageData(dataInventory_);
+    GenerateHostUsageData();
     MOCKER_CPP(&Context::GetPidFromInfoJson).stubs().will(returnValue(2328086));  // pid 2328086
-    EXPECT_TRUE(assembler.Run(dataInventory_, PROF_PATH));
+    EXPECT_TRUE(assembler.Run(PROF_PATH));
     auto files = File::GetOriginData(RESULT_PATH, {"msprof"}, {});
     EXPECT_EQ(1ul, files.size());
     FileReader reader(files.back());
@@ -310,28 +314,28 @@ TEST_F(HostUsageAssemblerUTest, ShouldReturnTrueWhenRuntimeApiSuccess)
 TEST_F(HostUsageAssemblerUTest, ShouldReturnFalseWhenDataAssembleFail)
 {
     CpuUsageAssembler assembler;
-    GenerateHostUsageData(dataInventory_);
+    GenerateHostUsageData();
     MOCKER_CPP(&Context::GetPidFromInfoJson).stubs().will(returnValue(2328086));  // pid 2328086
     MOCKER_CPP(&JsonEventSink::empty).stubs().will(returnValue(true));
-    EXPECT_FALSE(assembler.Run(dataInventory_, PROF_PATH));
+    EXPECT_FALSE(assembler.Run(PROF_PATH));
 }
 
 TEST_F(HostUsageAssemblerUTest, ShouldReturnFalseWhenCpuDataVectorIsEmpty)
 {
     CpuUsageAssembler assembler;
-    GenerateEmptyCpuUsageData(dataInventory_);
+    GenerateEmptyCpuUsageData();
     MOCKER_CPP(&Context::GetPidFromInfoJson).stubs().will(returnValue(2328086));
 
-    EXPECT_FALSE(assembler.Run(dataInventory_, PROF_PATH));
+    EXPECT_FALSE(assembler.Run(PROF_PATH));
 }
 
 TEST_F(HostUsageAssemblerUTest, ShouldGenerateAllCpuCountersWhenMultipleCpuRecordsExist)
 {
     CpuUsageAssembler assembler;
-    GenerateMultipleCpuUsageData(dataInventory_);
+    GenerateMultipleCpuUsageData();
     MOCKER_CPP(&Context::GetPidFromInfoJson).stubs().will(returnValue(2328086));
 
-    EXPECT_TRUE(assembler.Run(dataInventory_, PROF_PATH));
+    EXPECT_TRUE(assembler.Run(PROF_PATH));
 
     auto files = File::GetOriginData(RESULT_PATH, {"msprof"}, {});
     EXPECT_EQ(1ul, files.size());
@@ -352,10 +356,10 @@ TEST_F(HostUsageAssemblerUTest, ShouldGenerateAllCpuCountersWhenMultipleCpuRecor
 TEST_F(HostUsageAssemblerUTest, ShouldGenerateThreadMetadataOnlyForUniqueRuntimeApiTid)
 {
     OSRuntimeApiAssembler assembler;
-    GenerateRuntimeApiDataWithDuplicateTid(dataInventory_);
+    GenerateRuntimeApiDataWithDuplicateTid();
     MOCKER_CPP(&Context::GetPidFromInfoJson).stubs().will(returnValue(2328086));
 
-    EXPECT_TRUE(assembler.Run(dataInventory_, PROF_PATH));
+    EXPECT_TRUE(assembler.Run(PROF_PATH));
 
     auto files = File::GetOriginData(RESULT_PATH, {"msprof"}, {});
     EXPECT_EQ(1ul, files.size());

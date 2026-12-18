@@ -18,6 +18,8 @@
 
 #include "analysis/csrc/domain/data_process/ai_task/hash_init_processor.h"
 
+#include "analysis/csrc/domain/entities/hal/include/hal_host_hash.h"
+
 namespace Analysis
 {
 namespace Domain
@@ -28,8 +30,36 @@ using GeHashFormat = std::vector<std::tuple<std::string, std::string>>;
 using LogicStream = std::vector<std::tuple<uint32_t, uint32_t>>;
 HashInitProcessor::HashInitProcessor(const std::string &profPath) : DataProcessor(profPath) {}
 
-bool HashInitProcessor::ProcessLogicStream(DataInventory &dataInventory)
+bool HashInitProcessor::ProcessLogicStream()
 {
+    DataInventory &dataInventory = DataInventory::GetInstance();
+    // 写方（HostC 落库节点）已把落库行发布到数据中心：直接用它聚合，免去「写完立即读回中间库」。
+    const auto logicStreamSamples = dataInventory.GetPtr<std::vector<HostGeLogicStreamRow>>(HOST_ID);
+    if (logicStreamSamples != nullptr)
+    {
+        StreamMap streamMap;
+        // 与读库路径语义完全一致：按落库行序聚合，同一 physic_stream 先出现者生效，重复时告警。
+        for (const auto &sample : *logicStreamSamples)
+        {
+            if (streamMap.find(sample.physicStream) == streamMap.end())
+            {
+                streamMap[sample.physicStream] = sample.logicStream;
+            }
+            else
+            {
+                WARN("logic_stream is reporting duplicate data, please check the accuracy of the information.");
+            }
+        }
+        std::shared_ptr<StreamMap> sampleRes;
+        MAKE_SHARED_RETURN_VALUE(sampleRes, StreamMap, false, std::move(streamMap));
+        dataInventory.InjectIfAbsent(std::move(sampleRes), HOST_ID);
+        return true;
+    }
+    // 数据中心已有全局 StreamMap 时不再重复读中间库；缺失时按原路径读取并注册。
+    if (dataInventory.GetPtr<StreamMap>(HOST_ID) != nullptr)
+    {
+        return true;
+    }
     DBInfo logicInfo("ge_logic_stream_info.db", "GeLogicStreamInfo");
     LogicStream logicStream;
     std::string dbPath = Utils::File::PathJoin({profPath_, HOST, SQLITE, logicInfo.dbName});
@@ -62,12 +92,33 @@ bool HashInitProcessor::ProcessLogicStream(DataInventory &dataInventory)
     }
     std::shared_ptr<StreamMap> res;
     MAKE_SHARED_RETURN_VALUE(res, StreamMap, false, std::move(streamMap));
-    dataInventory.Inject(std::move(res));
+    dataInventory.InjectIfAbsent(std::move(res), HOST_ID);
     return true;
 }
 
-bool HashInitProcessor::ProcessHashMap(DataInventory &dataInventory)
+bool HashInitProcessor::ProcessHashMap()
 {
+    DataInventory &dataInventory = DataInventory::GetInstance();
+    // 写方（HostC 落库节点）已把落库行发布到数据中心：直接用它聚合，免去「写完立即读回中间库」。
+    const auto hashSamples = dataInventory.GetPtr<std::vector<HostGeHashRow>>(HOST_ID);
+    if (hashSamples != nullptr)
+    {
+        GeHashMap hashMap;
+        // 与读库路径语义完全一致：按落库行序逐行赋值，同一 key 后出现者覆盖先出现者。
+        for (const auto &sample : *hashSamples)
+        {
+            hashMap[sample.hashKey] = sample.hashValue;
+        }
+        std::shared_ptr<GeHashMap> sampleRes;
+        MAKE_SHARED_RETURN_VALUE(sampleRes, GeHashMap, false, std::move(hashMap));
+        dataInventory.InjectIfAbsent(std::move(sampleRes), HOST_ID);
+        return true;
+    }
+    // HostData.Load 已在设备流程前注册全局 GeHashMap，此时不再重复读 ge_hash.db。
+    if (dataInventory.GetPtr<GeHashMap>(HOST_ID) != nullptr)
+    {
+        return true;
+    }
     INFO("Init Hash data, dir is %", profPath_);
     DBInfo hashDB("ge_hash.db", "GeHashInfo");
     GeHashFormat hashData;
@@ -83,7 +134,7 @@ bool HashInitProcessor::ProcessHashMap(DataInventory &dataInventory)
     if (flag != CHECK_SUCCESS)
     {
         MAKE_SHARED_RETURN_VALUE(res, GeHashMap, false, std::move(hashMap));
-        dataInventory.Inject(std::move(res));
+        dataInventory.InjectIfAbsent(std::move(res), HOST_ID);
         return flag != CHECK_FAILED;
     }
     std::string sql = "SELECT hash_key, hash_value FROM " + hashDB.tableName;
@@ -97,15 +148,15 @@ bool HashInitProcessor::ProcessHashMap(DataInventory &dataInventory)
         hashMap[std::get<0>(item)] = std::get<1>(item);
     }
     MAKE_SHARED_RETURN_VALUE(res, GeHashMap, false, std::move(hashMap));
-    dataInventory.Inject(std::move(res));
+    dataInventory.InjectIfAbsent(std::move(res), HOST_ID);
     return true;
 }
 
-bool HashInitProcessor::Process(DataInventory &dataInventory)
+bool HashInitProcessor::Process()
 {
     bool res = true;
-    res = ProcessLogicStream(dataInventory) && res;
-    return ProcessHashMap(dataInventory) && res;
+    res = ProcessLogicStream() && res;
+    return ProcessHashMap() && res;
 }
 }  // namespace Domain
 }  // namespace Analysis

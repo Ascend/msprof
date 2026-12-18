@@ -33,7 +33,7 @@ class OsRuntimeStatisticAssembler : public SummaryAssembler
     OsRuntimeStatisticAssembler(const std::string &name, const std::string &profPath);
 
    private:
-    uint8_t AssembleData(DataInventory &dataInventory) override;
+    uint8_t AssembleData() override;
 };
 }  // namespace Application
 }  // namespace Analysis

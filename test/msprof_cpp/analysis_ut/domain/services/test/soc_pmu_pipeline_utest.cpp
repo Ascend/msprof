@@ -40,6 +40,8 @@ class SocPmuPipelineUTest : public testing::Test
     const std::string root = "./soc_pmu_pipeline_utest";
     void SetUp() override
     {
+        Infra::DataInventory::GetInstance().Reset();
+
         ASSERT_TRUE(Utils::File::CreateDir(root));
         ASSERT_TRUE(Utils::File::CreateDir(root + "/data"));
         ASSERT_TRUE(Utils::File::CreateDir(root + "/sqlite"));
@@ -97,19 +99,20 @@ TEST_F(SocPmuPipelineUTest, Chip6PreservesWideTaskIdAndDispatchesAllTypes)
     bytes.push_back(0xff);
     ASSERT_TRUE(WriteBin(bytes, root + "/data", "socpmu.data.0.slice_0"));
     auto ctx = Context(CHIP_V6_1_0);
-    Infra::DataInventory inventory;
+    Infra::DataInventory& inventory = Infra::DataInventory::GetInstance();
+    inventory.Reset();
     ASSERT_TRUE(WriteMixedL2Record());
     L2CacheParser l2Parser;
-    ASSERT_EQ(ANALYSIS_OK, l2Parser.Run(inventory, ctx));
+    ASSERT_EQ(ANALYSIS_OK, l2Parser.Run(ctx));
     SocPmuParser parser;
-    ASSERT_EQ(ANALYSIS_OK, parser.Run(inventory, ctx));
+    ASSERT_EQ(ANALYSIS_OK, parser.Run(ctx));
     const auto parsed = inventory.GetPtr<std::vector<HalSocPmu>>();
     ASSERT_NE(nullptr, parsed);
     ASSERT_EQ(3U, parsed->size());
     EXPECT_EQ(0xf1234567U, parsed->front().taskId);
     SocPmuPersistence persistence;
-    ASSERT_EQ(ANALYSIS_OK, persistence.Run(inventory, ctx));
-    ASSERT_EQ(ANALYSIS_OK, persistence.Run(inventory, ctx));
+    ASSERT_EQ(ANALYSIS_OK, persistence.Run(ctx));
+    ASSERT_EQ(ANALYSIS_OK, persistence.Run(ctx));
     Infra::DBRunner db(root + "/sqlite/soc_pmu.db");
     std::vector<std::tuple<uint32_t, double, double>> summary;
     ASSERT_TRUE(db.QueryData("SELECT task_id, hit_rate, miss_rate FROM SocPmuSummary", summary));
@@ -124,9 +127,9 @@ TEST_F(SocPmuPipelineUTest, Chip6PreservesWideTaskIdAndDispatchesAllTypes)
     EXPECT_TRUE(db.CheckTableExists("PageFault"));
     L2CacheTaskCalculator haCalculator;
     L2CachePersistence haPersistence;
-    ASSERT_EQ(ANALYSIS_OK, haCalculator.Run(inventory, ctx));
-    ASSERT_EQ(ANALYSIS_OK, haPersistence.Run(inventory, ctx));
-    ASSERT_EQ(ANALYSIS_OK, haPersistence.Run(inventory, ctx));
+    ASSERT_EQ(ANALYSIS_OK, haCalculator.Run(ctx));
+    ASSERT_EQ(ANALYSIS_OK, haPersistence.Run(ctx));
+    ASSERT_EQ(ANALYSIS_OK, haPersistence.Run(ctx));
     Infra::DBRunner ha(root + "/sqlite/l2cache.db");
     EXPECT_TRUE(ha.CheckTableExists("L2CacheParse"));
     EXPECT_TRUE(ha.CheckTableExists("L2CacheSummary"));
@@ -142,9 +145,10 @@ TEST_F(SocPmuPipelineUTest, Chip4UsesLegacyLayoutAndInvalidEventsKeepRawData)
     ASSERT_TRUE(WriteBin(bytes, root + "/data", "socpmu.data.0.slice_0"));
     auto ctx = Context(CHIP_V4_1_0);
     ctx.deviceContextInfo.sampleInfo.npuEventsStr = "SMMU:0x8a";
-    Infra::DataInventory inventory;
+    Infra::DataInventory& inventory = Infra::DataInventory::GetInstance();
+    inventory.Reset();
     SocPmuParser parser;
-    ASSERT_EQ(ANALYSIS_OK, parser.Run(inventory, ctx));
+    ASSERT_EQ(ANALYSIS_OK, parser.Run(ctx));
     auto parsed = inventory.GetPtr<std::vector<HalSocPmu>>();
     ASSERT_NE(nullptr, parsed);
     ASSERT_EQ(1U, parsed->size());
@@ -152,7 +156,7 @@ TEST_F(SocPmuPipelineUTest, Chip4UsesLegacyLayoutAndInvalidEventsKeepRawData)
     EXPECT_EQ(11U, parsed->front().streamId);
     EXPECT_EQ(1234U, parsed->front().taskId);
     SocPmuPersistence persistence;
-    ASSERT_EQ(ANALYSIS_OK, persistence.Run(inventory, ctx));
+    ASSERT_EQ(ANALYSIS_OK, persistence.Run(ctx));
     Infra::DBRunner db(root + "/sqlite/soc_pmu.db");
     EXPECT_TRUE(db.CheckTableExists("SocPmu"));
     EXPECT_FALSE(db.CheckTableExists("SocPmuSummary"));
@@ -172,14 +176,15 @@ TEST_F(SocPmuPipelineUTest, Chip4IndependentL2CacheParsesCalculatesAndPersists)
     ASSERT_TRUE(WriteBin(bytes, root + "/data", "l2_cache.data.0.slice_0"));
     auto ctx = Context(CHIP_V4_1_0);
     ctx.deviceContextInfo.sampleInfo.l2CacheTaskProfilingEventsStr = "0xfb,0xfc,0x90,0x91,0x9c";
-    Infra::DataInventory inventory;
+    Infra::DataInventory& inventory = Infra::DataInventory::GetInstance();
+    inventory.Reset();
     L2CacheParser parser;
     L2CacheTaskCalculator calculator;
     L2CachePersistence persistence;
-    ASSERT_EQ(ANALYSIS_OK, parser.Run(inventory, ctx));
-    ASSERT_EQ(ANALYSIS_OK, calculator.Run(inventory, ctx));
-    ASSERT_EQ(ANALYSIS_OK, persistence.Run(inventory, ctx));
-    ASSERT_EQ(ANALYSIS_OK, persistence.Run(inventory, ctx));
+    ASSERT_EQ(ANALYSIS_OK, parser.Run(ctx));
+    ASSERT_EQ(ANALYSIS_OK, calculator.Run(ctx));
+    ASSERT_EQ(ANALYSIS_OK, persistence.Run(ctx));
+    ASSERT_EQ(ANALYSIS_OK, persistence.Run(ctx));
     Infra::DBRunner runner(root + "/sqlite/l2cache.db");
     std::vector<std::tuple<uint32_t, double, double>> rows;
     ASSERT_TRUE(runner.QueryData("SELECT task_id, hit_rate, victim_rate FROM L2CacheSummary", rows));
@@ -194,9 +199,10 @@ TEST_F(SocPmuPipelineUTest, Chip4IndependentL2CacheParsesCalculatesAndPersists)
 }
 TEST_F(SocPmuPipelineUTest, EmptyInventoryDoesNotCreateDatabase)
 {
-    Infra::DataInventory inventory;
+    Infra::DataInventory& inventory = Infra::DataInventory::GetInstance();
+    inventory.Reset();
     SocPmuPersistence persistence;
-    EXPECT_EQ(ANALYSIS_OK, persistence.Run(inventory, Context(CHIP_V4_1_0)));
+    EXPECT_EQ(ANALYSIS_OK, persistence.Run(Context(CHIP_V4_1_0)));
     EXPECT_FALSE(Utils::File::Exist(root + "/sqlite/soc_pmu.db"));
 }
 
@@ -207,11 +213,12 @@ TEST_F(SocPmuPipelineUTest, MalformedSmmuConfigKeepsRawRowsButSkipsSummary)
     auto ctx = Context(CHIP_V6_1_0);
     // 缺少冒号的配置项被跳过，等价于没有配置 SMMU 事件
     ctx.deviceContextInfo.sampleInfo.npuEventsStr = "SMMU";
-    Infra::DataInventory inventory;
+    Infra::DataInventory& inventory = Infra::DataInventory::GetInstance();
+    inventory.Reset();
     SocPmuParser parser;
-    ASSERT_EQ(ANALYSIS_OK, parser.Run(inventory, ctx));
+    ASSERT_EQ(ANALYSIS_OK, parser.Run(ctx));
     SocPmuPersistence persistence;
-    ASSERT_EQ(ANALYSIS_OK, persistence.Run(inventory, ctx));
+    ASSERT_EQ(ANALYSIS_OK, persistence.Run(ctx));
     Infra::DBRunner db(root + "/sqlite/soc_pmu.db");
     EXPECT_TRUE(db.CheckTableExists("SocPmu"));
     EXPECT_FALSE(db.CheckTableExists("SocPmuSummary"));
@@ -224,11 +231,12 @@ TEST_F(SocPmuPipelineUTest, UnknownSmmuEventKeepsRawRowsButSkipsSummary)
     auto ctx = Context(CHIP_V6_1_0);
     // 事件不在允许列表内，整段 SMMU 配置作废，但原始行仍要落库
     ctx.deviceContextInfo.sampleInfo.npuEventsStr = "SMMU:0xff";
-    Infra::DataInventory inventory;
+    Infra::DataInventory& inventory = Infra::DataInventory::GetInstance();
+    inventory.Reset();
     SocPmuParser parser;
-    ASSERT_EQ(ANALYSIS_OK, parser.Run(inventory, ctx));
+    ASSERT_EQ(ANALYSIS_OK, parser.Run(ctx));
     SocPmuPersistence persistence;
-    ASSERT_EQ(ANALYSIS_OK, persistence.Run(inventory, ctx));
+    ASSERT_EQ(ANALYSIS_OK, persistence.Run(ctx));
     Infra::DBRunner db(root + "/sqlite/soc_pmu.db");
     EXPECT_TRUE(db.CheckTableExists("SocPmu"));
     EXPECT_FALSE(db.CheckTableExists("SocPmuSummary"));
@@ -241,11 +249,12 @@ TEST_F(SocPmuPipelineUTest, TooManySmmuEventsKeepRawRowsButSkipsSummary)
     auto ctx = Context(CHIP_V6_1_0);
     // 超过 SOC_PMU_EVENT_SLOT_COUNT(8) 个事件时配置作废
     ctx.deviceContextInfo.sampleInfo.npuEventsStr = "SMMU:0x8a,0x8c,0x8d,0x2,0x2,0x2,0x2,0x2,0x2";
-    Infra::DataInventory inventory;
+    Infra::DataInventory& inventory = Infra::DataInventory::GetInstance();
+    inventory.Reset();
     SocPmuParser parser;
-    ASSERT_EQ(ANALYSIS_OK, parser.Run(inventory, ctx));
+    ASSERT_EQ(ANALYSIS_OK, parser.Run(ctx));
     SocPmuPersistence persistence;
-    ASSERT_EQ(ANALYSIS_OK, persistence.Run(inventory, ctx));
+    ASSERT_EQ(ANALYSIS_OK, persistence.Run(ctx));
     Infra::DBRunner db(root + "/sqlite/soc_pmu.db");
     EXPECT_TRUE(db.CheckTableExists("SocPmu"));
     EXPECT_FALSE(db.CheckTableExists("SocPmuSummary"));

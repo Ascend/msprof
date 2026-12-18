@@ -18,6 +18,7 @@
 #define MSPROF_ANALYSIS_HAL_HBM_H
 
 #include <cstdint>
+#include <string>
 
 namespace Analysis
 {
@@ -35,6 +36,17 @@ struct HalHbmData
     uint64_t count{};
     uint32_t eventId{};
     uint32_t hbmId{};
+};
+
+// HBM 带宽采样：由 device 侧落库（hbm.db HBMbwData）产出，同时作为数据中心交接的业务结构体，
+// 供 export 侧 processor 免去「写完立即读回中间库」的 IO。
+struct HbmBandwidthRow
+{
+    uint32_t deviceId;
+    double timestamp;
+    double bandwidth;
+    uint32_t hbmId;
+    std::string eventType;
 };
 }  // namespace Domain
 }  // namespace Analysis

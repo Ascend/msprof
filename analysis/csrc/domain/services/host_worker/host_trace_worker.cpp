@@ -82,6 +82,12 @@ bool HostTraceWorker::Run()
     PrepareLookupData(grouper, formattedCaptureData);
     cannWarehouses_ = grouper->GetGroupEvents();
     threadIds_ = grouper->GetThreadIdSet();
+    // CANN trace 三张表由多线程 dumper 并行落库，先用一个汇聚缓冲收齐样本，
+    // 等全部落库任务结束后再统一注入数据中心（同一类型只能有一个生产者）。
+    if (publishInventory_)
+    {
+        cannTracePublishBuffer_ = std::make_shared<HostCannTracePublishBuffer>();
+    }
     DumpHostData(grouper, formattedCaptureData);
     return result && succeeded_.load();
 }
@@ -107,7 +113,40 @@ void HostTraceWorker::DumpHostData(const std::shared_ptr<EventGrouper> &grouper,
     DumpAsyncHostData(pool, grouper, formattedCaptureData);
     pool.WaitAllTasks();
     pool.Stop();
+    // 全部落库任务结束：把 CANN trace 三张表的汇聚样本一次性注入数据中心
+    FlushCannTraceInventory();
     DumpMemcpyInfo(grouper);  // 依赖runtime.db中的HostTask, 不能放在pool中
+}
+
+void HostTraceWorker::FlushCannTraceInventory()
+{
+    if (!publishInventory_ || cannTracePublishBuffer_ == nullptr)
+    {
+        return;
+    }
+    // host 侧这三张表的读方都是「一次查全表、不带 device_id 过滤」，数据不按设备切分，
+    // 因此统一用 Common::HOST_ID 作键，与读方 GetPtr/GetAll 的取值键保持一致。
+    if (!cannTracePublishBuffer_->taskInfoSamples.empty() &&
+        !Infra::DataInventory::GetInstance().Inject(
+            std::make_shared<std::vector<HostGeTaskInfoRow>>(std::move(cannTracePublishBuffer_->taskInfoSamples)),
+            Common::HOST_ID))
+    {
+        ERROR("Inject TaskInfo samples failed, host data");
+    }
+    if (!cannTracePublishBuffer_->runtimeTaskSamples.empty() &&
+        !Infra::DataInventory::GetInstance().Inject(
+            std::make_shared<std::vector<HostRuntimeTaskRow>>(std::move(cannTracePublishBuffer_->runtimeTaskSamples)),
+            Common::HOST_ID))
+    {
+        ERROR("Inject HostTask samples failed, host data");
+    }
+    if (!cannTracePublishBuffer_->fusionOpSamples.empty() &&
+        !Infra::DataInventory::GetInstance().Inject(
+            std::make_shared<std::vector<HostGeFusionOpRow>>(std::move(cannTracePublishBuffer_->fusionOpSamples)),
+            Common::HOST_ID))
+    {
+        ERROR("Inject GeFusionOpInfo samples failed, host data");
+    }
 }
 
 void HostTraceWorker::DumpAsyncHostData(ThreadPool &pool, const std::shared_ptr<EventGrouper> &grouper,
@@ -217,7 +256,8 @@ void HostTraceWorker::DumpMc2CommInfo(ThreadPool &pool, const std::shared_ptr<Ev
                        {
                            return;
                        }
-                       Mc2CommInfoDumper mc2Dumper(hostPath_, formattedCaptureData);
+                       // 落库的同时把同一批行发布到数据中心（键为 Common::HOST_ID），供 export 侧直接取用。
+                       Mc2CommInfoDumper mc2Dumper(hostPath_, formattedCaptureData, publishInventory_);
                        if (!mc2Dumper.DumpData(mc2Data))
                        {
                            succeeded_ = false;
@@ -350,7 +390,9 @@ void HostTraceWorker::MultiThreadAnalyzeTreeDumpData()
                            ana.Analyze();
                            // 落盘
                            std::shared_ptr<CANNTraceDBDumper> dumper;
-                           dumper.reset(new (std::nothrow) CANNTraceDBDumper(hostPath_));
+                           // 落库成功后把同一批行汇总到写侧缓冲，由 FlushCannTraceInventory 统一注入数据中心。
+                           dumper.reset(new (std::nothrow)
+                                            CANNTraceDBDumper(hostPath_, publishInventory_, cannTracePublishBuffer_));
                            if (!dumper)
                            {
                                succeeded_ = false;
@@ -403,7 +445,8 @@ void HostTraceWorker::DumpApiEvent(ThreadPool &pool, const std::shared_ptr<Event
                        // api event 数据落盘
                        auto apiTraces = grouper->GetApiTraces();
                        std::shared_ptr<ApiEventDBDumper> apiDumper;
-                       apiDumper.reset(new (std::nothrow) ApiEventDBDumper(hostPath_));
+                       // 落库的同时把同一批行发布到数据中心（键为 Common::HOST_ID），供 export 侧直接取用。
+                       apiDumper.reset(new (std::nothrow) ApiEventDBDumper(hostPath_, publishInventory_));
                        if (!apiDumper)
                        {
                            succeeded_ = false;
@@ -444,7 +487,8 @@ void HostTraceWorker::DumpModelName(ThreadPool &pool, const std::shared_ptr<Even
                    {
                        TimeLogger t{"Dump model name data start"};
                        std::shared_ptr<ModelNameDBDumper> modelNameDumper;
-                       modelNameDumper.reset(new (std::nothrow) ModelNameDBDumper(hostPath_));
+                       // 落库的同时把同一批行发布到数据中心（键为 Common::HOST_ID），供 export 侧直接取用。
+                       modelNameDumper.reset(new (std::nothrow) ModelNameDBDumper(hostPath_, publishInventory_));
                        if (!modelNameDumper)
                        {
                            succeeded_ = false;
@@ -468,7 +512,8 @@ void HostTraceWorker::DumpDpuTaskTrack(ThreadPool &pool, const std::shared_ptr<E
                        auto dpuTrackData = grouper->GetDumpWarehouse().dpuTrackData;
                        auto &dpuKernelNameMap = grouper->GetDpuKernelNameMap();
                        std::shared_ptr<DpuTaskTrackDBDumper> dpuDumper;
-                       dpuDumper.reset(new (std::nothrow) DpuTaskTrackDBDumper(hostPath_));
+                       // 落库的同时把同一批行发布到数据中心（键为 Common::HOST_ID），供 export 侧直接取用。
+                       dpuDumper.reset(new (std::nothrow) DpuTaskTrackDBDumper(hostPath_, publishInventory_));
                        if (dpuDumper)
                        {
                            dpuDumper->SetKernelNameMap(dpuKernelNameMap);
@@ -498,7 +543,8 @@ void HostTraceWorker::DumpDpuHcclTrack(const std::shared_ptr<EventGrouper> &grou
         return;
     }
     TimeLogger t{"Dump dpu hccl track data start"};
-    DpuHcclTrackDumper dumper(hostPath_);
+    // 落库的同时把同一批行发布到数据中心（键为 Common::HOST_ID），供 export 侧直接取用。
+    DpuHcclTrackDumper dumper(hostPath_, publishInventory_);
     if (!dumper.DumpData(records))
     {
         succeeded_ = false;
@@ -528,7 +574,8 @@ void HostTraceWorker::DumpGeLogicStream(ThreadPool &pool, const std::shared_ptr<
                        {
                            return;
                        }
-                       GeLogicStreamDumper dumper(hostPath_);
+                       // 落库的同时把同一批行发布到数据中心（键为 Common::HOST_ID），供 export 侧直接取用。
+                       GeLogicStreamDumper dumper(hostPath_, publishInventory_);
                        if (!dumper.DumpData(rows))
                        {
                            succeeded_ = false;
@@ -573,7 +620,8 @@ void HostTraceWorker::DumpCcuAddInfo(ThreadPool &pool, const std::shared_ptr<Eve
                    [this, grouper]()
                    {
                        TimeLogger t{"Dump CCU add-info data start"};
-                       CcuAddInfoDBDumper dumper(hostPath_);
+                       // 落库的同时把同一批行发布到数据中心（键为 Common::HOST_ID），供 export 侧直接取用。
+                       CcuAddInfoDBDumper dumper(hostPath_, publishInventory_);
                        for (const auto &data : grouper->GetDumpWarehouse().ccuInfoData)
                        {
                            if (!data || !dumper.DumpData(*data))
@@ -590,7 +638,8 @@ void HostTraceWorker::DumpMemcpyInfo(const std::shared_ptr<EventGrouper> &groupe
 {
     TimeLogger t{"Dump memcpy info data start"};
     std::shared_ptr<MemcpyInfoDumper> memcpyInfoDumper;
-    memcpyInfoDumper.reset(new (std::nothrow) MemcpyInfoDumper(hostPath_));
+    // 落库的同时把同一批行发布到数据中心（键为 Common::HOST_ID），供 export 侧直接取用。
+    memcpyInfoDumper.reset(new (std::nothrow) MemcpyInfoDumper(hostPath_, publishInventory_));
     if (!memcpyInfoDumper)
     {
         succeeded_ = false;

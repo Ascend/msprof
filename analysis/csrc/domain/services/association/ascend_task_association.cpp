@@ -214,14 +214,16 @@ std::vector<TopDownTask> GenerateTopDownTask(const std::map<TaskId, std::vector<
 
 std::shared_ptr<const std::map<TaskId, std::vector<DeviceTask>>> FillDeviceTaskStreamId(
     const std::shared_ptr<const HostStreamInfo>& streamIdInfo,
-    const std::shared_ptr<const std::map<TaskId, std::vector<DeviceTask>>>& deviceTasks, DataInventory& dataInventory)
+    const std::shared_ptr<const std::map<TaskId, std::vector<DeviceTask>>>& deviceTasks, uint16_t deviceId)
 {
+    DataInventory& dataInventory = DataInventory::GetInstance();
+
     if (deviceTasks == nullptr || deviceTasks->empty() || streamIdInfo == nullptr)
     {
         WARN("There is no data in DeviceTask or streamIdInfo is nullptr, fill task stream id failed.");
         return deviceTasks;
     }
-    auto ownedDeviceTasks = dataInventory.GetCopy<std::map<TaskId, std::vector<DeviceTask>>>();
+    auto ownedDeviceTasks = dataInventory.GetCopy<std::map<TaskId, std::vector<DeviceTask>>>(deviceId);
     if (ownedDeviceTasks == nullptr)
     {
         WARN("DeviceTask copy failed, fill task stream id failed.");
@@ -236,24 +238,26 @@ std::shared_ptr<const std::map<TaskId, std::vector<DeviceTask>>> FillDeviceTaskS
             task.first.streamId = streamIdPair->second;
         }
     }
-    if (!dataInventory.Replace(std::move(ownedDeviceTasks)))
+    if (!dataInventory.Replace(std::move(ownedDeviceTasks), deviceId))
     {
         WARN("Write back DeviceTask with fixed stream id failed.");
         return deviceTasks;
     }
-    return dataInventory.GetPtr<std::map<TaskId, std::vector<DeviceTask>>>();
+    return dataInventory.GetPtr<std::map<TaskId, std::vector<DeviceTask>>>(deviceId);
 }
 
-uint32_t AscendTaskAssociation::ProcessEntry(DataInventory& dataInventory, const Context& context)
+uint32_t AscendTaskAssociation::ProcessEntry(const Context& context)
 {
+    DataInventory& dataInventory = DataInventory::GetInstance();
+
     const DeviceContext& deviceContext = static_cast<const DeviceContext&>(context);
     auto params = deviceContext.GetSyscntConversionParams();
-    auto hostTasks = dataInventory.GetPtr<std::map<TaskId, std::vector<HostTask>>>();
-    auto deviceTasks = dataInventory.GetPtr<std::map<TaskId, std::vector<DeviceTask>>>();
+    auto hostTasks = dataInventory.GetPtr<std::map<TaskId, std::vector<HostTask>>>(context.GetDeviceId());
+    auto deviceTasks = dataInventory.GetPtr<std::map<TaskId, std::vector<DeviceTask>>>(context.GetDeviceId());
     if (deviceContext.isChipV6())
     {
-        auto streamIdInfo = dataInventory.GetPtr<HostStreamInfo>();
-        deviceTasks = FillDeviceTaskStreamId(streamIdInfo, deviceTasks, dataInventory);
+        auto streamIdInfo = dataInventory.GetPtr<HostStreamInfo>(context.GetDeviceId());
+        deviceTasks = FillDeviceTaskStreamId(streamIdInfo, deviceTasks, context.GetDeviceId());
     }
     std::shared_ptr<std::vector<TopDownTask>> data;
     std::vector<TopDownTask> res;
@@ -261,7 +265,7 @@ uint32_t AscendTaskAssociation::ProcessEntry(DataInventory& dataInventory, const
     {
         WARN("No HostTasks and DeviceTasks, don't need to generate AscendTask!");
         MAKE_SHARED_RETURN_VALUE(data, std::vector<TopDownTask>, ANALYSIS_ERROR, std::move(res));
-        dataInventory.Inject(std::move(data));
+        dataInventory.Inject(std::move(data), context.GetDeviceId());
         return ANALYSIS_SKIP;
     }
     if (hostTasks->empty() || deviceTasks->empty())
@@ -269,10 +273,10 @@ uint32_t AscendTaskAssociation::ProcessEntry(DataInventory& dataInventory, const
         WARN("There is no HostTask or DeviceTask, can't generate AscendTask!");
         return ANALYSIS_ERROR;
     }
-    const auto deviceStreamInfo = dataInventory.GetPtr<DeviceStreamInfo>();
+    const auto deviceStreamInfo = dataInventory.GetPtr<DeviceStreamInfo>(context.GetDeviceId());
     res = GenerateTopDownTask(*hostTasks, *deviceTasks, params, deviceContext.isChipV6(), deviceStreamInfo.get());
     MAKE_SHARED_RETURN_VALUE(data, std::vector<TopDownTask>, ANALYSIS_ERROR, std::move(res));
-    dataInventory.Inject(std::move(data));
+    dataInventory.Inject(std::move(data), context.GetDeviceId());
     return ANALYSIS_OK;
 }
 

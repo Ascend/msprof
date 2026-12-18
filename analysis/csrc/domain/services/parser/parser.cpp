@@ -222,9 +222,10 @@ uint64_t Parser::GetReadOffset(uint64_t fileSize, uint32_t trunkSize) const
     return fileSize % trunkSize;
 }
 
-uint32_t Parser::ProcessEntry(DataInventory &dataInventory, const Infra::Context &context)
+uint32_t Parser::ProcessEntry(const Infra::Context &context)
 {
     const DeviceContext &deviceContext = static_cast<const DeviceContext &>(context);
+    deviceId_ = context.GetDeviceId();
     uint32_t code = this->Prepare(deviceContext);
     if (code != Analysis::ANALYSIS_OK)
     {
@@ -238,7 +239,7 @@ uint32_t Parser::ProcessEntry(DataInventory &dataInventory, const Infra::Context
         return Analysis::PARSER_READ_DATA_ERROR;
     }
 
-    code = this->ParseData(dataInventory, context);
+    code = this->ParseData(context);
     if (code != Analysis::ANALYSIS_OK)
     {
         ERROR("ParseData error: %", code);

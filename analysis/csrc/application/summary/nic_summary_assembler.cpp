@@ -34,8 +34,10 @@ NicSummaryAssembler::NicSummaryAssembler(const std::string &name, const std::str
                 "txPacket/s", "txError rate(%)", "txDropped rate(%)", "funcId"};
 }
 
-uint8_t NicSummaryAssembler::AssembleData(Infra::DataInventory &dataInventory)
+uint8_t NicSummaryAssembler::AssembleData()
 {
+    DataInventory &dataInventory = DataInventory::GetInstance();
+
     const auto data = dataInventory.GetPtr<std::vector<Domain::NicReportData>>();
     if (data == nullptr || data->empty())
     {

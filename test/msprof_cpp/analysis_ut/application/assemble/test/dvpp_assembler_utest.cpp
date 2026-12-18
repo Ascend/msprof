@@ -50,15 +50,19 @@ std::shared_ptr<std::vector<HalDvppData>> MakeSamples()
 
 TEST(DvppAssemblerUTest, ShouldAssembleCounterEventsFromInventory)
 {
-    DataInventory inventory;
+    DataInventory::GetInstance().Reset();
+    DataInventory& inventory = DataInventory::GetInstance();
+    inventory.Reset();
     ASSERT_TRUE(inventory.Inject(MakeSamples()));
     DvppAssembler assembler;
-    EXPECT_EQ(assembler.AssembleData(inventory, ""), ASSEMBLE_SUCCESS);
+    EXPECT_EQ(assembler.AssembleData(""), ASSEMBLE_SUCCESS);
 }
 
 TEST(DvppAssemblerUTest, ShouldReturnDataNotExistWhenInventoryIsEmpty)
 {
-    DataInventory inventory;
+    DataInventory::GetInstance().Reset();
+    DataInventory& inventory = DataInventory::GetInstance();
+    inventory.Reset();
     DvppAssembler assembler;
-    EXPECT_EQ(assembler.AssembleData(inventory, ""), DATA_NOT_EXIST);
+    EXPECT_EQ(assembler.AssembleData(""), DATA_NOT_EXIST);
 }

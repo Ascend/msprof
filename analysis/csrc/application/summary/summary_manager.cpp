@@ -154,7 +154,7 @@ TopoNodeCreatorFactory SummaryManager::CreateSummaryAssembler(const std::string&
         return [name, profPath]() -> std::unique_ptr<Infra::Process>
         {
             return std::unique_ptr<Infra::Process>(new (std::nothrow) TopoCallbackProcess(
-                [name, profPath](DataInventory& dataInventory) -> bool
+                [name, profPath]() -> bool
                 {
                     const auto assembler = SummaryFactory::GetAssemblerByName(name, profPath);
                     if (assembler == nullptr)
@@ -162,7 +162,7 @@ TopoNodeCreatorFactory SummaryManager::CreateSummaryAssembler(const std::string&
                         ERROR("% is not defined", name);
                         return false;
                     }
-                    return assembler->Run(dataInventory);
+                    return assembler->Run();
                 }));
         };
     };

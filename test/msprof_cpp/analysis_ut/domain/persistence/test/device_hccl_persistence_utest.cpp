@@ -20,6 +20,7 @@
 #include <gtest/gtest.h>
 #include "mockcpp/mockcpp.hpp"
 #include "analysis/csrc/domain/services/persistence/device/device_hccl_persistence.h"
+#include "analysis/csrc/domain/entities/hal/include/hal_ai_task.h"
 #include "analysis/csrc/domain/services/association/calculator/hccl/include/hccl_calculator.h"
 #include "analysis/csrc/domain/services/association/calculator/hccl/include/kfc_calculator.h"
 #include "analysis/csrc/infrastructure/utils/utils.h"
@@ -103,7 +104,7 @@ const HcclStatisticsFormat KFC_OP_REPORT_DATA = {
 
 class DeviceHcclPersistenceUTest : public testing::Test {
 protected:
-    Analysis::Infra::DataInventory dataInventory_;
+    Analysis::Infra::DataInventory& dataInventory_ = Analysis::Infra::DataInventory::GetInstance();
 protected:
     static void SetUpTestCase()
     {
@@ -119,6 +120,8 @@ protected:
 
     void SetUp() override
     {
+        Analysis::Infra::DataInventory::GetInstance().Reset();
+
         if (File::Exist(DB_PATH)) {
             EXPECT_TRUE(File::DeleteFile(DB_PATH));
         }
@@ -241,7 +244,7 @@ TEST_F(DeviceHcclPersistenceUTest, TestProcessEntryWhenHcclDataPresentWithoutAsc
     Analysis::Domain::DeviceHcclPersistence per;
     Analysis::Domain::DeviceContext context;
     MOCKER_CPP(&Analysis::Domain::DeviceContext::GetDeviceFilePath).stubs().will(returnValue(DEVICE_DIR));
-    ASSERT_EQ(Analysis::ANALYSIS_OK, per.Run(dataInventory_, context));
+    ASSERT_EQ(Analysis::ANALYSIS_OK, per.Run(context));
     MOCKER_CPP(&Analysis::Domain::DeviceContext::GetDeviceFilePath).reset();
 
     std::shared_ptr<DBRunner> dbRunner;
@@ -267,7 +270,7 @@ TEST_F(DeviceHcclPersistenceUTest, TestProcessEntryWhenCreateTableFailedThenRetu
     Analysis::Domain::DeviceContext context;
     context.deviceContextInfo.deviceFilePath = DEVICE_DIR;
     MOCKER_CPP(&DBRunner::CreateTable).stubs().will(returnValue(false));
-    ASSERT_EQ(Analysis::ANALYSIS_ERROR, per.Run(dataInventory_, context));
+    ASSERT_EQ(Analysis::ANALYSIS_ERROR, per.Run(context));
     MOCKER_CPP(&DBRunner::CreateTable).reset();
 }
 
@@ -275,9 +278,10 @@ TEST_F(DeviceHcclPersistenceUTest, TestProcessEntryWhenDataPointerIsNullThenRetu
 {
     Analysis::Domain::DeviceHcclPersistence per;
     Analysis::Domain::DeviceContext context;
-    Analysis::Infra::DataInventory tempDataInventory;
+    Analysis::Infra::DataInventory& tempDataInventory = Analysis::Infra::DataInventory::GetInstance();
+    tempDataInventory.Reset();
     // Required HCCL result pointers must still be present when persistence is executed.
-    ASSERT_EQ(Analysis::ANALYSIS_ERROR, per.Run(tempDataInventory, context));
+    ASSERT_EQ(Analysis::ANALYSIS_ERROR, per.Run(context));
 }
 
 TEST_F(DeviceHcclPersistenceUTest, TestProcessEntryWhenAscendTaskEmptyAndHcclDataPresentThenReturnOK)
@@ -286,7 +290,7 @@ TEST_F(DeviceHcclPersistenceUTest, TestProcessEntryWhenAscendTaskEmptyAndHcclDat
     Analysis::Domain::DeviceContext context;
     context.deviceContextInfo.deviceFilePath = DEVICE_DIR;
     ASSERT_TRUE(dataInventory_.Inject(std::make_shared<std::vector<TopDownTask>>()));
-    ASSERT_EQ(Analysis::ANALYSIS_OK, per.Run(dataInventory_, context));
+    ASSERT_EQ(Analysis::ANALYSIS_OK, per.Run(context));
     DBRunner dbRunner(DB_PATH);
     HcclOpDataFormat opData;
     ASSERT_TRUE(dbRunner.QueryData("SELECT * from HCCLOpSingleDevice", opData));
@@ -297,7 +301,8 @@ TEST_F(DeviceHcclPersistenceUTest, TestProcessEntryWhenDataEmptyThenReturnOK)
 {
     Analysis::Domain::DeviceHcclPersistence per;
     Analysis::Domain::DeviceContext context;
-    Analysis::Infra::DataInventory tempDataInventory;
+    Analysis::Infra::DataInventory& tempDataInventory = Analysis::Infra::DataInventory::GetInstance();
+    tempDataInventory.Reset();
 
     std::vector<Analysis::Domain::DeviceHcclOp> hcclOp;
     std::shared_ptr<std::vector<Analysis::Domain::DeviceHcclOp>> opData;
@@ -315,7 +320,7 @@ TEST_F(DeviceHcclPersistenceUTest, TestProcessEntryWhenDataEmptyThenReturnOK)
                               std::move(hcclStatistics));
     tempDataInventory.Inject(std::move(hcclStatisticsData));
 
-    ASSERT_EQ(Analysis::ANALYSIS_OK, per.Run(tempDataInventory, context));
+    ASSERT_EQ(Analysis::ANALYSIS_OK, per.Run(context));
 }
 
 TEST_F(DeviceHcclPersistenceUTest, TestProcessEntryWhenKfcDataPresentThenSaveKfcTables)
@@ -339,7 +344,7 @@ TEST_F(DeviceHcclPersistenceUTest, TestProcessEntryWhenKfcDataPresentThenSaveKfc
     Analysis::Domain::DeviceHcclPersistence per;
     Analysis::Domain::DeviceContext context;
     MOCKER_CPP(&Analysis::Domain::DeviceContext::GetDeviceFilePath).stubs().will(returnValue(DEVICE_DIR));
-    ASSERT_EQ(Analysis::ANALYSIS_OK, per.Run(dataInventory_, context));
+    ASSERT_EQ(Analysis::ANALYSIS_OK, per.Run(context));
     MOCKER_CPP(&Analysis::Domain::DeviceContext::GetDeviceFilePath).reset();
 
     std::shared_ptr<DBRunner> dbRunner;
@@ -357,4 +362,96 @@ TEST_F(DeviceHcclPersistenceUTest, TestProcessEntryWhenKfcDataPresentThenSaveKfc
     HcclStatisticsFormat reportData;
     EXPECT_TRUE(dbRunner->QueryData("SELECT * from KfcOpReport", reportData));
     EXPECT_EQ(KFC_OP_REPORT_DATA, reportData);
+}
+
+// P1：SaveKfcTaskData / SaveKfcOpData 落库成功后，应把「同一批行」以 KfcTaskRow / KfcOpRow
+// 发布到数据中心（供 export 侧 CommunicationInfoProcessor 免去中间库 IO），
+// 且样本条数与落库行数严格相等、落库行为不变。
+// 说明：两个 Save 函数只在 .cpp 内定义、未在 device_hccl_persistence.h 声明（无法在测试 TU 里
+// 通过头文件直接调用），这里复用本文件既有调用方式——走 public 入口 ProcessEntry，
+// 其内部依次调用 SaveKfcTaskData / SaveKfcOpData。
+TEST_F(DeviceHcclPersistenceUTest, KfcPersistencePublishesSamples)
+{
+    ASSERT_EQ(nullptr, dataInventory_.GetPtr<std::vector<TopDownTask>>());
+    auto kfcTask = GenerateKfcTaskData();
+    std::shared_ptr<std::vector<Analysis::Domain::KfcTaskRecord>> kfcTaskData;
+    MAKE_SHARED0_NO_OPERATION(kfcTaskData, std::vector<Analysis::Domain::KfcTaskRecord>, std::move(kfcTask));
+    ASSERT_TRUE(dataInventory_.Inject(std::move(kfcTaskData)));
+
+    auto kfcOp = GenerateKfcOpData();
+    std::shared_ptr<std::vector<Analysis::Domain::KfcOpRecord>> kfcOpData;
+    MAKE_SHARED0_NO_OPERATION(kfcOpData, std::vector<Analysis::Domain::KfcOpRecord>, std::move(kfcOp));
+    ASSERT_TRUE(dataInventory_.Inject(std::move(kfcOpData)));
+
+    auto kfcReport = GenerateKfcOpReportData();
+    std::shared_ptr<std::vector<Analysis::Domain::KfcOpStatistics>> kfcReportData;
+    MAKE_SHARED0_NO_OPERATION(kfcReportData, std::vector<Analysis::Domain::KfcOpStatistics>, std::move(kfcReport));
+    ASSERT_TRUE(dataInventory_.Inject(std::move(kfcReportData)));
+
+    Analysis::Domain::DeviceHcclPersistence per;
+    Analysis::Domain::DeviceContext context;
+    // 未 Init 的 context 使用缺省键（INVALID_DEVICE_ID），与 SetUp 中 Inject 的键一致
+    const uint16_t deviceId = context.GetDeviceId();
+    MOCKER_CPP(&Analysis::Domain::DeviceContext::GetDeviceFilePath).stubs().will(returnValue(DEVICE_DIR));
+    ASSERT_EQ(Analysis::ANALYSIS_OK, per.Run(context));
+    MOCKER_CPP(&Analysis::Domain::DeviceContext::GetDeviceFilePath).reset();
+
+    // 落库行数不变：与输入记录数一致（样本发布不改变落库行为，也不额外增删行）
+    std::shared_ptr<DBRunner> dbRunner;
+    MAKE_SHARED_NO_OPERATION(dbRunner, DBRunner, DB_PATH);
+    ASSERT_NE(dbRunner, nullptr);
+    KfcTaskDataFormat taskRows;
+    ASSERT_TRUE(dbRunner->QueryData("SELECT * from KfcTask", taskRows));
+    EXPECT_EQ(KFC_TASK_DATA, taskRows);
+    KfcOpDataFormat opRows;
+    ASSERT_TRUE(dbRunner->QueryData("SELECT * from KfcOP", opRows));
+    EXPECT_EQ(KFC_OP_DATA, opRows);
+
+    // 样本已发布：非空且条数与落库行数相等
+    auto taskSamples = dataInventory_.GetPtr<std::vector<Analysis::Domain::KfcTaskRow>>(deviceId);
+    ASSERT_TRUE(taskSamples != nullptr);
+    ASSERT_FALSE(taskSamples->empty());
+    EXPECT_EQ(taskSamples->size(), taskRows.size());
+    EXPECT_EQ(taskSamples->size(), KFC_TASK_DATA.size());
+    // 抽查字段与宽度：样本字段序 = 读方 SELECT 列序（hal_ai_task.h），source 逐行来自数据
+    EXPECT_EQ((*taskSamples)[0].modelId, 4294967295u);
+    EXPECT_EQ((*taskSamples)[0].hcclName, "KfcAllReduce");
+    EXPECT_EQ((*taskSamples)[0].groupName, "group_kfc");
+    EXPECT_EQ((*taskSamples)[0].planeId, 2);
+    EXPECT_EQ((*taskSamples)[0].streamId, 8u);
+    EXPECT_EQ((*taskSamples)[0].taskId, 300u);
+    EXPECT_EQ((*taskSamples)[0].localRank, 1);
+    EXPECT_EQ((*taskSamples)[0].remoteRank, 2);
+    EXPECT_EQ((*taskSamples)[0].size, static_cast<uint64_t>(4096));
+    EXPECT_EQ((*taskSamples)[0].contextId, 2u);
+    EXPECT_EQ((*taskSamples)[0].batchId, 3u);
+    EXPECT_EQ((*taskSamples)[0].notifyId, "100");
+    EXPECT_EQ((*taskSamples)[0].opId, 42);
+    EXPECT_EQ((*taskSamples)[0].isMaster, 1);
+    EXPECT_EQ((*taskSamples)[0].iterId, 3u);
+    EXPECT_EQ((*taskSamples)[0].source, 1);  // MC2
+    EXPECT_DOUBLE_EQ((*taskSamples)[0].timestamp, 1500.0);
+    EXPECT_DOUBLE_EQ((*taskSamples)[0].duration, 200.0);
+    EXPECT_DOUBLE_EQ((*taskSamples)[0].bandwidth, 0.02);
+
+    auto opSamples = dataInventory_.GetPtr<std::vector<Analysis::Domain::KfcOpRow>>(deviceId);
+    ASSERT_TRUE(opSamples != nullptr);
+    ASSERT_FALSE(opSamples->empty());
+    EXPECT_EQ(opSamples->size(), opRows.size());
+    EXPECT_EQ(opSamples->size(), KFC_OP_DATA.size());
+    EXPECT_EQ((*opSamples)[0].connectionId, 1001);
+    EXPECT_EQ((*opSamples)[0].opName, "hcom_kfc_allreduce");
+    EXPECT_EQ((*opSamples)[0].relay, 0);
+    EXPECT_EQ((*opSamples)[0].retry, 0);
+    EXPECT_EQ((*opSamples)[0].dataType, "FP16");
+    EXPECT_EQ((*opSamples)[0].algType, "HD");
+    EXPECT_EQ((*opSamples)[0].count, static_cast<uint64_t>(6291456));
+    EXPECT_EQ((*opSamples)[0].groupName, "group_kfc");
+    EXPECT_EQ((*opSamples)[0].opType, "hcom_kfc_allreduce");
+    EXPECT_EQ((*opSamples)[0].modelId, 4294967295u);
+    EXPECT_EQ((*opSamples)[0].rankSize, 8);
+    EXPECT_EQ((*opSamples)[0].iterId, 3u);
+    EXPECT_EQ((*opSamples)[0].source, 1);  // MC2
+    EXPECT_DOUBLE_EQ((*opSamples)[0].start, 1500.0);
+    EXPECT_DOUBLE_EQ((*opSamples)[0].end, 1700.0);
 }

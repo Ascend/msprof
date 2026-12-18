@@ -51,8 +51,10 @@ HccsSummaryAssembler::HccsSummaryAssembler(const std::string &name, const std::s
     headers_ = {"Device_id", "Mode", "Max", "Min", "Average"};
 }
 
-uint8_t HccsSummaryAssembler::AssembleData(Infra::DataInventory &dataInventory)
+uint8_t HccsSummaryAssembler::AssembleData()
 {
+    DataInventory &dataInventory = DataInventory::GetInstance();
+
     const auto data = dataInventory.GetPtr<std::vector<Domain::HccsData>>();
     if (data == nullptr || data->empty())
     {

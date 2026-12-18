@@ -37,18 +37,18 @@ class Process
     explicit Process() = default;
     virtual ~Process() = default;
 
-    uint32_t Run(DataInventory& dataInventory, const Context& context)
+    uint32_t Run(const Context& context)
     {
-        PreDump(dataInventory, context);
-        auto ret = ProcessEntry(dataInventory, context);
-        PostDump(dataInventory, context);
+        PreDump(context);
+        auto ret = ProcessEntry(context);
+        PostDump(context);
         return ret;
     }
 
    private:
-    virtual uint32_t ProcessEntry(DataInventory& dataInventory, const Context& context) = 0;
-    virtual void PreDump(const DataInventory&, const Context&) const {}
-    virtual void PostDump(const DataInventory&, const Context&) const {}
+    virtual uint32_t ProcessEntry(const Context& context) = 0;
+    virtual void PreDump(const Context&) const {}
+    virtual void PostDump(const Context&) const {}
 };
 
 }  // namespace Infra

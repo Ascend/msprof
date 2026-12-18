@@ -33,7 +33,7 @@ class PCIeAssembler : public JsonAssembler
     PCIeAssembler();
 
    private:
-    uint8_t AssembleData(DataInventory &dataInventory, const std::string &profPath) override;
+    uint8_t AssembleData(const std::string &profPath) override;
     // 仅txNopostLatency单位转为us,其余为带宽 单位转为MB/s
     std::unordered_map<uint16_t, uint32_t> GeneratePCIeTrace(const std::vector<PCIeData> &pcieData, uint32_t sortIndex,
                                                              const std::string &profPath);

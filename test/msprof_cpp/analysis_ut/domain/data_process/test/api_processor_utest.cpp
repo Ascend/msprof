@@ -103,6 +103,8 @@ class ApiProcessorUTest : public testing::Test
 
     virtual void SetUp()
     {
+        DataInventory::GetInstance().Reset();
+
         nlohmann::json record = {
             {"startCollectionTimeBegin", "1701069324370978"},
             {"endCollectionTimeEnd", "1701069338159976"},
@@ -138,17 +140,14 @@ void CheckApiDataValid(const std::vector<ApiData>& checkData)
 
 TEST_F(ApiProcessorUTest, TestRunShouldReturnTrueWhenProcessorRunSuccess)
 {
-    std::vector<DataInventory> res(PROF_PATHS.size());
-    size_t i = 0;
     for (const auto& profPath : PROF_PATHS)
     {
+        DataInventory& node = DataInventory::GetInstance();
+        node.Reset();
         auto processor = ApiProcessor(profPath);
-        EXPECT_TRUE(processor.Run(res[i], PROCESSOR_NAME_API));
-        ++i;
-    }
-    for (auto& node : res)
-    {
-        auto checkData = node.GetPtr<std::vector<ApiData>>();
+        EXPECT_TRUE(processor.Run(PROCESSOR_NAME_API));
+        auto checkData = node.GetPtr<std::vector<ApiData>>(Analysis::Common::HOST_ID);
+        ASSERT_NE(checkData, nullptr);
         EXPECT_EQ(API_DATA.size(), checkData->size());
         CheckApiDataValid(*checkData);
         node.RemoveRestData({});
@@ -158,53 +157,57 @@ TEST_F(ApiProcessorUTest, TestRunShouldReturnTrueWhenProcessorRunSuccess)
 TEST_F(ApiProcessorUTest, TestRunShouldReturnFalseWhenProcessorFail)
 {
     auto processor = ApiProcessor(PROF0);
-    DataInventory dataInventory;
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     MOCKER_CPP(&Context::GetSyscntConversionParams).stubs().will(returnValue(false));
-    EXPECT_FALSE(processor.Run(dataInventory, PROCESSOR_NAME_API));
+    EXPECT_FALSE(processor.Run(PROCESSOR_NAME_API));
     MOCKER_CPP(&Context::GetSyscntConversionParams).reset();
 
     MOCKER_CPP(&Context::GetSyscntConversionParams).stubs().will(returnValue(true));
     MOCKER_CPP(&Context::GetProfTimeRecordInfo).stubs().will(returnValue(false));
-    EXPECT_FALSE(processor.Run(dataInventory, PROCESSOR_NAME_API));
+    EXPECT_FALSE(processor.Run(PROCESSOR_NAME_API));
     MOCKER_CPP(&Context::GetSyscntConversionParams).reset();
     MOCKER_CPP(&Context::GetProfTimeRecordInfo).reset();
 
     MOCKER_CPP(&DBInfo::ConstructDBRunner).stubs().will(returnValue(false));
-    EXPECT_FALSE(processor.Run(dataInventory, PROCESSOR_NAME_API));
+    EXPECT_FALSE(processor.Run(PROCESSOR_NAME_API));
     MOCKER_CPP(&DBInfo::ConstructDBRunner).reset();
 
     MOCKER_CPP(&DataProcessor::SaveToDataInventory<ApiData>).stubs().will(returnValue(false));
-    EXPECT_FALSE(processor.Run(dataInventory, PROCESSOR_NAME_API));
+    EXPECT_FALSE(processor.Run(PROCESSOR_NAME_API));
     MOCKER_CPP(&DataProcessor::SaveToDataInventory<ApiData>).reset();
 }
 
 TEST_F(ApiProcessorUTest, TestRunShouldReturnFalseWhenFormatDataFail)
 {
     auto processor = ApiProcessor(PROF0);
-    DataInventory dataInventory;
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     StubReserveFailureForVector<std::vector<ApiData>>();
-    EXPECT_FALSE(processor.Run(dataInventory, PROCESSOR_NAME_API));
+    EXPECT_FALSE(processor.Run(PROCESSOR_NAME_API));
     ResetReserveFailureForVector<std::vector<ApiData>>();
 }
 
 TEST_F(ApiProcessorUTest, TestRunShouldReturnFalseWhenFileOverMaxSize)
 {
     auto processor = ApiProcessor(PROF0);
-    DataInventory dataInventory;
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     MOCKER_CPP(&FileReader::Check).stubs().will(returnValue(false));
-    EXPECT_FALSE(processor.Run(dataInventory, PROCESSOR_NAME_API));
+    EXPECT_FALSE(processor.Run(PROCESSOR_NAME_API));
     MOCKER_CPP(&FileReader::Check).reset();
 }
 
 TEST_F(ApiProcessorUTest, TestRunShouldFalseWhenApiDataIsEmpty)
 {
     auto processor = ApiProcessor(PROF0);
-    DataInventory dataInventory;
-    OriApiDataFormat emptyApiData;
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
+    std::vector<HostApiEventRow> emptyApiData;
 
     MOCKER_CPP(&ApiProcessor::LoadData).stubs().will(returnValue(emptyApiData));
 
-    EXPECT_FALSE(processor.Run(dataInventory, PROCESSOR_NAME_API));
+    EXPECT_FALSE(processor.Run(PROCESSOR_NAME_API));
     MOCKER_CPP(&ApiProcessor::LoadData).reset();
 
     DBInfo apiDB("api_event.db", "ApiData");

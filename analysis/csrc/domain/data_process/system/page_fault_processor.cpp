@@ -58,12 +58,33 @@ uint32_t ParsePageFaultNum(const std::string& eventLists)
 
 PageFaultProcessor::PageFaultProcessor(const std::string& profPath) : DataProcessor(profPath) {}
 
-bool PageFaultProcessor::Process(DataInventory& dataInventory)
+bool PageFaultProcessor::Process()
 {
+    DataInventory& dataInventory = DataInventory::GetInstance();
+
     bool flag = true;
     std::vector<PageFaultData> res;
     std::map<TaskId, std::string> taskOpMap;
-    if (!LoadTaskOpMap(taskOpMap))
+    // ge_info.db TaskInfo 只用于 task -> op_name 映射：数据中心已有该类型数据时一次性取出全部
+    // （host 侧整表一份，键为 HOST_ID），否则回退原读库路径。
+    const auto inventoryData = dataInventory.GetAll<std::vector<HostGeTaskInfoRow>>();
+    std::vector<HostGeTaskInfoRow> samples;
+    if (inventoryData != nullptr)
+    {
+        for (const auto& item : *inventoryData)
+        {
+            if (item.second == nullptr || item.second->empty())
+            {
+                continue;
+            }
+            samples.insert(samples.end(), item.second->begin(), item.second->end());
+        }
+    }
+    if (!samples.empty())
+    {
+        FormatTaskOpMap(samples, taskOpMap);
+    }
+    else if (!LoadTaskOpMap(taskOpMap))
     {
         WARN("Load task op map failed, page fault data will be exported without op name.");
     }
@@ -72,7 +93,7 @@ bool PageFaultProcessor::Process(DataInventory& dataInventory)
     {
         flag = ProcessSingleDevice(devicePath, taskOpMap, res) && flag;
     }
-    if (!SaveToDataInventory<PageFaultData>(std::move(res), dataInventory, PROCESSOR_NAME_PAGE_FAULT))
+    if (!SaveToDataInventory<PageFaultData>(std::move(res), PROCESSOR_NAME_PAGE_FAULT))
     {
         ERROR("Save data failed, %.", PROCESSOR_NAME_PAGE_FAULT);
         flag = false;
@@ -166,6 +187,18 @@ bool PageFaultProcessor::LoadTaskOpMap(std::map<TaskId, std::string>& taskOpMap)
         taskOpMap.insert({key, opName});
     }
     return true;
+}
+
+void PageFaultProcessor::FormatTaskOpMap(const std::vector<HostGeTaskInfoRow>& samples,
+                                         std::map<TaskId, std::string>& taskOpMap)
+{
+    // 复现读库 SQL：SELECT op_name, stream_id, task_id, device_id FROM TaskInfo
+    // 同一 (streamId, taskId, deviceId) 重复时 insert 保留首个（与读库路径一致）。
+    for (const auto& sample : samples)
+    {
+        TaskId key(sample.streamId, INVALID_BATCH_ID, sample.taskId, INVALID_CONTEXT_ID, sample.deviceId);
+        taskOpMap.insert({key, sample.opName});
+    }
 }
 
 std::vector<PageFaultData> PageFaultProcessor::FormatData(const OriPageFaultData& oriData, uint16_t deviceId,

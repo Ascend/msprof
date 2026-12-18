@@ -18,6 +18,11 @@
 
 #include "analysis/csrc/domain/services/persistence/device/metric_summary_persistence.h"
 
+#include <memory>
+#include <unordered_map>
+#include <vector>
+
+#include "analysis/csrc/domain/entities/hal/include/hal_metric.h"
 #include "analysis/csrc/domain/services/association/include/pmu_association.h"
 #include "analysis/csrc/domain/services/persistence/device/persistence_utils.h"
 #include "analysis/csrc/domain/valueobject/include/task_id.h"
@@ -36,6 +41,51 @@ const int CHIP4_DEFAULT_COLUMN_NUM = 4;
 const std::string AIC_PREFIX = "aic_";
 const std::string AIV_PREFIX = "aiv_";
 const std::string V6_BLOCK_PMU_TABLE = "V6BlockPmu";
+
+template <typename T>
+T GetFirstBoundValue(const std::unordered_map<PmuHeaderType, std::vector<T>>& values, PmuHeaderType type,
+                     T defaultValue)
+{
+    auto it = values.find(type);
+    if (it == values.end() || it->second.empty())
+    {
+        return defaultValue;
+    }
+    return it->second.front();
+}
+
+std::vector<double> GetBoundPmuResult(const std::unordered_map<PmuHeaderType, std::vector<double>>& values,
+                                      PmuHeaderType type)
+{
+    auto it = values.find(type);
+    if (it == values.end())
+    {
+        return {};
+    }
+    return it->second;
+}
+
+// 用与 BindAndExecuteInsert 完全相同的绑定来源构造交接行，保证数据中心与中间库逐行逐值相同：
+// 行集合、动态profiling跳过规则、各列取值都不做二次过滤或抽样。
+MetricSummaryRow BuildMetricSummarySample(uint16_t deviceId, const TaskId& taskId, const DeviceTask& task,
+                                          const std::unordered_map<PmuHeaderType, std::vector<uint64_t>>& ids,
+                                          const std::unordered_map<PmuHeaderType, std::vector<double>>& pmu)
+{
+    MetricSummaryRow sample;
+    sample.deviceId = deviceId;
+    sample.taskId = taskId.taskId;
+    sample.streamId = taskId.streamId;
+    sample.subtaskId = taskId.contextId;
+    sample.batchId = taskId.batchId;
+    sample.endTime = task.pmuInfo == nullptr ? 0 : task.pmuInfo->timestamp;
+    sample.aicTotalTime = GetFirstBoundValue(pmu, AIC_TOTAL_TIME, 0.0);
+    sample.aicTotalCycles = GetFirstBoundValue<uint64_t>(ids, AIC_TOTAL_CYCLE, 0);
+    sample.aicPmuResult = GetBoundPmuResult(pmu, AIC_PMU_RESULT);
+    sample.aivTotalTime = GetFirstBoundValue(pmu, AIV_TOTAL_TIME, 0.0);
+    sample.aivTotalCycles = GetFirstBoundValue<uint64_t>(ids, AIV_TOTAL_CYCLE, 0);
+    sample.aivPmuResult = GetBoundPmuResult(pmu, AIV_PMU_RESULT);
+    return sample;
+}
 }  // namespace
 
 MetricSummaryPersistence::~MetricSummaryPersistence()
@@ -206,7 +256,8 @@ TableColumns MetricSummaryPersistence::GetTableColumn(const DeviceContext& conte
 }
 
 uint32_t MetricSummaryPersistence::GenerateAndSavePmuData(const std::map<TaskId, std::vector<DeviceTask>>& deviceTask,
-                                                          std::string& dbPath)
+                                                          std::string& dbPath, uint16_t deviceId,
+                                                          std::vector<MetricSummaryRow>& samples)
 {
     bool isNone = true;
     std::vector<uint64_t> ids;
@@ -239,6 +290,8 @@ uint32_t MetricSummaryPersistence::GenerateAndSavePmuData(const std::map<TaskId,
             if (BindAndExecuteInsert(idMap, resultMap))
             {
                 isNone = false;
+                // 数据中心交接行与刚插入的行同源：同一份 idMap/resultMap，未做任何过滤或抽样
+                samples.push_back(BuildMetricSummarySample(deviceId, it.first, task, idMap, resultMap));
                 idMap.clear();
                 resultMap.clear();
             }
@@ -276,7 +329,8 @@ void MetricSummaryPersistence::CreateConnection(const std::string& dbPath)
 }
 
 uint32_t MetricSummaryPersistence::SaveDataToDb(const std::map<TaskId, std::vector<DeviceTask>>& deviceTask,
-                                                std::string& dbPath, DBInfo& dbInfo)
+                                                std::string& dbPath, DBInfo& dbInfo, uint16_t deviceId,
+                                                std::vector<MetricSummaryRow>& samples)
 {
     CreateConnection(dbPath);
     if (db_ == nullptr)
@@ -302,7 +356,7 @@ uint32_t MetricSummaryPersistence::SaveDataToDb(const std::map<TaskId, std::vect
         ERROR("sqlite3_prepare_v2 run failed: %", errorMsg);
         return ANALYSIS_ERROR;
     }
-    if (GenerateAndSavePmuData(deviceTask, dbPath) == ANALYSIS_OK)
+    if (GenerateAndSavePmuData(deviceTask, dbPath, deviceId, samples) == ANALYSIS_OK)
     {
         return ANALYSIS_OK;
     }
@@ -313,11 +367,11 @@ uint32_t MetricSummaryPersistence::SaveDataToDb(const std::map<TaskId, std::vect
     }
 }
 
-uint32_t MetricSummaryPersistence::SaveV6BlockPmuData(DataInventory& dataInventory, const DeviceContext& deviceContext,
-                                                      const std::string& dbPath)
+uint32_t MetricSummaryPersistence::SaveV6BlockPmuData(const DeviceContext& deviceContext, const std::string& dbPath)
 {
+    DataInventory& dataInventory = DataInventory::GetInstance();
     // 将Block PMU数据落盘到metric_summary.db的V6BlockPmu表
-    auto pmuData = dataInventory.GetPtr<std::vector<HalPmuData>>();
+    auto pmuData = dataInventory.GetPtr<std::vector<HalPmuData>>(deviceContext.GetDeviceId());
     if (!pmuData)
     {
         ERROR("Hal pmu data is null.");
@@ -330,6 +384,8 @@ uint32_t MetricSummaryPersistence::SaveV6BlockPmuData(DataInventory& dataInvento
         return ANALYSIS_ERROR;
     }
     std::vector<V6BlockPmuData> blockPmuData;
+    // 与落库行同源同量的交接行，落库成功后发布到数据中心
+    std::vector<V6BlockPmuRow> blockPmuSamples;
     for (const auto& pmu : *pmuData)
     {
         if (pmu.type != BLOCK_PMU)
@@ -346,6 +402,20 @@ uint32_t MetricSummaryPersistence::SaveV6BlockPmuData(DataInventory& dataInvento
         double duration = static_cast<double>(pmu.pmu.timeList[1] - pmu.pmu.timeList[0]) / params.freq;
         blockPmuData.emplace_back(pmu.hd.taskId.streamId, pmu.hd.taskId.taskId, pmu.hd.taskId.contextId,
                                   pmu.hd.taskId.batchId, startTime, duration, pmu.pmu.coreType, pmu.pmu.coreId);
+        V6BlockPmuRow sample;
+        sample.deviceId = deviceContext.GetDeviceId();
+        sample.streamId = pmu.hd.taskId.streamId;
+        sample.taskId = pmu.hd.taskId.taskId;
+        sample.subtaskId = pmu.hd.taskId.contextId;
+        sample.batchId = pmu.hd.taskId.batchId;
+        // start_time 落库时按 uint64_t 截断，交接行用同一口径转换，保证与读库取到的值相同
+        sample.startTime = static_cast<uint64_t>(startTime);
+        sample.duration = duration;
+        sample.coreType = pmu.pmu.coreType;
+        sample.coreId = pmu.pmu.coreId;
+        // C++ 写方不落 fake_end_time 列（该列只在 python 侧建表时存在），读方按缺列补 0
+        sample.fakeEndTime = 0;
+        blockPmuSamples.push_back(sample);
     }
     if (blockPmuData.empty())
     {
@@ -365,13 +435,21 @@ uint32_t MetricSummaryPersistence::SaveV6BlockPmuData(DataInventory& dataInvento
         ERROR("Insert data failed, tableName: %", v6BlockPmuDB.tableName);
         return ANALYSIS_ERROR;
     }
+    // 落库成功后把同一份行发布到数据中心，读方（BlockDetailProcessor）优先取交接数据
+    if (!dataInventory.Inject(std::make_shared<std::vector<V6BlockPmuRow>>(blockPmuSamples),
+                              deviceContext.GetDeviceId()))
+    {
+        ERROR("Inject % data failed, deviceId: %.", v6BlockPmuDB.tableName, deviceContext.GetDeviceId());
+    }
     return ANALYSIS_OK;
 }
 
-uint32_t MetricSummaryPersistence::ProcessEntry(DataInventory& dataInventory, const Context& context)
+uint32_t MetricSummaryPersistence::ProcessEntry(const Context& context)
 {
+    DataInventory& dataInventory = DataInventory::GetInstance();
+
     const DeviceContext& deviceContext = static_cast<const DeviceContext&>(context);
-    auto deviceTask = dataInventory.GetPtr<std::map<TaskId, std::vector<DeviceTask>>>();
+    auto deviceTask = dataInventory.GetPtr<std::map<TaskId, std::vector<DeviceTask>>>(context.GetDeviceId());
     if (!deviceTask)
     {
         ERROR("device task data is null.");
@@ -402,13 +480,22 @@ uint32_t MetricSummaryPersistence::ProcessEntry(DataInventory& dataInventory, co
         ERROR("Create table: % failed", metricSummary.tableName);
         return ANALYSIS_ERROR;
     }
-    if (SaveDataToDb(*deviceTask, dbPath, metricSummary) == ANALYSIS_OK)
+    std::vector<MetricSummaryRow> metricSamples;
+    if (SaveDataToDb(*deviceTask, dbPath, metricSummary, deviceContext.GetDeviceId(), metricSamples) == ANALYSIS_OK)
     {
         INFO("Process % done!", metricSummary.tableName);
+        // 落库成功后把同一份行发布到数据中心，读方（MetricProcessor / UnifiedPmuProcessor）
+        // 免去「写完立即读回中间库」的 IO；数据中心存全量行，时间过滤仍由读方按原 WHERE 口径完成。
+        if (!metricSamples.empty() &&
+            !dataInventory.Inject(std::make_shared<std::vector<MetricSummaryRow>>(metricSamples),
+                                  deviceContext.GetDeviceId()))
+        {
+            ERROR("Inject % data failed, deviceId: %.", metricSummary.tableName, deviceContext.GetDeviceId());
+        }
         // V6芯片需将Block PMU数据落盘到V6BlockPmu表
         if (chipId == CHIP_V6_1_0 || chipId == CHIP_V6_1_1 || chipId == CHIP_V6_2_0)
         {
-            return SaveV6BlockPmuData(dataInventory, deviceContext, dbPath);
+            return SaveV6BlockPmuData(deviceContext, dbPath);
         }
         return ANALYSIS_OK;
     }

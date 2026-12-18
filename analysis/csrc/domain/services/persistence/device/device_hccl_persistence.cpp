@@ -18,6 +18,13 @@
 
 #include "analysis/csrc/domain/services/persistence/device/device_hccl_persistence.h"
 
+#include <memory>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "analysis/csrc/domain/entities/hal/include/hal_ai_task.h"
+#include "analysis/csrc/domain/entities/hal/include/hal_hccl.h"
 #include "analysis/csrc/domain/services/association/calculator/hccl/include/hccl_calculator.h"
 #include "analysis/csrc/domain/services/association/calculator/hccl/include/kfc_calculator.h"
 #include "analysis/csrc/domain/services/persistence/device/persistence_utils.h"
@@ -32,6 +39,9 @@ namespace Domain
 {
 namespace
 {
+// HcclType::HCCL 的枚举值。HCCL 表没有 source 列，落库行与数据中心数据都按 HCCL 处理。
+constexpr int32_t HCCL_SOURCE_TYPE = 0;
+
 // modelId, indexId, opName, taskType, opType, start, end, relay, retry, dataType, algType, count, groupName,
 // connectionId, rankSize, iterId
 using HcclOpDataFormat =
@@ -64,9 +74,10 @@ using KfcOpDataFormat =
                            int32_t, std::string, std::string, uint64_t, int64_t, uint32_t, int32_t>>;
 }  // namespace
 
-bool SaveHcclOpData(DataInventory& dataInventory, const std::string& devicePath)
+bool SaveHcclOpData(const std::string& devicePath, uint16_t deviceId)
 {
-    auto opData = dataInventory.GetPtr<std::vector<DeviceHcclOp>>();
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    auto opData = dataInventory.GetPtr<std::vector<DeviceHcclOp>>(deviceId);
     if (opData == nullptr)
     {
         ERROR("hccl op data pointer is nullptr.");
@@ -88,18 +99,48 @@ bool SaveHcclOpData(DataInventory& dataInventory, const std::string& devicePath)
         ERROR("Reserve for % data failed.", hcclDB.tableName);
         return false;
     }
+    // 与落库行同源：同一份 DeviceHcclOp 既生成落库行，也生成数据中心交接结构体（读方 SQL 列序，零过滤）。
+    std::vector<HcclOpRow> samples;
+    samples.reserve(opData->size());
     for (const auto& data : *opData)
     {
         saveData.emplace_back(data.modelId, data.indexId, data.opName, data.taskType, data.opType, data.start, data.end,
                               data.relay, data.retry, data.dataType, data.algType, data.count, data.groupName,
                               data.connectionId, data.rankSize, data.iterId);
+        HcclOpRow sample;
+        sample.connectionId = data.connectionId;
+        sample.opName = data.opName;
+        sample.relay = data.relay;
+        sample.retry = data.retry;
+        sample.dataType = data.dataType;
+        sample.algType = data.algType;
+        sample.count = data.count;
+        sample.groupName = data.groupName;
+        sample.opType = data.opType;
+        sample.modelId = static_cast<uint32_t>(data.modelId);
+        sample.rankSize = data.rankSize;
+        sample.start = data.start;
+        sample.end = data.end;
+        sample.iterId = data.iterId;
+        sample.source = HCCL_SOURCE_TYPE;
+        samples.emplace_back(std::move(sample));
     }
-    return SaveData(saveData, hcclDB, dbPath);
+    if (!SaveData(saveData, hcclDB, dbPath))
+    {
+        return false;
+    }
+    // 落库行为不变；额外把同源业务数据发布到数据中心，供 export 侧 processor 免去中间库 IO。
+    if (!dataInventory.Inject(std::make_shared<std::vector<HcclOpRow>>(std::move(samples)), deviceId))
+    {
+        ERROR("Inject hccl op single device data failed, deviceId: %.", deviceId);
+    }
+    return true;
 }
 
-bool SaveHcclTaskData(DataInventory& dataInventory, const std::string& devicePath)
+bool SaveHcclTaskData(const std::string& devicePath, uint16_t deviceId)
 {
-    auto taskData = dataInventory.GetPtr<std::vector<DeviceHcclTask>>();
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    auto taskData = dataInventory.GetPtr<std::vector<DeviceHcclTask>>(deviceId);
     if (taskData == nullptr)
     {
         ERROR("hccl task data pointer is nullptr.");
@@ -121,6 +162,9 @@ bool SaveHcclTaskData(DataInventory& dataInventory, const std::string& devicePat
         ERROR("Reserve for % data failed.", hcclDB.tableName);
         return false;
     }
+    // 与落库行同源：同一份 DeviceHcclTask 既生成落库行，也生成数据中心交接结构体（读方 SQL 列序，零过滤）。
+    std::vector<HcclTaskRow> samples;
+    samples.reserve(taskData->size());
     for (const auto& data : *taskData)
     {
         saveData.emplace_back(data.modelId, data.indexId, data.hcclName, data.groupName, data.planeId, data.timestamp,
@@ -128,13 +172,48 @@ bool SaveHcclTaskData(DataInventory& dataInventory, const std::string& devicePat
                               data.batchId, data.size, data.bandwidth, data.localRank, data.remoteRank, data.rankSize,
                               data.transportType, data.dataType, data.linkType, data.rdmaType, data.notifyId,
                               data.iterId);
+        HcclTaskRow sample;
+        sample.modelId = static_cast<uint32_t>(data.modelId);
+        sample.hcclName = data.hcclName;
+        sample.groupName = data.groupName;
+        sample.planeId = data.planeId;
+        sample.streamId = data.streamId;
+        sample.taskId = data.taskId;
+        sample.localRank = data.localRank;
+        sample.remoteRank = data.remoteRank;
+        sample.transportType = data.transportType;
+        sample.size = static_cast<uint64_t>(data.size);
+        sample.dataType = data.dataType;
+        sample.linkType = data.linkType;
+        sample.contextId = data.contextId;
+        sample.notifyId = data.notifyId;
+        sample.batchId = data.batchId;
+        sample.rdmaType = data.rdmaType;
+        sample.timestamp = data.timestamp;
+        sample.duration = data.duration;
+        sample.opId = data.opId;
+        sample.bandwidth = data.bandwidth;
+        sample.isMaster = data.isMaster;
+        sample.iterId = data.iterId;
+        sample.source = HCCL_SOURCE_TYPE;
+        samples.emplace_back(std::move(sample));
     }
-    return SaveData(saveData, hcclDB, dbPath);
+    if (!SaveData(saveData, hcclDB, dbPath))
+    {
+        return false;
+    }
+    // 落库行为不变；额外把同源业务数据发布到数据中心，供 export 侧 processor 免去中间库 IO。
+    if (!dataInventory.Inject(std::make_shared<std::vector<HcclTaskRow>>(std::move(samples)), deviceId))
+    {
+        ERROR("Inject hccl task single device data failed, deviceId: %.", deviceId);
+    }
+    return true;
 }
 
-bool SaveHcclStatisticsData(DataInventory& dataInventory, const std::string& devicePath)
+bool SaveHcclStatisticsData(const std::string& devicePath, uint16_t deviceId)
 {
-    auto statisticsData = dataInventory.GetPtr<std::vector<HcclStatistics>>();
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    auto statisticsData = dataInventory.GetPtr<std::vector<HcclStatistics>>(deviceId);
     if (statisticsData == nullptr)
     {
         ERROR("hccl statistics data pointer is nullptr.");
@@ -163,9 +242,10 @@ bool SaveHcclStatisticsData(DataInventory& dataInventory, const std::string& dev
     return SaveData(saveData, hcclDB, dbPath);
 }
 
-bool SaveKfcTaskData(DataInventory& dataInventory, const std::string& devicePath)
+bool SaveKfcTaskData(const std::string& devicePath, uint16_t deviceId)
 {
-    auto taskData = dataInventory.GetPtr<std::vector<KfcTaskRecord>>();
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    auto taskData = dataInventory.GetPtr<std::vector<KfcTaskRecord>>(deviceId);
     if (taskData == nullptr || taskData->empty())
     {
         // kfc 为可选数据：数据缺失/为空时优雅跳过，不影响 hccl 落盘与后续业务
@@ -191,12 +271,56 @@ bool SaveKfcTaskData(DataInventory& dataInventory, const std::string& devicePath
                               data.transportType, data.dataType, data.linkType, data.rdmaType, data.notifyId,
                               data.iterId, static_cast<int32_t>(data.source));
     }
-    return SaveData(saveData, hcclDB, dbPath);
+    if (!SaveData(saveData, hcclDB, dbPath))
+    {
+        return false;
+    }
+    // 落库行为不变；额外把同源业务数据发布到数据中心，供 export 侧 CommunicationInfoProcessor 免去中间库 IO。
+    // 样本与落库行同源同量（同序、不过滤、不抽样），字段宽度按读方 SELECT tuple 截断，保证与「读库回读」一致。
+    std::vector<KfcTaskRow> samples;
+    samples.reserve(taskData->size());
+    for (const auto& data : *taskData)
+    {
+        KfcTaskRow sample;
+        sample.modelId = static_cast<uint32_t>(data.modelId);
+        sample.hcclName = data.hcclName;
+        sample.groupName = data.groupName;
+        sample.planeId = data.planeId;
+        sample.streamId = data.streamId;
+        sample.taskId = data.taskId;
+        sample.localRank = data.localRank;
+        sample.remoteRank = data.remoteRank;
+        sample.transportType = data.transportType;
+        // size 落库列是 INTEGER：写库按 int64 存储、读库也是按 int64 读出后转 uint64，
+        // 这里走同一条转换路径，保证样本与「读库回读」逐字段一致（-1 等负值不走无符号越界转换）
+        sample.size = static_cast<uint64_t>(static_cast<int64_t>(data.size));
+        sample.dataType = data.dataType;
+        sample.linkType = data.linkType;
+        sample.contextId = data.contextId;
+        sample.notifyId = data.notifyId;
+        sample.batchId = data.batchId;
+        sample.rdmaType = data.rdmaType;
+        sample.timestamp = data.timestamp;
+        sample.duration = data.duration;
+        sample.opId = data.opId;
+        sample.bandwidth = data.bandwidth;
+        sample.isMaster = data.isMaster;
+        sample.iterId = data.iterId;
+        sample.source = static_cast<int32_t>(data.source);
+        samples.emplace_back(std::move(sample));
+    }
+    if (!samples.empty() &&
+        !dataInventory.Inject(std::make_shared<std::vector<KfcTaskRow>>(std::move(samples)), deviceId))
+    {
+        ERROR("Inject kfc task single device data failed, deviceId: %.", deviceId);
+    }
+    return true;
 }
 
-bool SaveKfcOpData(DataInventory& dataInventory, const std::string& devicePath)
+bool SaveKfcOpData(const std::string& devicePath, uint16_t deviceId)
 {
-    auto opData = dataInventory.GetPtr<std::vector<KfcOpRecord>>();
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    auto opData = dataInventory.GetPtr<std::vector<KfcOpRecord>>(deviceId);
     if (opData == nullptr || opData->empty())
     {
         // kfc 为可选数据：数据缺失/为空时优雅跳过，不影响 hccl 落盘与后续业务
@@ -220,12 +344,46 @@ bool SaveKfcOpData(DataInventory& dataInventory, const std::string& devicePath)
                               data.connectionId, data.opType, data.relay, data.retry, data.dataType, data.algType,
                               data.count, data.rankSize, data.iterId, static_cast<int32_t>(data.source));
     }
-    return SaveData(saveData, hcclDB, dbPath);
+    if (!SaveData(saveData, hcclDB, dbPath))
+    {
+        return false;
+    }
+    // 落库行为不变；额外把同源业务数据发布到数据中心，供 export 侧 CommunicationInfoProcessor 免去中间库 IO。
+    // 样本与落库行同源同量（同序、不过滤、不抽样），字段宽度按读方 SELECT tuple 截断，保证与「读库回读」一致。
+    std::vector<KfcOpRow> samples;
+    samples.reserve(opData->size());
+    for (const auto& data : *opData)
+    {
+        KfcOpRow sample;
+        sample.connectionId = data.connectionId;
+        sample.opName = data.opName;
+        sample.relay = data.relay;
+        sample.retry = data.retry;
+        sample.dataType = data.dataType;
+        sample.algType = data.algType;
+        sample.count = data.count;
+        sample.groupName = data.groupName;
+        sample.opType = data.opType;
+        sample.modelId = static_cast<uint32_t>(data.modelId);
+        sample.rankSize = data.rankSize;
+        sample.start = data.start;
+        sample.end = data.end;
+        sample.iterId = data.iterId;
+        sample.source = static_cast<int32_t>(data.source);
+        samples.emplace_back(std::move(sample));
+    }
+    if (!samples.empty() &&
+        !dataInventory.Inject(std::make_shared<std::vector<KfcOpRow>>(std::move(samples)), deviceId))
+    {
+        ERROR("Inject kfc op single device data failed, deviceId: %.", deviceId);
+    }
+    return true;
 }
 
-bool SaveKfcOpReportData(DataInventory& dataInventory, const std::string& devicePath)
+bool SaveKfcOpReportData(const std::string& devicePath, uint16_t deviceId)
 {
-    auto statisticsData = dataInventory.GetPtr<std::vector<KfcOpStatistics>>();
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    auto statisticsData = dataInventory.GetPtr<std::vector<KfcOpStatistics>>(deviceId);
     if (statisticsData == nullptr || statisticsData->empty())
     {
         // kfc 为可选数据：数据缺失/为空时优雅跳过，不影响 hccl 落盘与后续业务
@@ -250,37 +408,37 @@ bool SaveKfcOpReportData(DataInventory& dataInventory, const std::string& device
     return SaveData(saveData, hcclDB, dbPath);
 }
 
-uint32_t DeviceHcclPersistence::ProcessEntry(DataInventory& dataInventory, const Context& context)
+uint32_t DeviceHcclPersistence::ProcessEntry(const Context& context)
 {
     INFO("Start to dump device hccl data.");
     const std::string devicePath = dynamic_cast<const DeviceContext&>(context).GetDeviceFilePath();
     bool flag = true;
-    if (!SaveHcclOpData(dataInventory, devicePath))
+    if (!SaveHcclOpData(devicePath, context.GetDeviceId()))
     {
         flag = false;
         ERROR("Save hccl op single device data failed.");
     }
-    if (!SaveHcclTaskData(dataInventory, devicePath))
+    if (!SaveHcclTaskData(devicePath, context.GetDeviceId()))
     {
         flag = false;
         ERROR("Save hccl task single device data failed.");
     }
-    if (!SaveHcclStatisticsData(dataInventory, devicePath))
+    if (!SaveHcclStatisticsData(devicePath, context.GetDeviceId()))
     {
         flag = false;
         ERROR("Save hccl statistics single device data failed.");
     }
-    if (!SaveKfcTaskData(dataInventory, devicePath))
+    if (!SaveKfcTaskData(devicePath, context.GetDeviceId()))
     {
         flag = false;
         ERROR("Save kfc task single device data failed.");
     }
-    if (!SaveKfcOpData(dataInventory, devicePath))
+    if (!SaveKfcOpData(devicePath, context.GetDeviceId()))
     {
         flag = false;
         ERROR("Save kfc op single device data failed.");
     }
-    if (!SaveKfcOpReportData(dataInventory, devicePath))
+    if (!SaveKfcOpReportData(devicePath, context.GetDeviceId()))
     {
         flag = false;
         ERROR("Save kfc op report single device data failed.");

@@ -53,6 +53,8 @@ class HostPmuCounterProcessorUTest : public testing::Test
    protected:
     void SetUp() override
     {
+        Infra::DataInventory::GetInstance().Reset();
+
         if (Utils::File::Exist(TEST_ROOT))
         {
             ASSERT_TRUE(Utils::File::RemoveDir(TEST_ROOT, 0));
@@ -150,19 +152,20 @@ class HostPmuCounterProcessorUTest : public testing::Test
         return bundle;
     }
 
-    static bool RunProcessor(Infra::DataInventory &inventory)
+    static bool RunProcessor()
     {
         HostPmuCounterProcessor processor(TEST_ROOT);
-        return processor.Run(inventory, Application::PROCESSOR_NAME_HOST_PMU_COUNTER);
+        return processor.Run(Application::PROCESSOR_NAME_HOST_PMU_COUNTER);
     }
 };
 
 TEST_F(HostPmuCounterProcessorUTest, SkipsWhenNoPmuDirectory)
 {
-    Infra::DataInventory inventory;
+    Infra::DataInventory& inventory = Infra::DataInventory::GetInstance();
+    inventory.Reset();
     // No intermediate database: PMU collection was not enabled, which is normal rather than an error.
-    EXPECT_TRUE(RunProcessor(inventory));
-    EXPECT_EQ(nullptr, inventory.GetPtr<std::vector<PmuCounterBundle>>());
+    EXPECT_TRUE(RunProcessor());
+    EXPECT_EQ(nullptr, inventory.GetPtr<std::vector<PmuCounterBundle>>(Analysis::Common::HOST_ID));
 }
 
 TEST_F(HostPmuCounterProcessorUTest, SkipsFileWithoutClockAnchor)
@@ -171,9 +174,10 @@ TEST_F(HostPmuCounterProcessorUTest, SkipsFileWithoutClockAnchor)
     bundle.samples.emplace_back(MakeSample(1500, 100.0, 200.0));
     WritePmuDb({bundle});
 
-    Infra::DataInventory inventory;
-    EXPECT_TRUE(RunProcessor(inventory));
-    EXPECT_EQ(nullptr, inventory.GetPtr<std::vector<PmuCounterBundle>>());
+    Infra::DataInventory& inventory = Infra::DataInventory::GetInstance();
+    inventory.Reset();
+    EXPECT_TRUE(RunProcessor());
+    EXPECT_EQ(nullptr, inventory.GetPtr<std::vector<PmuCounterBundle>>(Analysis::Common::HOST_ID));
 }
 
 TEST_F(HostPmuCounterProcessorUTest, ConvertsSampleTimesToEpochWithAnchor)
@@ -183,9 +187,10 @@ TEST_F(HostPmuCounterProcessorUTest, ConvertsSampleTimesToEpochWithAnchor)
     bundle.samples.emplace_back(MakeSample(1600, 110.0, 210.0));
     WritePmuDb({bundle});
 
-    Infra::DataInventory inventory;
-    ASSERT_TRUE(RunProcessor(inventory));
-    auto data = inventory.GetPtr<std::vector<PmuCounterBundle>>();
+    Infra::DataInventory& inventory = Infra::DataInventory::GetInstance();
+    inventory.Reset();
+    ASSERT_TRUE(RunProcessor());
+    auto data = inventory.GetPtr<std::vector<PmuCounterBundle>>(Analysis::Common::HOST_ID);
     ASSERT_NE(nullptr, data);
     ASSERT_EQ(1U, data->size());
     EXPECT_EQ(123, data->front().pid);
@@ -207,9 +212,10 @@ TEST_F(HostPmuCounterProcessorUTest, DropsRowOlderThanAnchorWhenUnderflow)
     bundle.samples.emplace_back(MakeSample(500, 100.0, 200.0));
     WritePmuDb({bundle});
 
-    Infra::DataInventory inventory;
-    ASSERT_TRUE(RunProcessor(inventory));
-    auto data = inventory.GetPtr<std::vector<PmuCounterBundle>>();
+    Infra::DataInventory& inventory = Infra::DataInventory::GetInstance();
+    inventory.Reset();
+    ASSERT_TRUE(RunProcessor());
+    auto data = inventory.GetPtr<std::vector<PmuCounterBundle>>(Analysis::Common::HOST_ID);
     ASSERT_NE(nullptr, data);
     ASSERT_EQ(1U, data->size());
     // Keeping the bundle with its counters distinguishes "collected but no usable sample" from "not collected".
@@ -223,9 +229,10 @@ TEST_F(HostPmuCounterProcessorUTest, DropsRowWhenAnchorOffsetOverflows)
     bundle.samples.emplace_back(MakeSample(std::numeric_limits<uint64_t>::max(), 100.0, 200.0));
     WritePmuDb({bundle});
 
-    Infra::DataInventory inventory;
-    ASSERT_TRUE(RunProcessor(inventory));
-    auto data = inventory.GetPtr<std::vector<PmuCounterBundle>>();
+    Infra::DataInventory& inventory = Infra::DataInventory::GetInstance();
+    inventory.Reset();
+    ASSERT_TRUE(RunProcessor());
+    auto data = inventory.GetPtr<std::vector<PmuCounterBundle>>(Analysis::Common::HOST_ID);
     ASSERT_NE(nullptr, data);
     ASSERT_EQ(1U, data->size());
     EXPECT_TRUE(data->front().samples.empty());
@@ -240,9 +247,10 @@ TEST_F(HostPmuCounterProcessorUTest, KeepsRowsThatStayInsideAnchorRange)
     bundle.samples.emplace_back(MakeSample(1100, 120.0, 220.0));
     WritePmuDb({bundle});
 
-    Infra::DataInventory inventory;
-    ASSERT_TRUE(RunProcessor(inventory));
-    auto data = inventory.GetPtr<std::vector<PmuCounterBundle>>();
+    Infra::DataInventory& inventory = Infra::DataInventory::GetInstance();
+    inventory.Reset();
+    ASSERT_TRUE(RunProcessor());
+    auto data = inventory.GetPtr<std::vector<PmuCounterBundle>>(Analysis::Common::HOST_ID);
     ASSERT_NE(nullptr, data);
     ASSERT_EQ(1U, data->size());
     ASSERT_EQ(2U, data->front().samples.size());
@@ -259,9 +267,10 @@ TEST_F(HostPmuCounterProcessorUTest, KeepsParsableBundleWhenSiblingFileFails)
     noAnchor.samples.emplace_back(MakeSample(1500, 100.0, 200.0));
     WritePmuDb({good, noAnchor});
 
-    Infra::DataInventory inventory;
-    ASSERT_TRUE(RunProcessor(inventory));
-    auto data = inventory.GetPtr<std::vector<PmuCounterBundle>>();
+    Infra::DataInventory& inventory = Infra::DataInventory::GetInstance();
+    inventory.Reset();
+    ASSERT_TRUE(RunProcessor());
+    auto data = inventory.GetPtr<std::vector<PmuCounterBundle>>(Analysis::Common::HOST_ID);
     ASSERT_NE(nullptr, data);
     ASSERT_EQ(1U, data->size());
     EXPECT_EQ(123, data->front().pid);
@@ -273,9 +282,10 @@ TEST_F(HostPmuCounterProcessorUTest, ReturnsFalseWhenSaveToInventoryFails)
     bundle.samples.emplace_back(MakeSample(1500, 100.0, 200.0));
     WritePmuDb({bundle});
 
-    Infra::DataInventory inventory;
+    Infra::DataInventory& inventory = Infra::DataInventory::GetInstance();
+    inventory.Reset();
     MOCKER_CPP(&DataProcessor::SaveToDataInventory<PmuCounterBundle>).stubs().will(returnValue(false));
-    EXPECT_FALSE(RunProcessor(inventory));
+    EXPECT_FALSE(RunProcessor());
     MOCKER_CPP(&DataProcessor::SaveToDataInventory<PmuCounterBundle>).reset();
 }
 TEST_F(HostPmuCounterProcessorUTest, ReadsEachBundleIndependently)
@@ -290,9 +300,10 @@ TEST_F(HostPmuCounterProcessorUTest, ReadsEachBundleIndependently)
     second.samples.emplace_back(MakeSample(1700, 310.0, 410.0));
     WritePmuDb({first, second});
 
-    Infra::DataInventory inventory;
-    ASSERT_TRUE(RunProcessor(inventory));
-    auto data = inventory.GetPtr<std::vector<PmuCounterBundle>>();
+    Infra::DataInventory& inventory = Infra::DataInventory::GetInstance();
+    inventory.Reset();
+    ASSERT_TRUE(RunProcessor());
+    auto data = inventory.GetPtr<std::vector<PmuCounterBundle>>(Analysis::Common::HOST_ID);
     ASSERT_NE(nullptr, data);
     ASSERT_EQ(2U, data->size());
     EXPECT_EQ(2U, data->at(0).samples.size());

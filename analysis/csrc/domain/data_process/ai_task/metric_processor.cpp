@@ -18,12 +18,20 @@
 #include "analysis/csrc/domain/data_process/ai_task/metric_processor.h"
 
 #include <algorithm>
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
+#include <set>
+#include <string>
 #include <unordered_set>
+#include <vector>
 
+#include "analysis/csrc/domain/entities/hal/include/hal_metric.h"
 #include "analysis/csrc/domain/entities/viewer_data/ai_task/include/ascend_task_data.h"
 #include "analysis/csrc/domain/entities/viewer_data/ai_task/include/metric_summary.h"
 #include "analysis/csrc/domain/services/environment/context.h"
 #include "analysis/csrc/infrastructure/dfx/error_code.h"
+#include "analysis/csrc/infrastructure/utils/utils.h"
 
 namespace Analysis
 {
@@ -83,6 +91,78 @@ const std::string TASK_BASED = "task-based";
 // metric_summary 每算子一行的时间列，写侧(chipV4落库/python侧stars落库)换算成 host 开机 monotonic ns，
 // 与 startClockMonotonicRaw 同轴，可直接比较
 const std::string END_TIME_COLUMN_NAME = "end_time";
+// AIC/AIV 的 PMU 列基准列：PMU 列在表列序中的位置由它们确定
+const std::string AIC_TOTAL_CYCLES_COLUMN_NAME = "aic_total_cycles";
+const std::string AIV_TOTAL_CYCLES_COLUMN_NAME = "aiv_total_cycles";
+// 列优先原始数据末尾追加的 task 标识列个数：subtask_id, stream_id, task_id, batch_id
+const size_t KEY_COLUMN_COUNT = 4;
+
+std::vector<std::string> GetColumnNames(const TableColumns &tableColumns)
+{
+    std::vector<std::string> columnNames;
+    columnNames.reserve(tableColumns.size());
+    for (const auto &tableColumn : tableColumns)
+    {
+        columnNames.push_back(tableColumn.name);
+    }
+    return columnNames;
+}
+
+bool HasColumn(const std::vector<std::string> &columnNames, const std::string &columnName)
+{
+    return std::find(columnNames.begin(), columnNames.end(), columnName) != columnNames.end();
+}
+
+// 交接行能否提供该列的值：chipV1 不支持的表头按 N/A 处理；cycle 列是整型列；其余按 PMU 列名映射。
+bool IsColumnResolvable(const MetricSummaryRow &sample, const std::vector<std::string> &columnNames,
+                        const std::string &header, bool isChipV1)
+{
+    if (isChipV1 && NOT_SUPPORT_PMU_FOR_CHIP_V1.find(header) != NOT_SUPPORT_PMU_FOR_CHIP_V1.end())
+    {
+        return true;
+    }
+    if (header.find("cycle") != std::string::npos)
+    {
+        return header == AIC_TOTAL_CYCLES_COLUMN_NAME || header == AIV_TOTAL_CYCLES_COLUMN_NAME;
+    }
+    double value = 0.0;
+    return sample.GetColumnValue(columnNames, header, value);
+}
+
+// 列值的文本化：3 位小数并去掉多余的 0；整数值补 ".0"（与中间库 REAL 文本一致）。
+std::string FormatMetricValue(double value)
+{
+    std::string text = Analysis::Utils::DoubleToStr(value);
+    if (text.find('.') == std::string::npos)
+    {
+        text += ".0";
+    }
+    return text;
+}
+
+std::string FormatColumnText(const MetricSummaryRow &sample, const std::vector<std::string> &columnNames,
+                             const std::string &header, bool isChipV1)
+{
+    if (isChipV1 && NOT_SUPPORT_PMU_FOR_CHIP_V1.find(header) != NOT_SUPPORT_PMU_FOR_CHIP_V1.end())
+    {
+        return Analysis::Common::NA;
+    }
+    // cycle 列原 SQL 未做 ROUND，读库取到的就是整型文本
+    if (header == AIC_TOTAL_CYCLES_COLUMN_NAME)
+    {
+        return std::to_string(sample.aicTotalCycles);
+    }
+    if (header == AIV_TOTAL_CYCLES_COLUMN_NAME)
+    {
+        return std::to_string(sample.aivTotalCycles);
+    }
+    double value = 0.0;
+    if (!sample.GetColumnValue(columnNames, header, value))
+    {
+        return Analysis::Common::NA;
+    }
+    return FormatMetricValue(value);
+}
 
 // 老生产者(create_metric_table，如 V1/V5 的 python 侧 aic pmu)建出的 MetricSummary 没有 end_time 列，
 // 此时不能下推时间过滤，否则每一列查询都会失败并把整张表当失败处理
@@ -101,8 +181,10 @@ bool HasEndTimeColumn(DBInfo &metricDB)
 
 MetricProcessor::MetricProcessor(const std::string &profPath) : DataProcessor(profPath) {}
 
-bool MetricProcessor::Process(DataInventory &dataInventory)
+bool MetricProcessor::Process()
 {
+    DataInventory &dataInventory = DataInventory::GetInstance();
+
     std::string metricMode;
     if (!Context::GetInstance().GetMetricMode(metricMode, profPath_))
     {
@@ -112,14 +194,16 @@ bool MetricProcessor::Process(DataInventory &dataInventory)
 
     if (metricMode == TASK_BASED)
     {
-        return TaskBasedProcess(dataInventory);
+        // 数据中心已有的 MetricSummary 交接行在这里一次性取出，设备循环内不再按 deviceId 逐个取。
+        const auto inventory = dataInventory.GetAll<std::vector<MetricSummaryRow>>();
+        return TaskBasedProcess(inventory);
     }
 
     WARN("Metric mode is not task_based, the metric summary will not processed.");
     return true;
 }
 
-bool MetricProcessor::TaskBasedProcess(DataInventory &dataInventory)
+bool MetricProcessor::TaskBasedProcess(const std::shared_ptr<const MetricSummaryInventory> &inventory)
 {
     INFO("TaskBasedProcess, dir is %", profPath_);
     bool flag = true;
@@ -159,14 +243,15 @@ bool MetricProcessor::TaskBasedProcess(DataInventory &dataInventory)
         INFO("There is no db to export, prof path is %.", profPath_);
         return true;
     }
-    auto headers = GetAndCheckTableColumns(dbPathAndDeviceID, metricDB);
+    TableColumns tableColumns;
+    auto headers = GetAndCheckTableColumns(dbPathAndDeviceID, metricDB, tableColumns);
     if (headers.empty())
     {
         ERROR("GetAndCheckTableColumns failed, please check tableColumns are consistent.");
         return false;
     }
 
-    if (!ProcessData(dbPathAndDeviceID, metricDB, headers, dataInventory))
+    if (!ProcessData(dbPathAndDeviceID, metricDB, tableColumns, headers, inventory))
     {
         ERROR("Process data failed.");
         return false;
@@ -176,10 +261,10 @@ bool MetricProcessor::TaskBasedProcess(DataInventory &dataInventory)
 }
 
 std::vector<std::string> MetricProcessor::GetAndCheckTableColumns(
-    const std::unordered_map<std::string, uint16_t> &dbPathAndDeviceID, Analysis::Infra::DBInfo &metricDB)
+    const std::unordered_map<std::string, uint16_t> &dbPathAndDeviceID, Analysis::Infra::DBInfo &metricDB,
+    TableColumns &tableColumns)
 {
     INFO("GetAndCheckTableColumns.");
-    TableColumns tableColumns;
     std::vector<std::string> headers;
     for (const auto &pair : dbPathAndDeviceID)
     {
@@ -198,10 +283,13 @@ std::vector<std::string> MetricProcessor::GetAndCheckTableColumns(
             ERROR("%'s tableColumns are different from others.", pair.first);
             // 若发现在各db中表字段不同,则返回空表头
             headers.clear();
+            tableColumns.clear();
             return headers;
         }
     }
-    auto res = RemoveNeedlessColumns(tableColumns);
+    // 交接行按完整表列序保存，过滤只作用于表头列表，不能改动完整列序
+    TableColumns usedTableColumns = tableColumns;
+    auto res = RemoveNeedlessColumns(usedTableColumns);
     for (const auto &tableColumn : res)
     {
         headers.emplace_back(tableColumn.name);
@@ -229,13 +317,62 @@ std::vector<TableColumn> MetricProcessor::RemoveNeedlessColumns(std::vector<Tabl
 }
 
 bool MetricProcessor::ProcessData(const std::unordered_map<std::string, uint16_t> &dbPathAndDeviceID,
-                                  Analysis::Infra::DBInfo &metricDB, std::vector<std::string> &headers,
-                                  DataInventory &dataInventory)
+                                  Analysis::Infra::DBInfo &metricDB, const TableColumns &tableColumns,
+                                  std::vector<std::string> &headers,
+                                  const std::shared_ptr<const MetricSummaryInventory> &inventory)
 {
+    DataInventory &dataInventory = DataInventory::GetInstance();
     bool flag = true;
     std::map<TaskId, std::vector<std::vector<std::string>>> processedData;
+    // 数据中心已有该表行的设备优先用交接数据，其余设备回退读中间库；同一设备只消费一份数据。
+    std::set<uint16_t> servedIds;
+    if (inventory != nullptr)
+    {
+        for (const auto &item : *inventory)
+        {
+            if (item.second == nullptr || item.second->empty())
+            {
+                continue;
+            }
+            const uint16_t deviceId = item.first;
+            Utils::ProfTimeRecord record;
+            if (!Context::GetInstance().GetProfTimeRecordInfo(record, profPath_, deviceId))
+            {
+                ERROR("GetProfTimeRecordInfo failed, profPath is %, deviceId is %.", profPath_, deviceId);
+                flag = false;
+                continue;
+            }
+            std::vector<std::vector<std::string>> oriData;
+            if (!ToOriData(*item.second, tableColumns, headers, record.baseTimeNs, oriData))
+            {
+                // 交接行的列布局与中间库表列不一致时不标记该设备，交给下面回退读中间库
+                WARN("Data center metric summary of deviceId % is not usable, fallback to read DB.", deviceId);
+                continue;
+            }
+            // 查询成功但一行不剩：行都被 end_time 条件丢掉了(warmup)，与读库路径一样按"无数据"处理
+            if (oriData.empty() || oriData.front().empty())
+            {
+                INFO("No metric row remains, deviceId is %.", deviceId);
+                servedIds.insert(deviceId);
+                continue;
+            }
+            if (!FormatTaskBasedData(oriData, processedData, deviceId))
+            {
+                ERROR("FormatData failed, deviceID is %.", deviceId);
+                flag = false;
+                // 该设备的数据已消费，标记后不再回退，避免同一份数据被消费两次
+                servedIds.insert(deviceId);
+                continue;
+            }
+            servedIds.insert(deviceId);
+        }
+    }
     for (const auto &pair : dbPathAndDeviceID)
     {
+        if (servedIds.count(pair.second) > 0)
+        {
+            continue;
+        }
         if (!TaskBasedProcessByDevice(pair, headers, metricDB, processedData))
         {
             ERROR("TaskBasedProcess: process data failed, dbPath is %.", pair.first);
@@ -390,6 +527,52 @@ bool MetricProcessor::GetTaskBasedData(const std::string &dbPath, const std::vec
     }
     // 同一张表按列拼装, 各列行数一致；行数为 0 表示查询成功但被时间条件全部过滤
     rowCount = oriData.front().size();
+    return true;
+}
+
+bool MetricProcessor::ToOriData(const std::vector<MetricSummaryRow> &samples, const TableColumns &tableColumns,
+                                const std::vector<std::string> &headers, uint64_t baseTimeNs,
+                                std::vector<std::vector<std::string>> &oriData)
+{
+    if (samples.empty() || headers.empty())
+    {
+        return false;
+    }
+    const std::vector<std::string> columnNames = GetColumnNames(tableColumns);
+    // 与 GetTaskBasedData 的口径保持一致：chipV1 不支持的表头整列填 N/A；subtask_id 仅 chipV4 上有值
+    const auto version = Context::GetInstance().GetPlatformVersion(DEFAULT_DEVICE_ID, profPath_);
+    const bool IS_CHIP_V1 = Context::GetInstance().IsChipV1(version);
+    const bool isChipV4 = Context::GetInstance().IsChipV4(version);
+    // 与原 SQL 一致：表里没有 end_time 列时不做 warmup 过滤
+    const bool filterByEndTime = HasColumn(columnNames, END_TIME_COLUMN_NAME);
+    // 先确认交接行能提供表格的全部列，避免拼出半张表后再回退读库
+    for (const auto &header : headers)
+    {
+        if (!IsColumnResolvable(samples.front(), columnNames, header, IS_CHIP_V1))
+        {
+            ERROR("Data center metric summary can not provide column %, fallback to read DB.", header);
+            return false;
+        }
+    }
+    oriData.resize(headers.size() + KEY_COLUMN_COUNT);
+    for (const auto &sample : samples)
+    {
+        // 等价于原 SQL 的 WHERE end_time > baseTimeNs：采集开始前的 warmup 行在读侧丢弃
+        if (filterByEndTime && sample.endTime <= baseTimeNs)
+        {
+            continue;
+        }
+        for (size_t column = 0; column < headers.size(); ++column)
+        {
+            oriData[column].push_back(FormatColumnText(sample, columnNames, headers[column], IS_CHIP_V1));
+        }
+        // task 标识列追加顺序与 GetTaskBasedData 一致：subtask_id, stream_id, task_id, batch_id
+        const size_t offset = headers.size();
+        oriData[offset].push_back(isChipV4 ? std::to_string(sample.subtaskId) : Analysis::Common::NA);
+        oriData[offset + 1].push_back(std::to_string(sample.streamId));
+        oriData[offset + 2].push_back(std::to_string(sample.taskId));
+        oriData[offset + 3].push_back(std::to_string(sample.batchId));
+    }
     return true;
 }
 

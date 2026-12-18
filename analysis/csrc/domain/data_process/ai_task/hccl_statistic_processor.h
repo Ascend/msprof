@@ -33,7 +33,7 @@ class HcclStatisticProcessor : public DataProcessor
     explicit HcclStatisticProcessor(const std::string& profPaths);
 
    private:
-    bool Process(DataInventory& dataInventory) override;
+    bool Process() override;
     OriHcclDataFormat LoadData(const DBInfo& dbInfo, const std::string& dbPath);
     OriHcclDataFormat LoadReportData(const std::string& devicePath, const std::string& tableName, bool& flag);
     std::vector<HcclStatisticData> FormatData(const OriHcclDataFormat& oriData, const uint16_t deviceId);

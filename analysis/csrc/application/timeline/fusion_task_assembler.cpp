@@ -76,8 +76,10 @@ void FusionTaskAssembler::GenerateMetaData(std::unordered_map<uint16_t, uint32_t
     }
 }
 
-uint8_t FusionTaskAssembler::AssembleData(DataInventory &dataInventory, const std::string &profPath)
+uint8_t FusionTaskAssembler::AssembleData(const std::string &profPath)
 {
+    DataInventory &dataInventory = DataInventory::GetInstance();
+
     auto fusionData = dataInventory.GetPtr<std::vector<FusionTaskTimelineData>>();
     if (fusionData == nullptr)
     {

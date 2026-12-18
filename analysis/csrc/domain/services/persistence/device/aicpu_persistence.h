@@ -17,6 +17,7 @@
 #ifndef ANALYSIS_DOMAIN_SERVICES_PERSISTENCE_AICPU_PERSISTENCE_H
 #define ANALYSIS_DOMAIN_SERVICES_PERSISTENCE_AICPU_PERSISTENCE_H
 
+#include "analysis/csrc/domain/entities/hal/include/hal_ai_task.h"
 #include "analysis/csrc/domain/entities/hal/include/hal_track.h"
 #include "analysis/csrc/domain/entities/hccl/include/kfc_task.h"
 #include "analysis/csrc/domain/services/parser/aicpu/include/aicpu_parser.h"
@@ -32,7 +33,7 @@ using namespace Analysis::Utils;
 class AicpuPersistence : public Process
 {
    private:
-    uint32_t ProcessEntry(DataInventory& dataInventory, const Context& context) override;
+    uint32_t ProcessEntry(const Context& context) override;
     bool ProcessAicpuDataByDataType(const std::vector<AicpuData>& aicpuData);
     uint32_t GenerateAndSaveData(const std::string& deviceFilePath);
 
@@ -57,6 +58,10 @@ class AicpuPersistence : public Process
     // 供同进程的 KfcCalculator 直接消费（越过 kfc_info.db 读取）
     std::vector<KfcInfoData> BuildKfcInfoData() const;
     std::vector<MasterStreamTaskData> BuildMasterStreamTaskData() const;
+    // 构建注入 DataInventory 的 KfcCommTurn / KfcComputeTurn 行，与 kfc_info.db 落盘行同源同值，
+    // 供 export 侧 KfcTaskProcessor 免去中间库 IO
+    std::vector<KfcCommTurnRow> BuildCommTurnData() const;
+    std::vector<KfcComputeTurnRow> BuildComputeTurnData() const;
 
    private:
     std::vector<AicpuData> nodeData_;

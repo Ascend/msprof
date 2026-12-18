@@ -127,7 +127,7 @@ TEST_F(DpuHcclTrackDumperUTest, RecordKeepsMaskHashMappedNamesAndRawTimes)
         EXPECT_NE("is_dpu", col.name);
         EXPECT_NE("dev_type", col.name);
     }
-    DpuHcclTrackRows dbRows;
+    DpuHcclTrackDbRows dbRows;
     ASSERT_TRUE(runner.QueryData("SELECT * FROM DPUHcclTrack", dbRows));
     ASSERT_EQ(1U, dbRows.size());
     const auto &row = dbRows[0];
@@ -158,7 +158,7 @@ TEST_F(DpuHcclTrackDumperUTest, HashMissAndUnknownEnumKeepOriginal)
     info->dpuHcclInfo.role = 8;
     ASSERT_TRUE(Dump({info}));
     DBRunner runner(DbPath());
-    DpuHcclTrackRows dbRows;
+    DpuHcclTrackDbRows dbRows;
     ASSERT_TRUE(runner.QueryData("SELECT * FROM DPUHcclTrack", dbRows));
     ASSERT_EQ(1U, dbRows.size());
     const auto &row = dbRows[0];

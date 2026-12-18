@@ -57,6 +57,8 @@ class TsTrackPersistenceUtest : public testing::Test {
 protected:
     void SetUp() override
     {
+        DataInventory::GetInstance().Reset();
+
         auto halTrackData = std::make_shared<std::vector<HalTrackData>>();
         EXPECT_TRUE(dataInventory_.Inject(std::move(halTrackData)));
         EXPECT_TRUE(File::CreateDir(DEVICE_PATH));
@@ -146,7 +148,7 @@ protected:
     }
 
 protected:
-    DataInventory dataInventory_;
+    DataInventory& dataInventory_ = DataInventory::GetInstance();
 };
 
 TEST_F(TsTrackPersistenceUtest, ShouldPreserveV6StepTraceTaskIdInDatabase)
@@ -168,7 +170,7 @@ TEST_F(TsTrackPersistenceUtest, ShouldPreserveV6StepTraceTaskIdInDatabase)
     context.deviceContextInfo.deviceFilePath = DEVICE_PATH;
     context.deviceContextInfo.deviceInfo.chipID = CHIP_V6_1_0;
     TsTrackPersistence persistence;
-    ASSERT_EQ(ANALYSIS_OK, persistence.Run(dataInventory_, context));
+    ASSERT_EQ(ANALYSIS_OK, persistence.Run(context));
 
     DBRunner runner(STEP_TRACE_DB_PATH);
     std::vector<StepTraceDataFormat> rows;
@@ -192,7 +194,7 @@ TEST_F(TsTrackPersistenceUtest, ReturnSuccessWhenOnlyTaskType)
     TsTrackPersistence tsTrackPersistence;
     DeviceContext deviceContext;
     deviceContext.deviceContextInfo.deviceFilePath = DEVICE_PATH;
-    ASSERT_EQ(ANALYSIS_OK, tsTrackPersistence.Run(dataInventory_, deviceContext));
+    ASSERT_EQ(ANALYSIS_OK, tsTrackPersistence.Run(deviceContext));
 
     std::shared_ptr<DBRunner> dbRunner;
     MAKE_SHARED_NO_OPERATION(dbRunner, DBRunner, STEP_TRACE_DB_PATH);
@@ -212,7 +214,7 @@ TEST_F(TsTrackPersistenceUtest, ReturnSuccessWhenOnlyBlockNum)
     TsTrackPersistence tsTrackPersistence;
     DeviceContext deviceContext;
     deviceContext.deviceContextInfo.deviceFilePath = DEVICE_PATH;
-    ASSERT_EQ(ANALYSIS_OK, tsTrackPersistence.Run(dataInventory_, deviceContext));
+    ASSERT_EQ(ANALYSIS_OK, tsTrackPersistence.Run(deviceContext));
 
     std::shared_ptr<DBRunner> dbRunner;
     MAKE_SHARED_NO_OPERATION(dbRunner, DBRunner, STEP_TRACE_DB_PATH);
@@ -235,7 +237,7 @@ TEST_F(TsTrackPersistenceUtest, ReturnSuccessAndConvertedTimestampWhenOnlyTaskFl
     deviceContext.deviceContextInfo.deviceInfo.hwtsFrequency = 1000;
     deviceContext.deviceContextInfo.deviceStart.cntVct = 100;
     deviceContext.deviceContextInfo.hostStartLog.clockMonotonicRaw = 1000;
-    ASSERT_EQ(ANALYSIS_OK, tsTrackPersistence.Run(dataInventory_, deviceContext));
+    ASSERT_EQ(ANALYSIS_OK, tsTrackPersistence.Run(deviceContext));
 
     std::shared_ptr<DBRunner> dbRunner;
     MAKE_SHARED_NO_OPERATION(dbRunner, DBRunner, STEP_TRACE_DB_PATH);
@@ -270,7 +272,7 @@ TEST_F(TsTrackPersistenceUtest, ReturnSuccessWhenMultiTypeData)
     deviceContext.deviceContextInfo.deviceInfo.hwtsFrequency = 1000;
     deviceContext.deviceContextInfo.deviceStart.cntVct = 100;
     deviceContext.deviceContextInfo.hostStartLog.clockMonotonicRaw = 1000;
-    ASSERT_EQ(ANALYSIS_OK, tsTrackPersistence.Run(dataInventory_, deviceContext));
+    ASSERT_EQ(ANALYSIS_OK, tsTrackPersistence.Run(deviceContext));
 
     std::shared_ptr<DBRunner> dbRunner;
     MAKE_SHARED_NO_OPERATION(dbRunner, DBRunner, STEP_TRACE_DB_PATH);
@@ -302,6 +304,6 @@ TEST_F(TsTrackPersistenceUtest, TestRunShouldReturnErrorWhenDataIsNull)
     TsTrackPersistence tsTrackPersistence;
     DeviceContext deviceContext;
     deviceContext.deviceContextInfo.deviceFilePath = DEVICE_PATH;
-    ASSERT_EQ(ANALYSIS_ERROR, tsTrackPersistence.Run(dataInventory_, deviceContext));
+    ASSERT_EQ(ANALYSIS_ERROR, tsTrackPersistence.Run(deviceContext));
 }
 }

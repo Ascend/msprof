@@ -49,6 +49,8 @@ class NpuModuleMemAssemblerUTest : public testing::Test
     }
     virtual void SetUp()
     {
+        DataInventory::GetInstance().Reset();
+
         if (File::Check(BASE_PATH))
         {
             File::RemoveDir(BASE_PATH, DEPTH);
@@ -111,12 +113,13 @@ static std::vector<NpuModuleMemData> GenerateTaskData()
 TEST_F(NpuModuleMemAssemblerUTest, ShouldReturnTrueSuccessful)
 {
     NpuModuleMemAssembler assembler(PROCESSOR_NAME_NPU_MEM, PROF_PATH);
-    DataInventory dataInventory;
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     std::vector<NpuModuleMemData> data = GenerateTaskData();
     std::shared_ptr<std::vector<NpuModuleMemData>> dataS;
     MAKE_SHARED_NO_OPERATION(dataS, std::vector<NpuModuleMemData>, data);
     dataInventory.Inject(std::move(dataS));
-    EXPECT_TRUE(assembler.Run(dataInventory));
+    EXPECT_TRUE(assembler.Run());
     auto files = File::GetOriginData(RESULT_PATH, {NPU_MODULE_MEMORY_NAME}, {});
     EXPECT_EQ(1ul, files.size());
     FileReader reader(files.back());
@@ -140,7 +143,8 @@ TEST_F(NpuModuleMemAssemblerUTest, ShouldReturnTrueSuccessful)
  */
 TEST_F(NpuModuleMemAssemblerUTest, ShouldKeepInventoryOrderWhenSorting)
 {
-    DataInventory dataInventory;
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     std::vector<NpuModuleMemData> data = GenerateTaskData();
     std::reverse(data.begin(), data.end());
     std::vector<uint32_t> inputOrder;
@@ -153,7 +157,7 @@ TEST_F(NpuModuleMemAssemblerUTest, ShouldKeepInventoryOrderWhenSorting)
     dataInventory.Inject(std::move(dataS));
 
     NpuModuleMemAssembler assembler(PROCESSOR_NAME_NPU_MODULE_MEM, PROF_PATH);
-    EXPECT_TRUE(assembler.Run(dataInventory));
+    EXPECT_TRUE(assembler.Run());
 
     // 1) 装配结果仍按 (moduleId, timestamp) 升序
     auto files = File::GetOriginData(RESULT_PATH, {NPU_MODULE_MEMORY_NAME}, {});
@@ -184,8 +188,9 @@ TEST_F(NpuModuleMemAssemblerUTest, ShouldKeepInventoryOrderWhenSorting)
 TEST_F(NpuModuleMemAssemblerUTest, ShouldReturnTrueWhenDataNotExist)
 {
     NpuModuleMemAssembler assembler(PROCESSOR_NAME_NPU_MEM, PROF_PATH);
-    DataInventory dataInventory;
-    EXPECT_TRUE(assembler.Run(dataInventory));
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
+    EXPECT_TRUE(assembler.Run());
     auto files = File::GetOriginData(RESULT_PATH, {NPU_MEMORY_NAME}, {});
     EXPECT_EQ(0ul, files.size());
 }
@@ -196,12 +201,13 @@ TEST_F(NpuModuleMemAssemblerUTest, ShouldReturnTrueWhenDataNotExist)
 TEST_F(NpuModuleMemAssemblerUTest, ShouldReturnFalseWhenDataEmpty)
 {
     NpuModuleMemAssembler assembler(PROCESSOR_NAME_NPU_MODULE_MEM, PROF_PATH);
-    DataInventory dataInventory;
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     std::vector<NpuModuleMemData> emptyData;
     std::shared_ptr<std::vector<NpuModuleMemData>> dataS;
     MAKE_SHARED_NO_OPERATION(dataS, std::vector<NpuModuleMemData>, emptyData);
     dataInventory.Inject(std::move(dataS));
-    EXPECT_FALSE(assembler.Run(dataInventory));
+    EXPECT_FALSE(assembler.Run());
     auto files = File::GetOriginData(RESULT_PATH, {NPU_MEMORY_NAME}, {});
     EXPECT_EQ(0ul, files.size());
 }

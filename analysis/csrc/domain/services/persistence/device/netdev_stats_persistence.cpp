@@ -49,10 +49,12 @@ NetDevStatsRow MakeRow(uint32_t deviceId, const HalNetDevStatsData &data)
 }
 }  // namespace
 
-uint32_t NetDevStatsPersistence::ProcessEntry(Infra::DataInventory &dataInventory, const Infra::Context &context)
+uint32_t NetDevStatsPersistence::ProcessEntry(const Infra::Context &context)
 {
+    DataInventory &dataInventory = DataInventory::GetInstance();
+
     const auto &deviceContext = static_cast<const DeviceContext &>(context);
-    const auto data = dataInventory.GetPtr<std::vector<HalNetDevStatsData>>();
+    const auto data = dataInventory.GetPtr<std::vector<HalNetDevStatsData>>(context.GetDeviceId());
     if (data == nullptr)
     {
         ERROR("NetDev stats raw data is null.");

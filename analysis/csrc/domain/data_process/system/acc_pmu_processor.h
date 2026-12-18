@@ -18,6 +18,7 @@
 #define ANALYSIS_APPLICATION_ACC_PMU_PROCESSOR_H
 
 #include "analysis/csrc/domain/data_process/data_processor.h"
+#include "analysis/csrc/domain/entities/hal/include/hal_pmu.h"
 #include "analysis/csrc/domain/entities/viewer_data/system/include/acc_pmu_data.h"
 
 namespace Analysis
@@ -34,11 +35,12 @@ class AccPmuProcessor : public DataProcessor
     explicit AccPmuProcessor(const std::string &profPath);
 
    private:
-    bool Process(DataInventory &dataInventory) override;
+    bool Process() override;
     OriAccPmuData LoadData(const DBInfo &accPmuDB, const std::string &dbPath);
-    std::vector<AccPmuData> FormatData(const OriAccPmuData &oriData, const Utils::ProfTimeRecord &timeRecord,
+    // 数据中心结构体与中间库回退行共用同一份格式化逻辑，入参统一为业务结构体
+    std::vector<AccPmuData> FormatData(const std::vector<AccPmuRow> &oriData, const Utils::ProfTimeRecord &timeRecord,
                                        const uint16_t deviceId);
-    bool ProcessOneDevice(const std::string &devicePath, std::vector<AccPmuData> &res);
+    bool ProcessOneDevice(const std::string &devicePath, bool skipDetailData, std::vector<AccPmuData> &res);
 };
 }  // namespace Domain
 }  // namespace Analysis

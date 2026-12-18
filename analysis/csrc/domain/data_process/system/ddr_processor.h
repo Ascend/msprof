@@ -35,7 +35,7 @@ class DDRProcessor : public DataProcessor
     explicit DDRProcessor(const std::string& profPaths);
 
    private:
-    bool Process(DataInventory& dataInventory) override;
+    bool Process() override;
     bool ProcessOneDevice(const std::string& devicePath, std::vector<DDRData>& res);
     OriDataFormat LoadData(const DBInfo& DDRDB);
     std::vector<DDRData> FormatData(const OriDataFormat& oriData, const LocaltimeContext& localtimeContext);

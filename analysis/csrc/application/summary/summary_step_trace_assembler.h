@@ -59,7 +59,7 @@ class SummaryStepTraceAssembler : public SummaryAssembler
     SummaryStepTraceAssembler(const std::string &name, const std::string &profPath);
 
    private:
-    uint8_t AssembleData(DataInventory &dataInventory);
+    uint8_t AssembleData();
     void FormatAllReduceData(const std::vector<AllReduceData> &allReduceData);
     void AssembleStepTraceData(const std::vector<TrainTraceData> &trainTraceData);
     void AddAllReduceHeaders();

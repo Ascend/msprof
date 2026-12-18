@@ -35,7 +35,7 @@ class FusionTaskProcessor : public DataProcessor
     explicit FusionTaskProcessor(const std::string &profPath);
 
    private:
-    bool Process(DataInventory &dataInventory) override;
+    bool Process() override;
     std::vector<FusionTaskTimelineData> FormatData(const OriFusionTaskFormat &oriData, uint16_t deviceId,
                                                    const Analysis::Utils::ProfTimeRecord &record) const;
 };

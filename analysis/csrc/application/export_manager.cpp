@@ -173,6 +173,8 @@ bool ExportManager::Init()
 
 bool ExportManager::Run(const std::set<ExportMode>& exportModeSet)
 {
+    // 数据中心为进程级单例：一次导出开始时清空，避免多次导出之间串数据。
+    Infra::DataInventory::GetInstance().Reset();
     INFO("Start to load data!");
     PRINT_INFO("Start to load data!");
     if (!Init())

@@ -33,7 +33,7 @@ class AicpuParser : public Parser
     uint32_t ParseDataItem(uint8_t* binaryData, uint32_t binaryDataSize, uint8_t* data, uint16_t expandStatus);
     std::vector<std::string> GetFilePattern() override;
     uint32_t GetTrunkSize() override;
-    uint32_t ParseData(Infra::DataInventory& dataInventory, const Infra::Context& context) override;
+    uint32_t ParseData(const Infra::Context& context) override;
     void SetDeviceAicpuStreamIdMap();
     // 解析项类型随芯片切换：V6（chip 15/16/19）下 taskId 为 32bit 且 streamId 保持原值，
     // 与非 V6 的 16bit 展开规则不同，由 ParseData 依 DeviceContext::isChipV6() 判定后写入 parserType_。

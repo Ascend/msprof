@@ -72,6 +72,8 @@ class AicoreFreqProcessorUTest : public testing::Test
 
     virtual void SetUp()
     {
+        DataInventory::GetInstance().Reset();
+
         nlohmann::json record = {
             {"startCollectionTimeBegin", "1715760307197379"},
             {"endCollectionTimeEnd", "1715760313397397"},
@@ -99,9 +101,10 @@ class AicoreFreqProcessorUTest : public testing::Test
 TEST_F(AicoreFreqProcessorUTest, TestRunShouldReturnTrueWhenRunSuccess)
 {
     auto processor = AicoreFreqProcessor(PROF);
-    auto dataInventory = DataInventory();
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     std::string processorName = "AICORE_FREQ";
-    EXPECT_TRUE(processor.Run(dataInventory, processorName));
+    EXPECT_TRUE(processor.Run(processorName));
 
     // 有一条数据在采集范围外，将被过滤后，再新增两条开始结束记录
     uint16_t expectNum = FREQ_DATA.size() - 1 + 2;
@@ -129,8 +132,9 @@ TEST_F(AicoreFreqProcessorUTest, TestRunShouldNotAddEndTimeRecordWhenEndTimeIsDe
     MOCKER_CPP(&Context::GetInfoByDeviceId).stubs().will(returnValue(record));
 
     auto processor = AicoreFreqProcessor(PROF);
-    auto dataInventory = DataInventory();
-    EXPECT_TRUE(processor.Run(dataInventory, PROCESSOR_NAME_AICORE_FREQ));
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
+    EXPECT_TRUE(processor.Run(PROCESSOR_NAME_AICORE_FREQ));
 
     // 无结束时间记录，过滤后的数据 + 开始时间记录
     uint16_t expectNum = FREQ_DATA.size() + 1;
@@ -145,9 +149,10 @@ TEST_F(AicoreFreqProcessorUTest, TestRunShouldReturnTrueWhenNoDb)
         EXPECT_TRUE(File::DeleteFile(File::PathJoin({PROF, DEVICE_PREFIX + "0", SQLITE, "freq.db"})));
     }
     auto processor = AicoreFreqProcessor(PROF);
-    auto dataInventory = DataInventory();
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     std::string processorName = "AICORE_FREQ";
-    EXPECT_TRUE(processor.Run(dataInventory, processorName));
+    EXPECT_TRUE(processor.Run(processorName));
 
     uint16_t expectNum = 2;
     auto res = dataInventory.GetPtr<std::vector<LowPowerData>>();
@@ -158,39 +163,41 @@ TEST_F(AicoreFreqProcessorUTest, TestProcessShouldReturnTrueWhenChipNotStars)
 {
     MOCKER_CPP(&Context::GetPlatformVersion).stubs().will(returnValue(1));
     auto processor = AicoreFreqProcessor(PROF);
-    auto dataInventory = DataInventory();
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     std::string processorName = "AICORE_FREQ";
-    EXPECT_TRUE(processor.Run(dataInventory, processorName));
+    EXPECT_TRUE(processor.Run(processorName));
 }
 
 TEST_F(AicoreFreqProcessorUTest, TestProcessShouldReturnFalseWhenProcessFailed)
 {
     auto processor = AicoreFreqProcessor(PROF);
-    auto dataInventory = DataInventory();
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     MOCKER_CPP(&Context::GetProfTimeRecordInfo).stubs().will(returnValue(false));
-    EXPECT_FALSE(processor.Run(dataInventory, PROCESSOR_NAME_AICORE_FREQ));
+    EXPECT_FALSE(processor.Run(PROCESSOR_NAME_AICORE_FREQ));
     MOCKER_CPP(&Context::GetProfTimeRecordInfo).reset();
 
     MOCKER_CPP(&DataProcessor::CheckPathAndTable).stubs().will(returnValue(CHECK_FAILED));
     auto processor2 = AicoreFreqProcessor(PROF);
-    EXPECT_FALSE(processor.Run(dataInventory, PROCESSOR_NAME_AICORE_FREQ));
+    EXPECT_FALSE(processor.Run(PROCESSOR_NAME_AICORE_FREQ));
     MOCKER_CPP(&DataProcessor::CheckPathAndTable).reset();
 
     MOCKER_CPP(&Context::GetSyscntConversionParams).stubs().will(returnValue(false));
     auto processor3 = AicoreFreqProcessor(PROF);
-    EXPECT_FALSE(processor.Run(dataInventory, PROCESSOR_NAME_AICORE_FREQ));
+    EXPECT_FALSE(processor.Run(PROCESSOR_NAME_AICORE_FREQ));
     MOCKER_CPP(&Context::GetSyscntConversionParams).reset();
 
     MOCKER_CPP(&Utils::GetDeviceIdByDevicePath).stubs().will(returnValue(static_cast<uint16_t>(UINT16_MAX)));
-    EXPECT_FALSE(processor.Run(dataInventory, PROCESSOR_NAME_AICORE_FREQ));
+    EXPECT_FALSE(processor.Run(PROCESSOR_NAME_AICORE_FREQ));
     MOCKER_CPP(&Utils::GetDeviceIdByDevicePath).reset();
 
     MOCKER_CPP(&DataProcessor::SaveToDataInventory<LowPowerData>).stubs().will(returnValue(false));
-    EXPECT_FALSE(processor.Run(dataInventory, PROCESSOR_NAME_AICORE_FREQ));
+    EXPECT_FALSE(processor.Run(PROCESSOR_NAME_AICORE_FREQ));
     MOCKER_CPP(&DataProcessor::SaveToDataInventory<LowPowerData>).reset();
 
     MOCKER_CPP(&DBInfo::ConstructDBRunner).stubs().will(returnValue(false));
-    EXPECT_FALSE(processor.Run(dataInventory, PROCESSOR_NAME_AICORE_FREQ));
+    EXPECT_FALSE(processor.Run(PROCESSOR_NAME_AICORE_FREQ));
     MOCKER_CPP(&DBInfo::ConstructDBRunner).reset();
 }
 
@@ -207,15 +214,16 @@ TEST_F(AicoreFreqProcessorUTest, TestFormatDataShouldReturnFalseWhenFormatDataFa
     // GetPmuFreq failed
     MOCKER_CPP(&Context::GetPmuFreq).stubs().will(returnValue(false));
     auto processor1 = AicoreFreqProcessor(PROF);
-    auto dataInventory = DataInventory();
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     std::string processorName = "AICORE_FREQ";
-    EXPECT_FALSE(processor1.Run(dataInventory, processorName));
+    EXPECT_FALSE(processor1.Run(processorName));
     MOCKER_CPP(&Context::GetPmuFreq).reset();
 
     // Reserve failed
     StubReserveFailureForVector<ProcessedDataVecFormat>();
     auto processor2 = AicoreFreqProcessor(PROF);
-    EXPECT_FALSE(processor2.Run(dataInventory, processorName));
+    EXPECT_FALSE(processor2.Run(processorName));
     ResetReserveFailureForVector<ProcessedDataVecFormat>();
 }
 
@@ -243,8 +251,9 @@ TEST_F(AicoreFreqProcessorUTest, TestRunShouldVerifyStartAndEndBoundaryRecords)
         EXPECT_TRUE(CreateFreqDB(File::PathJoin({PROF, DEVICE_PREFIX + "0", SQLITE})));
     }
     auto processor = AicoreFreqProcessor(PROF);
-    auto dataInventory = DataInventory();
-    EXPECT_TRUE(processor.Run(dataInventory, PROCESSOR_NAME_AICORE_FREQ));
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
+    EXPECT_TRUE(processor.Run(PROCESSOR_NAME_AICORE_FREQ));
 
     auto res = dataInventory.GetPtr<std::vector<LowPowerData>>();
     ASSERT_NE(res, nullptr);
@@ -276,8 +285,9 @@ TEST_F(AicoreFreqProcessorUTest, TestRunShouldVerifySampledFreqRecordsInAscendin
         EXPECT_TRUE(CreateFreqDB(File::PathJoin({PROF, DEVICE_PREFIX + "0", SQLITE})));
     }
     auto processor = AicoreFreqProcessor(PROF);
-    auto dataInventory = DataInventory();
-    EXPECT_TRUE(processor.Run(dataInventory, PROCESSOR_NAME_AICORE_FREQ));
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
+    EXPECT_TRUE(processor.Run(PROCESSOR_NAME_AICORE_FREQ));
 
     auto res = dataInventory.GetPtr<std::vector<LowPowerData>>();
     ASSERT_NE(res, nullptr);
@@ -310,4 +320,99 @@ TEST_F(AicoreFreqProcessorUTest, TestRunShouldVerifySampledFreqRecordsInAscendin
         }
         EXPECT_DOUBLE_EQ(expectFreq[i], res->at(i).freq) << "index: " << i;
     }
+}
+
+namespace
+{
+// 中间库行(syscnt, freq) -> 数据中心交接结构体；字段序与读库 SQL / 落库列序一致，
+// 保证两条路径的输入完全相同。fixture 的芯片场景为 platform_version=5(910B)，
+// 该场景下 FreqParse 由 LpmInfoPersistence 写入，对应交接类型 FreqLpmRow。
+std::vector<FreqLpmRow> ToFreqLpmSamples()
+{
+    std::vector<FreqLpmRow> samples;
+    samples.reserve(FREQ_DATA.size());
+    for (const auto &row : FREQ_DATA)
+    {
+        FreqLpmRow sample;
+        sample.sysCnt = std::get<0>(row);
+        sample.freq = std::get<1>(row);
+        samples.emplace_back(sample);
+    }
+    return samples;
+}
+}  // namespace
+
+// P0：数据中心命中路径与中间库回退路径的输出必须逐字段一致
+TEST_F(AicoreFreqProcessorUTest, InventoryHitMatchesDbPath)
+{
+    const std::string profPath = File::PathJoin({DATA_DIR, "PROF_inventory_hit"});
+    const std::string devicePath = File::PathJoin({profPath, DEVICE_PREFIX + "0"});
+    const std::string sqlitePath = File::PathJoin({devicePath, SQLITE});
+    ASSERT_TRUE(File::CreateDir(profPath));
+    ASSERT_TRUE(File::CreateDir(devicePath));
+    ASSERT_TRUE(CreateFreqDB(sqlitePath));
+
+    // 1) 中间库回退路径基线
+    AicoreFreqProcessor dbProcessor(profPath);
+    DataInventory& dbInventory = DataInventory::GetInstance();
+    dbInventory.Reset();
+    ASSERT_TRUE(dbProcessor.Run(PROCESSOR_NAME_AICORE_FREQ));
+    const auto dbData = dbInventory.GetPtr<std::vector<LowPowerData>>();
+    ASSERT_NE(nullptr, dbData);
+    // 首条采样早于采集开始时间被过滤，再补首尾两条记录；先硬断言条数避免两条路径都为空
+    ASSERT_EQ(FREQ_DATA.size() - 1 + 2, dbData->size());
+
+    // 2) 数据中心命中路径：第二轮前删掉 sqlite 目录，证明该路径完全不依赖中间库
+    ASSERT_TRUE(File::RemoveDir(sqlitePath, 0));
+    ASSERT_FALSE(File::Exist(File::PathJoin({sqlitePath, "freq.db"})));
+    const uint16_t deviceId = GetDeviceIdByDevicePath(devicePath);
+    ASSERT_EQ(static_cast<uint16_t>(0), deviceId);
+    auto samples = std::make_shared<std::vector<FreqLpmRow>>(ToFreqLpmSamples());
+    DataInventory& dcInventory = DataInventory::GetInstance();
+    dcInventory.Reset();
+    ASSERT_TRUE(dcInventory.Inject(std::move(samples), deviceId));
+
+    AicoreFreqProcessor dcProcessor(profPath);
+    ASSERT_TRUE(dcProcessor.Run(PROCESSOR_NAME_AICORE_FREQ));
+    const auto dcData = dcInventory.GetPtr<std::vector<LowPowerData>>();
+    ASSERT_NE(nullptr, dcData);
+    ASSERT_EQ(dbData->size(), dcData->size());
+    for (std::size_t i = 0; i < dbData->size(); ++i)
+    {
+        const auto &expected = dbData->at(i);
+        const auto &actual = dcData->at(i);
+        EXPECT_EQ(expected.timestamp, actual.timestamp);
+        EXPECT_EQ(expected.deviceId, actual.deviceId);
+        EXPECT_EQ(expected.dieId, actual.dieId);
+        EXPECT_DOUBLE_EQ(expected.freq, actual.freq);
+    }
+    EXPECT_TRUE(File::RemoveDir(profPath, 0));
+}
+
+// P1：注入命中后即使中间库文件不存在，Run 仍应成功且输出非空（证明没有依赖 DB）
+TEST_F(AicoreFreqProcessorUTest, InventoryHitOmitsDbRead)
+{
+    const std::string profPath = File::PathJoin({DATA_DIR, "PROF_inventory_hit_no_db"});
+    const std::string devicePath = File::PathJoin({profPath, DEVICE_PREFIX + "0"});
+    ASSERT_TRUE(File::CreateDir(profPath));
+    ASSERT_TRUE(File::CreateDir(devicePath));
+    // 故意不建 sqlite/freq.db
+    ASSERT_FALSE(File::Exist(File::PathJoin({devicePath, SQLITE, "freq.db"})));
+
+    const uint16_t deviceId = GetDeviceIdByDevicePath(devicePath);
+    auto samples = std::make_shared<std::vector<FreqLpmRow>>(ToFreqLpmSamples());
+    DataInventory& inventory = DataInventory::GetInstance();
+    inventory.Reset();
+    ASSERT_TRUE(inventory.Inject(std::move(samples), deviceId));
+
+    AicoreFreqProcessor processor(profPath);
+    EXPECT_TRUE(processor.Run(PROCESSOR_NAME_AICORE_FREQ));
+    const auto data = inventory.GetPtr<std::vector<LowPowerData>>();
+    ASSERT_NE(nullptr, data);
+    EXPECT_EQ(FREQ_DATA.size() - 1 + 2, data->size());
+    for (const auto &item : *data)
+    {
+        EXPECT_EQ(deviceId, item.deviceId);
+    }
+    EXPECT_TRUE(File::RemoveDir(profPath, 0));
 }

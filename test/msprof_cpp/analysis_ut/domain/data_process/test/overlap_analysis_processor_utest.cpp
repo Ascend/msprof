@@ -27,6 +27,7 @@ using namespace Analysis::Infra;
 
 TEST(OverlapAnalysisProcessorUTest, WideMc2StreamIdShouldNotFilterDifferentUint16TaskStream)
 {
+    DataInventory::GetInstance().Reset();
     AscendTaskData ascendTask;
     ascendTask.deviceId = 0;
     ascendTask.streamId = 4467;
@@ -47,13 +48,14 @@ TEST(OverlapAnalysisProcessorUTest, WideMc2StreamIdShouldNotFilterDifferentUint1
     MC2CommInfoData mc2CommInfo;
     mc2CommInfo.aiCpuKfcStreamId = 70003;
 
-    DataInventory dataInventory;
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     ASSERT_TRUE(dataInventory.Inject(std::make_shared<std::vector<AscendTaskData>>(1, ascendTask)));
     ASSERT_TRUE(dataInventory.Inject(std::make_shared<std::vector<TaskInfoData>>(1, computeTask)));
     ASSERT_TRUE(dataInventory.Inject(std::make_shared<std::vector<MC2CommInfoData>>(1, mc2CommInfo)));
 
     OverlapAnalysisProcessor processor;
-    ASSERT_TRUE(processor.Run(dataInventory, PROCESSOR_NAME_OVERLAP_ANALYSIS));
+    ASSERT_TRUE(processor.Run(PROCESSOR_NAME_OVERLAP_ANALYSIS));
     auto result = dataInventory.GetPtr<std::vector<OverlapAnalysisData>>();
     ASSERT_TRUE(result);
     ASSERT_EQ(1UL, result->size());

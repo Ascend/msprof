@@ -41,7 +41,7 @@ class OverlapAnalysisProcessor : public DataProcessor
     explicit OverlapAnalysisProcessor(const std::string &profPath);
 
    private:
-    bool Process(DataInventory &dataInventory) override;
+    bool Process() override;
     void RecordCompAndCommTaskTime(const std::shared_ptr<const std::vector<AscendTaskData>> &ascendTasks,
                                    const std::shared_ptr<const std::vector<TaskInfoData>> &compTasks,
                                    const std::shared_ptr<const std::vector<CommunicationOpData>> &commOps,

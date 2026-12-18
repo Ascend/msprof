@@ -17,6 +17,7 @@
 #ifndef MSPROF_ANALYSIS_HAL_PMU_H
 #define MSPROF_ANALYSIS_HAL_PMU_H
 
+#include <cstdint>
 #include <vector>
 
 #include "analysis/csrc/domain/entities/hal/include/hal.h"
@@ -58,6 +59,20 @@ struct HalPmuData
     HalUniData hd;
     HalPmuType type{INVALID_PMU};
     HalPmu pmu;
+};
+
+// ACC PMU 采样：由 device 侧落库（acc_pmu.db AccPmu）产出，同时作为数据中心交接的业务结构体，
+// 供 export 侧 processor 免去「写完立即读回中间库」的 IO。
+// 列顺序与 AccPmu 表一致：acc_id, read_bandwidth, write_bandwidth, read_ost, write_ost, timestamp。
+// 字段宽度与读方 OriAccPmuData（五个 uint32_t）保持一致，保证交接数据与从中间库读回的行逐条相同。
+struct AccPmuRow
+{
+    uint32_t accId;
+    uint32_t readBandwidth;
+    uint32_t writeBandwidth;
+    uint32_t readOst;
+    uint32_t writeOst;
+    double timestamp;
 };
 }  // namespace Domain
 }  // namespace Analysis

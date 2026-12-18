@@ -65,7 +65,7 @@ TEST(DataProcessorFactoryUTest, ShouldRejectEmptyProcessorSet)
     RuntimeProcessCollection processes;
     TopoBuildContext context;
     context.scopeContexts["export"] = std::make_shared<Analysis::Infra::Context>();
-    context.scopeInventories["export"] = std::make_shared<DataInventory>();
+    DataInventory::GetInstance().Reset();
     context.profPath = PROF_PATH;
     TopoGraphBuilder builder;
     EXPECT_FALSE(builder.Build(context, {}, processes));
@@ -77,7 +77,7 @@ TEST(DataProcessorFactoryUTest, ShouldRejectUnknownProcessorAndClearPartialTopol
     RuntimeProcessCollection processes;
     TopoBuildContext context;
     context.scopeContexts["export"] = std::make_shared<Analysis::Infra::Context>();
-    context.scopeInventories["export"] = std::make_shared<DataInventory>();
+    DataInventory::GetInstance().Reset();
     context.profPath = PROF_PATH;
     TopoGraphBuilder builder;
     ASSERT_TRUE(builder.Build(context, {{TopoNodeStage::DATA_PROCESSING, PROCESSOR_NAME_HASH}}, processes));
@@ -95,7 +95,7 @@ TEST(DataProcessorFactoryUTest, ShouldBuildSharedDependencyOnlyOnce)
     RuntimeProcessCollection processes;
     TopoBuildContext context;
     context.scopeContexts["export"] = std::make_shared<Analysis::Infra::Context>();
-    context.scopeInventories["export"] = std::make_shared<DataInventory>();
+    DataInventory::GetInstance().Reset();
     context.profPath = PROF_PATH;
     TopoGraphBuilder builder;
     ASSERT_TRUE(builder.Build(context,
@@ -197,7 +197,7 @@ TEST(DataProcessorFactoryUTest, ShouldRejectUnregisteredDependency)
     RuntimeProcessCollection processes;
     TopoBuildContext context;
     context.scopeContexts["export"] = std::make_shared<Analysis::Infra::Context>();
-    context.scopeInventories["export"] = std::make_shared<DataInventory>();
+    DataInventory::GetInstance().Reset();
     context.profPath = PROF_PATH;
     TopoGraphBuilder builder;
     EXPECT_FALSE(builder.Build(context, {{TopoNodeStage::DATA_PROCESSING, "processor_a"}}, processes));
@@ -225,7 +225,7 @@ TEST(DataProcessorFactoryUTest, ShouldRejectProcessorDependencyCycle)
     RuntimeProcessCollection processes;
     TopoBuildContext context;
     context.scopeContexts["export"] = std::make_shared<Analysis::Infra::Context>();
-    context.scopeInventories["export"] = std::make_shared<DataInventory>();
+    DataInventory::GetInstance().Reset();
     context.profPath = PROF_PATH;
     TopoGraphBuilder builder;
     EXPECT_FALSE(builder.Build(context, {{TopoNodeStage::DATA_PROCESSING, "processor_a"}}, processes));

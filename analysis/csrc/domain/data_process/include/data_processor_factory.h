@@ -42,7 +42,7 @@ class DataProcessorProcess final : public Infra::Process
     const std::shared_ptr<DataProcessor>& GetProcessor() const { return processor_; }
 
    private:
-    uint32_t ProcessEntry(Infra::DataInventory& inventory, const Infra::Context&) override;
+    uint32_t ProcessEntry(const Infra::Context&) override;
 
     std::shared_ptr<DataProcessor> processor_;
     std::string name_;

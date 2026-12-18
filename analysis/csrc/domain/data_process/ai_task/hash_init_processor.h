@@ -36,9 +36,9 @@ class HashInitProcessor : public DataProcessor
     explicit HashInitProcessor(const std::string &profPath);
 
    private:
-    bool Process(DataInventory &dataInventory) override;
-    bool ProcessLogicStream(DataInventory &dataInventory);
-    bool ProcessHashMap(DataInventory &dataInventory);
+    bool Process() override;
+    bool ProcessLogicStream();
+    bool ProcessHashMap();
 };
 }  // namespace Domain
 }  // namespace Analysis

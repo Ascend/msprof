@@ -32,7 +32,7 @@ class DvppSummaryAssembler : public SummaryAssembler
     DvppSummaryAssembler(const std::string& name, const std::string& profPath);
 
    private:
-    uint8_t AssembleData(Infra::DataInventory& dataInventory) override;
+    uint8_t AssembleData() override;
 };
 }  // namespace Application
 }  // namespace Analysis

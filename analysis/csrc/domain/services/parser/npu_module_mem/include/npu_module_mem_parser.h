@@ -33,7 +33,7 @@ class NpuModuleMemParser final : public Parser
    private:
     std::vector<std::string> GetFilePattern() override;
     uint32_t GetTrunkSize() override;
-    uint32_t ParseData(Infra::DataInventory &dataInventory, const Infra::Context &context) override;
+    uint32_t ParseData(const Infra::Context &context) override;
     bool ParseDataItem(uint8_t *binaryData,
                        const std::function<int(uint8_t *, uint32_t, uint8_t *, uint16_t)> &parserItem,
                        HalNpuModuleMemData &data) const;

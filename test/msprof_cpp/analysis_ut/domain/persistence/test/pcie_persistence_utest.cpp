@@ -88,6 +88,8 @@ class PciePersistenceUtest : public testing::Test {
 protected:
     void SetUp() override
     {
+        Infra::DataInventory::GetInstance().Reset();
+
         if (Utils::File::Exist(PCIE_ROOT)) {
             ASSERT_TRUE(Utils::File::RemoveDir(PCIE_ROOT, 0));
         }
@@ -118,10 +120,10 @@ protected:
         *data = records;
         dataInventory_.Replace(std::move(data));
         PciePersistence persistence;
-        return persistence.Run(dataInventory_, context_);
+        return persistence.Run(context_);
     }
 
-    Infra::DataInventory dataInventory_;
+    Infra::DataInventory& dataInventory_ = Infra::DataInventory::GetInstance();
     DeviceContext context_;
 };
 
@@ -222,7 +224,7 @@ TEST_F(PciePersistenceUtest, ShouldReturnErrorForMissingData)
 {
     dataInventory_.RemoveRestData({});
     PciePersistence persistence;
-    EXPECT_EQ(ANALYSIS_ERROR, persistence.Run(dataInventory_, context_));
+    EXPECT_EQ(ANALYSIS_ERROR, persistence.Run(context_));
     EXPECT_FALSE(Utils::File::Exist(PCIE_DB_PATH));
 }
 

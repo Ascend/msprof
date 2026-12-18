@@ -248,6 +248,20 @@ class DeviceContext : public Infra::Context
 
     const std::string &GetDfxStopAtName() const override { return deviceContextInfo.dfxInfo.stopAt; }
 
+    /**
+     * @brief 数据中心按此 deviceId 切分设备数据。
+     * @note 优先级：info.json 解析出的 deviceId > Init() 时按设备目录名解析的结果。
+     *       未经 Init 的 context（如单测直接构造）沿用缺省键，读写行为与按设备切分前一致。
+     */
+    uint16_t GetDeviceId() const override
+    {
+        if (deviceContextInfo.deviceInfo.deviceId != 0)
+        {
+            return static_cast<uint16_t>(deviceContextInfo.deviceInfo.deviceId);
+        }
+        return Infra::Context::GetDeviceId();
+    }
+
     bool Init(const std::string &devicePath);
 
     void SetStopAt(const std::string &stopAt) { deviceContextInfo.dfxInfo.stopAt = stopAt; }
@@ -264,10 +278,11 @@ class DeviceContext : public Infra::Context
     bool GetCpuInfo();
     bool GetStartInfo();
 };
-// Executes exactly one device. Callers own its context/inventory and receive the actual outcome.
-bool RunSingleDevice(const std::string &devicePath, DeviceContext &context, DataInventory &inventory,
-                     std::string &statistics, const char *stopAt = nullptr);
-std::vector<DataInventory> DeviceContextEntry(const char *targetDir, const char *stopAt);
+// Executes exactly one device. 数据中心为进程级单例（DataInventory::GetInstance），调用方不再持有 inventory。
+bool RunSingleDevice(const std::string &devicePath, DeviceContext &context, std::string &statistics,
+                     const char *stopAt = nullptr);
+// 返回处理的设备目录数（原返回 vector<DataInventory>，其 .size() 即设备目录数；单例化后不再按设备返回 inventory）。
+std::size_t DeviceContextEntry(const char *targetDir, const char *stopAt);
 std::vector<std::string> GetDeviceDirectories(const std::string &path);
 }  // namespace Domain
 }  // namespace Analysis

@@ -49,6 +49,8 @@ class AccPmuPersistenceUTest : public Test {
 protected:
     void SetUp()
     {
+        DataInventory::GetInstance().Reset();
+
         EXPECT_TRUE(File::CreateDir(DEVICE_PATH));
         EXPECT_TRUE(File::CreateDir(File::PathJoin({DEVICE_PATH, "sqlite"})));
         auto data = std::make_shared<std::vector<HalLogData>>();
@@ -64,7 +66,7 @@ protected:
     }
 
 protected:
-    DataInventory dataInventory_;
+    DataInventory& dataInventory_ = DataInventory::GetInstance();
     DeviceContext context_;
 };
 
@@ -91,7 +93,7 @@ TEST_F(AccPmuPersistenceUTest, ShouldSaveAccPmuDataSuccess)
     dataInventory_.Replace(std::move(accPmuS));
 
     AccPmuPersistence persistence;
-    ASSERT_EQ(ANALYSIS_OK, persistence.Run(dataInventory_, context_));
+    ASSERT_EQ(ANALYSIS_OK, persistence.Run(context_));
 
     DBRunner runner(DB_PATH);
     std::vector<AccPmuQueryRow> rows;
@@ -111,7 +113,7 @@ TEST_F(AccPmuPersistenceUTest, ShouldSaveAccPmuDataFromSocProfile)
     ASSERT_TRUE(dataInventory_.Inject(std::move(source)));
 
     AccPmuPersistence persistence;
-    ASSERT_EQ(ANALYSIS_OK, persistence.Run(dataInventory_, context_));
+    ASSERT_EQ(ANALYSIS_OK, persistence.Run(context_));
 
     DBRunner runner(DB_PATH);
     std::vector<AccPmuQueryRow> rows;
@@ -136,7 +138,7 @@ TEST_F(AccPmuPersistenceUTest, ShouldSaveAccPmuDataFromBothSources)
     ASSERT_TRUE(dataInventory_.Inject(std::move(source)));
 
     AccPmuPersistence persistence;
-    ASSERT_EQ(ANALYSIS_OK, persistence.Run(dataInventory_, context_));
+    ASSERT_EQ(ANALYSIS_OK, persistence.Run(context_));
 
     DBRunner runner(DB_PATH);
     std::vector<AccPmuQueryRow> rows;
@@ -150,7 +152,7 @@ TEST_F(AccPmuPersistenceUTest, TestRunShouldReturnErrorWhenDataIsNull)
 {
     dataInventory_.RemoveRestData({});
     AccPmuPersistence persistence;
-    ASSERT_EQ(ANALYSIS_ERROR, persistence.Run(dataInventory_, context_));
+    ASSERT_EQ(ANALYSIS_ERROR, persistence.Run(context_));
 }
 }
 }

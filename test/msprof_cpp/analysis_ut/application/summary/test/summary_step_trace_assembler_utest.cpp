@@ -47,6 +47,8 @@ class SummaryStepTraceAssemblerUTest : public testing::Test
     }
     virtual void SetUp()
     {
+        DataInventory::GetInstance().Reset();
+
         if (File::Check(BASE_PATH))
         {
             File::RemoveDir(BASE_PATH, DEPTH);
@@ -115,15 +117,17 @@ static std::vector<AllReduceData> GenerateReduceData()
 TEST_F(SummaryStepTraceAssemblerUTest, ShouldReturnTrueWhenDataNotExists)
 {
     SummaryStepTraceAssembler assembler(PROCESSOR_NAME_STEP_TRACE, PROF_PATH);
-    DataInventory dataInventory;
-    EXPECT_TRUE(assembler.Run(dataInventory));
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
+    EXPECT_TRUE(assembler.Run());
     auto files = File::GetOriginData(RESULT_PATH, {"step_trace"}, {});
     EXPECT_EQ(0ul, files.size());
 }
 
 TEST_F(SummaryStepTraceAssemblerUTest, ShouldReturnTrueWhenStepTraceAssembleSuccess)
 {
-    DataInventory dataInventory;
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     std::shared_ptr<std::vector<TrainTraceData>> trainTraceS;
     std::shared_ptr<std::vector<AllReduceData>> allReduceS;
     auto trainData = GenerateTrainData();
@@ -133,7 +137,7 @@ TEST_F(SummaryStepTraceAssemblerUTest, ShouldReturnTrueWhenStepTraceAssembleSucc
     dataInventory.Inject(std::move(trainTraceS));
     dataInventory.Inject(std::move(allReduceS));
     SummaryStepTraceAssembler assembler(PROCESSOR_NAME_STEP_TRACE, PROF_PATH);
-    EXPECT_TRUE(assembler.Run(dataInventory));
+    EXPECT_TRUE(assembler.Run());
     auto files = File::GetOriginData(RESULT_PATH, {"step_trace"}, {});
     EXPECT_EQ(1ul, files.size());
     FileReader reader(files.back());
@@ -149,7 +153,8 @@ TEST_F(SummaryStepTraceAssemblerUTest, ShouldReturnTrueWhenStepTraceAssembleSucc
 
 TEST_F(SummaryStepTraceAssemblerUTest, ShouldReturnTrueWhenExistTraceAndAllReduce)
 {
-    DataInventory dataInventory;
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     std::shared_ptr<std::vector<TrainTraceData>> trainTraceS;
     std::shared_ptr<std::vector<AllReduceData>> allReduceS;
     auto trainData = GenerateTrainData();
@@ -159,7 +164,7 @@ TEST_F(SummaryStepTraceAssemblerUTest, ShouldReturnTrueWhenExistTraceAndAllReduc
     dataInventory.Inject(std::move(trainTraceS));
     dataInventory.Inject(std::move(allReduceS));
     SummaryStepTraceAssembler assembler(PROCESSOR_NAME_STEP_TRACE, PROF_PATH);
-    EXPECT_TRUE(assembler.Run(dataInventory));
+    EXPECT_TRUE(assembler.Run());
     auto files = File::GetOriginData(RESULT_PATH, {"step_trace"}, {});
 
     EXPECT_EQ(1ul, files.size());
@@ -182,13 +187,14 @@ TEST_F(SummaryStepTraceAssemblerUTest, ShouldReturnTrueWhenExistTraceAndAllReduc
 
 TEST_F(SummaryStepTraceAssemblerUTest, ShouldRenderMissingFieldsAsNaWhenSentinelsAreZero)
 {
-    DataInventory dataInventory;
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     std::shared_ptr<std::vector<TrainTraceData>> trainTraceS;
     auto trainData = GenerateTrainDataWithMissingFields();
     MAKE_SHARED_NO_OPERATION(trainTraceS, std::vector<TrainTraceData>, trainData);
     dataInventory.Inject(std::move(trainTraceS));
     SummaryStepTraceAssembler assembler(PROCESSOR_NAME_STEP_TRACE, PROF_PATH);
-    EXPECT_TRUE(assembler.Run(dataInventory));
+    EXPECT_TRUE(assembler.Run());
     auto files = File::GetOriginData(RESULT_PATH, {"step_trace"}, {});
     EXPECT_EQ(1ul, files.size());
     FileReader reader(files.back());

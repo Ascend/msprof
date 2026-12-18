@@ -128,77 +128,90 @@ class ComputeTaskInfoProcessorUTest : public testing::Test
     }
 };
 
-static void InitHashMap(DataInventory &dataInventory)
+static void InitHashMap()
 {
+    DataInventory& dataInventory = DataInventory::GetInstance();
     HashMap hashMap;
     hashMap.emplace("111", "TEST");
     std::shared_ptr<std::unordered_map<std::string, std::string>> res;
     MAKE_SHARED_RETURN_VOID(res, HashMap, std::move(hashMap));
-    dataInventory.Inject(std::move(res));
+    dataInventory.Inject(std::move(res), Analysis::Common::HOST_ID);
 }
 
 TEST_F(ComputeTaskInfoProcessorUTest, TestRunShouldReturnTrueWhenProcessorRunSuccess)
 {
-    DataInventory dataInventory;
-    InitHashMap(dataInventory);
+    DataInventory::GetInstance().Reset();
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
+    InitHashMap();
     auto processor = ComputeTaskInfoProcessor(PROF_PATH_A);
-    EXPECT_TRUE(processor.Run(dataInventory, PROCESSOR_NAME_COMPUTE_TASK_INFO));
+    EXPECT_TRUE(processor.Run(PROCESSOR_NAME_COMPUTE_TASK_INFO));
 }
 
 TEST_F(ComputeTaskInfoProcessorUTest, TestRunShouldReturnFalseWhenSourceTableNotExist)
 {
-    DataInventory dataInventory;
-    InitHashMap(dataInventory);
+    DataInventory::GetInstance().Reset();
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
+    InitHashMap();
     auto processor = ComputeTaskInfoProcessor(PROF_PATH_A);
     MOCKER_CPP(&DBRunner::CheckTableExists).stubs().will(returnValue(false));
-    EXPECT_FALSE(processor.Run(dataInventory, PROCESSOR_NAME_COMPUTE_TASK_INFO));
+    EXPECT_FALSE(processor.Run(PROCESSOR_NAME_COMPUTE_TASK_INFO));
 }
 
 TEST_F(ComputeTaskInfoProcessorUTest, TestRunShouldReturnFalseWhenGeHashNotExists)
 {
-    DataInventory dataInventory;
+    DataInventory::GetInstance().Reset();
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     auto processor = ComputeTaskInfoProcessor(PROF_PATH_A);
-    EXPECT_FALSE(processor.Run(dataInventory, PROCESSOR_NAME_COMPUTE_TASK_INFO));
+    EXPECT_FALSE(processor.Run(PROCESSOR_NAME_COMPUTE_TASK_INFO));
 }
 
 TEST_F(ComputeTaskInfoProcessorUTest, TestRunShouldReturnFalseWhenCheckPathFailed)
 {
+    DataInventory::GetInstance().Reset();
     auto processor = ComputeTaskInfoProcessor(PROF_PATH_A);
-    DataInventory dataInventory;
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     MOCKER_CPP(&Analysis::Utils::File::Check).stubs().will(returnValue(false));
-    EXPECT_FALSE(processor.Run(dataInventory, PROCESSOR_NAME_COMPUTE_TASK_INFO));
+    EXPECT_FALSE(processor.Run(PROCESSOR_NAME_COMPUTE_TASK_INFO));
     MOCKER_CPP(&Analysis::Utils::File::Check).reset();
 }
 
 TEST_F(ComputeTaskInfoProcessorUTest, TestRunShouldReturnFalseWhenProcessFailed)
 {
+    DataInventory::GetInstance().Reset();
     auto processor = ComputeTaskInfoProcessor(PROF_PATH_A);
-    DataInventory dataInventory;
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     MOCKER_CPP(&DBInfo::ConstructDBRunner).stubs().will(returnValue(false));
-    EXPECT_FALSE(processor.Run(dataInventory, PROCESSOR_NAME_COMPUTE_TASK_INFO));
+    EXPECT_FALSE(processor.Run(PROCESSOR_NAME_COMPUTE_TASK_INFO));
     MOCKER_CPP(&DBInfo::ConstructDBRunner).reset();
 
-    std::vector<TaskInfoData> oriData;
+    std::vector<HostGeTaskInfoRow> oriData;
     MOCKER_CPP(&ComputeTaskInfoProcessor::LoadData).stubs().will(returnValue(oriData));
-    EXPECT_FALSE(processor.Run(dataInventory, PROCESSOR_NAME_COMPUTE_TASK_INFO));
+    EXPECT_FALSE(processor.Run(PROCESSOR_NAME_COMPUTE_TASK_INFO));
     MOCKER_CPP(&ComputeTaskInfoProcessor::LoadData).reset();
 
     MOCKER_CPP(&DataProcessor::SaveToDataInventory<TaskInfoData>).stubs().will(returnValue(false));
-    EXPECT_FALSE(processor.Run(dataInventory, PROCESSOR_NAME_COMPUTE_TASK_INFO));
+    EXPECT_FALSE(processor.Run(PROCESSOR_NAME_COMPUTE_TASK_INFO));
     MOCKER_CPP(&DataProcessor::SaveToDataInventory<TaskInfoData>).reset();
 }
 
 TEST_F(ComputeTaskInfoProcessorUTest, TestProcessShouldReturnFalseWhenLoadDataFailed)
 {
+    DataInventory::GetInstance().Reset();
     auto processor = ComputeTaskInfoProcessor(PROF_PATH_A);
-    DataInventory dataInventory;
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     StubReserveFailureForVector<std::vector<TaskInfoData>>();
-    EXPECT_FALSE(processor.Process(dataInventory));
+    EXPECT_FALSE(processor.Process());
     ResetReserveFailureForVector<std::vector<TaskInfoData>>();
 
     DBInfo geInfoDB("ge_info.db", "TaskInfo");
     geInfoDB.dbRunner = nullptr;
-    EXPECT_FALSE(processor.Process(dataInventory));
+    EXPECT_FALSE(processor.Process());
 }
 
 static const TaskInfoData *FindTaskInfoByOpName(const std::vector<TaskInfoData> &data, const std::string &opName)
@@ -215,11 +228,13 @@ static const TaskInfoData *FindTaskInfoByOpName(const std::vector<TaskInfoData> 
 
 TEST_F(ComputeTaskInfoProcessorUTest, TestRunShouldEscapeQuotesInShapeFields)
 {
-    DataInventory dataInventory;
+    DataInventory::GetInstance().Reset();
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     // 该 hashMap 的 key 与 DB 中的 hashid("N/A") 不匹配，用于隔离转义断言
-    InitHashMap(dataInventory);
+    InitHashMap();
     auto processor = ComputeTaskInfoProcessor(PROF_PATH_A);
-    EXPECT_TRUE(processor.Run(dataInventory, PROCESSOR_NAME_COMPUTE_TASK_INFO));
+    EXPECT_TRUE(processor.Run(PROCESSOR_NAME_COMPUTE_TASK_INFO));
 
     auto res = dataInventory.GetPtr<std::vector<TaskInfoData>>();
     ASSERT_NE(res, nullptr);
@@ -247,16 +262,18 @@ TEST_F(ComputeTaskInfoProcessorUTest, TestRunShouldEscapeQuotesInShapeFields)
 
 TEST_F(ComputeTaskInfoProcessorUTest, TestRunShouldFillHashIdWithoutOverwriteOpName)
 {
-    DataInventory dataInventory;
+    DataInventory::GetInstance().Reset();
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     HashMap hashMap;
     // DATA_A 两行数据的 hashid 列均为 "N/A"，构造命中场景
     hashMap.emplace("N/A", "TEST_HASH_ID");
     std::shared_ptr<HashMap> hashMapPtr;
     MAKE_SHARED_RETURN_VOID(hashMapPtr, HashMap, std::move(hashMap));
-    ASSERT_TRUE(dataInventory.Inject(std::move(hashMapPtr)));
+    ASSERT_TRUE(dataInventory.Inject(std::move(hashMapPtr), Analysis::Common::HOST_ID));
 
     auto processor = ComputeTaskInfoProcessor(PROF_PATH_A);
-    EXPECT_TRUE(processor.Run(dataInventory, PROCESSOR_NAME_COMPUTE_TASK_INFO));
+    EXPECT_TRUE(processor.Run(PROCESSOR_NAME_COMPUTE_TASK_INFO));
 
     auto res = dataInventory.GetPtr<std::vector<TaskInfoData>>();
     ASSERT_NE(res, nullptr);

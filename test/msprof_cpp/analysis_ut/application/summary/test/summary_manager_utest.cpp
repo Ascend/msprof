@@ -59,7 +59,7 @@ TEST(SummaryManagerUTest, ShouldBuildOnlySelectedDeliverable)
 
     TopoBuildContext context;
     context.scopeContexts["export"] = std::make_shared<Analysis::Infra::Context>();
-    context.scopeInventories["export"] = std::make_shared<DataInventory>();
+    DataInventory::GetInstance().Reset();
     context.profPath = PROF_PATH;
     RuntimeProcessCollection processes;
     TopoGraphBuilder builder;

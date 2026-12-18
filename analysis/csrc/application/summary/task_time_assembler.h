@@ -41,7 +41,7 @@ class TaskTimeAssembler : public SummaryAssembler
     TaskTimeAssembler(const std::string &name, const std::string &profPath);
 
    private:
-    uint8_t AssembleData(DataInventory &dataInventory);
+    uint8_t AssembleData();
     void FormatTaskInfoData(const std::vector<TaskInfoData> &taskInfoData);
     void FormatHostTaskData(const std::vector<HostTask> &hostTaskData);
     uint8_t AssembleTaskTime(const std::vector<AscendTaskData> &ascendTaskData);

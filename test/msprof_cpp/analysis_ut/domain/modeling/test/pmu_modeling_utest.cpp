@@ -36,6 +36,8 @@ class PmuModelingUTest : public Test {
 protected:
     void SetUp() override
     {
+        DataInventory::GetInstance().Reset();
+
         auto data = std::make_shared<std::vector<HalPmuData>>();
         dataInventory_.Inject(std::move(data));
         auto flip = std::make_shared<std::vector<HalTrackData>>(std::vector<HalTrackData>{});
@@ -48,7 +50,7 @@ protected:
     }
 
 protected:
-    DataInventory dataInventory_;
+    DataInventory& dataInventory_ = DataInventory::GetInstance();
 };
 
 static std::vector<HalPmuData> GenerateHalPmuData()
@@ -97,7 +99,7 @@ TEST_F(PmuModelingUTest, ShouldSupplyDefaultBatchIdWithoutFlipData)
     auto pmuDataS = dataInventory_.GetCopy<std::vector<HalPmuData>>();
     pmuDataS->swap(pmuData);
     dataInventory_.Replace(std::move(pmuDataS));
-    ASSERT_EQ(Analysis::ANALYSIS_OK, pmuModeling.Run(dataInventory_, context));
+    ASSERT_EQ(Analysis::ANALYSIS_OK, pmuModeling.Run(context));
 
     auto result = dataInventory_.GetPtr<std::vector<HalPmuData>>();
     ASSERT_TRUE(result);
@@ -122,7 +124,7 @@ TEST_F(PmuModelingUTest, ShouldSupplyCorrectBatchIdWithFlipData)
     PmuModeling pmuModeling;
     DeviceContext context;
 
-    ASSERT_EQ(Analysis::ANALYSIS_OK, pmuModeling.Run(dataInventory_, context));
+    ASSERT_EQ(Analysis::ANALYSIS_OK, pmuModeling.Run(context));
     auto result = dataInventory_.GetPtr<std::vector<HalPmuData>>();
     ASSERT_TRUE(result);
     ASSERT_EQ(15ul, result->size());
@@ -139,7 +141,7 @@ TEST_F(PmuModelingUTest, ShouldReturnOKWithoutPmuData)
 {
     PmuModeling pmuModeling;
     DeviceContext context;
-    ASSERT_EQ(Analysis::ANALYSIS_OK, pmuModeling.Run(dataInventory_, context));
+    ASSERT_EQ(Analysis::ANALYSIS_OK, pmuModeling.Run(context));
     auto result = dataInventory_.GetPtr<std::vector<HalPmuData>>();
     ASSERT_TRUE(result);
     ASSERT_EQ(0ul, result->size());

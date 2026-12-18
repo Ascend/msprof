@@ -87,9 +87,10 @@ uint32_t StarsSocParser::ParseDataItem(uint8_t *binaryData, uint32_t binaryDataS
     return ANALYSIS_OK;
 }
 
-uint32_t StarsSocParser::ParseData(DataInventory &dataInventory, const Infra::Context &context)
+uint32_t StarsSocParser::ParseData(const Infra::Context &context)
 {
-    auto streamExpandSpecData = dataInventory.GetPtr<StreamExpandSpec>();
+    DataInventory &dataInventory = DataInventory::GetInstance();
+    auto streamExpandSpecData = dataInventory.GetPtr<StreamExpandSpec>(Common::HOST_ID);
     uint16_t expandStatus =
         streamExpandSpecData && streamExpandSpecData->expandStatus ? streamExpandSpecData->expandStatus : 0;
     auto trunkSize = this->GetTrunkSize();
@@ -121,7 +122,7 @@ uint32_t StarsSocParser::ParseData(DataInventory &dataInventory, const Infra::Co
     }
     std::shared_ptr<std::vector<HalLogData>> data;
     MAKE_SHARED_RETURN_VALUE(data, std::vector<HalLogData>, ANALYSIS_ERROR, std::move(halUniData_));
-    dataInventory.Inject(std::move(data));
+    dataInventory.Inject(std::move(data), DeviceId());
     return stat;
 }
 

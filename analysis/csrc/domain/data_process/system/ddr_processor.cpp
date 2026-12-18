@@ -120,8 +120,10 @@ bool DDRProcessor::ProcessOneDevice(const std::string& devicePath, std::vector<D
     return true;
 }
 
-bool DDRProcessor::Process(DataInventory& dataInventory)
+bool DDRProcessor::Process()
 {
+    DataInventory& dataInventory = DataInventory::GetInstance();
+
     bool flag = true;
     std::vector<DDRData> res;
     auto deviceList = File::GetFilesWithPrefix(profPath_, DEVICE_PREFIX);
@@ -130,7 +132,7 @@ bool DDRProcessor::Process(DataInventory& dataInventory)
     {
         flag = ProcessOneDevice(devicePath, res) && flag;
     }
-    if (!SaveToDataInventory<DDRData>(std::move(res), dataInventory, PROCESSOR_NAME_DDR))
+    if (!SaveToDataInventory<DDRData>(std::move(res), PROCESSOR_NAME_DDR))
     {
         flag = false;
         ERROR("Save data failed, %.", PROCESSOR_NAME_DDR);

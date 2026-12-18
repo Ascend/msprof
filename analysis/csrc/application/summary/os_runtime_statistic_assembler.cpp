@@ -58,9 +58,11 @@ OsRuntimeStatisticAssembler::OsRuntimeStatisticAssembler(const std::string &name
                 "Time(us)",  "Count",      "Avg(us)",   "Max(us)", "Min(us)"};
 }
 
-uint8_t OsRuntimeStatisticAssembler::AssembleData(DataInventory &dataInventory)
+uint8_t OsRuntimeStatisticAssembler::AssembleData()
 {
-    auto apiData = dataInventory.GetPtr<std::vector<OSRuntimeApiData>>();
+    DataInventory &dataInventory = DataInventory::GetInstance();
+
+    auto apiData = dataInventory.GetPtr<std::vector<OSRuntimeApiData>>(Analysis::Common::HOST_ID);
     if (apiData == nullptr || apiData->empty())
     {
         WARN("OS runtime api data not exist.");

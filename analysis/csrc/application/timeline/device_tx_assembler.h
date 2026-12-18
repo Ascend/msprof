@@ -30,7 +30,7 @@ class DeviceTxAssembler : public StreamTitlesAssembler
     DeviceTxAssembler();
 
    private:
-    uint8_t AssembleData(DataInventory &dataInventory, const std::string &profPath) override;
+    uint8_t AssembleData(const std::string &profPath) override;
     void GenerateDeviceTxTrace(const std::vector<MsprofTxDeviceData> &txData, const std::string &profPath,
                                const LayerInfo &layer, std::unordered_map<uint16_t, uint32_t> &pidMap);
     void GenerateTxConnectionTrace(const MsprofTxDeviceData &data, uint32_t formatPid);

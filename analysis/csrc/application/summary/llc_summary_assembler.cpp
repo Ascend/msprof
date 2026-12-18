@@ -37,8 +37,10 @@ LlcSummaryAssembler::LlcSummaryAssembler(const std::string &name, const std::str
     headers_ = {"Device_id", "Mode", "Task", "Hit Rate(%)", "Throughput(MB/s)"};
 }
 
-uint8_t LlcSummaryAssembler::AssembleData(Infra::DataInventory &dataInventory)
+uint8_t LlcSummaryAssembler::AssembleData()
 {
+    DataInventory &dataInventory = DataInventory::GetInstance();
+
     const auto data = dataInventory.GetPtr<std::vector<LLcSummaryData>>();
     if (data == nullptr)
     {

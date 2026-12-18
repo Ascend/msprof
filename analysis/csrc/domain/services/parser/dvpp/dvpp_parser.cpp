@@ -68,8 +68,10 @@ uint64_t GetSliceNumber(const std::string &path)
 }
 }  // namespace
 
-uint32_t DvppParser::ProcessEntry(Infra::DataInventory &dataInventory, const Infra::Context &context)
+uint32_t DvppParser::ProcessEntry(const Infra::Context &context)
 {
+    DataInventory &dataInventory = DataInventory::GetInstance();
+
     const auto &deviceContext = static_cast<const DeviceContext &>(context);
     const auto chipId = deviceContext.GetChipID();
     const bool hasDvppId = chipId == static_cast<uint32_t>(CHIP_V2_1_0) ||
@@ -121,7 +123,7 @@ uint32_t DvppParser::ProcessEntry(Infra::DataInventory &dataInventory, const Inf
     }
     std::shared_ptr<std::vector<HalDvppData>> data;
     MAKE_SHARED_RETURN_VALUE(data, std::vector<HalDvppData>, ANALYSIS_ERROR, std::move(parsedData));
-    return dataInventory.Inject(std::move(data)) ? ANALYSIS_OK : ANALYSIS_ERROR;
+    return dataInventory.Inject(std::move(data), context.GetDeviceId()) ? ANALYSIS_OK : ANALYSIS_ERROR;
 }
 }  // namespace Domain
 }  // namespace Analysis

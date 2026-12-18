@@ -36,9 +36,10 @@ const std::string USAGE = "Usage(%)";
 }
 
 OSRuntimeApiAssembler::OSRuntimeApiAssembler() : HostUsageAssembler(PROCESS_OS_RUNTIME_API) {}
-uint8_t OSRuntimeApiAssembler::GenerateDataTrace(DataInventory &dataInventory, uint32_t pid)
+uint8_t OSRuntimeApiAssembler::GenerateDataTrace(uint32_t pid)
 {
-    auto runtimeApiData = dataInventory.GetPtr<std::vector<OSRuntimeApiData>>();
+    DataInventory &dataInventory = DataInventory::GetInstance();
+    auto runtimeApiData = dataInventory.GetPtr<std::vector<OSRuntimeApiData>>(Analysis::Common::HOST_ID);
     if (runtimeApiData == nullptr)
     {
         WARN("Can't get host runtime api data from dataInventory.");
@@ -71,9 +72,10 @@ uint8_t OSRuntimeApiAssembler::GenerateDataTrace(DataInventory &dataInventory, u
 }
 
 NetworkUsageAssembler::NetworkUsageAssembler() : HostUsageAssembler(PROCESS_NETWORK_USAGE) {}
-uint8_t NetworkUsageAssembler::GenerateDataTrace(DataInventory &dataInventory, uint32_t pid)
+uint8_t NetworkUsageAssembler::GenerateDataTrace(uint32_t pid)
 {
-    auto usageData = dataInventory.GetPtr<std::vector<NetWorkUsageData>>();
+    DataInventory &dataInventory = DataInventory::GetInstance();
+    auto usageData = dataInventory.GetPtr<std::vector<NetWorkUsageData>>(Analysis::Common::HOST_ID);
     if (usageData == nullptr)
     {
         WARN("Can't get host network data from dataInventory.");
@@ -91,9 +93,10 @@ uint8_t NetworkUsageAssembler::GenerateDataTrace(DataInventory &dataInventory, u
 }
 
 DiskUsageAssembler::DiskUsageAssembler() : HostUsageAssembler(PROCESS_DISK_USAGE) {}
-uint8_t DiskUsageAssembler::GenerateDataTrace(DataInventory &dataInventory, uint32_t pid)
+uint8_t DiskUsageAssembler::GenerateDataTrace(uint32_t pid)
 {
-    auto usageData = dataInventory.GetPtr<std::vector<DiskUsageData>>();
+    DataInventory &dataInventory = DataInventory::GetInstance();
+    auto usageData = dataInventory.GetPtr<std::vector<DiskUsageData>>(Analysis::Common::HOST_ID);
     if (usageData == nullptr)
     {
         WARN("Can't get host disk data from dataInventory.");
@@ -111,9 +114,10 @@ uint8_t DiskUsageAssembler::GenerateDataTrace(DataInventory &dataInventory, uint
 }
 
 MemUsageAssembler::MemUsageAssembler() : HostUsageAssembler(PROCESS_MEMORY_USAGE) {}
-uint8_t MemUsageAssembler::GenerateDataTrace(DataInventory &dataInventory, uint32_t pid)
+uint8_t MemUsageAssembler::GenerateDataTrace(uint32_t pid)
 {
-    auto usageData = dataInventory.GetPtr<std::vector<MemUsageData>>();
+    DataInventory &dataInventory = DataInventory::GetInstance();
+    auto usageData = dataInventory.GetPtr<std::vector<MemUsageData>>(Analysis::Common::HOST_ID);
     if (usageData == nullptr)
     {
         WARN("Can't get host memory data from dataInventory");
@@ -131,9 +135,10 @@ uint8_t MemUsageAssembler::GenerateDataTrace(DataInventory &dataInventory, uint3
 }
 
 CpuUsageAssembler::CpuUsageAssembler() : HostUsageAssembler(PROCESS_CPU_USAGE) {}
-uint8_t CpuUsageAssembler::GenerateDataTrace(DataInventory &dataInventory, uint32_t pid)
+uint8_t CpuUsageAssembler::GenerateDataTrace(uint32_t pid)
 {
-    auto usageData = dataInventory.GetPtr<std::vector<CpuUsageData>>();
+    DataInventory &dataInventory = DataInventory::GetInstance();
+    auto usageData = dataInventory.GetPtr<std::vector<CpuUsageData>>(Analysis::Common::HOST_ID);
     if (usageData == nullptr)
     {
         WARN("Can't get host cpu data from dataInventory");
@@ -151,9 +156,10 @@ uint8_t CpuUsageAssembler::GenerateDataTrace(DataInventory &dataInventory, uint3
 }
 
 CpuFreqAssembler::CpuFreqAssembler() : HostUsageAssembler(PROCESS_CPU_FREQUENCY) {}
-uint8_t CpuFreqAssembler::GenerateDataTrace(DataInventory &dataInventory, uint32_t pid)
+uint8_t CpuFreqAssembler::GenerateDataTrace(uint32_t pid)
 {
-    auto freqData = dataInventory.GetPtr<std::vector<CpuFreqData>>();
+    DataInventory &dataInventory = DataInventory::GetInstance();
+    auto freqData = dataInventory.GetPtr<std::vector<CpuFreqData>>(Analysis::Common::HOST_ID);
     if (freqData == nullptr)
     {
         WARN("Can't get host cpu freq data from dataInventory");
@@ -175,13 +181,13 @@ HostUsageAssembler::HostUsageAssembler(const std::string &assembleName)
 {
 }
 
-uint8_t HostUsageAssembler::AssembleData(DataInventory &dataInventory, const std::string &profPath)
+uint8_t HostUsageAssembler::AssembleData(const std::string &profPath)
 {
     INFO("Begin to assemble % data.", processorName_);
     auto layerInfo = GetLayerInfo(processorName_);
     auto pid = Context::GetInstance().GetPidFromInfoJson(HOST_ID, profPath);
     auto formatPid = JsonAssembler::GetFormatPid(pid, layerInfo.sortIndex);
-    auto generateFlag = GenerateDataTrace(dataInventory, formatPid);
+    auto generateFlag = GenerateDataTrace(formatPid);
     if (generateFlag != ASSEMBLE_SUCCESS)
     {
         return generateFlag;

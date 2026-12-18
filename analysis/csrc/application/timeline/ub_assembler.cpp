@@ -57,8 +57,10 @@ void GenerateUbTrace(const std::vector<UbData> &ubData, const std::unordered_map
     }
 }
 
-uint8_t UbAssembler::AssembleData(DataInventory &dataInventory, const std::string &profPath)
+uint8_t UbAssembler::AssembleData(const std::string &profPath)
 {
+    DataInventory &dataInventory = DataInventory::GetInstance();
+
     auto ubData = dataInventory.GetPtr<std::vector<UbData>>();
     if (ubData == nullptr)
     {

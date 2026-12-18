@@ -32,7 +32,7 @@ class HostNetworkUsageAssembler : public SummaryAssembler
     HostNetworkUsageAssembler(const std::string &name, const std::string &profPath);
 
    private:
-    uint8_t AssembleData(DataInventory &dataInventory) override;
+    uint8_t AssembleData() override;
     double GetNetCardTotalSpeed();
 };
 }  // namespace Application

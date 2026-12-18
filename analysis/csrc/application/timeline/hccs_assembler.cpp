@@ -59,8 +59,10 @@ void GenerateHccsTrace(const std::vector<HccsData> &hccsData, const std::unorder
     }
 }
 
-uint8_t HCCSAssembler::AssembleData(DataInventory &dataInventory, const std::string &profPath)
+uint8_t HCCSAssembler::AssembleData(const std::string &profPath)
 {
+    DataInventory &dataInventory = DataInventory::GetInstance();
+
     auto hccsData = dataInventory.GetPtr<std::vector<HccsData>>();
     if (hccsData == nullptr)
     {

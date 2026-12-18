@@ -33,8 +33,8 @@ class HostUsageAssembler : public JsonAssembler
 
    protected:
    private:
-    uint8_t AssembleData(DataInventory &dataInventory, const std::string &profPath) override;
-    virtual uint8_t GenerateDataTrace(DataInventory &dataInventory, uint32_t pidMap) = 0;
+    uint8_t AssembleData(const std::string &profPath) override;
+    virtual uint8_t GenerateDataTrace(uint32_t pidMap) = 0;
 };
 
 // 处理host cpu usage数据
@@ -44,7 +44,7 @@ class CpuUsageAssembler : public HostUsageAssembler
     CpuUsageAssembler();
 
    private:
-    uint8_t GenerateDataTrace(DataInventory &dataInventory, uint32_t pidMap) override;
+    uint8_t GenerateDataTrace(uint32_t pidMap) override;
 };
 
 // 处理host cpu freq数据
@@ -54,7 +54,7 @@ class CpuFreqAssembler : public HostUsageAssembler
     CpuFreqAssembler();
 
    private:
-    uint8_t GenerateDataTrace(DataInventory &dataInventory, uint32_t pidMap) override;
+    uint8_t GenerateDataTrace(uint32_t pidMap) override;
 };
 
 // 处理host memory usage数据
@@ -64,7 +64,7 @@ class MemUsageAssembler : public HostUsageAssembler
     MemUsageAssembler();
 
    private:
-    uint8_t GenerateDataTrace(DataInventory &dataInventory, uint32_t pidMap) override;
+    uint8_t GenerateDataTrace(uint32_t pidMap) override;
 };
 
 // 处理host disk usage数据
@@ -74,7 +74,7 @@ class DiskUsageAssembler : public HostUsageAssembler
     DiskUsageAssembler();
 
    private:
-    uint8_t GenerateDataTrace(DataInventory &dataInventory, uint32_t pidMap) override;
+    uint8_t GenerateDataTrace(uint32_t pidMap) override;
 };
 
 // 处理host network usage数据
@@ -84,7 +84,7 @@ class NetworkUsageAssembler : public HostUsageAssembler
     NetworkUsageAssembler();
 
    private:
-    uint8_t GenerateDataTrace(DataInventory &dataInventory, uint32_t pidMap) override;
+    uint8_t GenerateDataTrace(uint32_t pidMap) override;
 };
 
 // 处理os runtime api数据
@@ -94,7 +94,7 @@ class OSRuntimeApiAssembler : public HostUsageAssembler
     OSRuntimeApiAssembler();
 
    private:
-    uint8_t GenerateDataTrace(DataInventory &dataInventory, uint32_t pidMap) override;
+    uint8_t GenerateDataTrace(uint32_t pidMap) override;
 };
 
 }  // namespace Application

@@ -35,7 +35,7 @@ class StarsSocProfileParser : public Parser
     uint32_t ParseDataItem(uint8_t* binaryData, uint32_t binaryDataSize, uint8_t* data);
     std::vector<std::string> GetFilePattern() override;
     uint32_t GetTrunkSize() override;
-    uint32_t ParseData(Infra::DataInventory& dataInventory, const Infra::Context& context) override;
+    uint32_t ParseData(const Infra::Context& context) override;
 
    private:
     std::vector<HalLogData> halUniData_;

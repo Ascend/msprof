@@ -41,6 +41,8 @@ class PageFaultAssemblerUTest : public testing::Test {
 protected:
     void SetUp() override
     {
+        DataInventory::GetInstance().Reset();
+
         if (File::Check(BASE_PATH)) {
             File::RemoveDir(BASE_PATH, DEPTH);
         }
@@ -78,22 +80,24 @@ static std::vector<PageFaultData> GeneratePageFaultData()
 TEST_F(PageFaultAssemblerUTest, ShouldReturnTrueWhenDataNotExist)
 {
     PageFaultAssembler assembler(PROCESSOR_NAME_PAGE_FAULT, PROF_PATH);
-    DataInventory dataInventory;
-    EXPECT_TRUE(assembler.Run(dataInventory));
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
+    EXPECT_TRUE(assembler.Run());
     auto files = File::GetOriginData(RESULT_PATH, {PAGE_FAULT_NAME}, {});
     EXPECT_EQ(0ul, files.size());
 }
 
 TEST_F(PageFaultAssemblerUTest, ShouldReturnTrueWhenPageFaultAssembleSuccess)
 {
-    DataInventory dataInventory;
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     std::shared_ptr<std::vector<PageFaultData>> pageFaultDataS;
     auto pageFaultData = GeneratePageFaultData();
     MAKE_SHARED_NO_OPERATION(pageFaultDataS, std::vector<PageFaultData>, pageFaultData);
     dataInventory.Inject(std::move(pageFaultDataS));
 
     PageFaultAssembler assembler(PROCESSOR_NAME_PAGE_FAULT, PROF_PATH);
-    EXPECT_TRUE(assembler.Run(dataInventory));
+    EXPECT_TRUE(assembler.Run());
 
     auto files = File::GetOriginData(RESULT_PATH, {PAGE_FAULT_NAME}, {});
     EXPECT_EQ(1ul, files.size());
@@ -108,14 +112,15 @@ TEST_F(PageFaultAssemblerUTest, ShouldReturnTrueWhenPageFaultAssembleSuccess)
 
 TEST_F(PageFaultAssemblerUTest, ShouldReturnFalseWhenPageFaultDataEmpty)
 {
-    DataInventory dataInventory;
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     std::shared_ptr<std::vector<PageFaultData>> pageFaultDataS;
     std::vector<PageFaultData> pageFaultData;
     MAKE_SHARED_NO_OPERATION(pageFaultDataS, std::vector<PageFaultData>, pageFaultData);
     dataInventory.Inject(std::move(pageFaultDataS));
 
     PageFaultAssembler assembler(PROCESSOR_NAME_PAGE_FAULT, PROF_PATH);
-    EXPECT_FALSE(assembler.Run(dataInventory));
+    EXPECT_FALSE(assembler.Run());
 }
 
 TEST_F(PageFaultAssemblerUTest, ShouldGetPageFaultAssembler)

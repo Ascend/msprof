@@ -165,10 +165,12 @@ const AscendTaskDataFormat ASCEND_TASK_DATA = {
 
 class HcclCalculatorUTest : public testing::Test {
 protected:
-    DataInventory dataInventory_;
+    DataInventory& dataInventory_ = DataInventory::GetInstance();
 protected:
     void SetUp() override
     {
+        DataInventory::GetInstance().Reset();
+
         auto hcclOp = GenerateHcclOpData();
         std::shared_ptr<std::vector<HcclOp>> opData;
         MAKE_SHARED0_NO_OPERATION(opData, std::vector<HcclOp>, std::move(hcclOp));
@@ -262,7 +264,7 @@ TEST_F(HcclCalculatorUTest, TestProcessEntryWhenProcessSuccessThenReturnOK)
     // 显式声明采集起始时间(DeviceStartInfo 默认值)：本用例的期望数据都晚于该时间，warmup 过滤不会丢数据。
     // 若以后改成真实时间戳，下面的 expectBandwidth/expectOpName 必须同步调整。
     context.deviceContextInfo.startInfo.clockMonotonicRaw = 0;
-    ASSERT_EQ(Analysis::ANALYSIS_OK, calculator.Run(dataInventory_, context));
+    ASSERT_EQ(Analysis::ANALYSIS_OK, calculator.Run(context));
 
     auto hcclOpData = dataInventory_.GetPtr<std::vector<HcclOp>>();
     EXPECT_EQ(HCCL_OP_DATA.size(), hcclOpData->size());
@@ -322,7 +324,7 @@ TEST_F(HcclCalculatorUTest, TestProcessEntryShouldReturnErrorWhenAscendTaskDataI
     dataInventory_.RemoveRestData({});
     HcclCalculator calculator;
     DeviceContext context;
-    ASSERT_EQ(Analysis::ANALYSIS_ERROR, calculator.Run(dataInventory_, context));
+    ASSERT_EQ(Analysis::ANALYSIS_ERROR, calculator.Run(context));
     // Direct execution without the required inputs must fail instead of silently succeeding.
     EXPECT_EQ(dataInventory_.GetPtr<std::vector<DeviceHcclTask>>(), nullptr);
     EXPECT_EQ(dataInventory_.GetPtr<std::vector<DeviceHcclOp>>(), nullptr);
@@ -336,7 +338,7 @@ TEST_F(HcclCalculatorUTest, TestProcessEntryShouldReturnErrorWhenOnlyEmptyAscend
     dataInventory_.Inject(std::move(ascendTaskData));
     HcclCalculator calculator;
     DeviceContext context;
-    ASSERT_EQ(Analysis::ANALYSIS_ERROR, calculator.Run(dataInventory_, context));
+    ASSERT_EQ(Analysis::ANALYSIS_ERROR, calculator.Run(context));
     // An empty task list does not waive the requirement for HCCL input containers.
     EXPECT_EQ(dataInventory_.GetPtr<std::vector<DeviceHcclTask>>(), nullptr);
     EXPECT_EQ(dataInventory_.GetPtr<std::vector<DeviceHcclOp>>(), nullptr);
@@ -347,7 +349,7 @@ TEST_F(HcclCalculatorUTest, TestAllTaskTimeIsEqualZeroThenReturnFalse)
     MOCKER(&Analysis::Utils::IsDoubleEqual).stubs().will(returnValue(false)).then(returnValue(true));
     HcclCalculator calculator;
     DeviceContext context;
-    ASSERT_EQ(Analysis::ANALYSIS_OK, calculator.Run(dataInventory_, context));
+    ASSERT_EQ(Analysis::ANALYSIS_OK, calculator.Run(context));
     MOCKER(&Analysis::Utils::IsDoubleEqual).reset();
 }
 
@@ -356,7 +358,7 @@ TEST_F(HcclCalculatorUTest, TestGetHcclStatisticsDataShouldBeFilteredWhenProcess
     HcclCalculator calculator;
     DeviceContext context;
     context.deviceContextInfo.startInfo.clockMonotonicRaw = 88512126298900;  // warmup过滤的时间，88512126298900
-    ASSERT_EQ(Analysis::ANALYSIS_OK, calculator.Run(dataInventory_, context));
+    ASSERT_EQ(Analysis::ANALYSIS_OK, calculator.Run(context));
 
     auto hcclOpData = dataInventory_.GetPtr<std::vector<HcclOp>>();
     EXPECT_EQ(HCCL_OP_DATA.size(), hcclOpData->size());

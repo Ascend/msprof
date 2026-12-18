@@ -216,9 +216,7 @@ class TopoGraphCompiler
             return false;
         }
         const auto context = context_.scopeContexts.find(id.scope);
-        const auto inventory = context_.scopeInventories.find(id.scope);
-        if (!definition->creatorFactory || context == context_.scopeContexts.end() ||
-            inventory == context_.scopeInventories.end() || !context->second || !inventory->second)
+        if (!definition->creatorFactory || context == context_.scopeContexts.end() || !context->second)
         {
             ERROR("Missing runtime binding for %/%.", id.scope, id.name);
             return false;
@@ -231,7 +229,6 @@ class TopoGraphCompiler
             return false;
         }
         info.context = context->second;
-        info.inventory = inventory->second;
         info.paramTypes = definition->inputDataTypes;
         info.chipIds = definition->chipIds;
         info.mandatory = definition->mandatory;

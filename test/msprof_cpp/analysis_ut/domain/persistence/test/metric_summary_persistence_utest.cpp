@@ -40,6 +40,8 @@ class MetricSummaryPersistenceUTest : public Test {
 protected:
     void SetUp()
     {
+        DataInventory::GetInstance().Reset();
+
         EXPECT_TRUE(File::CreateDir(DEVICE_PATH));
         EXPECT_TRUE(File::CreateDir(File::PathJoin({DEVICE_PATH, "sqlite"})));
         auto data = std::make_shared<std::map<TaskId, std::vector<DeviceTask>>>();
@@ -53,7 +55,7 @@ protected:
     }
 
 protected:
-    DataInventory dataInventory_;
+    DataInventory& dataInventory_ = DataInventory::GetInstance();
 };
 
 static std::map<TaskId, std::vector<DeviceTask>> GenerateDeviceTask()
@@ -99,7 +101,7 @@ TEST_F(MetricSummaryPersistenceUTest, ShouldSavePmuDataSuccess)
     auto deviceTask = GenerateDeviceTask();
     deviceTaskS->swap(deviceTask);
     dataInventory_.Replace(std::move(deviceTaskS));
-    ASSERT_EQ(ANALYSIS_OK, persistence.Run(dataInventory_, context));
+    ASSERT_EQ(ANALYSIS_OK, persistence.Run(context));
 }
 
 TEST_F(MetricSummaryPersistenceUTest, ShouldReturnNoPMUWhenNoMetric)
@@ -112,7 +114,7 @@ TEST_F(MetricSummaryPersistenceUTest, ShouldReturnNoPMUWhenNoMetric)
     auto deviceTask = GenerateDeviceTask();
     deviceTaskS->swap(deviceTask);
     dataInventory_.Replace(std::move(deviceTaskS));
-    ASSERT_EQ(ANALYSIS_OK, persistence.Run(dataInventory_, context));
+    ASSERT_EQ(ANALYSIS_OK, persistence.Run(context));
 }
 
 TEST_F(MetricSummaryPersistenceUTest, TestRunShouldReturnErrorWhenDataIsNull)
@@ -122,7 +124,7 @@ TEST_F(MetricSummaryPersistenceUTest, TestRunShouldReturnErrorWhenDataIsNull)
     DeviceContext context;
     context.deviceContextInfo.deviceFilePath = DEVICE_PATH;
     context.deviceContextInfo.deviceInfo.chipID = CHIP_V4_1_0;
-    ASSERT_EQ(ANALYSIS_ERROR, persistence.Run(dataInventory_, context));
+    ASSERT_EQ(ANALYSIS_ERROR, persistence.Run(context));
 }
 
 TEST_F(MetricSummaryPersistenceUTest, ShouldReturnOkWhenDynamic)
@@ -138,7 +140,7 @@ TEST_F(MetricSummaryPersistenceUTest, ShouldReturnOkWhenDynamic)
     auto deviceTask = GenerateDeviceTask();
     deviceTaskS->swap(deviceTask);
     dataInventory_.Replace(std::move(deviceTaskS));
-    ASSERT_EQ(ANALYSIS_OK, persistence.Run(dataInventory_, context));
+    ASSERT_EQ(ANALYSIS_OK, persistence.Run(context));
     std::string sql = "SELECT COUNT(*) FROM MetricSummary";
     std::string dbPath = File::PathJoin({DEVICE_PATH, "sqlite", "metric_summary.db"});
     DBRunner runner(dbPath);
@@ -219,7 +221,7 @@ TEST_F(MetricSummaryPersistenceUTest, ShouldSaveV6BlockPmuDataSuccess)
     // streamId替换由上游PmuAssociation完成（见PmuAssociationUTest），此处数据为替换后状态
     dataInventory_.Inject(std::make_shared<std::vector<HalPmuData>>(GenerateV6BlockPmuData()));
 
-    ASSERT_EQ(ANALYSIS_OK, persistence.Run(dataInventory_, context));
+    ASSERT_EQ(ANALYSIS_OK, persistence.Run(context));
 
     std::string dbPath = File::PathJoin({DEVICE_PATH, "sqlite", "metric_summary.db"});
     DBRunner runner(dbPath);
@@ -263,7 +265,7 @@ TEST_F(MetricSummaryPersistenceUTest, ShouldReturnErrorWhenV6BlockPmuDataNull)
     deviceTaskS->swap(deviceTask);
     dataInventory_.Replace(std::move(deviceTaskS));
     // 未注入 HalPmuData，SaveV6BlockPmuData 应返回失败
-    ASSERT_EQ(ANALYSIS_ERROR, persistence.Run(dataInventory_, context));
+    ASSERT_EQ(ANALYSIS_ERROR, persistence.Run(context));
 }
 
 TEST_F(MetricSummaryPersistenceUTest, ShouldSaveCustomPmuDataAndHeadersSuccess)
@@ -295,7 +297,7 @@ TEST_F(MetricSummaryPersistenceUTest, ShouldSaveCustomPmuDataAndHeadersSuccess)
     deviceTaskS->swap(customTasks);
     dataInventory_.Replace(std::move(deviceTaskS));
 
-    ASSERT_EQ(ANALYSIS_OK, persistence.Run(dataInventory_, context));
+    ASSERT_EQ(ANALYSIS_OK, persistence.Run(context));
 
     std::string dbPath = File::PathJoin({DEVICE_PATH, "sqlite", "metric_summary.db"});
     DBRunner runner(dbPath);

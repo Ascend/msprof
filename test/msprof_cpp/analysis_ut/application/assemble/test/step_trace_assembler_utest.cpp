@@ -84,6 +84,8 @@ class StepTraceAssemblerUTest : public testing::Test
     }
     virtual void SetUp()
     {
+        DataInventory::GetInstance().Reset();
+
         if (File::Check(BASE_PATH))
         {
             File::RemoveDir(BASE_PATH, DEPTH);
@@ -94,7 +96,7 @@ class StepTraceAssemblerUTest : public testing::Test
     }
 
    protected:
-    DataInventory dataInventory_;
+    DataInventory& dataInventory_ = DataInventory::GetInstance();
 };
 
 static std::vector<TrainTraceData> GenerateTrainData()
@@ -155,7 +157,7 @@ static std::vector<AllReduceData> GenerateReduceData()
 TEST_F(StepTraceAssemblerUTest, ShouldReturnTrueWhenDataNotExists)
 {
     StepTraceAssembler assembler;
-    EXPECT_TRUE(assembler.Run(dataInventory_, PROF_PATH));
+    EXPECT_TRUE(assembler.Run(PROF_PATH));
 }
 
 TEST_F(StepTraceAssemblerUTest, ShouldReturnTrueWhenDataAssembleSuccess)
@@ -174,7 +176,7 @@ TEST_F(StepTraceAssemblerUTest, ShouldReturnTrueWhenDataAssembleSuccess)
     dataInventory_.Inject(std::move(nextS));
     dataInventory_.Inject(std::move(reduceS));
     MOCKER_CPP(&Context::GetPidFromInfoJson).stubs().will(returnValue(10008));  // pid 10008
-    EXPECT_TRUE(assembler.Run(dataInventory_, PROF_PATH));
+    EXPECT_TRUE(assembler.Run(PROF_PATH));
     auto files = File::GetOriginData(RESULT_PATH, {"msprof"}, {});
     EXPECT_EQ(1ul, files.size());
     FileReader reader(files.back());
@@ -200,5 +202,5 @@ TEST_F(StepTraceAssemblerUTest, ShouldReturnFalseWhenDataAssembleFail)
     dataInventory_.Inject(std::move(reduceS));
     MOCKER_CPP(&Context::GetPidFromInfoJson).stubs().will(returnValue(10008));  // pid 10008
     MOCKER_CPP(&JsonEventSink::empty).stubs().will(returnValue(true));
-    EXPECT_FALSE(assembler.Run(dataInventory_, PROF_PATH));
+    EXPECT_FALSE(assembler.Run(PROF_PATH));
 }

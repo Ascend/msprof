@@ -16,6 +16,13 @@
 
 #include "analysis/csrc/domain/services/persistence/host/ge_logic_stream_dumper.h"
 
+#include <memory>
+#include <utility>
+
+#include "analysis/csrc/infrastructure/data_inventory/include/data_inventory.h"
+#include "analysis/csrc/infrastructure/dfx/log.h"
+#include "analysis/csrc/infrastructure/utils/common_constant.h"
+
 namespace Analysis
 {
 namespace Domain
@@ -44,12 +51,43 @@ bool FormatLogicStreamInfo(const std::vector<std::shared_ptr<ParserAdditionalInf
     return true;
 }
 
-GeLogicStreamDumper::GeLogicStreamDumper(const std::string &hostPath)
-    : BaseDumper<GeLogicStreamDumper>(hostPath, "GeLogicStreamInfo")
+GeLogicStreamDumper::GeLogicStreamDumper(const std::string &hostPath, bool publishInventory)
+    : BaseDumper<GeLogicStreamDumper>(hostPath, "GeLogicStreamInfo"), publishInventory_(publishInventory)
 {
     MAKE_SHARED0_NO_OPERATION(database_, GeLogicStreamDB);
 }
 
-GeLogicStreamRows GeLogicStreamDumper::GenerateData(const GeLogicStreamRows &rows) { return rows; }
+bool GeLogicStreamDumper::DumpData(const GeLogicStreamRows &rows)
+{
+    pendingSamples_.clear();
+    // 落库逻辑完全复用 BaseDumper::DumpData：建表/INSERT 语句与原有行为不变。
+    if (!BaseDumper<GeLogicStreamDumper>::DumpData(rows))
+    {
+        pendingSamples_.clear();
+        return false;
+    }
+    if (publishInventory_ && !pendingSamples_.empty())
+    {
+        // 发布失败只影响优化效果（读方回退读库），不影响落库结果。
+        if (!Infra::DataInventory::GetInstance().Inject(
+                std::make_shared<std::vector<HostGeLogicStreamRow>>(std::move(pendingSamples_)), Common::HOST_ID))
+        {
+            ERROR("Inject GeLogicStreamInfo samples failed, host data");
+        }
+    }
+    pendingSamples_.clear();
+    return true;
+}
+
+GeLogicStreamRows GeLogicStreamDumper::GenerateData(const GeLogicStreamRows &rows)
+{
+    // 与落库行同源同量、零过滤：按读方 SQL 列序（physic_stream, logic_stream）生成数据中心样本。
+    pendingSamples_.reserve(rows.size());
+    for (const auto &row : rows)
+    {
+        pendingSamples_.push_back(HostGeLogicStreamRow{std::get<0>(row), std::get<1>(row)});
+    }
+    return rows;
+}
 }  // namespace Domain
 }  // namespace Analysis

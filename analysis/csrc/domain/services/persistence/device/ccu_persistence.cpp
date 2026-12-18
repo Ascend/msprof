@@ -20,9 +20,12 @@
 
 #include <algorithm>
 #include <ios>
+#include <memory>
+#include <string>
 #include <tuple>
 #include <utility>
 
+#include "analysis/csrc/domain/entities/hal/include/hal_ccu.h"
 #include "analysis/csrc/domain/services/device_context/device_context.h"
 #include "analysis/csrc/domain/services/parser/ccu_parser.h"
 #include "analysis/csrc/domain/services/persistence/ccu_db_writer.h"
@@ -46,6 +49,9 @@ namespace
 const std::string CCU_DB_NAME = "ccu.db";
 const std::string MISSION_TABLE = "OriginMission";
 const std::string CHANNEL_TABLE = "OriginChannel";
+// 与读方 SQL 的 CASE 派生值保持一致（ccu_mission_processor.cpp LoadMissionAndChannel）。
+const std::string CCU_TIME_TYPE_WAIT = "Wait";
+const std::string CCU_TIME_TYPE_LOOP_GROUP = "LoopGroup";
 
 using MissionRows =
     std::vector<std::tuple<uint32_t, uint32_t, uint32_t, uint64_t, uint64_t, uint32_t, uint64_t, uint32_t, uint64_t>>;
@@ -83,7 +89,63 @@ bool MarkFilesComplete(const std::string& dataPath, const std::vector<std::strin
     return true;
 }
 
-bool SaveMissionData(DBRunner& runner, const std::string& dataPath, const CcuMissionDataSet& data)
+// 把落库的同一批行按读方 SQL 的 WHERE/CASE 语义转换后发布到数据中心；空则不注入。
+// 发布失败只影响优化效果（读方会回退读库），不影响本次落库结果。
+void PublishMissionSamples(uint16_t deviceId, const CcuMissionDataSet& data)
+{
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    std::vector<CcuMissionRow> samples;
+    samples.reserve(data.records.size());
+    for (const auto& record : data.records)
+    {
+        // 复现读方 SQL 的 WHERE setckebit_start_time <> 0 OR lp_start_time <> 0
+        if (record.setckeBitStartTime == 0 && record.lpStartTime == 0)
+        {
+            continue;
+        }
+        const bool isWait = record.setckeBitStartTime != 0;
+        samples.push_back({record.streamId, record.taskId, record.lpInstrId, record.setckeBitInstrId, record.relId,
+                           isWait ? record.setckeBitStartTime : record.lpStartTime,
+                           isWait ? record.relEndTime : record.lpEndTime,
+                           isWait ? CCU_TIME_TYPE_WAIT : CCU_TIME_TYPE_LOOP_GROUP});
+    }
+    if (samples.empty())
+    {
+        return;
+    }
+    if (!dataInventory.Inject(std::make_shared<std::vector<CcuMissionRow>>(std::move(samples)), deviceId))
+    {
+        ERROR("Inject CCU mission samples failed, deviceId: %.", deviceId);
+    }
+}
+
+// 复现读方 SQL 的 WHERE timestamp <> 0；列序与 SELECT channel_id, timestamp, max_bw, min_bw, avg_bw 一致。
+void PublishChannelSamples(uint16_t deviceId, const CcuChannelDataSet& data)
+{
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    std::vector<CcuChannelRow> samples;
+    samples.reserve(data.records.size());
+    for (const auto& record : data.records)
+    {
+        if (record.timestamp == 0)
+        {
+            continue;
+        }
+        // channel_id 在中间库里是 INTEGER，读方按 uint16 取用，这里做同样的截断。
+        samples.push_back(
+            {static_cast<uint16_t>(record.channelId), record.timestamp, record.maxBw, record.minBw, record.avgBw});
+    }
+    if (samples.empty())
+    {
+        return;
+    }
+    if (!dataInventory.Inject(std::make_shared<std::vector<CcuChannelRow>>(std::move(samples)), deviceId))
+    {
+        ERROR("Inject CCU channel samples failed, deviceId: %.", deviceId);
+    }
+}
+
+bool SaveMissionData(DBRunner& runner, const std::string& dataPath, const CcuMissionDataSet& data, uint16_t deviceId)
 {
     if (data.completedFiles.empty() && data.records.empty())
     {
@@ -106,10 +168,12 @@ bool SaveMissionData(DBRunner& runner, const std::string& dataPath, const CcuMis
         ERROR("Persist CCU mission data failed");
         return false;
     }
+    // 落库行为不变；落库成功后把同一批行发布到数据中心，供 export 侧 processor 直接取用。
+    PublishMissionSamples(deviceId, data);
     return MarkFilesComplete(dataPath, data.completedFiles);
 }
 
-bool SaveChannelData(DBRunner& runner, const std::string& dataPath, const CcuChannelDataSet& data)
+bool SaveChannelData(DBRunner& runner, const std::string& dataPath, const CcuChannelDataSet& data, uint16_t deviceId)
 {
     if (data.completedFiles.empty() && data.records.empty())
     {
@@ -131,15 +195,19 @@ bool SaveChannelData(DBRunner& runner, const std::string& dataPath, const CcuCha
         ERROR("Persist CCU channel data failed");
         return false;
     }
+    // 落库行为不变；落库成功后把同一批行发布到数据中心，供 export 侧 processor 直接取用。
+    PublishChannelSamples(deviceId, data);
     return MarkFilesComplete(dataPath, data.completedFiles);
 }
 
 }  // namespace
 
-uint32_t CcuPersistence::ProcessEntry(DataInventory& dataInventory, const Infra::Context& context)
+uint32_t CcuPersistence::ProcessEntry(const Infra::Context& context)
 {
-    const auto missionData = dataInventory.GetPtr<CcuMissionDataSet>();
-    const auto channelData = dataInventory.GetPtr<CcuChannelDataSet>();
+    DataInventory& dataInventory = DataInventory::GetInstance();
+
+    const auto missionData = dataInventory.GetPtr<CcuMissionDataSet>(context.GetDeviceId());
+    const auto channelData = dataInventory.GetPtr<CcuChannelDataSet>(context.GetDeviceId());
     if (missionData == nullptr || channelData == nullptr)
     {
         ERROR("CCU parser output is missing");
@@ -176,7 +244,10 @@ uint32_t CcuPersistence::ProcessEntry(DataInventory& dataInventory, const Infra:
         return ANALYSIS_ERROR;
     }
 
-    return SaveMissionData(runner, dataPath, *missionData) && SaveChannelData(runner, dataPath, *channelData)
+    // 数据中心键使用 context 的设备键，与读方 GetDeviceIdByDevicePath 解析出的 deviceId 同源。
+    const uint16_t deviceId = context.GetDeviceId();
+    return SaveMissionData(runner, dataPath, *missionData, deviceId) &&
+                   SaveChannelData(runner, dataPath, *channelData, deviceId)
                ? ANALYSIS_OK
                : ANALYSIS_ERROR;
 }

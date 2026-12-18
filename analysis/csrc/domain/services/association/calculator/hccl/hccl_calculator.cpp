@@ -45,7 +45,7 @@ const uint16_t RDMA_WITH_BARRIER_TASK_NUM = 5;
 const std::string RDMA_SEND_PAYLOAD = "RDMA_SEND_PAYLOAD";
 }  // namespace
 
-uint32_t HcclCalculator::ProcessEntry(DataInventory& dataInventory, const Context& context)
+uint32_t HcclCalculator::ProcessEntry(const Context& context)
 {
     INFO("Start Hccl calculator ProcessEntry.");
     const auto& deviceContext = dynamic_cast<const DeviceContext&>(context);
@@ -54,7 +54,7 @@ uint32_t HcclCalculator::ProcessEntry(DataInventory& dataInventory, const Contex
     deviceContext.Getter(startInfo);
     deviceContext.Getter(sampleInfo);
 
-    if (!GetHcclData(dataInventory, startInfo.clockMonotonicRaw))
+    if (!GetHcclData(startInfo.clockMonotonicRaw, context.GetDeviceId()))
     {
         ERROR("Failed to Get hccl task data or op data.");
         return ANALYSIS_ERROR;
@@ -71,7 +71,7 @@ uint32_t HcclCalculator::ProcessEntry(DataInventory& dataInventory, const Contex
         return ANALYSIS_ERROR;
     }
 
-    if (!InjectData(dataInventory))
+    if (!InjectData(context.GetDeviceId()))
     {
         ERROR("Failed to inject hccl data.");
         return ANALYSIS_ERROR;
@@ -79,11 +79,13 @@ uint32_t HcclCalculator::ProcessEntry(DataInventory& dataInventory, const Contex
     return ANALYSIS_OK;
 }
 
-bool HcclCalculator::GetHcclData(DataInventory& dataInventory, uint64_t startTimeRawTimestamp)
+bool HcclCalculator::GetHcclData(uint64_t startTimeRawTimestamp, uint16_t deviceId)
 {
+    DataInventory& dataInventory = DataInventory::GetInstance();
+
     INFO("Start Hccl calculator GetHcclData.");
-    auto ascendTasks = dataInventory.GetPtr<std::vector<TopDownTask>>();
-    auto hcclTasks = dataInventory.GetPtr<std::vector<HcclTask>>();
+    auto ascendTasks = dataInventory.GetPtr<std::vector<TopDownTask>>(deviceId);
+    auto hcclTasks = dataInventory.GetPtr<std::vector<HcclTask>>(deviceId);
     if (ascendTasks == nullptr || hcclTasks == nullptr)
     {
         ERROR("Ori ascend task data pointer or ori hccl task data pointer is nullptr.");
@@ -96,7 +98,7 @@ bool HcclCalculator::GetHcclData(DataInventory& dataInventory, uint64_t startTim
         return false;
     }
 
-    auto hcclOps = dataInventory.GetPtr<std::vector<HcclOp>>();
+    auto hcclOps = dataInventory.GetPtr<std::vector<HcclOp>>(deviceId);
     if (hcclOps == nullptr)
     {
         ERROR("Ori hccl op data pointer is nullptr.");
@@ -524,13 +526,15 @@ bool HcclCalculator::GetHcclStatisticsData(uint64_t clockMonotonicRaw, SampleInf
     return GenerateOpReportData(opData_, statisticsData_, static_cast<double>(clockMonotonicRaw));
 }
 
-bool HcclCalculator::InjectData(DataInventory& inventory)
+bool HcclCalculator::InjectData(uint16_t deviceId)
 {
+    DataInventory& inventory = DataInventory::GetInstance();
+
     INFO("Start inject hccl data.");
     bool flag = true;
     std::shared_ptr<std::vector<DeviceHcclOp>> hcclOpData;
     MAKE_SHARED0_NO_OPERATION(hcclOpData, std::vector<DeviceHcclOp>, std::move(opData_));
-    if (!inventory.Inject(std::move(hcclOpData)))
+    if (!inventory.Inject(std::move(hcclOpData), deviceId))
     {
         ERROR("Inject hccl op data failed.");
         flag = false;
@@ -538,7 +542,7 @@ bool HcclCalculator::InjectData(DataInventory& inventory)
 
     std::shared_ptr<std::vector<DeviceHcclTask>> hcclTaskData;
     MAKE_SHARED0_NO_OPERATION(hcclTaskData, std::vector<DeviceHcclTask>, std::move(taskData_));
-    if (!inventory.Inject(std::move(hcclTaskData)))
+    if (!inventory.Inject(std::move(hcclTaskData), deviceId))
     {
         ERROR("Inject hccl task data failed.");
         flag = false;
@@ -546,7 +550,7 @@ bool HcclCalculator::InjectData(DataInventory& inventory)
 
     std::shared_ptr<std::vector<HcclStatistics>> hcclStatisticsData;
     MAKE_SHARED0_NO_OPERATION(hcclStatisticsData, std::vector<HcclStatistics>, std::move(statisticsData_));
-    if (!inventory.Inject(std::move(hcclStatisticsData)))
+    if (!inventory.Inject(std::move(hcclStatisticsData), deviceId))
     {
         ERROR("Inject hccl statistics data failed.");
         flag = false;

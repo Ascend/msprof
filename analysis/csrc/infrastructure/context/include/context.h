@@ -21,6 +21,8 @@
 
 #include <string>
 
+#include "analysis/csrc/infrastructure/utils/common_constant.h"
+
 namespace Analysis
 {
 
@@ -38,8 +40,19 @@ class Context
     }
     virtual uint32_t GetChipID() const { return {}; }
 
+    /**
+     * @brief 本 context 归属的设备号，用于数据中心按 deviceId 隔离数据
+     * @note host 侧为 HOST_ID，设备侧为实际设备号；未设置时返回 INVALID_DEVICE_ID，
+     *       调用方沿用缺省键，读写行为与按设备切分前一致。
+     */
+    virtual uint16_t GetDeviceId() const { return deviceId_; }
+    void SetDeviceId(uint16_t deviceId) { deviceId_ = deviceId; }
+
     Context() = default;
     virtual ~Context() = default;
+
+   private:
+    uint16_t deviceId_{Common::INVALID_DEVICE_ID};
 };
 
 }  // namespace Infra

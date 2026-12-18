@@ -26,7 +26,7 @@ using namespace Infra;
 class AccPmuPersistence : public Process
 {
    private:
-    uint32_t ProcessEntry(DataInventory& dataInventory, const Context& context) override;
+    uint32_t ProcessEntry(const Context& context) override;
 };
 }  // namespace Domain
 }  // namespace Analysis

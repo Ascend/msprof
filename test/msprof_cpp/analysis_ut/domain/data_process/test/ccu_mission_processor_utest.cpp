@@ -120,6 +120,8 @@ class CcuMissionProcessorUTest : public testing::Test
    protected:
     void SetUp() override
     {
+        DataInventory::GetInstance().Reset();
+
         RebuildBaseDir();
         CreateCcuDb(BuildMissionData(), BuildChannelData(), true, true);
         CreateCcuAddInfoDb(BuildWaitData(), BuildGroupData(), true, true);
@@ -221,9 +223,10 @@ class CcuMissionProcessorUTest : public testing::Test
 
 TEST_F(CcuMissionProcessorUTest, TestRunShouldReturnTrueWhenProcessorRunSuccess)
 {
-    DataInventory dataInventory;
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     CCUMissionProcessor processor(PROF_PATH);
-    EXPECT_TRUE(processor.Run(dataInventory, PROCESSOR_NAME_CCU_MISSION));
+    EXPECT_TRUE(processor.Run(PROCESSOR_NAME_CCU_MISSION));
 
     auto ccuData = dataInventory.GetPtr<std::vector<CCUMissionTimelineData>>();
     ASSERT_NE(nullptr, ccuData);
@@ -263,9 +266,10 @@ TEST_F(CcuMissionProcessorUTest, TestRunShouldUsePrefixMaxDelayForChannelZero)
     EXPECT_TRUE(addInfoDbRunner->DeleteData("DELETE FROM " + WAIT_TABLE));
     EXPECT_TRUE(addInfoDbRunner->InsertData(WAIT_TABLE, waitData));
 
-    DataInventory dataInventory;
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     CCUMissionProcessor processor(PROF_PATH);
-    EXPECT_TRUE(processor.Run(dataInventory, PROCESSOR_NAME_CCU_MISSION));
+    EXPECT_TRUE(processor.Run(PROCESSOR_NAME_CCU_MISSION));
 
     auto ccuData = dataInventory.GetPtr<std::vector<CCUMissionTimelineData>>();
     ASSERT_NE(nullptr, ccuData);
@@ -296,9 +300,10 @@ TEST_F(CcuMissionProcessorUTest, TestRunShouldIncludeStreamIdWhenAssociatingHost
     EXPECT_TRUE(addInfoDbRunner->DeleteData("DELETE FROM " + GROUP_TABLE));
     EXPECT_TRUE(addInfoDbRunner->InsertData(GROUP_TABLE, groupData));
 
-    DataInventory dataInventory;
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     CCUMissionProcessor processor(PROF_PATH);
-    EXPECT_TRUE(processor.Run(dataInventory, PROCESSOR_NAME_CCU_MISSION));
+    EXPECT_TRUE(processor.Run(PROCESSOR_NAME_CCU_MISSION));
 
     auto ccuData = dataInventory.GetPtr<std::vector<CCUMissionTimelineData>>();
     ASSERT_NE(nullptr, ccuData);
@@ -325,9 +330,10 @@ TEST_F(CcuMissionProcessorUTest, TestRunShouldOmitLoopBandwidthForNonpositiveDur
     EXPECT_TRUE(dbRunner->DeleteData("DELETE FROM " + MISSION_TABLE));
     EXPECT_TRUE(dbRunner->InsertData(MISSION_TABLE, missionData));
 
-    DataInventory dataInventory;
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     CCUMissionProcessor processor(PROF_PATH);
-    EXPECT_TRUE(processor.Run(dataInventory, PROCESSOR_NAME_CCU_MISSION));
+    EXPECT_TRUE(processor.Run(PROCESSOR_NAME_CCU_MISSION));
 
     auto ccuData = dataInventory.GetPtr<std::vector<CCUMissionTimelineData>>();
     ASSERT_NE(nullptr, ccuData);
@@ -345,9 +351,10 @@ TEST_F(CcuMissionProcessorUTest, TestRunShouldIgnoreChannelSamplesAtOrAfterMissi
     EXPECT_TRUE(dbRunner->DeleteData("DELETE FROM " + CHANNEL_TABLE));
     EXPECT_TRUE(dbRunner->InsertData(CHANNEL_TABLE, channelData));
 
-    DataInventory dataInventory;
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     CCUMissionProcessor processor(PROF_PATH);
-    EXPECT_TRUE(processor.Run(dataInventory, PROCESSOR_NAME_CCU_MISSION));
+    EXPECT_TRUE(processor.Run(PROCESSOR_NAME_CCU_MISSION));
 
     auto ccuData = dataInventory.GetPtr<std::vector<CCUMissionTimelineData>>();
     ASSERT_NE(nullptr, ccuData);
@@ -358,19 +365,21 @@ TEST_F(CcuMissionProcessorUTest, TestRunShouldIgnoreChannelSamplesAtOrAfterMissi
 
 TEST_F(CcuMissionProcessorUTest, TestRunShouldReturnFalseWhenGetSyscntConversionParamsFailed)
 {
-    DataInventory dataInventory;
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     CCUMissionProcessor processor(PROF_PATH);
     MOCKER_CPP(&Context::GetSyscntConversionParams).stubs().will(returnValue(false));
-    EXPECT_FALSE(processor.Run(dataInventory, PROCESSOR_NAME_CCU_MISSION));
+    EXPECT_FALSE(processor.Run(PROCESSOR_NAME_CCU_MISSION));
 }
 
 TEST_F(CcuMissionProcessorUTest, TestRunShouldReturnFalseWhenGetProfTimeRecordInfoFailed)
 {
-    DataInventory dataInventory;
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     CCUMissionProcessor processor(PROF_PATH);
     MOCKER_CPP(&Context::GetSyscntConversionParams).stubs().will(returnValue(true));
     MOCKER_CPP(&Context::GetProfTimeRecordInfo).stubs().will(returnValue(false));
-    EXPECT_FALSE(processor.Run(dataInventory, PROCESSOR_NAME_CCU_MISSION));
+    EXPECT_FALSE(processor.Run(PROCESSOR_NAME_CCU_MISSION));
 }
 
 TEST_F(CcuMissionProcessorUTest, TestRunShouldReturnTrueWhenMissionTableNotExist)
@@ -379,9 +388,10 @@ TEST_F(CcuMissionProcessorUTest, TestRunShouldReturnTrueWhenMissionTableNotExist
     MAKE_SHARED_RETURN_VOID(dbRunner, DBRunner, CCU_DB_PATH);
     EXPECT_TRUE(dbRunner->DropTable(MISSION_TABLE));
 
-    DataInventory dataInventory;
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     CCUMissionProcessor processor(PROF_PATH);
-    EXPECT_TRUE(processor.Run(dataInventory, PROCESSOR_NAME_CCU_MISSION));
+    EXPECT_TRUE(processor.Run(PROCESSOR_NAME_CCU_MISSION));
     auto ccuData = dataInventory.GetPtr<std::vector<CCUMissionTimelineData>>();
     EXPECT_EQ(nullptr, ccuData);
 }
@@ -392,9 +402,10 @@ TEST_F(CcuMissionProcessorUTest, TestRunShouldReturnTrueWhenOriginChannelTableNo
     MAKE_SHARED_RETURN_VOID(dbRunner, DBRunner, CCU_DB_PATH);
     EXPECT_TRUE(dbRunner->DropTable(CHANNEL_TABLE));
 
-    DataInventory dataInventory;
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     CCUMissionProcessor processor(PROF_PATH);
-    EXPECT_TRUE(processor.Run(dataInventory, PROCESSOR_NAME_CCU_MISSION));
+    EXPECT_TRUE(processor.Run(PROCESSOR_NAME_CCU_MISSION));
 
     auto ccuData = dataInventory.GetPtr<std::vector<CCUMissionTimelineData>>();
     ASSERT_NE(nullptr, ccuData);
@@ -409,9 +420,10 @@ TEST_F(CcuMissionProcessorUTest, TestRunShouldReturnTrueWhenLoopGroupWithoutGrou
     MAKE_SHARED_RETURN_VOID(dbRunner, DBRunner, CCU_ADD_INFO_DB_PATH);
     EXPECT_TRUE(dbRunner->DropTable(GROUP_TABLE));
 
-    DataInventory dataInventory;
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     CCUMissionProcessor processor(PROF_PATH);
-    EXPECT_TRUE(processor.Run(dataInventory, PROCESSOR_NAME_CCU_MISSION));
+    EXPECT_TRUE(processor.Run(PROCESSOR_NAME_CCU_MISSION));
 
     auto ccuData = dataInventory.GetPtr<std::vector<CCUMissionTimelineData>>();
     ASSERT_NE(nullptr, ccuData);
@@ -430,9 +442,10 @@ TEST_F(CcuMissionProcessorUTest, TestRunShouldReturnTrueWhenLoopGroupWithReserve
     EXPECT_TRUE(dbRunner->DeleteData("DELETE FROM " + GROUP_TABLE));
     EXPECT_TRUE(dbRunner->InsertData(GROUP_TABLE, reservedGroup));
 
-    DataInventory dataInventory;
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     CCUMissionProcessor processor(PROF_PATH);
-    EXPECT_TRUE(processor.Run(dataInventory, PROCESSOR_NAME_CCU_MISSION));
+    EXPECT_TRUE(processor.Run(PROCESSOR_NAME_CCU_MISSION));
 
     auto ccuData = dataInventory.GetPtr<std::vector<CCUMissionTimelineData>>();
     ASSERT_NE(nullptr, ccuData);
@@ -444,16 +457,18 @@ TEST_F(CcuMissionProcessorUTest, TestRunShouldReturnTrueWhenLoopGroupWithReserve
 
 TEST_F(CcuMissionProcessorUTest, TestRunShouldReturnFalseWhenSaveDataFailed)
 {
-    DataInventory dataInventory;
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     CCUMissionProcessor processor(PROF_PATH);
     MOCKER_CPP(&DataProcessor::SaveToDataInventory<CCUMissionTimelineData>).stubs().will(returnValue(false));
-    EXPECT_FALSE(processor.Run(dataInventory, PROCESSOR_NAME_CCU_MISSION));
+    EXPECT_FALSE(processor.Run(PROCESSOR_NAME_CCU_MISSION));
 }
 
 TEST_F(CcuMissionProcessorUTest, TestRunShouldReturnFalseWhenConstructDBRunnerFailed)
 {
-    DataInventory dataInventory;
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     CCUMissionProcessor processor(PROF_PATH);
     MOCKER_CPP(&DBInfo::ConstructDBRunner).stubs().will(returnValue(false));
-    EXPECT_FALSE(processor.Run(dataInventory, PROCESSOR_NAME_CCU_MISSION));
+    EXPECT_FALSE(processor.Run(PROCESSOR_NAME_CCU_MISSION));
 }

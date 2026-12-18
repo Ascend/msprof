@@ -31,7 +31,7 @@ class MsprofTxAssembler : public JsonAssembler
     MsprofTxAssembler();
 
    private:
-    uint8_t AssembleData(DataInventory &dataInventory, const std::string &profPath) override;
+    uint8_t AssembleData(const std::string &profPath) override;
     void GenerateTxTrace(const std::vector<MsprofTxHostData> &txData, uint32_t pid);
     void GenerateTxExConnectionTrace(const MsprofTxHostData &data, uint32_t pid);
     void GenerateHMetaDataEvent(const LayerInfo &layer, uint32_t pid, const std::set<uint32_t> &tids,

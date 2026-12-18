@@ -44,6 +44,8 @@ class SysIOAssemblerUTest : public testing::Test
    protected:
     virtual void SetUp()
     {
+        DataInventory::GetInstance().Reset();
+
         if (File::Check(BASE_PATH))
         {
             File::RemoveDir(BASE_PATH, DEPTH);
@@ -61,11 +63,12 @@ class SysIOAssemblerUTest : public testing::Test
     }
 
    protected:
-    DataInventory dataInventory_;
+    DataInventory& dataInventory_ = DataInventory::GetInstance();
 };
 
-static void InjectNicData(DataInventory &dataInventory, const std::vector<SysIOReceiveSendData> &traceData)
+static void InjectNicData(const std::vector<SysIOReceiveSendData> &traceData)
 {
+    DataInventory& dataInventory = DataInventory::GetInstance();
     NicReceiveSendData nicData;
     nicData.sysIOReceiveSendData = traceData;
     std::vector<NicReceiveSendData> nicDataVec{nicData};
@@ -139,7 +142,7 @@ static std::vector<RoceReceiveSendData> GenerateRoceReceiveSendData()
 TEST_F(SysIOAssemblerUTest, ShouldReturnTrueWhenDataNotExists)
 {
     NicAssembler assembler;
-    EXPECT_TRUE(assembler.Run(dataInventory_, PROF_PATH));
+    EXPECT_TRUE(assembler.Run(PROF_PATH));
 }
 
 TEST_F(SysIOAssemblerUTest, NicAssemblerShouldReturnTrueWhenDataAssembleSuccess)
@@ -150,7 +153,7 @@ TEST_F(SysIOAssemblerUTest, NicAssemblerShouldReturnTrueWhenDataAssembleSuccess)
     MAKE_SHARED_NO_OPERATION(dataS, std::vector<NicReceiveSendData>, data);
     dataInventory_.Inject(std::move(dataS));
     MOCKER_CPP(&Context::GetPidFromInfoJson).stubs().will(returnValue(2328086));  // pid 2328086
-    EXPECT_TRUE(assembler.Run(dataInventory_, PROF_PATH));
+    EXPECT_TRUE(assembler.Run(PROF_PATH));
     auto files = File::GetOriginData(RESULT_PATH, {"msprof"}, {});
     EXPECT_EQ(1ul, files.size());
     FileReader reader(files.back());
@@ -183,7 +186,7 @@ TEST_F(SysIOAssemblerUTest, ShouldReturnFalseWhenDataAssembleFail)
     dataInventory_.Inject(std::move(dataS));
     MOCKER_CPP(&Context::GetPidFromInfoJson).stubs().will(returnValue(2328086));  // pid 2328086
     MOCKER_CPP(&JsonEventSink::empty).stubs().will(returnValue(true));
-    EXPECT_FALSE(assembler.Run(dataInventory_, PROF_PATH));
+    EXPECT_FALSE(assembler.Run(PROF_PATH));
 }
 
 TEST_F(SysIOAssemblerUTest, RoCEAssemblerShouldReturnTrueWhenDataAssembleSuccess)
@@ -194,7 +197,7 @@ TEST_F(SysIOAssemblerUTest, RoCEAssemblerShouldReturnTrueWhenDataAssembleSuccess
     MAKE_SHARED_NO_OPERATION(dataS, std::vector<RoceReceiveSendData>, data);
     dataInventory_.Inject(std::move(dataS));
     MOCKER_CPP(&Context::GetPidFromInfoJson).stubs().will(returnValue(2328086));  // pid 2328086
-    EXPECT_TRUE(assembler.Run(dataInventory_, PROF_PATH));
+    EXPECT_TRUE(assembler.Run(PROF_PATH));
     auto files = File::GetOriginData(RESULT_PATH, {MSPROF_JSON_FILE}, {});
     EXPECT_EQ(1ul, files.size());
     FileReader reader(files.back());
@@ -221,16 +224,16 @@ TEST_F(SysIOAssemblerUTest, RoCEAssemblerShouldReturnTrueWhenDataAssembleSuccess
 TEST_F(SysIOAssemblerUTest, RoCEAssemblerShouldReturnTrueWhenDataNotExists)
 {
     RoCEAssembler assembler;
-    EXPECT_TRUE(assembler.Run(dataInventory_, PROF_PATH));
+    EXPECT_TRUE(assembler.Run(PROF_PATH));
 }
 
 TEST_F(SysIOAssemblerUTest, NicAssemblerShouldGenerateMetadataOnlyWhenInnerTraceVectorEmpty)
 {
     NicAssembler assembler;
-    InjectNicData(dataInventory_, {});
+    InjectNicData({});
     MOCKER_CPP(&Context::GetPidFromInfoJson).stubs().will(returnValue(2328086));
 
-    EXPECT_TRUE(assembler.Run(dataInventory_, PROF_PATH));
+    EXPECT_TRUE(assembler.Run(PROF_PATH));
 
     auto files = File::GetOriginData(RESULT_PATH, {MSPROF_JSON_FILE}, {});
     EXPECT_EQ(1ul, files.size());

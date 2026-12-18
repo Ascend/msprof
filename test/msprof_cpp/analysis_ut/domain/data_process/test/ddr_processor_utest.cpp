@@ -55,6 +55,8 @@ class DDRProcessorUTest : public testing::Test
    protected:
     virtual void SetUp()
     {
+        DataInventory::GetInstance().Reset();
+
         if (File::Check(BASE_PATH))
         {
             File::RemoveDir(BASE_PATH, DEPTH);
@@ -100,29 +102,31 @@ TEST_F(DDRProcessorUTest, TestRunShouldReturnTrueWhenProcessorRunSuccess)
     for (auto path : PROF_PATHS)
     {
         auto processor = DDRProcessor(path);
-        auto dataInventory = DataInventory();
-        EXPECT_TRUE(processor.Run(dataInventory, PROCESSOR_NAME_DDR));
+        DataInventory& dataInventory = DataInventory::GetInstance();
+        dataInventory.Reset();
+        EXPECT_TRUE(processor.Run(PROCESSOR_NAME_DDR));
     }
 }
 
 TEST_F(DDRProcessorUTest, TestRunShouldReturnFalseWhenProcessorFail)
 {
     auto processor = DDRProcessor(PROF_PATH_A);
-    DataInventory dataInventory;
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     MOCKER_CPP(&Context::GetProfTimeRecordInfo).stubs().will(returnValue(false));
-    EXPECT_FALSE(processor.Run(dataInventory, PROCESSOR_NAME_DDR));
+    EXPECT_FALSE(processor.Run(PROCESSOR_NAME_DDR));
     MOCKER_CPP(&Context::GetProfTimeRecordInfo).reset();
 
     MOCKER_CPP(&Context::GetClockMonotonicRaw).stubs().will(returnValue(false));
-    EXPECT_FALSE(processor.Run(dataInventory, PROCESSOR_NAME_DDR));
+    EXPECT_FALSE(processor.Run(PROCESSOR_NAME_DDR));
     MOCKER_CPP(&Context::GetClockMonotonicRaw).reset();
 
     MOCKER_CPP(&Utils::GetDeviceIdByDevicePath).stubs().will(returnValue(static_cast<uint16_t>(UINT16_MAX)));
-    EXPECT_FALSE(processor.Run(dataInventory, PROCESSOR_NAME_DDR));
+    EXPECT_FALSE(processor.Run(PROCESSOR_NAME_DDR));
     MOCKER_CPP(&Utils::GetDeviceIdByDevicePath).reset();
 
     MOCKER_CPP(&DataProcessor::SaveToDataInventory<DDRData>).stubs().will(returnValue(false));
-    EXPECT_FALSE(processor.Run(dataInventory, PROCESSOR_NAME_DDR));
+    EXPECT_FALSE(processor.Run(PROCESSOR_NAME_DDR));
     MOCKER_CPP(&DataProcessor::SaveToDataInventory<DDRData>).reset();
 }
 
@@ -138,8 +142,9 @@ TEST_F(DDRProcessorUTest, TestRunShouldReturnFalseWhenSourceTableNotExist)
     for (auto path : PROF_PATHS)
     {
         auto processor = DDRProcessor(path);
-        auto dataInventory = DataInventory();
-        EXPECT_FALSE(processor.Run(dataInventory, PROCESSOR_NAME_DDR));
+        DataInventory& dataInventory = DataInventory::GetInstance();
+        dataInventory.Reset();
+        EXPECT_FALSE(processor.Run(PROCESSOR_NAME_DDR));
     }
 }
 
@@ -149,8 +154,9 @@ TEST_F(DDRProcessorUTest, TestRunShouldReturnFalseWhenCheckPathFailed)
     for (auto path : PROF_PATHS)
     {
         auto processor = DDRProcessor(path);
-        auto dataInventory = DataInventory();
-        EXPECT_FALSE(processor.Run(dataInventory, PROCESSOR_NAME_DDR));
+        DataInventory& dataInventory = DataInventory::GetInstance();
+        dataInventory.Reset();
+        EXPECT_FALSE(processor.Run(PROCESSOR_NAME_DDR));
     }
     MOCKER_CPP(&Analysis::Utils::File::Check).reset();
 }
@@ -160,8 +166,9 @@ TEST_F(DDRProcessorUTest, TestRunShouldReturnTrueWhenNoDb)
     std::vector<std::string> deviceList = {File::PathJoin({BASE_PATH, "test", "device_1"})};
     MOCKER_CPP(&Utils::File::GetFilesWithPrefix).stubs().will(returnValue(deviceList));
     auto processor = DDRProcessor({File::PathJoin({BASE_PATH, "test"})});
-    auto dataInventory = DataInventory();
-    EXPECT_TRUE(processor.Run(dataInventory, PROCESSOR_NAME_DDR));
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
+    EXPECT_TRUE(processor.Run(PROCESSOR_NAME_DDR));
     MOCKER_CPP(&Utils::File::GetFilesWithPrefix).reset();
 }
 
@@ -171,8 +178,9 @@ TEST_F(DDRProcessorUTest, TestRunShouldReturnFalseWhenReserveFailed)
     for (auto path : PROF_PATHS)
     {
         auto processor = DDRProcessor(path);
-        auto dataInventory = DataInventory();
-        EXPECT_FALSE(processor.Run(dataInventory, PROCESSOR_NAME_DDR));
+        DataInventory& dataInventory = DataInventory::GetInstance();
+        dataInventory.Reset();
+        EXPECT_FALSE(processor.Run(PROCESSOR_NAME_DDR));
     }
     ResetReserveFailureForVector<ProcessedFormat>();
 }
@@ -183,8 +191,9 @@ TEST_F(DDRProcessorUTest, TestRunShouldReturnFalseWhenConstructDBRunnerFailed)
     for (auto path : PROF_PATHS)
     {
         auto processor = DDRProcessor(path);
-        auto dataInventory = DataInventory();
-        EXPECT_FALSE(processor.Run(dataInventory, PROCESSOR_NAME_DDR));
+        DataInventory& dataInventory = DataInventory::GetInstance();
+        dataInventory.Reset();
+        EXPECT_FALSE(processor.Run(PROCESSOR_NAME_DDR));
     }
     MOCKER_CPP(&DBInfo::ConstructDBRunner).reset();
 }
@@ -192,8 +201,9 @@ TEST_F(DDRProcessorUTest, TestRunShouldReturnFalseWhenConstructDBRunnerFailed)
 TEST_F(DDRProcessorUTest, TestRunShouldConvertFluxToBytesAndKeepTimestampDelta)
 {
     auto processor = DDRProcessor(PROF_PATH_A);
-    DataInventory dataInventory;
-    ASSERT_TRUE(processor.Run(dataInventory, PROCESSOR_NAME_DDR));
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
+    ASSERT_TRUE(processor.Run(PROCESSOR_NAME_DDR));
     auto res = dataInventory.GetPtr<std::vector<DDRData>>();
     ASSERT_NE(res, nullptr);
     ASSERT_EQ(res->size(), DATA_A.size());

@@ -118,9 +118,11 @@ PcieRows GeneratePcieRows(const std::vector<HalPcieData> &records)
 }
 }  // namespace
 
-uint32_t PciePersistence::ProcessEntry(Infra::DataInventory &dataInventory, const Infra::Context &context)
+uint32_t PciePersistence::ProcessEntry(const Infra::Context &context)
 {
-    auto records = dataInventory.GetPtr<std::vector<HalPcieData>>();
+    DataInventory &dataInventory = DataInventory::GetInstance();
+
+    auto records = dataInventory.GetPtr<std::vector<HalPcieData>>(context.GetDeviceId());
     if (records == nullptr)
     {
         ERROR("PCIe data is null.");

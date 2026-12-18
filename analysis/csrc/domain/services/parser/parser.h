@@ -40,8 +40,12 @@ class Parser : public Infra::Process
     uint64_t binaryDataSize;
     virtual uint32_t Prepare(const DeviceContext &) { return ANALYSIS_OK; }
 
+    // 本次解析所属设备号，由 ProcessEntry 从 DeviceContext 取出。
+    // 子类向数据中心写入时必须带上该 deviceId，多设备数据才能在同一实例中按设备隔离。
+    uint16_t DeviceId() const { return deviceId_; }
+
    private:
-    uint32_t ProcessEntry(Infra::DataInventory &dataInventory, const Infra::Context &context) override;
+    uint32_t ProcessEntry(const Infra::Context &context) override;
 
     uint32_t GetFileSize(const char *filePath) const;
 
@@ -60,7 +64,9 @@ class Parser : public Infra::Process
 
     virtual uint64_t GetReadOffset(uint64_t fileSize, uint32_t trunkSize) const;
 
-    virtual uint32_t ParseData(Infra::DataInventory &dataInventory, const Infra::Context &context) = 0;
+    virtual uint32_t ParseData(const Infra::Context &context) = 0;
+
+    uint16_t deviceId_{Common::INVALID_DEVICE_ID};
 };
 }  // namespace Domain
 }  // namespace Analysis

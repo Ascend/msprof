@@ -19,6 +19,7 @@
 
 #include <tuple>
 
+#include "analysis/csrc/domain/entities/hal/include/hal_metric.h"
 #include "analysis/csrc/domain/services/association/calculator/include/metric_calculator_factory.h"
 #include "analysis/csrc/domain/services/persistence/device/persistence_utils.h"
 #include "analysis/csrc/infrastructure/process/include/process.h"
@@ -45,19 +46,20 @@ class MetricSummaryPersistence : public Process
 {
    private:
     ~MetricSummaryPersistence() override;
-    uint32_t ProcessEntry(DataInventory& dataInventory, const Context& context) override;
+    uint32_t ProcessEntry(const Context& context) override;
     TableColumns GetTableColumn(const DeviceContext& context);
-    uint32_t GenerateAndSavePmuData(const std::map<TaskId, std::vector<DeviceTask>>& deviceTask, std::string& dbPath);
+    // samples 收集与落库行同源同量的 MetricSummary 行，落库成功后由 ProcessEntry 发布到数据中心
+    uint32_t GenerateAndSavePmuData(const std::map<TaskId, std::vector<DeviceTask>>& deviceTask, std::string& dbPath,
+                                    uint16_t deviceId, std::vector<MetricSummaryRow>& samples);
     uint32_t SaveDataToDb(const std::map<TaskId, std::vector<DeviceTask>>& deviceTask, std::string& dbPath,
-                          DBInfo& dbInfo);
+                          DBInfo& dbInfo, uint16_t deviceId, std::vector<MetricSummaryRow>& samples);
     bool BindAndExecuteInsert(std::unordered_map<PmuHeaderType, std::vector<uint64_t>>& ids,
                               std::unordered_map<PmuHeaderType, std::vector<double>>& pmu);
     bool ConstructData(std::unordered_map<PmuHeaderType, std::vector<uint64_t>>& ids,
                        std::unordered_map<PmuHeaderType, std::vector<double>>& result, const DeviceTask& task,
                        int aicLength, int aivLength);
     void CreateConnection(const std::string& dbPath);
-    uint32_t SaveV6BlockPmuData(DataInventory& dataInventory, const DeviceContext& deviceContext,
-                                const std::string& dbPath);
+    uint32_t SaveV6BlockPmuData(const DeviceContext& deviceContext, const std::string& dbPath);
 
    private:
     std::unique_ptr<MetricCalculator> aicCalculator_;

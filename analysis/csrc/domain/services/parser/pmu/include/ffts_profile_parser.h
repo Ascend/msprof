@@ -38,7 +38,7 @@ class FftsProfileParser : public Parser
 
     uint32_t GetTrunkSize() override;
 
-    uint32_t ParseData(Infra::DataInventory& dataInventory, const Infra::Context& context) override;
+    uint32_t ParseData(const Infra::Context& context) override;
 
    private:
     std::vector<HalPmuData> halUniData_;

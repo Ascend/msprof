@@ -164,8 +164,10 @@ std::unordered_map<uint16_t, std::unordered_map<std::string, std::vector<HcclGro
     return groupTable;
 }
 
-uint8_t HcclAssembler::AssembleData(DataInventory &dataInventory, const std::string &profPath)
+uint8_t HcclAssembler::AssembleData(const std::string &profPath)
 {
+    DataInventory &dataInventory = DataInventory::GetInstance();
+
     auto taskData = dataInventory.GetPtr<std::vector<CommunicationTaskData>>();
     auto opData = dataInventory.GetPtr<std::vector<CommunicationOpData>>();
     if (taskData == nullptr && opData == nullptr)

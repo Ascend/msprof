@@ -17,6 +17,7 @@
 #define ANALYSIS_DOMAIN_COMPUTE_TASK_INFO_PROCESSOR_H
 
 #include "analysis/csrc/domain/data_process/data_processor.h"
+#include "analysis/csrc/domain/entities/hal/include/hal_host_ge.h"
 #include "analysis/csrc/domain/entities/viewer_data/ai_task/include/task_info_data.h"
 
 namespace Analysis
@@ -37,9 +38,18 @@ class ComputeTaskInfoProcessor : public DataProcessor
     explicit ComputeTaskInfoProcessor(const std::string &profPath);
 
    private:
-    bool Process(DataInventory &dataInventory) override;
-    std::vector<TaskInfoData> LoadData(const DBInfo &taskInfoDB, const std::string &dbPath,
-                                       const std::unordered_map<std::string, std::string> &hashMap);
+    bool Process() override;
+    // 数据中心路径：直接消费交接行（host 侧整表一份，键 HOST_ID）。
+    bool ProcessFromInventory(const std::vector<HostGeTaskInfoRow> &rows);
+    // 读库路径：独立实现，后续数据中心全覆盖后可直接删除本方法与 LoadData。
+    bool ProcessFromSqlite();
+    // 两条路径共用的格式化与落数收尾。
+    bool FormatAndSave(const std::vector<HostGeTaskInfoRow> &samples);
+    // 回退读库路径：行 tuple 平移为交接结构体
+    std::vector<HostGeTaskInfoRow> LoadData(const DBInfo &taskInfoDB, const std::string &dbPath);
+    // 唯一的数据格式化入口：数据中心路径与读库回退路径都走这里
+    std::vector<TaskInfoData> FormatData(const std::vector<HostGeTaskInfoRow> &samples,
+                                         const std::unordered_map<std::string, std::string> &hashMap);
 };
 }  // namespace Domain
 }  // namespace Analysis

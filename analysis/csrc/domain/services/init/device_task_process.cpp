@@ -33,9 +33,10 @@ namespace Domain
 using namespace Infra;
 using DeviceTaskSummary = std::map<TaskId, std::vector<DeviceTask>>;
 
-uint32_t DeviceTaskProcess::ProcessEntry(DataInventory& dataInventory, const Infra::Context& context)
+uint32_t DeviceTaskProcess::ProcessEntry(const Infra::Context& context)
 {
-    (void)context;
+    DataInventory& dataInventory = DataInventory::GetInstance();
+
     // 本流程不产出数据，只负责向下游提供一个空的 DeviceTask 容器：LoadHostData 会
     // GetPtr 到这个类型并就地填充，容器缺失时它直接报错返回（见 load_host_data.cpp
     // 的 ProcessEntry）。容器是就地填充的，因此这里每次都必须注入一个全新的空 map；
@@ -43,7 +44,7 @@ uint32_t DeviceTaskProcess::ProcessEntry(DataInventory& dataInventory, const Inf
     // 而且本流程在多 device 下是并发执行的，共享对象还会引入数据竞争。
     std::shared_ptr<std::map<TaskId, std::vector<DeviceTask>>> data;
     MAKE_SHARED_RETURN_VALUE(data, DeviceTaskSummary, Analysis::ANALYSIS_ERROR, DeviceTaskSummary{});
-    if (dataInventory.Inject(std::move(data)))
+    if (dataInventory.Inject(std::move(data), context.GetDeviceId()))
     {
         return Analysis::ANALYSIS_OK;
     }

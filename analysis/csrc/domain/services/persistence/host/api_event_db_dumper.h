@@ -20,6 +20,7 @@
 #include <thread>
 #include <unordered_map>
 
+#include "analysis/csrc/domain/entities/hal/include/hal_host_ge.h"
 #include "analysis/csrc/domain/entities/tree/include/event.h"
 #include "analysis/csrc/domain/services/persistence/host/base_dumper.h"
 #include "analysis/csrc/infrastructure/db/include/database.h"
@@ -37,8 +38,17 @@ class ApiEventDBDumper final : public BaseDumper<ApiEventDBDumper>
     using ApiData = std::vector<std::shared_ptr<Domain::Event>>;
 
    public:
-    explicit ApiEventDBDumper(const std::string &hostFilePath);
+    // publishInventory 为是否把落库行同步发布到数据中心（false：仅解析不分析、单测等场景不发布）；
+    // api_event.db ApiData 整个 profile 只有一份，发布键固定为 Common::HOST_ID。
+    explicit ApiEventDBDumper(const std::string &hostFilePath, bool publishInventory = false);
+    // 落库（INSERT 语句与 BaseDumper 完全一致）并在落库成功后把同一批行发布到数据中心。
+    bool DumpData(const ApiData &apiTraces);
     EventData GenerateData(const ApiData &apiTraces);
+
+   private:
+    bool publishInventory_ = false;
+    // GenerateData 与落库行同源同量生成的样本，落库成功后由 DumpData 发布并清空。
+    std::vector<HostApiEventRow> pendingSamples_;
 };
 }  // namespace Domain
 }  // namespace Analysis

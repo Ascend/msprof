@@ -37,8 +37,10 @@ UbSummaryAssembler::UbSummaryAssembler(const std::string &name, const std::strin
     headers_ = {"Device_id", "PortId", "TimeStamp", "UBRxPortBandWidth(MB/s)", "UBTxPortBandWidth(MB/s)"};
 }
 
-uint8_t UbSummaryAssembler::AssembleData(Infra::DataInventory &dataInventory)
+uint8_t UbSummaryAssembler::AssembleData()
 {
+    DataInventory &dataInventory = DataInventory::GetInstance();
+
     const auto data = dataInventory.GetPtr<std::vector<UbData>>();
     if (data == nullptr)
     {

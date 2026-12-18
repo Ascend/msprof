@@ -50,6 +50,8 @@ class DeviceTxAssemblerUTest : public testing::Test
     }
     virtual void SetUp()
     {
+        DataInventory::GetInstance().Reset();
+
         if (File::Check(BASE_PATH))
         {
             File::RemoveDir(BASE_PATH, DEPTH);
@@ -60,7 +62,7 @@ class DeviceTxAssemblerUTest : public testing::Test
     }
 
    protected:
-    DataInventory dataInventory_;
+    DataInventory& dataInventory_ = DataInventory::GetInstance();
 };
 
 static std::vector<MsprofTxHostData> GenerateTxAndExData()
@@ -117,7 +119,7 @@ static std::vector<MsprofTxHostData> GenerateMatchingTxAndExData()
 TEST_F(DeviceTxAssemblerUTest, ShouldReturnTrueWhenDataNotExists)
 {
     DeviceTxAssembler assembler;
-    EXPECT_TRUE(assembler.Run(dataInventory_, PROF_PATH));
+    EXPECT_TRUE(assembler.Run(PROF_PATH));
 }
 
 TEST_F(DeviceTxAssemblerUTest, ShouldReturnTrueWhenDataAssembleSuccess)
@@ -129,9 +131,9 @@ TEST_F(DeviceTxAssemblerUTest, ShouldReturnTrueWhenDataAssembleSuccess)
     auto tx = GenerateDeviceTxData();
     MAKE_SHARED_NO_OPERATION(txS, std::vector<MsprofTxDeviceData>, tx);
     MAKE_SHARED_NO_OPERATION(txDataS, std::vector<MsprofTxHostData>, txData);
-    dataInventory_.Inject(std::move(txDataS));
+    dataInventory_.Inject(std::move(txDataS), Analysis::Common::HOST_ID);
     dataInventory_.Inject(std::move(txS));
-    EXPECT_TRUE(assembler.Run(dataInventory_, PROF_PATH));
+    EXPECT_TRUE(assembler.Run(PROF_PATH));
     auto files = File::GetOriginData(RESULT_PATH, {"msprof"}, {});
     EXPECT_EQ(2ul, files.size());
     FileReader reader(files.back());
@@ -159,7 +161,7 @@ TEST_F(DeviceTxAssemblerUTest, ShouldReturnFalseWhenDataAssembleFail)
     MAKE_SHARED_NO_OPERATION(txS, std::vector<MsprofTxDeviceData>, tx);
     dataInventory_.Inject(std::move(txS));
     MOCKER_CPP(&JsonEventSink::empty).stubs().will(returnValue(true));
-    EXPECT_FALSE(assembler.Run(dataInventory_, PROF_PATH));
+    EXPECT_FALSE(assembler.Run(PROF_PATH));
 }
 
 TEST_F(DeviceTxAssemblerUTest, ShouldUseHostMessageWhenConnectionIdMatchesHostTx)
@@ -171,10 +173,10 @@ TEST_F(DeviceTxAssemblerUTest, ShouldUseHostMessageWhenConnectionIdMatchesHostTx
     auto tx = GenerateDeviceTxData();
     MAKE_SHARED_NO_OPERATION(txS, std::vector<MsprofTxDeviceData>, tx);
     MAKE_SHARED_NO_OPERATION(txDataS, std::vector<MsprofTxHostData>, txData);
-    dataInventory_.Inject(std::move(txDataS));
+    dataInventory_.Inject(std::move(txDataS), Analysis::Common::HOST_ID);
     dataInventory_.Inject(std::move(txS));
 
-    EXPECT_TRUE(assembler.Run(dataInventory_, PROF_PATH));
+    EXPECT_TRUE(assembler.Run(PROF_PATH));
 
     auto files = File::GetOriginData(RESULT_PATH, {"msprof_tx"}, {});
     EXPECT_EQ(1ul, files.size());
@@ -204,7 +206,7 @@ TEST_F(DeviceTxAssemblerUTest, ShouldGenerateThreadMetadataForEachStream)
     MAKE_SHARED_NO_OPERATION(txS, std::vector<MsprofTxDeviceData>, tx);
     dataInventory_.Inject(std::move(txS));
 
-    EXPECT_TRUE(assembler.Run(dataInventory_, PROF_PATH));
+    EXPECT_TRUE(assembler.Run(PROF_PATH));
 
     auto files = File::GetOriginData(RESULT_PATH, {"msprof_tx"}, {});
     EXPECT_EQ(1ul, files.size());
@@ -238,5 +240,5 @@ TEST_F(DeviceTxAssemblerUTest, ShouldReturnFalseWhenDeviceTxVectorIsEmpty)
     MAKE_SHARED_NO_OPERATION(txS, std::vector<MsprofTxDeviceData>, tx);
     dataInventory_.Inject(std::move(txS));
 
-    EXPECT_FALSE(assembler.Run(dataInventory_, PROF_PATH));
+    EXPECT_FALSE(assembler.Run(PROF_PATH));
 }

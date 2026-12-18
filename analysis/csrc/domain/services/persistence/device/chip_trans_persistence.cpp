@@ -111,10 +111,12 @@ bool SaveChipTransTable(const std::vector<RowType>& data, DBInfo& dbInfo, std::s
 
 }  // namespace
 
-uint32_t ChipTransPersistence::ProcessEntry(DataInventory& dataInventory, const Context& context)
+uint32_t ChipTransPersistence::ProcessEntry(const Context& context)
 {
+    DataInventory& dataInventory = DataInventory::GetInstance();
+
     const auto& deviceContext = static_cast<const DeviceContext&>(context);
-    auto socProfileData = dataInventory.GetPtr<HalSocProfileData>();
+    auto socProfileData = dataInventory.GetPtr<HalSocProfileData>(context.GetDeviceId());
     if (socProfileData == nullptr)
     {
         ERROR("There is no ChipTrans data to persist");
@@ -155,11 +157,46 @@ uint32_t ChipTransPersistence::ProcessEntry(DataInventory& dataInventory, const 
         {
             return ANALYSIS_ERROR;
         }
+        // 落库行为不变；额外发布到数据中心，供 export 侧 processor 免去中间库 IO。
+        std::vector<ChipTransPcieV6Row> published;
+        published.reserve(v6Data.size());
+        for (const auto& row : v6Data)
+        {
+            published.push_back({std::get<0>(row), std::get<1>(row), std::get<2>(row), std::get<3>(row)});
+        }
+        if (!dataInventory.Inject(std::make_shared<std::vector<ChipTransPcieV6Row>>(std::move(published)),
+                                  context.GetDeviceId()))
+        {
+            ERROR("Inject ChipTrans PcieV6 data failed, deviceId: %.", context.GetDeviceId());
+        }
     }
     else if (!SaveChipTransTable(paData, chipTransDB, dbPath, "PaLinkInfo") ||
              !SaveChipTransTable(pcieData, chipTransDB, dbPath, "PcieInfo"))
     {
         return ANALYSIS_ERROR;
+    }
+    else
+    {
+        // 落库行为不变；额外发布到数据中心，供 export 侧 processor 免去中间库 IO。
+        std::vector<ChipTransPaLinkRow> publishedPa;
+        publishedPa.reserve(paData.size());
+        for (const auto& row : paData)
+        {
+            publishedPa.push_back({std::get<0>(row), std::get<1>(row), std::get<2>(row), std::get<3>(row)});
+        }
+        std::vector<ChipTransPcieRow> publishedPcie;
+        publishedPcie.reserve(pcieData.size());
+        for (const auto& row : pcieData)
+        {
+            publishedPcie.push_back({std::get<0>(row), std::get<1>(row), std::get<2>(row), std::get<3>(row)});
+        }
+        if (!dataInventory.Inject(std::make_shared<std::vector<ChipTransPaLinkRow>>(std::move(publishedPa)),
+                                  context.GetDeviceId()) ||
+            !dataInventory.Inject(std::make_shared<std::vector<ChipTransPcieRow>>(std::move(publishedPcie)),
+                                  context.GetDeviceId()))
+        {
+            ERROR("Inject ChipTrans PaLink/Pcie data failed, deviceId: %.", context.GetDeviceId());
+        }
     }
     return ANALYSIS_OK;
 }

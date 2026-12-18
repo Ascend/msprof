@@ -58,6 +58,17 @@ struct HalPcieData
     uint32_t rxCplBandwidthMax;
     uint32_t rxCplBandwidthAvg;
 };
+
+// LLC 指标：由 device 侧 LLCEvents 计算得出（中间库 llc.db LLCMetrics），
+// 与 HBM 带宽同理，属于解析阶段没有、落库阶段才产生的派生数据。
+struct LlcMetricData
+{
+    uint32_t deviceId;
+    uint32_t l3tid;
+    double timestamp;
+    double hitRate;
+    double throughput;
+};
 }  // namespace Domain
 }  // namespace Analysis
 

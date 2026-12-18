@@ -17,9 +17,11 @@
 #ifndef ANALYSIS_APPLICATION_LOW_POWER_PROCESSOR_H
 #define ANALYSIS_APPLICATION_LOW_POWER_PROCESSOR_H
 
+#include <tuple>
 #include <vector>
 
 #include "analysis/csrc/domain/data_process/data_processor.h"
+#include "analysis/csrc/domain/entities/hal/include/hal_log.h"
 #include "analysis/csrc/domain/entities/viewer_data/system/include/low_power_data.h"
 
 namespace Analysis
@@ -30,7 +32,7 @@ namespace Domain
 // 该类用于定义处理lowpower.db中LowPower表
 class LowPowerProcessor : public DataProcessor
 {
-    // timestamp, dieId, freq
+    // LowPower 表查询行：timestamp, die_id, data0_soft
     using OriLowPowerDataFormat = std::vector<std::tuple<uint64_t, int32_t, double>>;
 
    public:
@@ -38,11 +40,14 @@ class LowPowerProcessor : public DataProcessor
     explicit LowPowerProcessor(const std::string& profPath);
 
    private:
-    bool Process(DataInventory& dataInventory);
+    bool Process();
+    bool ProcessOneDevice(const std::string& devicePath, bool skipDetailData, std::vector<LowPowerData>& res);
     bool ProcessData(const std::string& devicePath, OriLowPowerDataFormat& oriData);
     OriLowPowerDataFormat LoadData(const std::string& dbPath, DBInfo& lowPowerDB);
+    // 中间库行 -> 数据中心业务结构体，保证落库回退路径与数据中心路径共用同一个 FormatData
+    static std::vector<LowPowerRow> ToLowPowerSamples(const OriLowPowerDataFormat& oriData);
     bool FormatData(const uint16_t& deviceId, const Utils::ProfTimeRecord& timeRecord,
-                    const OriLowPowerDataFormat& lowPowerData, std::vector<LowPowerData>& processedData);
+                    const std::vector<LowPowerRow>& lowPowerData, std::vector<LowPowerData>& processedData);
 };
 }  // namespace Domain
 }  // namespace Analysis

@@ -18,6 +18,7 @@
 #include "analysis/csrc/domain/data_process/system/pcie_processor.h"
 
 #include <algorithm>
+#include <set>
 
 #include "analysis/csrc/domain/services/environment/context.h"
 
@@ -30,40 +31,6 @@ using namespace Analysis::Utils;
 using namespace Analysis::Common;
 namespace
 {
-using SummaryRow = std::tuple<double, double, double, double, double, double, double, double, double, double, double,
-                              double, double, double, double, double, double, double, double, double, double>;
-
-bool LoadLatestSummaryData(const Analysis::Infra::DBInfo& pcieDB, std::vector<SummaryRow>& rows)
-{
-    const std::string sql =
-        "SELECT tx_p_bandwidth_min, tx_p_bandwidth_max, tx_p_bandwidth_avg, "
-        "tx_np_bandwidth_min, tx_np_bandwidth_max, tx_np_bandwidth_avg, "
-        "tx_cpl_bandwidth_min, tx_cpl_bandwidth_max, tx_cpl_bandwidth_avg, "
-        "tx_np_latency_min, tx_np_latency_max, tx_np_latency_avg, "
-        "rx_p_bandwidth_min, rx_p_bandwidth_max, rx_p_bandwidth_avg, "
-        "rx_np_bandwidth_min, rx_np_bandwidth_max, rx_np_bandwidth_avg, "
-        "rx_cpl_bandwidth_min, rx_cpl_bandwidth_max, rx_cpl_bandwidth_avg FROM " +
-        pcieDB.tableName + " ORDER BY timestamp DESC LIMIT 1";
-    return pcieDB.dbRunner->QueryData(sql, rows);
-}
-
-bool LoadAverageSummaryData(const Analysis::Infra::DBInfo& pcieDB, std::vector<SummaryRow>& rows)
-{
-    const std::string sql =
-        "SELECT "
-        "ROUND(AVG(tx_p_bandwidth_min), 6), ROUND(AVG(tx_p_bandwidth_max), 6), ROUND(AVG(tx_p_bandwidth_avg), 6), "
-        "ROUND(AVG(tx_np_bandwidth_min), 6), ROUND(AVG(tx_np_bandwidth_max), 6), ROUND(AVG(tx_np_bandwidth_avg), 6), "
-        "ROUND(AVG(tx_cpl_bandwidth_min), 6), ROUND(AVG(tx_cpl_bandwidth_max), 6), "
-        "ROUND(AVG(tx_cpl_bandwidth_avg), 6), "
-        "ROUND(AVG(tx_np_latency_min), 6), ROUND(AVG(tx_np_latency_max), 6), ROUND(AVG(tx_np_latency_avg), 6), "
-        "ROUND(AVG(rx_p_bandwidth_min), 6), ROUND(AVG(rx_p_bandwidth_max), 6), ROUND(AVG(rx_p_bandwidth_avg), 6), "
-        "ROUND(AVG(rx_np_bandwidth_min), 6), ROUND(AVG(rx_np_bandwidth_max), 6), ROUND(AVG(rx_np_bandwidth_avg), 6), "
-        "ROUND(AVG(rx_cpl_bandwidth_min), 6), ROUND(AVG(rx_cpl_bandwidth_max), 6), ROUND(AVG(rx_cpl_bandwidth_avg), 6) "
-        "FROM " +
-        pcieDB.tableName + " WHERE tx_p_bandwidth_max >= tx_p_bandwidth_min GROUP BY NULL";
-    return pcieDB.dbRunner->QueryData(sql, rows);
-}
-
 // Convert B/us to B/s without truncating the intermediate result to uint32_t.
 void ConvertMicrosecToSec(BandwidthData& data)
 {
@@ -87,37 +54,70 @@ void ConvertBandwidthData(PCIeData& data)
 
 PCIeProcessor::PCIeProcessor(const std::string& profPaths) : DataProcessor(profPaths) {}
 
-bool PCIeProcessor::Process(DataInventory& dataInventory)
+bool PCIeProcessor::Process()
 {
+    DataInventory& dataInventory = DataInventory::GetInstance();
+
     INFO("PCIeProcessor Process, dir is %", profPath_);
     auto deviceList = File::GetFilesWithPrefix(profPath_, DEVICE_PREFIX);
     // Match Python's sorted(sub_dirs): device_10 precedes device_2.
     std::sort(deviceList.begin(), deviceList.end());
     std::vector<PCIeData> res;
-    std::vector<PCIeSummaryData> summary;
     bool flag = true;
+    // 数据中心优先：一次取出全部设备的 PCIe 原始数据，逐设备只做时间对齐与格式化；
+    // 未被数据中心覆盖的设备再走读库路径。
+    std::set<uint16_t> servedIds;
+    const auto inventoryData = dataInventory.GetAll<std::vector<HalPcieData>>();
+    if (inventoryData != nullptr)
+    {
+        for (const auto& item : *inventoryData)
+        {
+            if (item.second == nullptr)
+            {
+                continue;
+            }
+            servedIds.insert(item.first);
+            flag = ProcessFromInventory(item.first, *item.second, res) && flag;
+        }
+    }
     for (const auto& devicePath : deviceList)
     {
-        flag = ProcessOneDevice(devicePath, res, summary) && flag;
+        // 解析不出设备号时按「未由数据中心提供」处理，避免与数据中心里的无效键误匹配。
+        const uint16_t inventoryDeviceId = GetDeviceIdByDevicePath(devicePath);
+        if (inventoryDeviceId != Analysis::Common::INVALID_DEVICE_ID && servedIds.count(inventoryDeviceId) > 0)
+        {
+            continue;
+        }
+        flag = ProcessFromSqlite(devicePath, res) && flag;
     }
-    if (!SaveToDataInventory<PCIeData>(std::move(res), dataInventory, PROCESSOR_NAME_PCIE))
+    if (!SaveToDataInventory<PCIeData>(std::move(res), PROCESSOR_NAME_PCIE))
     {
         flag = false;
         ERROR("Save data failed, %.", PROCESSOR_NAME_PCIE);
     }
-    if (!SaveToDataInventory<PCIeSummaryData>(std::move(summary), dataInventory, PROCESSOR_NAME_PCIE))
-    {
-        flag = false;
-        ERROR("Save PCIe Summary data failed.");
-    }
     return flag;
 }
 
-bool PCIeProcessor::ProcessOneDevice(const std::string& devicePath, std::vector<PCIeData>& res,
-                                     std::vector<PCIeSummaryData>& summary)
+bool PCIeProcessor::ProcessFromInventory(uint16_t deviceId, const std::vector<HalPcieData>& samples,
+                                         std::vector<PCIeData>& res)
 {
-    LocaltimeContext localtimeContext;
-    uint16_t deviceId = GetDeviceIdByDevicePath(devicePath);
+    if (samples.empty())
+    {
+        WARN("No eligible PCIe inventory samples, device id is %.", deviceId);
+        return true;
+    }
+    std::vector<PCIeData> processedData;
+    if (!FormatDeviceData(deviceId, samples, processedData))
+    {
+        return false;
+    }
+    res.insert(res.end(), processedData.begin(), processedData.end());
+    return true;
+}
+
+bool PCIeProcessor::ProcessFromSqlite(const std::string& devicePath, std::vector<PCIeData>& res)
+{
+    const uint16_t deviceId = GetDeviceIdByDevicePath(devicePath);
     if (deviceId == INVALID_DEVICE_ID)
     {
         ERROR("the invalid deviceId cannot to be identified.");
@@ -131,15 +131,16 @@ bool PCIeProcessor::ProcessOneDevice(const std::string& devicePath, std::vector<
         return false;
     }
     const auto status = CheckPathAndTable(dbPath, pcieDB, false);
-    if (status != CHECK_SUCCESS)
-    {
-        return status != CHECK_FAILED;
-    }
-    if (!ProcessSummaryData(deviceId, pcieDB, summary))
+    if (status == CHECK_FAILED)
     {
         return false;
     }
-    PCIeDataFormat pcieData;
+    if (status != CHECK_SUCCESS)
+    {
+        // 该设备没有 pcie 中间库表，也没有数据中心明细，视为无 pcie 数据。
+        return true;
+    }
+    std::vector<HalPcieData> pcieData;
     if (!LoadData(dbPath, pcieDB, pcieData))
     {
         return false;
@@ -149,6 +150,19 @@ bool PCIeProcessor::ProcessOneDevice(const std::string& devicePath, std::vector<
         INFO("No eligible PCIe Timeline samples, db path is %, device id is %.", dbPath, deviceId);
         return true;
     }
+    std::vector<PCIeData> processedData;
+    if (!FormatDeviceData(deviceId, pcieData, processedData))
+    {
+        return false;
+    }
+    res.insert(res.end(), processedData.begin(), processedData.end());
+    return true;
+}
+
+bool PCIeProcessor::FormatDeviceData(uint16_t deviceId, const std::vector<HalPcieData>& pcieData,
+                                     std::vector<PCIeData>& processedData)
+{
+    LocaltimeContext localtimeContext;
     if (!Context::GetInstance().GetProfTimeRecordInfo(localtimeContext.timeRecord, profPath_, deviceId))
     {
         ERROR("Failed to GetProfTimeRecordInfo, fileDir is %, device id is %.", profPath_, deviceId);
@@ -160,18 +174,17 @@ bool PCIeProcessor::ProcessOneDevice(const std::string& devicePath, std::vector<
         ERROR("Device MonotonicRaw is invalid in path: %., device id is %", profPath_, deviceId);
         return false;
     }
-    std::vector<PCIeData> processedData;
     if (!FormatData(localtimeContext, pcieData, processedData))
     {
         ERROR("FormatData failed, fileDir is %.", profPath_);
         return false;
     }
     FilterDataByStartTime(processedData, localtimeContext.timeRecord.startTimeNs, PROCESSOR_NAME_PCIE);
-    res.insert(res.end(), processedData.begin(), processedData.end());
     return true;
 }
 
-bool PCIeProcessor::LoadData(const std::string& dbPath, const Analysis::Infra::DBInfo& pcieDB, PCIeDataFormat& pcieData)
+bool PCIeProcessor::LoadData(const std::string& dbPath, const Analysis::Infra::DBInfo& pcieDB,
+                             std::vector<HalPcieData>& pcieData)
 {
     INFO("PCIeProcessor GetData, dir is %.", dbPath);
     if (pcieDB.dbRunner == nullptr)
@@ -188,60 +201,34 @@ bool PCIeProcessor::LoadData(const std::string& dbPath, const Analysis::Infra::D
         "rx_cpl_bandwidth_max, rx_cpl_bandwidth_avg "
         "FROM " +
         pcieDB.tableName + " WHERE tx_p_bandwidth_max >= tx_p_bandwidth_min";
-    if (!pcieDB.dbRunner->QueryData(sql, pcieData))
+    PCIeDataFormat rows;
+    if (!pcieDB.dbRunner->QueryData(sql, rows))
     {
         ERROR("Query PCIe data failed, db path is %.", dbPath);
         return false;
     }
-    return true;
-}
-
-bool PCIeProcessor::ProcessSummaryData(uint16_t deviceId, const DBInfo& pcieDB, std::vector<PCIeSummaryData>& summary)
-{
-    const auto platformVersion = Context::GetInstance().GetPlatformVersion(deviceId, profPath_);
-    std::vector<SummaryRow> rows;
-    bool success;
-    if (Context::IsChipV4(platformVersion))
+    if (!Reserve(pcieData, rows.size()))
     {
-        success = LoadLatestSummaryData(pcieDB, rows);
-    }
-    else
-    {
-        success = LoadAverageSummaryData(pcieDB, rows);
-    }
-    if (!success)
-    {
-        ERROR("Query PCIe Summary failed, db path is %, device id is %.", pcieDB.dbRunner->GetPath(), deviceId);
         return false;
     }
-    if (rows.empty())
+    // 与 SQL 的列序一致：device_id, timestamp, 21 个带宽/时延指标
+    for (const auto& row : rows)
     {
-        INFO("No eligible PCIe Summary samples, db path is %, device id is %.", pcieDB.dbRunner->GetPath(), deviceId);
-        return true;
+        HalPcieData item;
+        uint16_t rowDeviceId = 0;
+        std::tie(rowDeviceId, item.timestamp, item.txPBandwidthMin, item.txPBandwidthMax, item.txPBandwidthAvg,
+                 item.txNpBandwidthMin, item.txNpBandwidthMax, item.txNpBandwidthAvg, item.txCplBandwidthMin,
+                 item.txCplBandwidthMax, item.txCplBandwidthAvg, item.txNpLatencyMin, item.txNpLatencyMax,
+                 item.txNpLatencyAvg, item.rxPBandwidthMin, item.rxPBandwidthMax, item.rxPBandwidthAvg,
+                 item.rxNpBandwidthMin, item.rxNpBandwidthMax, item.rxNpBandwidthAvg, item.rxCplBandwidthMin,
+                 item.rxCplBandwidthMax, item.rxCplBandwidthAvg) = row;
+        item.deviceId = rowDeviceId;
+        pcieData.emplace_back(item);
     }
-    PCIeSummaryData data;
-    data.deviceId = deviceId;
-    std::tie(data.txPost.min, data.txPost.max, data.txPost.avg, data.txNonpost.min, data.txNonpost.max,
-             data.txNonpost.avg, data.txCpl.min, data.txCpl.max, data.txCpl.avg, data.txNonpostLatency.min,
-             data.txNonpostLatency.max, data.txNonpostLatency.avg, data.rxPost.min, data.rxPost.max, data.rxPost.avg,
-             data.rxNonpost.min, data.rxNonpost.max, data.rxNonpost.avg, data.rxCpl.min, data.rxCpl.max,
-             data.rxCpl.avg) = rows.front();
-    // Match InterConnectionView.get_domains_element: only Min equal to 0xFFFFF becomes zero.
-    // This integer is exactly representable as double; keep fractional aggregate values intact.
-    constexpr double invalidMinimum = 0xFFFFF;
-    for (auto* metric : {&data.txPost, &data.txNonpost, &data.txCpl, &data.txNonpostLatency, &data.rxPost,
-                         &data.rxNonpost, &data.rxCpl})
-    {
-        if (metric->min == invalidMinimum)
-        {
-            metric->min = 0;
-        }
-    }
-    summary.push_back(data);
     return true;
 }
 
-bool PCIeProcessor::FormatData(const LocaltimeContext& localtimeContext, const PCIeDataFormat& pcieData,
+bool PCIeProcessor::FormatData(const LocaltimeContext& localtimeContext, const std::vector<HalPcieData>& pcieData,
                                std::vector<PCIeData>& processedData)
 {
     INFO("PCIeProcessor FormatData.");
@@ -258,16 +245,35 @@ bool PCIeProcessor::FormatData(const LocaltimeContext& localtimeContext, const P
     PCIeData tempData;
     for (const auto& data : pcieData)
     {
-        uint16_t deviceId;
-        uint64_t oriTimestamp;
-        std::tie(tempData.deviceId, oriTimestamp, tempData.txPost.min, tempData.txPost.max, tempData.txPost.avg,
-                 tempData.txNonpost.min, tempData.txNonpost.max, tempData.txNonpost.avg, tempData.txCpl.min,
-                 tempData.txCpl.max, tempData.txCpl.avg, tempData.txNonpostLatency.min, tempData.txNonpostLatency.max,
-                 tempData.txNonpostLatency.avg, tempData.rxPost.min, tempData.rxPost.max, tempData.rxPost.avg,
-                 tempData.rxNonpost.min, tempData.rxNonpost.max, tempData.rxNonpost.avg, tempData.rxCpl.min,
-                 tempData.rxCpl.max, tempData.rxCpl.avg) = data;
+        // 与中间库查询条件保持一致：仅保留 max >= min 的样本
+        if (data.txPBandwidthMax < data.txPBandwidthMin)
+        {
+            continue;
+        }
+        tempData.deviceId = static_cast<uint16_t>(data.deviceId);
+        tempData.txPost.min = data.txPBandwidthMin;
+        tempData.txPost.max = data.txPBandwidthMax;
+        tempData.txPost.avg = data.txPBandwidthAvg;
+        tempData.txNonpost.min = data.txNpBandwidthMin;
+        tempData.txNonpost.max = data.txNpBandwidthMax;
+        tempData.txNonpost.avg = data.txNpBandwidthAvg;
+        tempData.txCpl.min = data.txCplBandwidthMin;
+        tempData.txCpl.max = data.txCplBandwidthMax;
+        tempData.txCpl.avg = data.txCplBandwidthAvg;
+        tempData.txNonpostLatency.min = data.txNpLatencyMin;
+        tempData.txNonpostLatency.max = data.txNpLatencyMax;
+        tempData.txNonpostLatency.avg = data.txNpLatencyAvg;
+        tempData.rxPost.min = data.rxPBandwidthMin;
+        tempData.rxPost.max = data.rxPBandwidthMax;
+        tempData.rxPost.avg = data.rxPBandwidthAvg;
+        tempData.rxNonpost.min = data.rxNpBandwidthMin;
+        tempData.rxNonpost.max = data.rxNpBandwidthMax;
+        tempData.rxNonpost.avg = data.rxNpBandwidthAvg;
+        tempData.rxCpl.min = data.rxCplBandwidthMin;
+        tempData.rxCpl.max = data.rxCplBandwidthMax;
+        tempData.rxCpl.avg = data.rxCplBandwidthAvg;
         HPFloat timestamp = GetTimeBySamplingTimestamp(
-            static_cast<double>(oriTimestamp), localtimeContext.hostMonotonic, localtimeContext.deviceMonotonic);
+            static_cast<double>(data.timestamp), localtimeContext.hostMonotonic, localtimeContext.deviceMonotonic);
         tempData.timestamp = GetLocalTime(timestamp, localtimeContext.timeRecord).Uint64();
         // 时延单位本身即为ns, 带宽单位 B/us -> B/s
         ConvertBandwidthData(tempData);

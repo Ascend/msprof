@@ -18,6 +18,7 @@
 #define ANALYSIS_DOMAIN_CCU_MISSION_PROCESSOR_H
 
 #include "analysis/csrc/domain/data_process/data_processor.h"
+#include "analysis/csrc/domain/entities/hal/include/hal_ccu.h"
 #include "analysis/csrc/domain/entities/viewer_data/ai_task/include/ccu_mission_data.h"
 
 namespace Analysis
@@ -40,7 +41,9 @@ class CCUDataProcessor : public DataProcessor
 {
    protected:
     using DataProcessor::DataProcessor;
-    bool LoadHostAddInfo(OriCCUWaitSignalData &waitSignalData, OriCCUGroupData &groupData);
+    // ccu_add_info.db 的 host 侧附加信息：优先取数据中心（键为 Common::HOST_ID），
+    // 数据中心缺失的表才回退读中间库。
+    bool LoadHostAddInfo(std::vector<CcuWaitSignalRow> &waitSignalData, std::vector<CcuGroupInfoRow> &groupData);
 };
 
 class CCUMissionProcessor : public CCUDataProcessor
@@ -50,15 +53,17 @@ class CCUMissionProcessor : public CCUDataProcessor
     explicit CCUMissionProcessor(const std::string &profPath);
 
    private:
-    bool Process(DataInventory &dataInventory) override;
-    bool LoadMissionAndChannel(const std::string &devicePath, OriCCUMissionData &missionData,
-                               OriCCUChannelData &channelData);
-    std::vector<CCUMissionTimelineData> FormatTimelineData(const OriCCUMissionData &missionData,
-                                                           const OriCCUWaitSignalData &waitSignalData,
-                                                           const OriCCUGroupData &groupData,
-                                                           const OriCCUChannelData &channelData, uint16_t deviceId,
-                                                           const Utils::SyscntConversionParams &params,
-                                                           const Utils::ProfTimeRecord &record) const;
+    bool Process() override;
+    bool ProcessSingleDevice(const std::string &devicePath, const std::vector<CcuWaitSignalRow> &waitSignalData,
+                             const std::vector<CcuGroupInfoRow> &groupData,
+                             std::vector<CCUMissionTimelineData> &result);
+    bool LoadMissionAndChannel(const std::string &devicePath, std::vector<CcuMissionRow> &missionData,
+                               std::vector<CcuChannelRow> &channelData);
+    // 唯一一份格式化实现：数据中心路径与回退读库路径都调用它（入参统一为交接结构体）。
+    std::vector<CCUMissionTimelineData> FormatTimelineData(
+        const std::vector<CcuMissionRow> &missionData, const std::vector<CcuWaitSignalRow> &waitSignalData,
+        const std::vector<CcuGroupInfoRow> &groupData, const std::vector<CcuChannelRow> &channelData, uint16_t deviceId,
+        const Utils::SyscntConversionParams &params, const Utils::ProfTimeRecord &record) const;
 };
 
 class CCUMissionV62Processor : public CCUDataProcessor
@@ -67,7 +72,7 @@ class CCUMissionV62Processor : public CCUDataProcessor
     explicit CCUMissionV62Processor(const std::string &profPath);
 
    private:
-    bool Process(DataInventory &dataInventory) override;
+    bool Process() override;
     bool LoadV62Data(const std::string &devicePath, OriCCULoopGroupV62Data &loopgroupData,
                      OriCCUSetCKBV62Data &setckbData);
     bool LoadChannelData(const std::string &devicePath, OriCCUChannelV62Data &channelData);

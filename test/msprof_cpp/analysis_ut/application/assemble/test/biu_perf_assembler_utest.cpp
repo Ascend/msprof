@@ -62,9 +62,9 @@ class BiuPerfAssemblerUTest : public testing::Test
     virtual void SetUp() { GlobalMockObject::verify(); }
 
    protected:
-    static DataInventory dataInventory_;
+    static DataInventory& dataInventory_;
 };
-DataInventory BiuPerfAssemblerUTest::dataInventory_;
+DataInventory& BiuPerfAssemblerUTest::dataInventory_ = DataInventory::GetInstance();
 
 static std::vector<BiuPerfData> GenerateBiuPerfData()
 {
@@ -89,7 +89,7 @@ static std::vector<BiuPerfData> GenerateBiuPerfData()
 TEST_F(BiuPerfAssemblerUTest, ShouldReturnTrueWhenDataNotExists)
 {
     BiuPerfAssembler assembler;
-    EXPECT_TRUE(assembler.Run(dataInventory_, PROF_PATH));
+    EXPECT_TRUE(assembler.Run(PROF_PATH));
 }
 
 TEST_F(BiuPerfAssemblerUTest, ShouldReturnTrueWhenDataAssembleSuccess)
@@ -100,7 +100,7 @@ TEST_F(BiuPerfAssemblerUTest, ShouldReturnTrueWhenDataAssembleSuccess)
     MAKE_SHARED_NO_OPERATION(biuPerfS, std::vector<BiuPerfData>, biuPerfData);
     dataInventory_.Inject(std::move(biuPerfS));
     MOCKER_CPP(&Context::GetPidFromInfoJson).stubs().will(returnValue(2328086));
-    EXPECT_TRUE(assembler.Run(dataInventory_, PROF_PATH));
+    EXPECT_TRUE(assembler.Run(PROF_PATH));
     auto files = File::GetOriginData(RESULT_PATH, {"msprof"}, {});
     EXPECT_EQ(1ul, files.size());
     FileReader reader(files.back());
@@ -130,7 +130,7 @@ TEST_F(BiuPerfAssemblerUTest, ShouldReturnFalseWhenDataAssembleFail)
     dataInventory_.Inject(std::move(biuPerfS));
     MOCKER_CPP(&Context::GetPidFromInfoJson).stubs().will(returnValue(2328086));
     MOCKER_CPP(&JsonEventSink::empty).stubs().will(returnValue(true));
-    EXPECT_FALSE(assembler.Run(dataInventory_, PROF_PATH));
+    EXPECT_FALSE(assembler.Run(PROF_PATH));
 }
 
 TEST_F(BiuPerfAssemblerUTest, ShouldReturnTrueWhenPidMapIsEmpty)
@@ -142,6 +142,6 @@ TEST_F(BiuPerfAssemblerUTest, ShouldReturnTrueWhenPidMapIsEmpty)
     std::vector<std::string> deviceList = {};
     MOCKER_CPP(&File::GetFilesWithPrefix).stubs().will(returnValue(deviceList));
     dataInventory_.Inject(std::move(biuPerfS));
-    EXPECT_TRUE(assembler.Run(dataInventory_, PROF_PATH));
+    EXPECT_TRUE(assembler.Run(PROF_PATH));
     MOCKER_CPP(&File::GetFilesWithPrefix).reset();
 }

@@ -27,7 +27,7 @@ namespace Domain
 class LowPowerPersistence : public Infra::Process
 {
    private:
-    uint32_t ProcessEntry(Infra::DataInventory& dataInventory, const Infra::Context& context) override;
+    uint32_t ProcessEntry(const Infra::Context& context) override;
 };
 
 }  // namespace Domain

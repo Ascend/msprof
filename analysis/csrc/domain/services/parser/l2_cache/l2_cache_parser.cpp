@@ -41,8 +41,9 @@ uint64_t L2CacheParser::GetReadOffset(uint64_t fileSize, uint32_t trunkSize) con
     return 0;
 }
 
-uint32_t L2CacheParser::ParseData(Infra::DataInventory &dataInventory, const Infra::Context &context)
+uint32_t L2CacheParser::ParseData(const Infra::Context &context)
 {
+    Infra::DataInventory &dataInventory = Infra::DataInventory::GetInstance();
     (void)context;
     if (binaryDataSize > 0 && binaryData == nullptr)
     {
@@ -96,7 +97,7 @@ uint32_t L2CacheParser::ParseData(Infra::DataInventory &dataInventory, const Inf
     }
     std::shared_ptr<std::vector<HalL2CacheRaw>> data;
     MAKE_SHARED_RETURN_VALUE(data, std::vector<HalL2CacheRaw>, ANALYSIS_ERROR, std::move(parsedData));
-    return dataInventory.Inject(std::move(data)) ? ANALYSIS_OK : ANALYSIS_ERROR;
+    return dataInventory.Inject(std::move(data), DeviceId()) ? ANALYSIS_OK : ANALYSIS_ERROR;
 }
 
 // REGISTER_PROCESS_SEQUENCE(L2CacheParser, true);

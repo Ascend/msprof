@@ -101,15 +101,6 @@ struct EventValues
     long double ThroughputCount() const { return static_cast<long double>(counts[0]) + counts[1]; }
 };
 
-struct LlcMetricData
-{
-    uint32_t deviceId;
-    uint32_t l3tid;
-    double timestamp;
-    double hitRate;
-    double throughput;
-};
-
 using EventMap = std::map<EventKey, EventValues>;
 
 double RoundThreeDecimals(long double value)
@@ -308,9 +299,11 @@ bool SaveLlcData(const std::string &dbPath, const std::vector<OriginalRow> &orig
 }
 }  // namespace
 
-uint32_t LlcPersistence::ProcessEntry(Infra::DataInventory &dataInventory, const Infra::Context &context)
+uint32_t LlcPersistence::ProcessEntry(const Infra::Context &context)
 {
-    auto records = dataInventory.GetPtr<std::vector<HalLlcData>>();
+    DataInventory &dataInventory = DataInventory::GetInstance();
+
+    auto records = dataInventory.GetPtr<std::vector<HalLlcData>>(context.GetDeviceId());
     if (records == nullptr)
     {
         ERROR("LLC data is null.");
@@ -362,6 +355,11 @@ uint32_t LlcPersistence::ProcessEntry(Infra::DataInventory &dataInventory, const
     {
         ERROR("Persist LLC data failed: %", dbPath);
         return ANALYSIS_ERROR;
+    }
+    // 落库行为不变；额外把指标结果发布到数据中心，供 export 侧 processor 免去中间库 IO。
+    if (!dataInventory.Inject(std::make_shared<std::vector<LlcMetricData>>(metrics), context.GetDeviceId()))
+    {
+        ERROR("Inject LLC metrics failed, deviceId: %.", context.GetDeviceId());
     }
     INFO("Process LLC data done: %", dbPath);
     return ANALYSIS_OK;

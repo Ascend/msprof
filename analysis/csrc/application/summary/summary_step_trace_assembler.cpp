@@ -69,8 +69,10 @@ SummaryStepTraceAssembler::SummaryStepTraceAssembler(const std::string &name, co
         "Iteration Time(us)", "FP to BP Time(us)", "Iteration Refresh(us)", "Data Aug Bound(us)", "Model ID"};
 }
 
-uint8_t SummaryStepTraceAssembler::AssembleData(DataInventory &dataInventory)
+uint8_t SummaryStepTraceAssembler::AssembleData()
 {
+    DataInventory &dataInventory = DataInventory::GetInstance();
+
     auto trainTraceData = dataInventory.GetPtr<std::vector<TrainTraceData>>();
     auto allReduceData = dataInventory.GetPtr<std::vector<AllReduceData>>();
 

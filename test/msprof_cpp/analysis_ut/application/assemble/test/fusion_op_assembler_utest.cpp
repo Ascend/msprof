@@ -47,6 +47,8 @@ class FusionOpAssemblerUTest : public testing::Test
     }
     virtual void SetUp()
     {
+        DataInventory::GetInstance().Reset();
+
         if (File::Check(BASE_PATH))
         {
             File::RemoveDir(BASE_PATH, DEPTH);
@@ -93,15 +95,17 @@ static std::unordered_map<std::string, std::string> GenerateHashData()
 TEST_F(FusionOpAssemblerUTest, ShouldReturnTrueWhenDataNotExist)
 {
     FusionOpAssembler assembler(PROCESSOR_NAME_FUSION_OP, PROF_PATH);
-    DataInventory dataInventory;
-    EXPECT_TRUE(assembler.Run(dataInventory));
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
+    EXPECT_TRUE(assembler.Run());
     auto files = File::GetOriginData(RESULT_PATH, {"fusion_op"}, {});
     EXPECT_EQ(0ul, files.size());
 }
 
 TEST_F(FusionOpAssemblerUTest, ShouldReturnTrueWhenFusionOpExist)
 {
-    DataInventory dataInventory;
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     std::shared_ptr<std::vector<FusionOpInfo>> taskS;
     std::shared_ptr<std::vector<ModelName>> modelNameTaskS;
     std::shared_ptr<std::unordered_map<std::string, std::string>> hashTaskS;
@@ -116,10 +120,10 @@ TEST_F(FusionOpAssemblerUTest, ShouldReturnTrueWhenFusionOpExist)
 
     dataInventory.Inject(std::move(taskS));
     dataInventory.Inject(std::move(modelNameTaskS));
-    dataInventory.Inject(std::move(hashTaskS));
+    dataInventory.Inject(std::move(hashTaskS), Analysis::Common::HOST_ID);
 
     FusionOpAssembler assembler(PROCESSOR_NAME_FUSION_OP, PROF_PATH);
-    EXPECT_TRUE(assembler.Run(dataInventory));
+    EXPECT_TRUE(assembler.Run());
     auto files = File::GetOriginData(RESULT_PATH, {"fusion_op"}, {});
     EXPECT_EQ(1ul, files.size());
     FileReader reader(files.back());

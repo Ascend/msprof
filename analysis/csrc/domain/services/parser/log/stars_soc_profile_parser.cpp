@@ -79,8 +79,9 @@ uint32_t StarsSocProfileParser::ParseDataItem(uint8_t* binaryData, uint32_t bina
     return ANALYSIS_OK;
 }
 
-uint32_t StarsSocProfileParser::ParseData(DataInventory& dataInventory, const Infra::Context& context)
+uint32_t StarsSocProfileParser::ParseData(const Infra::Context& context)
 {
+    DataInventory& dataInventory = DataInventory::GetInstance();
     const DeviceContext& deviceContext = static_cast<const DeviceContext&>(context);
     parserType_ = deviceContext.isChipV6() ? SOC_PROFILE_PARSER_V6 : SOC_PROFILE_PARSER;
     const uint32_t trunkSize = GetTrunkSize();
@@ -118,7 +119,7 @@ uint32_t StarsSocProfileParser::ParseData(DataInventory& dataInventory, const In
 
     std::shared_ptr<HalSocProfileData> data;
     MAKE_SHARED_RETURN_VALUE(data, HalSocProfileData, ANALYSIS_ERROR, std::move(halUniData_));
-    if (!dataInventory.Inject(std::move(data)))
+    if (!dataInventory.Inject(std::move(data), DeviceId()))
     {
         ERROR("Inject StarsSocProfile data into DataInventory failed");
         return ANALYSIS_ERROR;

@@ -44,7 +44,7 @@ class DataProcessor
    public:
     DataProcessor() = default;
     explicit DataProcessor(const std::string& profPath);
-    bool Run(DataInventory&, const std::string& processorName);
+    bool Run(const std::string& processorName);
     virtual ~DataProcessor() = default;
     static uint16_t GetEnumTypeValue(const std::string& key, const std::string& tableName,
                                      const std::unordered_map<std::string, uint16_t>& enumTable);
@@ -56,14 +56,14 @@ class DataProcessor
                                std::function<bool(const Tp&, uint64_t)> condition = nullptr);
 
     template <typename Tp>
-    bool SaveToDataInventory(std::vector<Tp>&& data, DataInventory& dataInventory, const std::string& processorName,
+    bool SaveToDataInventory(std::vector<Tp>&& data, const std::string& processorName,
                              uint16_t deviceId = Common::INVALID_DEVICE_ID);
 
    protected:
     std::string profPath_;
 
    private:
-    virtual bool Process(DataInventory& dataInventory) = 0;
+    virtual bool Process() = 0;
 };
 
 template <typename Tp>
@@ -80,9 +80,9 @@ void DataProcessor::FilterDataByStartTime(std::vector<Tp>& datas, uint64_t start
 }
 
 template <typename Tp>
-bool DataProcessor::SaveToDataInventory(std::vector<Tp>&& data, DataInventory& dataInventory,
-                                        const std::string& processorName, uint16_t deviceId)
+bool DataProcessor::SaveToDataInventory(std::vector<Tp>&& data, const std::string& processorName, uint16_t deviceId)
 {
+    DataInventory& dataInventory = DataInventory::GetInstance();
     INFO("Save % data into dataInventory", processorName);
     if (data.empty())
     {

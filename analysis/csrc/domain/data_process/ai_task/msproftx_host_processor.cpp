@@ -68,8 +68,10 @@ OriMsprofTxExHostData LoadTxExData(const DBInfo &msprofTxExDB, const std::string
     return data;
 }
 
-bool MsprofTxHostProcessor::Process(DataInventory &dataInventory)
+bool MsprofTxHostProcessor::Process()
 {
+    DataInventory &dataInventory = DataInventory::GetInstance();
+
     ProfTimeRecord record;
     if (!Context::GetInstance().GetProfTimeRecordInfo(record, profPath_))
     {
@@ -108,7 +110,7 @@ bool MsprofTxHostProcessor::Process(DataInventory &dataInventory)
     FormatTxData(oriTxData, formatData, params, record);
     FormatTxExData(oriTxExData, formatData, params, record);
     FilterDataByStartTime(formatData, record.startTimeNs, PROCESSOR_NAME_MSTX);
-    if (!SaveToDataInventory<MsprofTxHostData>(std::move(formatData), dataInventory, PROCESSOR_NAME_MSTX))
+    if (!SaveToDataInventory<MsprofTxHostData>(std::move(formatData), PROCESSOR_NAME_MSTX, Analysis::Common::HOST_ID))
     {
         ERROR("Save data failed, %.", PROCESSOR_NAME_MSTX);
         return false;

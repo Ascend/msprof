@@ -108,8 +108,10 @@ std::vector<HcclStatisticData> HcclStatisticProcessor::FormatData(const OriHcclD
     return processedData;
 }
 
-bool HcclStatisticProcessor::Process(Analysis::Infra::DataInventory& dataInventory)
+bool HcclStatisticProcessor::Process()
 {
+    DataInventory& dataInventory = DataInventory::GetInstance();
+
     if (Context::GetInstance().IsLevel0(profPath_))
     {
         return true;
@@ -142,7 +144,7 @@ bool HcclStatisticProcessor::Process(Analysis::Infra::DataInventory& dataInvento
         }
         res.insert(res.end(), formatData.begin(), formatData.end());
     }
-    if (!SaveToDataInventory<HcclStatisticData>(std::move(res), dataInventory, PROCESSOR_NAME_COMM_STATISTIC))
+    if (!SaveToDataInventory<HcclStatisticData>(std::move(res), PROCESSOR_NAME_COMM_STATISTIC))
     {
         ERROR("Save data failed, %.", PROCESSOR_NAME_COMM_STATISTIC);
         flag = false;

@@ -31,8 +31,10 @@ using namespace Analysis::Common;
 
 HCCSProcessor::HCCSProcessor(const std::string &profPath) : DataProcessor(profPath) {}
 
-bool HCCSProcessor::Process(DataInventory &dataInventory)
+bool HCCSProcessor::Process()
 {
+    DataInventory &dataInventory = DataInventory::GetInstance();
+
     bool flag = true;
     std::vector<HccsData> allProcessedData;
     auto deviceList = File::GetFilesWithPrefix(profPath_, DEVICE_PREFIX);
@@ -41,7 +43,7 @@ bool HCCSProcessor::Process(DataInventory &dataInventory)
     {
         flag = ProcessSingleDevice(devicePath, allProcessedData) && flag;
     }
-    if (!SaveToDataInventory<HccsData>(std::move(allProcessedData), dataInventory, PROCESSOR_NAME_HCCS))
+    if (!SaveToDataInventory<HccsData>(std::move(allProcessedData), PROCESSOR_NAME_HCCS))
     {
         flag = false;
         ERROR("Save HCCS Data To DataInventory failed, profPath is %.", profPath_);

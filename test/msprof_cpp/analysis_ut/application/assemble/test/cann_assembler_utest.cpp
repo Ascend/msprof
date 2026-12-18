@@ -50,6 +50,8 @@ class CannAssemblerUTest : public testing::Test
     }
     virtual void SetUp()
     {
+        DataInventory::GetInstance().Reset();
+
         if (File::Check(BASE_PATH))
         {
             File::RemoveDir(BASE_PATH, DEPTH);
@@ -60,7 +62,7 @@ class CannAssemblerUTest : public testing::Test
     }
 
    protected:
-    DataInventory dataInventory_;
+    DataInventory& dataInventory_ = DataInventory::GetInstance();
 };
 
 static std::vector<ApiData> GenerateApiData()
@@ -139,9 +141,9 @@ TEST_F(CannAssemblerUTest, ShouldExportEventIdWhenRecordEventHasKey)
     std::shared_ptr<std::vector<ApiData>> dataS;
     auto data = GenerateRecordEventApiData();
     MAKE_SHARED_NO_OPERATION(dataS, std::vector<ApiData>, data);
-    dataInventory_.Inject(std::move(dataS));
+    dataInventory_.Inject(std::move(dataS), Analysis::Common::HOST_ID);
     MOCKER_CPP(&Context::GetPidFromInfoJson).stubs().will(returnValue(1000));  // pid 1000
-    EXPECT_TRUE(assembler.Run(dataInventory_, PROF_PATH));
+    EXPECT_TRUE(assembler.Run(PROF_PATH));
     auto files = File::GetOriginData(RESULT_PATH, {"msprof"}, {});
     EXPECT_EQ(1ul, files.size());
     FileReader reader(files.back());
@@ -157,9 +159,9 @@ TEST_F(CannAssemblerUTest, ShouldExportEventIdWhenWaitEventHasKey)
     std::shared_ptr<std::vector<ApiData>> dataS;
     auto data = GenerateWaitEventApiData();
     MAKE_SHARED_NO_OPERATION(dataS, std::vector<ApiData>, data);
-    dataInventory_.Inject(std::move(dataS));
+    dataInventory_.Inject(std::move(dataS), Analysis::Common::HOST_ID);
     MOCKER_CPP(&Context::GetPidFromInfoJson).stubs().will(returnValue(1000)); // pid 1000
-    EXPECT_TRUE(assembler.Run(dataInventory_, PROF_PATH));
+    EXPECT_TRUE(assembler.Run(PROF_PATH));
     auto files = File::GetOriginData(RESULT_PATH, {"msprof"}, {});
     EXPECT_EQ(1ul, files.size());
     FileReader reader(files.back());
@@ -172,7 +174,7 @@ TEST_F(CannAssemblerUTest, ShouldExportEventIdWhenWaitEventHasKey)
 TEST_F(CannAssemblerUTest, ShouldReturnTrueWhenDataNotExists)
 {
     CannAssembler assembler;
-    EXPECT_TRUE(assembler.Run(dataInventory_, PROF_PATH));
+    EXPECT_TRUE(assembler.Run(PROF_PATH));
 }
 
 TEST_F(CannAssemblerUTest, ShouldReturnTrueWhenDataAssembleSuccess)
@@ -181,9 +183,9 @@ TEST_F(CannAssemblerUTest, ShouldReturnTrueWhenDataAssembleSuccess)
     std::shared_ptr<std::vector<ApiData>> dataS;
     auto data = GenerateApiData();
     MAKE_SHARED_NO_OPERATION(dataS, std::vector<ApiData>, data);
-    dataInventory_.Inject(std::move(dataS));
+    dataInventory_.Inject(std::move(dataS), Analysis::Common::HOST_ID);
     MOCKER_CPP(&Context::GetPidFromInfoJson).stubs().will(returnValue(1000));  // pid 1000
-    EXPECT_TRUE(assembler.Run(dataInventory_, PROF_PATH));
+    EXPECT_TRUE(assembler.Run(PROF_PATH));
     auto files = File::GetOriginData(RESULT_PATH, {"msprof"}, {});
     EXPECT_EQ(1ul, files.size());
     FileReader reader(files.back());
@@ -210,10 +212,10 @@ TEST_F(CannAssemblerUTest, ShouldReturnFalseWhenDataAssembleFail)
     std::shared_ptr<std::vector<ApiData>> dataS;
     auto data = GenerateApiData();
     MAKE_SHARED_NO_OPERATION(dataS, std::vector<ApiData>, data);
-    dataInventory_.Inject(std::move(dataS));
+    dataInventory_.Inject(std::move(dataS), Analysis::Common::HOST_ID);
     MOCKER_CPP(&Context::GetPidFromInfoJson).stubs().will(returnValue(1000));  // pid 1000
     MOCKER_CPP(&JsonEventSink::empty).stubs().will(returnValue(true));
-    EXPECT_FALSE(assembler.Run(dataInventory_, PROF_PATH));
+    EXPECT_FALSE(assembler.Run(PROF_PATH));
 }
 
 TEST_F(CannAssemblerUTest, ShouldReturnTrueWhenDataAssembleSuccessCaseMemcpyAsync)
@@ -225,10 +227,10 @@ TEST_F(CannAssemblerUTest, ShouldReturnTrueWhenDataAssembleSuccessCaseMemcpyAsyn
     std::shared_ptr<std::vector<AscendTaskData>> dataS1;
     auto data1 = GenerateAscendTaskData();
     MAKE_SHARED_NO_OPERATION(dataS1, std::vector<AscendTaskData>, data1);
-    dataInventory_.Inject(std::move(dataS));
+    dataInventory_.Inject(std::move(dataS), Analysis::Common::HOST_ID);
     dataInventory_.Inject(std::move(dataS1));
     MOCKER_CPP(&Context::GetPidFromInfoJson).stubs().will(returnValue(1000));  // pid 1000
-    EXPECT_TRUE(assembler.Run(dataInventory_, PROF_PATH));
+    EXPECT_TRUE(assembler.Run(PROF_PATH));
     auto files = File::GetOriginData(RESULT_PATH, {"msprof"}, {});
     EXPECT_EQ(1ul, files.size());
     FileReader reader(files.back());
@@ -273,9 +275,9 @@ TEST_F(CannAssemblerUTest, ShouldGenerateModelExecuteStartWhenApiIsAclmdlRiExecu
     std::shared_ptr<std::vector<ApiData>> dataS;
     auto data = GenerateModelExecuteApiData();
     MAKE_SHARED_NO_OPERATION(dataS, std::vector<ApiData>, data);
-    dataInventory_.Inject(std::move(dataS));
+    dataInventory_.Inject(std::move(dataS), Analysis::Common::HOST_ID);
     MOCKER_CPP(&Context::GetPidFromInfoJson).stubs().will(returnValue(1024255));  // pid 1024255
-    EXPECT_TRUE(assembler.Run(dataInventory_, PROF_PATH));
+    EXPECT_TRUE(assembler.Run(PROF_PATH));
     auto files = File::GetOriginData(RESULT_PATH, {"msprof"}, {});
     EXPECT_EQ(1ul, files.size());
     FileReader reader(files.back());
@@ -293,9 +295,9 @@ TEST_F(CannAssemblerUTest, ShouldNotGenerateModelExecuteStartWhenConnectionIdIsI
     auto data = GenerateModelExecuteApiData();
     data.front().connectionId = UINT64_MAX;  // 无有效 connection id
     MAKE_SHARED_NO_OPERATION(dataS, std::vector<ApiData>, data);
-    dataInventory_.Inject(std::move(dataS));
+    dataInventory_.Inject(std::move(dataS), Analysis::Common::HOST_ID);
     MOCKER_CPP(&Context::GetPidFromInfoJson).stubs().will(returnValue(1024255));
-    EXPECT_TRUE(assembler.Run(dataInventory_, PROF_PATH));
+    EXPECT_TRUE(assembler.Run(PROF_PATH));
     auto files = File::GetOriginData(RESULT_PATH, {"msprof"}, {});
     EXPECT_EQ(1ul, files.size());
     FileReader reader(files.back());

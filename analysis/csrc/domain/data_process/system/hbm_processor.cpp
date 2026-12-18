@@ -17,8 +17,9 @@
  */
 #include "analysis/csrc/domain/data_process/system/hbm_processor.h"
 
-#include <map>
+#include <tuple>
 
+#include "analysis/csrc/domain/entities/hal/include/hal_hbm.h"
 #include "analysis/csrc/domain/services/environment/context.h"
 
 namespace Analysis
@@ -31,24 +32,59 @@ using namespace Analysis::Common;
 
 namespace
 {
-// HbmData and HbmSummaryData store IDs as uint8_t; both queries must apply this filter before conversion.
+// HbmData stores IDs as uint8_t; the query must apply this filter before conversion.
 const std::string HBM_ID_FILTER = "hbmid BETWEEN 0 AND " + std::to_string(UINT8_MAX);
 }  // namespace
 
 HBMProcessor::HBMProcessor(const std::string &profPath) : DataProcessor(profPath) {}
 
-bool HBMProcessor::Process(DataInventory &dataInventory)
+bool HBMProcessor::Process()
 {
+    DataInventory &dataInventory = DataInventory::GetInstance();
+
     bool flag = true;
     std::vector<HbmData> allProcessedData;
-    std::vector<HbmSummaryData> allSummaryData;
+    // 数据中心已有该类型数据时一次性取出全部设备（不再按 deviceId 逐个查中间库），
+    // 逐设备只做时间对齐与格式化；数据中心没有的设备再回退读中间库。
+    const auto inventoryData = dataInventory.GetAll<std::vector<HbmBandwidthRow>>();
+    if (inventoryData != nullptr)
+    {
+        for (const auto &item : *inventoryData)
+        {
+            if (item.second == nullptr || item.second->empty())
+            {
+                continue;
+            }
+            LocaltimeContext localtimeContext;
+            localtimeContext.deviceId = item.first;
+            if (!Context::GetInstance().GetProfTimeRecordInfo(localtimeContext.timeRecord, profPath_, item.first))
+            {
+                ERROR("Failed to obtain the time in start_info and end_info, profPath is %, device id is %.", profPath_,
+                      item.first);
+                flag = false;
+                continue;
+            }
+            auto processedData = FormatData(ToOriData(*item.second), localtimeContext);
+            FilterDataByStartTime(processedData, localtimeContext.timeRecord.startTimeNs, PROCESSOR_NAME_HBM);
+            allProcessedData.insert(allProcessedData.end(), processedData.begin(), processedData.end());
+        }
+    }
     auto deviceList = File::GetFilesWithPrefix(profPath_, DEVICE_PREFIX);
     for (const auto &devicePath : deviceList)
     {
-        flag = ProcessSingleDevice(devicePath, allProcessedData, allSummaryData) && flag;
+        // 明细以数据中心命中的样本为准；未命中设备在 ProcessSingleDevice 内回退中间库。
+        const std::vector<HbmBandwidthRow> *inventorySamples = nullptr;
+        if (inventoryData != nullptr)
+        {
+            const auto slice = inventoryData->find(GetDeviceIdByDevicePath(devicePath));
+            if (slice != inventoryData->end() && slice->second != nullptr && !slice->second->empty())
+            {
+                inventorySamples = slice->second.get();
+            }
+        }
+        flag = ProcessSingleDevice(devicePath, inventorySamples, allProcessedData) && flag;
     }
-    if (!SaveToDataInventory<HbmData>(std::move(allProcessedData), dataInventory, PROCESSOR_NAME_HBM) ||
-        !SaveToDataInventory<HbmSummaryData>(std::move(allSummaryData), dataInventory, PROCESSOR_NAME_HBM))
+    if (!SaveToDataInventory<HbmData>(std::move(allProcessedData), PROCESSOR_NAME_HBM))
     {
         flag = false;
         ERROR("Save memory on chip Data To DataInventory failed, profPath is %.", profPath_);
@@ -56,8 +92,9 @@ bool HBMProcessor::Process(DataInventory &dataInventory)
     return flag;
 }
 
-bool HBMProcessor::ProcessSingleDevice(const std::string &devicePath, std::vector<HbmData> &allProcessedData,
-                                       std::vector<HbmSummaryData> &allSummaryData)
+bool HBMProcessor::ProcessSingleDevice(const std::string &devicePath,
+                                       const std::vector<HbmBandwidthRow> *inventorySamples,
+                                       std::vector<HbmData> &allProcessedData)
 {
     LocaltimeContext localtimeContext;
     localtimeContext.deviceId = GetDeviceIdByDevicePath(devicePath);
@@ -76,6 +113,11 @@ bool HBMProcessor::ProcessSingleDevice(const std::string &devicePath, std::vecto
         return false;
     }
     DBInfo hbmDB("hbm.db", "HBMbwData");
+    // 数据中心命中：明细已在 Process() 中处理，不再回读中间库。
+    if (inventorySamples != nullptr)
+    {
+        return true;
+    }
     std::string dbPath = File::PathJoin({devicePath, SQLITE, hbmDB.dbName});
     if (!hbmDB.ConstructDBRunner(dbPath) || hbmDB.dbRunner == nullptr)
     {
@@ -100,14 +142,6 @@ bool HBMProcessor::ProcessSingleDevice(const std::string &devicePath, std::vecto
     }
     FilterDataByStartTime(processedData, localtimeContext.timeRecord.startTimeNs, PROCESSOR_NAME_HBM);
     allProcessedData.insert(allProcessedData.end(), processedData.begin(), processedData.end());
-
-    auto summaryData = ProcessSummaryData(localtimeContext.deviceId, hbmDB);
-    if (summaryData.empty())
-    {
-        ERROR("Process memory on chip summary data error, dbPath is %.", dbPath);
-        return false;
-    }
-    allSummaryData.insert(allSummaryData.end(), summaryData.begin(), summaryData.end());
     return true;
 }
 
@@ -122,72 +156,6 @@ std::vector<HbmData> HBMProcessor::ProcessData(const DBInfo &hbmDB, LocaltimeCon
     return FormatData(oriData, localtimeContext);
 }
 
-std::vector<HbmSummaryData> HBMProcessor::ProcessSummaryData(const uint16_t &deviceId, const DBInfo &hbmDB)
-{
-    std::vector<HbmSummaryData> processedData;
-    // Grouping by HBM ID and event type avoids reading NULL AVG for an uncollected direction.
-    const std::string filter = " WHERE event_type IN ('read', 'write') AND bandwidth IS NOT NULL AND " + HBM_ID_FILTER;
-    std::vector<std::tuple<uint32_t, std::string, double>> avgHbmIdData;
-    const std::string sql =
-        "SELECT hbmid, event_type, AVG(bandwidth) FROM " + hbmDB.tableName + filter + " GROUP BY hbmid, event_type";
-    if (!hbmDB.dbRunner->QueryData(sql, avgHbmIdData))
-    {
-        ERROR("Failed to obtain avg bandwidth from the % table, profPath is %, deviceId is %", hbmDB.tableName,
-              profPath_, deviceId);
-        return processedData;
-    }
-    if (avgHbmIdData.empty())
-    {
-        WARN("No read or write HBM samples in the % table, profPath is %, deviceId is %", hbmDB.tableName, profPath_,
-             deviceId);
-        return processedData;
-    }
-    std::map<uint32_t, HbmSummaryData> byHbmId;
-    double readSum = 0;
-    double writeSum = 0;
-    size_t readCount = 0;
-    size_t writeCount = 0;
-    for (const auto &row : avgHbmIdData)
-    {
-        uint32_t hbmId;
-        std::string eventType;
-        double avgBandwidth;
-        std::tie(hbmId, eventType, avgBandwidth) = row;
-        auto &item = byHbmId[hbmId];
-        item.deviceId = deviceId;
-        item.hbmId = static_cast<uint8_t>(hbmId);
-        if (eventType == "read")
-        {
-            item.readBandwidth = avgBandwidth;
-            readSum += item.readBandwidth;
-            ++readCount;
-        }
-        else
-        {
-            item.writeBandwidth = avgBandwidth;
-            writeSum += item.writeBandwidth;
-            ++writeCount;
-        }
-    }
-    HbmSummaryData average;
-    average.deviceId = deviceId;
-    average.isAverage = true;
-    if (readCount != 0)
-    {
-        average.readBandwidth = readSum / readCount;
-    }
-    if (writeCount != 0)
-    {
-        average.writeBandwidth = writeSum / writeCount;
-    }
-    processedData.push_back(average);
-    for (const auto &entry : byHbmId)
-    {
-        processedData.push_back(entry.second);
-    }
-    return processedData;
-}
-
 OriHbmData HBMProcessor::LoadData(const DBInfo &hbmDB)
 {
     OriHbmData oriData;
@@ -198,6 +166,23 @@ OriHbmData HBMProcessor::LoadData(const DBInfo &hbmDB)
         ERROR("Failed to obtain data from the % table.", hbmDB.tableName);
     }
     return oriData;
+}
+
+OriHbmData HBMProcessor::ToOriData(const std::vector<HbmBandwidthRow> &bandwidthData)
+{
+    OriHbmData result;
+    result.reserve(bandwidthData.size());
+    for (const auto &sample : bandwidthData)
+    {
+        // hbmId 越界（交付结构 HbmData.hbmId 为 uint8）的样本丢弃，避免收窄截断。
+        if (sample.hbmId > static_cast<uint32_t>(UINT8_MAX))
+        {
+            continue;
+        }
+        // 列序与 OriHbmData 元组定义一致：timestamp, bandwidth, hbmid, event_type
+        result.emplace_back(sample.timestamp, sample.bandwidth, sample.hbmId, sample.eventType);
+    }
+    return result;
 }
 
 std::vector<HbmData> HBMProcessor::FormatData(const OriHbmData &oriData, const LocaltimeContext &localtimeContext)

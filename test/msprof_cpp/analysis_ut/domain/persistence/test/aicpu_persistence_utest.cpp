@@ -48,6 +48,8 @@ class AicpuPersistenceProcessDataUtest : public Test {
 protected:
     void SetUp() override
     {
+        Infra::DataInventory::GetInstance().Reset();
+
         persistence_ = std::make_shared<AicpuPersistence>();
     }
 
@@ -311,19 +313,21 @@ class AicpuPersistenceProcessEntryUtest : public Test {
 protected:
     void SetUp() override
     {
+        Infra::DataInventory::GetInstance().Reset();
+
         persistence_ = std::make_shared<AicpuPersistence>();
     }
 
 protected:
     std::shared_ptr<AicpuPersistence> persistence_;
-    Infra::DataInventory dataInventory_;
+    Infra::DataInventory& dataInventory_ = Infra::DataInventory::GetInstance();
     DeviceContext deviceContext_;
 };
 
 TEST_F(AicpuPersistenceProcessEntryUtest, ShouldReturnErrorWhenAicpuDataIsNull)
 {
     // 不注入任何数据，aicpuData 为 nullptr
-    auto ret = persistence_->ProcessEntry(dataInventory_, deviceContext_);
+    auto ret = persistence_->ProcessEntry(deviceContext_);
     EXPECT_EQ(ret, ANALYSIS_ERROR);
 }
 
@@ -333,7 +337,7 @@ TEST_F(AicpuPersistenceProcessEntryUtest, ShouldReturnErrorWhenDeviceStreamInfoI
     dataInventory_.Inject(std::move(aicpuData));
     // deviceStreamInfo 缺失
 
-    auto ret = persistence_->ProcessEntry(dataInventory_, deviceContext_);
+    auto ret = persistence_->ProcessEntry(deviceContext_);
     EXPECT_EQ(ret, ANALYSIS_ERROR);
 }
 
@@ -345,7 +349,7 @@ TEST_F(AicpuPersistenceProcessEntryUtest, ShouldReturnErrorWhenHostStreamInfoIsN
     dataInventory_.Inject(std::move(deviceStreamInfo));
     // hostStreamInfo 缺失
 
-    auto ret = persistence_->ProcessEntry(dataInventory_, deviceContext_);
+    auto ret = persistence_->ProcessEntry(deviceContext_);
     EXPECT_EQ(ret, ANALYSIS_ERROR);
 }
 
@@ -359,7 +363,7 @@ TEST_F(AicpuPersistenceProcessEntryUtest, ShouldReturnErrorWhenGeHashMapIsNull)
     dataInventory_.Inject(std::move(hostStreamInfo));
     // geHashMap 缺失
 
-    auto ret = persistence_->ProcessEntry(dataInventory_, deviceContext_);
+    auto ret = persistence_->ProcessEntry(deviceContext_);
     EXPECT_EQ(ret, ANALYSIS_ERROR);
 }
 
@@ -387,6 +391,8 @@ class AicpuPersistenceComputeBatchIdUtest : public Test {
 protected:
     void SetUp() override
     {
+        Infra::DataInventory::GetInstance().Reset();
+
         persistence_ = std::make_shared<AicpuPersistence>();
     }
 
@@ -580,6 +586,8 @@ class AicpuPersistenceSaveUtest : public Test {
 protected:
     void SetUp() override
     {
+        Infra::DataInventory::GetInstance().Reset();
+
         EXPECT_TRUE(File::CreateDir(AICPU_DEVICE_PATH));
         EXPECT_TRUE(File::CreateDir(File::PathJoin({AICPU_DEVICE_PATH, "sqlite"})));
         persistence_ = std::make_shared<AicpuPersistence>();
@@ -718,6 +726,8 @@ class AicpuPersistenceMultiDeviceSaveUtest : public Test {
 protected:
     void SetUp() override
     {
+        Infra::DataInventory::GetInstance().Reset();
+
         devicePath0_ = "./aicpu_multi_device_0";
         devicePath1_ = "./aicpu_multi_device_1";
         EXPECT_TRUE(File::CreateDir(devicePath0_));
@@ -803,6 +813,8 @@ class AicpuPersistenceRefreshStreamIdsUtest : public Test {
 protected:
     void SetUp() override
     {
+        Infra::DataInventory::GetInstance().Reset();
+
         persistence_ = std::make_shared<AicpuPersistence>();
     }
 
@@ -930,6 +942,8 @@ class AicpuPersistenceMainStreamTaskSaveUtest : public Test {
 protected:
     void SetUp() override
     {
+        Infra::DataInventory::GetInstance().Reset();
+
         devicePath_ = "./aicpu_master_stream_save";
         EXPECT_TRUE(File::CreateDir(devicePath_));
         EXPECT_TRUE(File::CreateDir(File::PathJoin({devicePath_, "sqlite"})));

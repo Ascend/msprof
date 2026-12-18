@@ -31,6 +31,7 @@
 #include "analysis/csrc/domain/services/persistence/host/npu_op_mem_db_dumper.h"
 #include "analysis/csrc/domain/services/persistence/host/pmu_counter_db_dumper.h"
 #include "analysis/csrc/domain/services/persistence/host/type_info_db_dumper.h"
+#include "analysis/csrc/infrastructure/data_inventory/include/data_inventory.h"
 #include "host_trace_worker.h"
 
 namespace Analysis
@@ -42,7 +43,8 @@ using namespace Analysis::Domain::Environment;
 using namespace Analysis::Domain::Host::Cann;
 
 // 解析流程控制类，传入host data所在路径，启动采集流程并返回结果
-KernelParserWorker::KernelParserWorker(std::string hostFilePath) : hostFilePath_(std::move(hostFilePath)), result_(true)
+KernelParserWorker::KernelParserWorker(std::string hostFilePath, bool publishInventory)
+    : hostFilePath_(std::move(hostFilePath)), publishInventory_(publishInventory), result_(true)
 {
 }
 
@@ -116,7 +118,8 @@ void KernelParserWorker::DumpHashData()
         WARN("Empty hash data");
         return;
     }
-    std::shared_ptr<HashDBDumper> hashDbDumper(new (std::nothrow) HashDBDumper(hostFilePath_));
+    // 落库的同时把同一批行发布到数据中心（键为 Common::HOST_ID），供 export 侧直接取用。
+    std::shared_ptr<HashDBDumper> hashDbDumper(new (std::nothrow) HashDBDumper(hostFilePath_, publishInventory_));
     if (!hashDbDumper)
     {
         result_ = false;
@@ -190,7 +193,8 @@ void KernelParserWorker::DumpNpuOpMemData()
         return;
     }
 
-    NpuOpMemRawDBDumper rawDumper(hostFilePath_);
+    // 落库的同时把同一批行发布到数据中心（键为 Common::HOST_ID），供 export 侧直接取用。
+    NpuOpMemRawDBDumper rawDumper(hostFilePath_, publishInventory_);
     if (!rawDumper.DumpData(rawData))
     {
         ERROR("Npu op memory raw data dump failed");
@@ -255,7 +259,7 @@ void KernelParserWorker::DumpPmuCounterData()
 
 void KernelParserWorker::LaunchTraceParser()
 {
-    HostTraceWorker hostTraceWorker{hostFilePath_};
+    HostTraceWorker hostTraceWorker{hostFilePath_, publishInventory_};
     if (!hostTraceWorker.Run())
     {
         ERROR("Host trace parse failed");

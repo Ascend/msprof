@@ -59,7 +59,7 @@ const std::string CCU_DB_PATH = File::PathJoin({SQLITE_PATH, "ccu.db"});
 std::atomic<size_t> nonCcuExecutions{0};
 class NonCcuWriter : public Process
 {
-    uint32_t ProcessEntry(DataInventory&, const Context&) override
+    uint32_t ProcessEntry(const Context&) override
     {
         ++nonCcuExecutions;
         return ANALYSIS_OK;
@@ -173,7 +173,7 @@ void RegisterCcuTopologyForTest()
     (void)registered;
 }
 
-bool RunCcuTopology(DataInventory& inventory, DeviceContext& context, ProcessControlOptions options = {})
+bool RunCcuTopology(DeviceContext& context, ProcessControlOptions options = {})
 {
     RegisterCcuTopologyForTest();
     TopoBuildContext bindings;
@@ -181,7 +181,6 @@ bool RunCcuTopology(DataInventory& inventory, DeviceContext& context, ProcessCon
     bindings.scopeChips[scope] = context.GetChipID();
     bindings.scopePaths[scope] = DEVICE_PATH;
     bindings.scopeContexts[scope] = std::shared_ptr<Context>(&context, [](Context*) {});
-    bindings.scopeInventories[scope] = std::shared_ptr<DataInventory>(&inventory, [](DataInventory*) {});
     RuntimeProcessCollection graph;
     TopoGraphBuilder builder;
     if (!builder.Build(bindings, {{TopoNodeStage::DEVICE_PERSISTENCE, "CcuPersistence", scope}}, graph))
@@ -298,8 +297,7 @@ TEST_F(CcuParserUTest, TopologyKeepsSourceStateHostMappingAndSqliteContract)
 
     ProcessControlOptions options;
     options.maxWorkerThreads = 2;
-    DataInventory inventory;
-    ASSERT_TRUE(RunCcuTopology(inventory, context_, options));
+    ASSERT_TRUE(RunCcuTopology(context_, options));
 
     using MissionRows =
         std::vector<std::tuple<uint32_t, uint32_t, uint32_t, uint64_t, uint64_t, uint32_t, uint64_t, uint32_t,
@@ -343,22 +341,18 @@ TEST_F(CcuParserUTest, TopologyConsumesPrefixAcrossShortSlicesAndRejectsUnsafeRe
     }
     ProcessControlOptions options;
     options.maxWorkerThreads = 2;
-    DataInventory first;
-    ASSERT_TRUE(RunCcuTopology(first, context_, options));
+    ASSERT_TRUE(RunCcuTopology(context_, options));
     DBRunner runner(CCU_DB_PATH);
     std::vector<std::tuple<uint32_t>> rows;
     ASSERT_TRUE(runner.QueryData("SELECT task_id FROM OriginMission", rows));
     ASSERT_EQ(1U, rows.size());
     EXPECT_EQ((9U << 16) | 7U, std::get<0>(rows[0]));
-    DataInventory completed;
-    ASSERT_TRUE(RunCcuTopology(completed, context_, options));
+    ASSERT_TRUE(RunCcuTopology(context_, options));
     ASSERT_TRUE(File::DeleteFile(File::PathJoin({DATA_PATH, "ccu0.instr.7.slice_0.complete"})));
-    DataInventory partial;
-    EXPECT_FALSE(RunCcuTopology(partial, context_, options));
+    EXPECT_FALSE(RunCcuTopology(context_, options));
     ASSERT_TRUE(File::DeleteFile(File::PathJoin({DATA_PATH, "ccu0.instr.7.slice_1.complete"})));
     ASSERT_TRUE(File::DeleteFile(File::PathJoin({DATA_PATH, "ccu0.instr.7.slice_2.complete"})));
-    DataInventory unmarked;
-    EXPECT_FALSE(RunCcuTopology(unmarked, context_, options));
+    EXPECT_FALSE(RunCcuTopology(context_, options));
     rows.clear();
     ASSERT_TRUE(runner.QueryData("SELECT task_id FROM OriginMission", rows));
     EXPECT_EQ(1U, rows.size());
@@ -369,13 +363,11 @@ TEST_F(CcuParserUTest, ZeroRowRetryShouldRejectExistingRowsWithoutCreatingMarker
     const std::string sourceName = "ccu0.instr.7.slice_0";
     const auto sourcePath = File::PathJoin({DATA_PATH, sourceName});
     WriteBytes(sourcePath, BuildMissionRecord(7, 9));
-    DataInventory first;
-    ASSERT_TRUE(RunCcuTopology(first, context_));
+    ASSERT_TRUE(RunCcuTopology(context_));
     ASSERT_TRUE(File::DeleteFile(sourcePath + ".complete"));
     WriteBytes(sourcePath, {1});
 
-    DataInventory retry;
-    EXPECT_FALSE(RunCcuTopology(retry, context_));
+    EXPECT_FALSE(RunCcuTopology(context_));
     EXPECT_FALSE(File::Exist(sourcePath + ".complete"));
     DBRunner runner(CCU_DB_PATH);
     std::vector<std::tuple<uint64_t>> count;
@@ -388,13 +380,11 @@ TEST_F(CcuParserUTest, CompletedSourceWithoutPersistedTableShouldFail)
 {
     const std::string sourceName = "ccu0.instr.7.slice_0";
     WriteBytes(File::PathJoin({DATA_PATH, sourceName}), BuildMissionRecord(7, 9));
-    DataInventory first;
-    ASSERT_TRUE(RunCcuTopology(first, context_));
+    ASSERT_TRUE(RunCcuTopology(context_));
     ASSERT_TRUE(File::Exist(File::PathJoin({DATA_PATH, sourceName + ".complete"})));
     ASSERT_TRUE(File::DeleteFile(CCU_DB_PATH));
 
-    DataInventory retry;
-    EXPECT_FALSE(RunCcuTopology(retry, context_));
+    EXPECT_FALSE(RunCcuTopology(context_));
 }
 
 TEST_F(CcuParserUTest, CompletedSourcePreflightShouldRunBeforeOtherTableWrites)
@@ -404,9 +394,8 @@ TEST_F(CcuParserUTest, CompletedSourcePreflightShouldRunBeforeOtherTableWrites)
     WriteBytes(File::PathJoin({DATA_PATH, missionSource}), BuildMissionRecord(7, 9));
     WriteBytes(File::PathJoin({DATA_PATH, channelSource}), BuildChannelRecord());
     WriteBytes(File::PathJoin({DATA_PATH, channelSource + ".complete"}), {});
-    DataInventory inventory;
 
-    EXPECT_FALSE(RunCcuTopology(inventory, context_));
+    EXPECT_FALSE(RunCcuTopology(context_));
     DBRunner runner(CCU_DB_PATH);
     EXPECT_FALSE(runner.CheckTableExists("OriginMission"));
 }
@@ -418,9 +407,8 @@ TEST_F(CcuParserUTest, CompletedAndPendingSourcesWithoutTableShouldNotLoseComple
     WriteBytes(File::PathJoin({DATA_PATH, completedSource}), BuildMissionRecord(7, 9));
     WriteBytes(File::PathJoin({DATA_PATH, completedSource + ".complete"}), {});
     WriteBytes(File::PathJoin({DATA_PATH, pendingSource}), BuildMissionRecord(3, 2));
-    DataInventory inventory;
 
-    EXPECT_FALSE(RunCcuTopology(inventory, context_));
+    EXPECT_FALSE(RunCcuTopology(context_));
     EXPECT_FALSE(File::Exist(File::PathJoin({DATA_PATH, pendingSource + ".complete"})));
     DBRunner runner(CCU_DB_PATH);
     EXPECT_FALSE(runner.CheckTableExists("OriginMission"));
@@ -431,9 +419,8 @@ TEST_F(CcuParserUTest, MalformedHostTaskShouldFailInsteadOfUsingDefaultStream)
     const std::string sourceName = "ccu0.instr.7.slice_0";
     WriteBytes(File::PathJoin({DATA_PATH, sourceName}), BuildMissionRecord(7, 9));
     CreateMalformedRuntimeDb();
-    DataInventory inventory;
 
-    EXPECT_FALSE(RunCcuTopology(inventory, context_));
+    EXPECT_FALSE(RunCcuTopology(context_));
     EXPECT_FALSE(File::Exist(File::PathJoin({DATA_PATH, sourceName + ".complete"})));
 }
 
@@ -445,9 +432,8 @@ TEST_F(CcuParserUTest, SqliteIntegerOverflowShouldFailBeforeCompletionMarker)
     auto channel = BuildChannelRecord();
     PutLittleEndian<uint32_t>(channel, sizeof(uint32_t), std::numeric_limits<uint32_t>::max());
     WriteBytes(File::PathJoin({DATA_PATH, channelSource}), channel);
-    DataInventory inventory;
 
-    EXPECT_FALSE(RunCcuTopology(inventory, context_));
+    EXPECT_FALSE(RunCcuTopology(context_));
     DBRunner runner(CCU_DB_PATH);
     EXPECT_FALSE(runner.CheckTableExists("OriginMission"));
     EXPECT_FALSE(runner.CheckTableExists("OriginChannel"));
@@ -461,8 +447,7 @@ TEST_F(CcuParserUTest, ArbitraryLengthSourceIdsShouldRemainIndependent)
     const std::string sourceB = "ccu0.instr.184467440737095516161.slice_1";
     WriteBytes(File::PathJoin({DATA_PATH, sourceA}), BuildMissionRecord(7, 9));
     WriteBytes(File::PathJoin({DATA_PATH, sourceB}), BuildMissionRecord(3, 2));
-    DataInventory inventory;
-    ASSERT_TRUE(RunCcuTopology(inventory, context_));
+    ASSERT_TRUE(RunCcuTopology(context_));
 
     DBRunner runner(CCU_DB_PATH);
     std::vector<std::tuple<uint32_t>> rows;
@@ -497,7 +482,7 @@ TEST_F(CcuParserUTest, UnifiedDeviceEntryParsesCcuAlongsideOtherRegisteredProces
     WriteBytes(File::PathJoin({DATA_PATH, "ccu0.stat.0.slice_0"}), BuildChannelRecord());
 
     ASSERT_TRUE(context_.Init(DEVICE_PATH));
-    EXPECT_EQ(1UL, DeviceContextEntry(TEST_ROOT.c_str(), "").size());
+    EXPECT_EQ(1UL, DeviceContextEntry(TEST_ROOT.c_str(), ""));
     EXPECT_EQ(1UL, nonCcuExecutions.load());
     DBRunner runner(CCU_DB_PATH);
     std::vector<std::tuple<uint32_t>> mission;

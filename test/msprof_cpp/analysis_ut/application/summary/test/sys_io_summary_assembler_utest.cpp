@@ -40,6 +40,8 @@ class SysIOSummaryExportUTest : public testing::Test
    protected:
     void SetUp() override
     {
+        DataInventory::GetInstance().Reset();
+
         ASSERT_TRUE(File::CreateDir(PROF));
         ASSERT_TRUE(File::CreateDir(File::PathJoin({PROF, OUTPUT_PATH})));
         nlohmann::json info = {{"startCollectionTimeBegin", "1000"},
@@ -75,7 +77,7 @@ class SysIOSummaryExportUTest : public testing::Test
         ASSERT_TRUE(runner.UpdateData("INSERT INTO " + report + " VALUES " + values));
     }
 
-    void CheckReport(const std::string &name, const std::string &processor, DataInventory &inventory,
+    void CheckReport(const std::string &name, const std::string &processor,
                      const std::vector<std::string> &expected)
     {
         const TopoNodeId expectedRoot{TopoNodeStage::SUMMARY_GENERATION, processor};
@@ -87,7 +89,7 @@ class SysIOSummaryExportUTest : public testing::Test
         EXPECT_EQ((std::vector<TopoNodeId>{expectedRoot}), roots);
         auto assembler = SummaryFactory::GetAssemblerByName(processor, PROF);
         ASSERT_NE(nullptr, assembler);
-        ASSERT_TRUE(assembler->Run(inventory));
+        ASSERT_TRUE(assembler->Run());
         const auto files = File::GetOriginData(File::PathJoin({PROF, OUTPUT_PATH}), {name}, {});
         ASSERT_EQ(1U, files.size());
         std::vector<std::string> lines;
@@ -99,12 +101,13 @@ class SysIOSummaryExportUTest : public testing::Test
 
 TEST_F(SysIOSummaryExportUTest, EmptyInventoryDoesNotCreateNetworkReports)
 {
-    DataInventory inventory;
+    DataInventory& inventory = DataInventory::GetInstance();
+    inventory.Reset();
     for (const auto &name : {PROCESSOR_NAME_NIC, PROCESSOR_NAME_ROCE})
     {
         auto assembler = SummaryFactory::GetAssemblerByName(name, PROF);
         ASSERT_NE(nullptr, assembler);
-        EXPECT_TRUE(assembler->Run(inventory));
+        EXPECT_TRUE(assembler->Run());
     }
     EXPECT_TRUE(File::GetOriginData(File::PathJoin({PROF, OUTPUT_PATH}), {"nic", "roce"}, {}).empty());
 }
@@ -114,10 +117,11 @@ TEST_F(SysIOSummaryExportUTest, NicKeepsShortDurationsAndSeparatesReceiveAndTran
     NicDB db;
     CreateReport(0, db, "Nic",
                  "(0,0,200000,1.1256,5,2,3,4,6,7,8,3),(0,1001,8.2,0,0,0,0,0,0,0,0,1)");
-    DataInventory inventory;
-    ASSERT_TRUE(NicProcessor(PROF).Run(inventory, PROCESSOR_NAME_NIC));
+    DataInventory& inventory = DataInventory::GetInstance();
+    inventory.Reset();
+    ASSERT_TRUE(NicProcessor(PROF).Run(PROCESSOR_NAME_NIC));
     ASSERT_NE(nullptr, inventory.GetPtr<std::vector<NicReportData>>());
-    CheckReport("nic", PROCESSOR_NAME_NIC, inventory,
+    CheckReport("nic", PROCESSOR_NAME_NIC,
                 {HEADER, "0,900.000\t,200000.0,1.126,2.0,3.0,4.0,5.0,6.0,7.0,8.0,3",
                  "0,901.001\t,8.2,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,1"});
 }
@@ -127,9 +131,10 @@ TEST_F(SysIOSummaryExportUTest, RoceExportsEachDeviceInDirectoryOrder)
     RoceDB db;
     CreateReport(2, db, "Roce", "(2,2000,40000,2,6,3,4,5,7,8,9,1)");
     CreateReport(1, db, "Roce", "(1,3000,20000,1,5,2,3,4,6,7,8,0)");
-    DataInventory inventory;
-    ASSERT_TRUE(RoCEProcessor(PROF).Run(inventory, PROCESSOR_NAME_ROCE));
-    CheckReport("roce", PROCESSOR_NAME_ROCE, inventory,
+    DataInventory& inventory = DataInventory::GetInstance();
+    inventory.Reset();
+    ASSERT_TRUE(RoCEProcessor(PROF).Run(PROCESSOR_NAME_ROCE));
+    CheckReport("roce", PROCESSOR_NAME_ROCE,
                 {HEADER, "1,903.000\t,20000.0,1.0,2.0,3.0,4.0,5.0,6.0,7.0,8.0,0",
                  "2,902.000\t,40000.0,2.0,3.0,4.0,5.0,6.0,7.0,8.0,9.0,1"});
 }

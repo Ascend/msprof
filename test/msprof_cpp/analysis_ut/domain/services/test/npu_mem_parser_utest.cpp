@@ -59,6 +59,8 @@ class NpuMemParserUTest : public testing::Test
    protected:
     void SetUp() override
     {
+        Infra::DataInventory::GetInstance().Reset();
+
         ASSERT_TRUE(Utils::File::CreateDir(ROOT_DIR));
         ASSERT_TRUE(Utils::File::CreateDir(DATA_DIR));
         ASSERT_TRUE(Utils::File::CreateDir(SQLITE_DIR));
@@ -122,9 +124,10 @@ TEST_F(NpuMemParserUTest, ShouldSelectV1ParserAndConvertTimestamp)
     std::vector<uint8_t> record = CreateNpuMemRecord(7, 1, 8, 100, 200);
     ASSERT_TRUE(WriteBin(record, DATA_DIR, "npu_mem.data.0.slice_0"));
     NpuMemParser parser;
-    Infra::DataInventory inventory;
+    Infra::DataInventory& inventory = Infra::DataInventory::GetInstance();
+    inventory.Reset();
 
-    ASSERT_EQ(ANALYSIS_OK, parser.Run(inventory, CreateContext("1.0")));
+    ASSERT_EQ(ANALYSIS_OK, parser.Run(CreateContext("1.0")));
     const auto parsedData = inventory.GetPtr<std::vector<HalNpuMemData>>();
     ASSERT_NE(nullptr, parsedData);
     ASSERT_EQ(1UL, parsedData->size());
@@ -138,15 +141,16 @@ TEST_F(NpuMemParserUTest, ShouldSelectV2ParserAndPersistConvertedValues)
     ASSERT_TRUE(WriteBin(record, DATA_DIR, "npu_mem.data.0.slice_0"));
     NpuMemParser parser;
     NpuMemPersistence persistence;
-    Infra::DataInventory inventory;
+    Infra::DataInventory& inventory = Infra::DataInventory::GetInstance();
+    inventory.Reset();
     const DeviceContext context = CreateContext("2.0");
 
-    ASSERT_EQ(ANALYSIS_OK, parser.Run(inventory, context));
+    ASSERT_EQ(ANALYSIS_OK, parser.Run(context));
     const auto parsedData = inventory.GetPtr<std::vector<HalNpuMemData>>();
     ASSERT_NE(nullptr, parsedData);
     ASSERT_EQ(1UL, parsedData->size());
     EXPECT_EQ(10050U, parsedData->at(0).timestamp);
-    ASSERT_EQ(ANALYSIS_OK, persistence.Run(inventory, context));
+    ASSERT_EQ(ANALYSIS_OK, persistence.Run(context));
 
     const std::vector<NpuMemRow> rows = QueryRows();
     ASSERT_EQ(1UL, rows.size());
@@ -160,9 +164,10 @@ TEST_F(NpuMemParserUTest, ShouldSelectV2ParserAndPersistConvertedValues)
 TEST_F(NpuMemParserUTest, ShouldSkipPersistenceWhenRawDataIsAbsent)
 {
     NpuMemPersistence persistence;
-    Infra::DataInventory inventory;
+    Infra::DataInventory& inventory = Infra::DataInventory::GetInstance();
+    inventory.Reset();
 
-    EXPECT_EQ(ANALYSIS_OK, persistence.Run(inventory, CreateContext("2.0")));
+    EXPECT_EQ(ANALYSIS_OK, persistence.Run(CreateContext("2.0")));
     EXPECT_FALSE(Utils::File::Exist(Utils::File::PathJoin({SQLITE_DIR, "npu_mem.db"})));
 }
 
@@ -171,12 +176,13 @@ TEST_F(NpuMemParserUTest, ShouldApplyHostCntVctCorrectionToTimestamp)
     std::vector<uint8_t> record = CreateNpuMemRecord(7, 1, 8, 100, 200);
     ASSERT_TRUE(WriteBin(record, DATA_DIR, "npu_mem.data.0.slice_0"));
     NpuMemParser parser;
-    Infra::DataInventory inventory;
+    Infra::DataInventory& inventory = Infra::DataInventory::GetInstance();
+    inventory.Reset();
     DeviceContext context = CreateContext("2.0");
     context.deviceContextInfo.cpuInfo.frequency = 1000;
     context.deviceContextInfo.hostStartLog.cntVctDiff = 5;
 
-    ASSERT_EQ(ANALYSIS_OK, parser.Run(inventory, context));
+    ASSERT_EQ(ANALYSIS_OK, parser.Run(context));
     const auto parsedData = inventory.GetPtr<std::vector<HalNpuMemData>>();
     ASSERT_NE(nullptr, parsedData);
     ASSERT_EQ(1UL, parsedData->size());
@@ -188,11 +194,12 @@ TEST_F(NpuMemParserUTest, ShouldFailWhenAllRecordsHaveIncompleteTimeContext)
     std::vector<uint8_t> record = CreateNpuMemRecord(7, 1, 8, 100, 200);
     ASSERT_TRUE(WriteBin(record, DATA_DIR, "npu_mem.data.0.slice_0"));
     NpuMemParser parser;
-    Infra::DataInventory inventory;
+    Infra::DataInventory& inventory = Infra::DataInventory::GetInstance();
+    inventory.Reset();
     DeviceContext context = CreateContext("2.0");
     context.deviceContextInfo.startInfo.clockMonotonicRaw = 0;
 
-    ASSERT_EQ(PARSER_PARSE_DATA_ERROR, parser.Run(inventory, context));
+    ASSERT_EQ(PARSER_PARSE_DATA_ERROR, parser.Run(context));
     const auto parsedData = inventory.GetPtr<std::vector<HalNpuMemData>>();
     EXPECT_EQ(nullptr, parsedData);
 }
@@ -203,9 +210,10 @@ TEST_F(NpuMemParserUTest, ShouldFailWhenAllTimestampConversionsOverflow)
     std::vector<uint8_t> record = CreateNpuMemRecord(0, 1, overflowingTimestamp, 100, 200);
     ASSERT_TRUE(WriteBin(record, DATA_DIR, "npu_mem.data.0.slice_0"));
     NpuMemParser parser;
-    Infra::DataInventory inventory;
+    Infra::DataInventory& inventory = Infra::DataInventory::GetInstance();
+    inventory.Reset();
 
-    ASSERT_EQ(PARSER_PARSE_DATA_ERROR, parser.Run(inventory, CreateContext("2.0")));
+    ASSERT_EQ(PARSER_PARSE_DATA_ERROR, parser.Run(CreateContext("2.0")));
     const auto parsedData = inventory.GetPtr<std::vector<HalNpuMemData>>();
     EXPECT_EQ(nullptr, parsedData);
 }
@@ -216,11 +224,12 @@ TEST_F(NpuMemParserUTest, ShouldKeepValidRecordsWhenSomeTimestampConversionsFail
     records.insert(records.end(), invalid.begin(), invalid.end());
     ASSERT_TRUE(WriteBin(records, DATA_DIR, "npu_mem.data.0.slice_0"));
     NpuMemParser parser;
-    Infra::DataInventory inventory;
+    Infra::DataInventory& inventory = Infra::DataInventory::GetInstance();
+    inventory.Reset();
     auto context = CreateContext("2.0");
     context.deviceContextInfo.deviceInfo.chipID = CHIP_V6_1_0;
 
-    ASSERT_EQ(ANALYSIS_OK, parser.Run(inventory, context));
+    ASSERT_EQ(ANALYSIS_OK, parser.Run(context));
     const auto parsedData = inventory.GetPtr<std::vector<HalNpuMemData>>();
     ASSERT_NE(nullptr, parsedData);
     ASSERT_EQ(1UL, parsedData->size());
@@ -230,8 +239,9 @@ TEST_F(NpuMemParserUTest, ShouldKeepValidRecordsWhenSomeTimestampConversionsFail
 TEST_F(NpuMemParserUTest, ShouldSucceedWhenInputIsAbsent)
 {
     NpuMemParser parser;
-    Infra::DataInventory inventory;
-    ASSERT_EQ(ANALYSIS_OK, parser.Run(inventory, CreateContext("2.0")));
+    Infra::DataInventory& inventory = Infra::DataInventory::GetInstance();
+    inventory.Reset();
+    ASSERT_EQ(ANALYSIS_OK, parser.Run(CreateContext("2.0")));
     const auto parsedData = inventory.GetPtr<std::vector<HalNpuMemData>>();
     ASSERT_NE(nullptr, parsedData);
     EXPECT_TRUE(parsedData->empty());

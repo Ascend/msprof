@@ -100,6 +100,8 @@ class HostPlatformProcessorUTest : public testing::Test
    protected:
     void SetUp() override
     {
+        DataInventory::GetInstance().Reset();
+
         if (File::Exist(DATA_DIR))
         {
             ASSERT_TRUE(File::RemoveDir(DATA_DIR, 0));
@@ -124,13 +126,14 @@ TEST_F(HostPlatformProcessorUTest, ShouldReadThreadDatabaseIntoDataInventory)
 {
     CreateThreadDatabase();
 
-    DataInventory inventory;
+    DataInventory& inventory = DataInventory::GetInstance();
+    inventory.Reset();
     HostPlatformProcessor processor(CHILD_PROF_DIR);
-    ASSERT_TRUE(processor.Run(inventory, PROCESSOR_NAME_HOST_PLATFORM));
-    const auto threads = inventory.GetPtr<std::vector<HostCoreThreadData>>();
-    const auto processes = inventory.GetPtr<std::vector<HostCoreProcessData>>();
-    const auto descs = inventory.GetPtr<std::vector<HostCoreMetricDescData>>();
-    const auto metrics = inventory.GetPtr<std::vector<HostCoreMetricData>>();
+    ASSERT_TRUE(processor.Run(PROCESSOR_NAME_HOST_PLATFORM));
+    const auto threads = inventory.GetPtr<std::vector<HostCoreThreadData>>(Analysis::Common::HOST_ID);
+    const auto processes = inventory.GetPtr<std::vector<HostCoreProcessData>>(Analysis::Common::HOST_ID);
+    const auto descs = inventory.GetPtr<std::vector<HostCoreMetricDescData>>(Analysis::Common::HOST_ID);
+    const auto metrics = inventory.GetPtr<std::vector<HostCoreMetricData>>(Analysis::Common::HOST_ID);
     ASSERT_NE(threads, nullptr);
     ASSERT_NE(processes, nullptr);
     ASSERT_NE(descs, nullptr);
@@ -145,13 +148,14 @@ TEST_F(HostPlatformProcessorUTest, ShouldReadNumaDatabaseIntoDataInventory)
 {
     CreateNumaDatabase();
 
-    DataInventory inventory;
+    DataInventory& inventory = DataInventory::GetInstance();
+    inventory.Reset();
     HostPlatformProcessor processor(CHILD_PROF_DIR);
-    ASSERT_TRUE(processor.Run(inventory, PROCESSOR_NAME_HOST_PLATFORM));
-    const auto hierarchies = inventory.GetPtr<std::vector<NumaLevelsHierarchyData>>();
-    const auto metrics = inventory.GetPtr<std::vector<NumaMetricsData>>();
-    const auto scalingValues = inventory.GetPtr<std::vector<NumaScalingValuesData>>();
-    const auto titlesNames = inventory.GetPtr<std::vector<NumaTitlesNamesData>>();
+    ASSERT_TRUE(processor.Run(PROCESSOR_NAME_HOST_PLATFORM));
+    const auto hierarchies = inventory.GetPtr<std::vector<NumaLevelsHierarchyData>>(Analysis::Common::HOST_ID);
+    const auto metrics = inventory.GetPtr<std::vector<NumaMetricsData>>(Analysis::Common::HOST_ID);
+    const auto scalingValues = inventory.GetPtr<std::vector<NumaScalingValuesData>>(Analysis::Common::HOST_ID);
+    const auto titlesNames = inventory.GetPtr<std::vector<NumaTitlesNamesData>>(Analysis::Common::HOST_ID);
     ASSERT_NE(hierarchies, nullptr);
     ASSERT_NE(metrics, nullptr);
     ASSERT_NE(scalingValues, nullptr);
@@ -175,13 +179,14 @@ TEST_F(HostPlatformProcessorUTest, ShouldIgnoreMissingSourceTables)
                                       process}));
     }
 
-    DataInventory inventory;
+    DataInventory& inventory = DataInventory::GetInstance();
+    inventory.Reset();
     HostPlatformProcessor processor(CHILD_PROF_DIR);
-    ASSERT_TRUE(processor.Run(inventory, PROCESSOR_NAME_HOST_PLATFORM));
-    const auto threads = inventory.GetPtr<std::vector<HostCoreThreadData>>();
-    const auto processes = inventory.GetPtr<std::vector<HostCoreProcessData>>();
-    const auto descs = inventory.GetPtr<std::vector<HostCoreMetricDescData>>();
-    const auto metrics = inventory.GetPtr<std::vector<HostCoreMetricData>>();
+    ASSERT_TRUE(processor.Run(PROCESSOR_NAME_HOST_PLATFORM));
+    const auto threads = inventory.GetPtr<std::vector<HostCoreThreadData>>(Analysis::Common::HOST_ID);
+    const auto processes = inventory.GetPtr<std::vector<HostCoreProcessData>>(Analysis::Common::HOST_ID);
+    const auto descs = inventory.GetPtr<std::vector<HostCoreMetricDescData>>(Analysis::Common::HOST_ID);
+    const auto metrics = inventory.GetPtr<std::vector<HostCoreMetricData>>(Analysis::Common::HOST_ID);
     ASSERT_NE(processes, nullptr);
     ASSERT_EQ(processes->size(), 1UL);
     EXPECT_EQ(processes->at(0).name, "process");

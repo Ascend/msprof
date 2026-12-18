@@ -39,8 +39,10 @@ NpuOpMemRecSummaryAssembler::NpuOpMemRecSummaryAssembler(const std::string &name
     headers_ = {"Device_id", "Component", "Timestamp(us)", "Total Allocated(KB)", "Total Reserved(KB)", "Device"};
 }
 
-uint8_t NpuOpMemRecSummaryAssembler::AssembleData(Infra::DataInventory &dataInventory)
+uint8_t NpuOpMemRecSummaryAssembler::AssembleData()
 {
+    DataInventory &dataInventory = DataInventory::GetInstance();
+
     const auto data = dataInventory.GetPtr<std::vector<NpuOpMemRecSummaryData>>();
     if (data == nullptr || data->empty())
     {

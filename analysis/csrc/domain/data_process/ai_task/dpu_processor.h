@@ -13,11 +13,11 @@
  * MERCHANTABILITY OR FIT FOR A PARTICULAR PURPOSE.
  * See the Mulan PSL v2 for more details.
  * -------------------------------------------------------------------------*/
-
 #ifndef ANALYSIS_DOMAIN_DPU_PROCESSOR_H
 #define ANALYSIS_DOMAIN_DPU_PROCESSOR_H
 
 #include "analysis/csrc/domain/data_process/data_processor.h"
+#include "analysis/csrc/domain/entities/hal/include/hal_host_runtime.h"
 #include "analysis/csrc/domain/entities/viewer_data/ai_task/include/dpu_data.h"
 
 namespace Analysis
@@ -26,6 +26,7 @@ namespace Domain
 {
 class DPUProcessor : public DataProcessor
 {
+    // 中间库读回的行（列序与读方 SQL 一致），仅用于数据中心缺失时的回退路径
     // dpu_device_id, thread_id, start_time, end_time, task_type, stream_id, task_id, kernel_name(op_name)
     using TrackFormat =
         std::vector<std::tuple<uint16_t, uint32_t, uint64_t, uint64_t, std::string, uint32_t, uint32_t, std::string>>;
@@ -43,12 +44,16 @@ class DPUProcessor : public DataProcessor
     explicit DPUProcessor(const std::string &profPath);
 
    private:
-    bool Process(DataInventory &dataInventory) override;
-    DPUProcessor::TrackFormat LoadTrackData();
-    DPUProcessor::HcclTrackFormat LoadHcclTrackData();
-    void FormatTrackData(const TrackFormat &oriData, std::vector<DPUData> &dpuData, const Utils::ProfTimeRecord &record,
-                         const Utils::SyscntConversionParams &params);
-    void FormatHcclTrackData(const HcclTrackFormat &oriData, std::vector<DPUData> &dpuData,
+    bool Process() override;
+    // 中间库读取（仅数据中心缺失时的回退路径）
+    TrackFormat LoadTrackData();
+    HcclTrackFormat LoadHcclTrackData();
+    // 中间库行 -> 数据中心交接结构体（列序与 SQL 一致），回退路径复用同一个 FormatData。
+    static std::vector<DpuTaskTrackRow> ToTrackSamples(const TrackFormat &oriData);
+    static std::vector<DpuHcclTrackRow> ToHcclTrackSamples(const HcclTrackFormat &oriData);
+    void FormatTrackData(const std::vector<DpuTaskTrackRow> &oriData, std::vector<DPUData> &dpuData,
+                         const Utils::ProfTimeRecord &record, const Utils::SyscntConversionParams &params);
+    void FormatHcclTrackData(const std::vector<DpuHcclTrackRow> &oriData, std::vector<DPUData> &dpuData,
                              const Utils::ProfTimeRecord &record, const Utils::SyscntConversionParams &params);
 };
 }  // namespace Domain

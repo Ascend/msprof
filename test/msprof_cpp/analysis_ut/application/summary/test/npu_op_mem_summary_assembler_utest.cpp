@@ -45,6 +45,8 @@ class NpuOpMemSummaryAssemblerUTest : public testing::Test
    protected:
     void SetUp() override
     {
+        Infra::DataInventory::GetInstance().Reset();
+
         DeliverableConsumer::Instance().ResetOk();
         ASSERT_TRUE(Utils::File::CreateDir(ROOT));
         ASSERT_TRUE(Utils::File::CreateDir(OUTPUT));
@@ -58,10 +60,11 @@ class NpuOpMemSummaryAssemblerUTest : public testing::Test
 
     void ExpectCsv(const std::vector<Domain::NpuOpMemSummaryData> &data, const std::vector<std::string> &expected)
     {
-        Infra::DataInventory inventory;
+        Infra::DataInventory& inventory = Infra::DataInventory::GetInstance();
+        inventory.Reset();
         ASSERT_TRUE(inventory.Inject(std::make_shared<std::vector<Domain::NpuOpMemSummaryData>>(data)));
         NpuOpMemSummaryAssembler assembler(PROCESSOR_NAME_NPU_OP_MEM_SUMMARY, ROOT);
-        ASSERT_TRUE(assembler.Run(inventory));
+        ASSERT_TRUE(assembler.Run());
         const auto files = Utils::File::GetOriginData(OUTPUT, {OPERATOR_MEMORY_NAME}, {});
         ASSERT_EQ(1U, files.size());
         Utils::FileReader reader(files[0]);
@@ -91,11 +94,12 @@ TEST_F(NpuOpMemSummaryAssemblerUTest, ExportsHeaderAndLifecycleRow)
 TEST_F(NpuOpMemSummaryAssemblerUTest, MissingAndEmptyInventoryProduceNoCsv)
 {
     NpuOpMemSummaryAssembler assembler(PROCESSOR_NAME_NPU_OP_MEM_SUMMARY, ROOT);
-    Infra::DataInventory inventory;
-    EXPECT_TRUE(assembler.Run(inventory));
+    Infra::DataInventory& inventory = Infra::DataInventory::GetInstance();
+    inventory.Reset();
+    EXPECT_TRUE(assembler.Run());
     EXPECT_TRUE(Utils::File::GetOriginData(OUTPUT, {OPERATOR_MEMORY_NAME}, {}).empty());
     ASSERT_TRUE(inventory.Inject(std::make_shared<std::vector<Domain::NpuOpMemSummaryData>>()));
-    EXPECT_TRUE(assembler.Run(inventory));
+    EXPECT_TRUE(assembler.Run());
     EXPECT_TRUE(Utils::File::GetOriginData(OUTPUT, {OPERATOR_MEMORY_NAME}, {}).empty());
 }
 }  // namespace

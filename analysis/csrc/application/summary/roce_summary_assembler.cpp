@@ -34,8 +34,10 @@ RoCESummaryAssembler::RoCESummaryAssembler(const std::string &name, const std::s
                 "txPacket/s", "txError rate(%)", "txDropped rate(%)", "funcId"};
 }
 
-uint8_t RoCESummaryAssembler::AssembleData(Infra::DataInventory &dataInventory)
+uint8_t RoCESummaryAssembler::AssembleData()
 {
+    DataInventory &dataInventory = DataInventory::GetInstance();
+
     const auto data = dataInventory.GetPtr<std::vector<Domain::RoceReportData>>();
     if (data == nullptr || data->empty())
     {

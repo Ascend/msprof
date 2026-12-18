@@ -74,6 +74,8 @@ class LlcPersistenceUtest : public testing::Test
    protected:
     void SetUp() override
     {
+        Infra::DataInventory::GetInstance().Reset();
+
         if (Utils::File::Exist(LLC_ROOT))
         {
             ASSERT_TRUE(Utils::File::RemoveDir(LLC_ROOT, 0));
@@ -108,10 +110,10 @@ class LlcPersistenceUtest : public testing::Test
         dataInventory_.Replace(std::move(data));
         context_.deviceContextInfo.sampleInfo.llcProfiling = profiling;
         LlcPersistence persistence;
-        return persistence.Run(dataInventory_, context_);
+        return persistence.Run(context_);
     }
 
-    Infra::DataInventory dataInventory_;
+    Infra::DataInventory& dataInventory_ = Infra::DataInventory::GetInstance();
     DeviceContext context_;
 };
 
@@ -249,7 +251,7 @@ TEST_F(LlcPersistenceUtest, ShouldReturnErrorForMissingData)
 {
     dataInventory_.RemoveRestData({});
     LlcPersistence persistence;
-    EXPECT_EQ(ANALYSIS_ERROR, persistence.Run(dataInventory_, context_));
+    EXPECT_EQ(ANALYSIS_ERROR, persistence.Run(context_));
     EXPECT_FALSE(Utils::File::Exist(LLC_DB_PATH));
 }
 

@@ -417,7 +417,7 @@ TEST_F(ExportManagerUTest, ShouldPlanHostPmuProcessorForDefaultAndSelectedDbExpo
         ExportManager manager(PROF_PATH, useReports ? File::PathJoin({BASE_PATH, REPORTS_JSON}) : std::string());
         TopoBuildContext context;
         context.scopeContexts["export"] = std::make_shared<Analysis::Infra::Context>();
-        context.scopeInventories["export"] = std::make_shared<DataInventory>();
+        DataInventory::GetInstance().Reset();
         std::vector<TopoNodeId> roots;
         ASSERT_TRUE(manager.Plan({ExportMode::DB}, context, roots));
         const TopoNodeId pmuSaver{TopoNodeStage::DATABASE_PERSISTENCE, "DB:" + PROCESSOR_NAME_HOST_PMU_COUNTER};
@@ -732,7 +732,7 @@ TEST_F(ExportManagerUTest, ShouldReturnFalseWhenProcessorTopologyRegistrationIsM
     TopoNodeRegistry::MutableDefinitions().erase({TopoNodeStage::DATA_PROCESSING, PROCESSOR_NAME_TASK});
     TopoBuildContext context;
     context.scopeContexts["export"] = std::make_shared<Analysis::Infra::Context>();
-    context.scopeInventories["export"] = std::make_shared<DataInventory>();
+    DataInventory::GetInstance().Reset();
     std::vector<TopoNodeId> roots;
     ASSERT_TRUE(manager.Plan({ExportMode::TIMELINE}, context, roots));
     Analysis::Infra::RuntimeProcessCollection graph;
@@ -746,18 +746,18 @@ TEST_F(ExportManagerUTest, ShouldBuildProcessorDependencyClosure)
     Analysis::Infra::RuntimeProcessCollection processes;
     TopoBuildContext context;
     context.scopeContexts["export"] = std::make_shared<Analysis::Infra::Context>();
-    context.scopeInventories["export"] = std::make_shared<DataInventory>();
+    DataInventory::GetInstance().Reset();
     context.profPath = PROF_PATH;
     TopoGraphBuilder builder;
     ASSERT_TRUE(builder.Build(context, {{TopoNodeStage::DATA_PROCESSING, PROCESSOR_NAME_OVERLAP_ANALYSIS}}, processes));
 
-    EXPECT_EQ(processes.size(), 5UL);
+    EXPECT_EQ(processes.size(), 6UL);
     bool overlapFound = false;
     for (const auto& process : processes) {
         if (process.second.processName == PROCESSOR_NAME_OVERLAP_ANALYSIS) {
             overlapFound = true;
-            EXPECT_EQ(process.second.processDependence.size(), 3UL);
-            EXPECT_EQ(process.second.paramTypes.size(), 3UL);
+            EXPECT_EQ(process.second.processDependence.size(), 4UL);
+            EXPECT_EQ(process.second.paramTypes.size(), 4UL);
         }
         EXPECT_NE(process.second.processName, "DataProcessorCollector");
     }
@@ -775,7 +775,7 @@ TEST_F(ExportManagerUTest, ShouldBuildCombinedDbTimelineAndSummaryTopology)
     ASSERT_TRUE(File::CreateDir(dbOutputPath));
     TopoBuildContext context;
     context.scopeContexts["export"] = std::make_shared<Analysis::Infra::Context>();
-    context.scopeInventories["export"] = std::make_shared<DataInventory>();
+    DataInventory::GetInstance().Reset();
     context.profPath = PROF_PATH;
     context.dbPath = DBAssembler::MakeDBPath(dbOutputPath);
     Analysis::Infra::RuntimeProcessCollection processes;

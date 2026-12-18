@@ -60,9 +60,10 @@ AscendTaskData makeAscendTask(uint16_t deviceId, uint32_t streamId, uint32_t tas
     return data;
 }
 
-void injectSourceData(DataInventory &dataInventory, std::vector<TaskInfoData> taskInfo,
+void injectSourceData(std::vector<TaskInfoData> taskInfo,
                       std::vector<AscendTaskData> ascendTask)
 {
+    DataInventory& dataInventory = DataInventory::GetInstance();
     std::shared_ptr<std::vector<TaskInfoData>> taskInfoPtr;
     MAKE_SHARED_NO_OPERATION(taskInfoPtr, std::vector<TaskInfoData>, std::move(taskInfo));
     dataInventory.Inject(std::move(taskInfoPtr));
@@ -78,31 +79,37 @@ class TaskAssociationProcessorUTest : public testing::Test
 
 TEST_F(TaskAssociationProcessorUTest, TestRunShouldReturnTrueWhenSourceDataNotExist)
 {
+    DataInventory::GetInstance().Reset();
     auto processor = TaskAssociationProcessor("./task_association");
-    auto dataInventory = DataInventory();
-    EXPECT_TRUE(processor.Run(dataInventory, PROCESSOR_NAME_TASK_ASSOCIATION));
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
+    EXPECT_TRUE(processor.Run(PROCESSOR_NAME_TASK_ASSOCIATION));
     EXPECT_EQ(nullptr, dataInventory.GetPtr<AssociatedTaskCollection>());
 }
 
 TEST_F(TaskAssociationProcessorUTest, TestRunShouldReturnTrueWhenOnlyTaskInfoExist)
 {
-    auto dataInventory = DataInventory();
+    DataInventory::GetInstance().Reset();
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     std::vector<TaskInfoData> taskInfo{makeTaskInfo(0, 1, 1, "MatMul", "AI_CORE")};
     std::shared_ptr<std::vector<TaskInfoData>> taskInfoPtr;
     MAKE_SHARED_NO_OPERATION(taskInfoPtr, std::vector<TaskInfoData>, std::move(taskInfo));
     dataInventory.Inject(std::move(taskInfoPtr));
     auto processor = TaskAssociationProcessor("./task_association");
-    EXPECT_TRUE(processor.Run(dataInventory, PROCESSOR_NAME_TASK_ASSOCIATION));
+    EXPECT_TRUE(processor.Run(PROCESSOR_NAME_TASK_ASSOCIATION));
     EXPECT_EQ(nullptr, dataInventory.GetPtr<AssociatedTaskCollection>());
 }
 
 TEST_F(TaskAssociationProcessorUTest, TestRunShouldKeepMatchedTaskExcludedFromOpSummary)
 {
-    auto dataInventory = DataInventory();
-    injectSourceData(dataInventory, {makeTaskInfo(0, 1, 1, "MatMul", "COMMUNICATION")},
+    DataInventory::GetInstance().Reset();
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
+    injectSourceData({makeTaskInfo(0, 1, 1, "MatMul", "COMMUNICATION")},
                      {makeAscendTask(0, 1, 1, 1000.0)});
     auto processor = TaskAssociationProcessor("./task_association");
-    EXPECT_TRUE(processor.Run(dataInventory, PROCESSOR_NAME_TASK_ASSOCIATION));
+    EXPECT_TRUE(processor.Run(PROCESSOR_NAME_TASK_ASSOCIATION));
     auto res = dataInventory.GetPtr<AssociatedTaskCollection>();
     ASSERT_NE(nullptr, res);
     ASSERT_EQ(1ul, res->records.size());
@@ -111,8 +118,10 @@ TEST_F(TaskAssociationProcessorUTest, TestRunShouldKeepMatchedTaskExcludedFromOp
 
 TEST_F(TaskAssociationProcessorUTest, TestRunShouldKeepAllMatchedTasksAndMarkOpSummaryRecords)
 {
-    auto dataInventory = DataInventory();
-    injectSourceData(dataInventory,
+    DataInventory::GetInstance().Reset();
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
+    injectSourceData(
                      {makeTaskInfo(0, 1, 1, "MatMul", "AI_CORE", 0, 0, "mm"),
                       makeTaskInfo(0, 1, 2, "AllReduce", "COMMUNICATION", 0, 0, "opAivKernel"),
                       makeTaskInfo(0, 1, 3, "AllReduce", "COMMUNICATION", 0, 0, "opNormal"),
@@ -122,7 +131,7 @@ TEST_F(TaskAssociationProcessorUTest, TestRunShouldKeepAllMatchedTasksAndMarkOpS
                       makeAscendTask(0, 1, 3, 7000.0), makeAscendTask(0, 1, 4, 1000.0),
                       makeAscendTask(0, 1, 5, 5000.0), makeAscendTask(0, 9, 9, 4000.0)});
     auto processor = TaskAssociationProcessor("./task_association");
-    EXPECT_TRUE(processor.Run(dataInventory, PROCESSOR_NAME_TASK_ASSOCIATION));
+    EXPECT_TRUE(processor.Run(PROCESSOR_NAME_TASK_ASSOCIATION));
     auto res = dataInventory.GetPtr<AssociatedTaskCollection>();
     ASSERT_NE(nullptr, res);
     ASSERT_EQ(5ul, res->records.size());
@@ -141,17 +150,19 @@ TEST_F(TaskAssociationProcessorUTest, TestRunShouldKeepAllMatchedTasksAndMarkOpS
 
 TEST_F(TaskAssociationProcessorUTest, TestRunShouldSkipMatchedTaskWithReversedTimeRange)
 {
+    DataInventory::GetInstance().Reset();
     auto invalidTask = makeAscendTask(0, 1, 1, 1000.0);
     invalidTask.timestamp = 2000;
     invalidTask.end = 1000;
-    auto dataInventory = DataInventory();
-    injectSourceData(dataInventory,
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
+    injectSourceData(
                      {makeTaskInfo(0, 1, 1, "InvalidTime", "AI_CORE"),
                       makeTaskInfo(0, 1, 2, "MatMul", "AI_CORE")},
                      {invalidTask, makeAscendTask(0, 1, 2, 3000.0)});
 
     auto processor = TaskAssociationProcessor("./task_association");
-    EXPECT_TRUE(processor.Run(dataInventory, PROCESSOR_NAME_TASK_ASSOCIATION));
+    EXPECT_TRUE(processor.Run(PROCESSOR_NAME_TASK_ASSOCIATION));
     auto res = dataInventory.GetPtr<AssociatedTaskCollection>();
     ASSERT_NE(nullptr, res);
     ASSERT_EQ(1ul, res->records.size());
@@ -161,8 +172,10 @@ TEST_F(TaskAssociationProcessorUTest, TestRunShouldSkipMatchedTaskWithReversedTi
 
 TEST_F(TaskAssociationProcessorUTest, TestRunShouldMatchOnlyCompleteTaskId)
 {
-    auto dataInventory = DataInventory();
-    injectSourceData(dataInventory,
+    DataInventory::GetInstance().Reset();
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
+    injectSourceData(
                      {makeTaskInfo(0, 1, 7, "DeviceZero", "AI_CORE", 0, 0),
                       makeTaskInfo(1, 1, 7, "DeviceOne", "AI_CORE", 0, 0),
                       makeTaskInfo(0, 1, 7, "BatchOne", "AI_CORE", 1, 0),
@@ -171,7 +184,7 @@ TEST_F(TaskAssociationProcessorUTest, TestRunShouldMatchOnlyCompleteTaskId)
                       makeAscendTask(0, 1, 7, 1000.0, 1, 0), makeAscendTask(0, 1, 7, 1000.0, 0, 1)});
 
     auto processor = TaskAssociationProcessor("./task_association");
-    EXPECT_TRUE(processor.Run(dataInventory, PROCESSOR_NAME_TASK_ASSOCIATION));
+    EXPECT_TRUE(processor.Run(PROCESSOR_NAME_TASK_ASSOCIATION));
     auto res = dataInventory.GetPtr<AssociatedTaskCollection>();
     ASSERT_NE(nullptr, res);
     ASSERT_EQ(4ul, res->records.size());

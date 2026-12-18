@@ -132,9 +132,11 @@ class SysIOProcessorUTest : public testing::Test
 
 TEST_F(SysIOProcessorUTest, TestNicRunShouldReturnTrueWhenProcessorRunSuccess)
 {
+    DataInventory::GetInstance().Reset();
     auto processor = NicProcessor(PROF_DIR);
-    DataInventory dataInventory;
-    EXPECT_TRUE(processor.Run(dataInventory, PROCESSOR_NAME_NIC));
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
+    EXPECT_TRUE(processor.Run(PROCESSOR_NAME_NIC));
     // 通信类带宽按 1000 换算：原始 200000 MB/s -> 200000 * 10^6 = 2e11 B/s
     auto nicData = dataInventory.GetPtr<std::vector<NicOriginalData>>();
     ASSERT_NE(nicData, nullptr);
@@ -145,114 +147,130 @@ TEST_F(SysIOProcessorUTest, TestNicRunShouldReturnTrueWhenProcessorRunSuccess)
 
 TEST_F(SysIOProcessorUTest, TestRoceRunShouldReturnTrueWhenProcessorRunSuccess)
 {
+    DataInventory::GetInstance().Reset();
     auto processor = RoCEProcessor(PROF_DIR);
-    DataInventory dataInventory;
-    EXPECT_TRUE(processor.Run(dataInventory, PROCESSOR_NAME_ROCE));
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
+    EXPECT_TRUE(processor.Run(PROCESSOR_NAME_ROCE));
 }
 
 TEST_F(SysIOProcessorUTest, TestNicTimelineRunShouldReturnTrueWhenProcessorRunSuccess)
 {
+    DataInventory::GetInstance().Reset();
     auto processor = NicTimelineProcessor(PROF_DIR);
-    DataInventory dataInventory;
-    EXPECT_TRUE(processor.Run(dataInventory, PROCESSOR_NAME_NIC_TIMELINE));
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
+    EXPECT_TRUE(processor.Run(PROCESSOR_NAME_NIC_TIMELINE));
 }
 
 TEST_F(SysIOProcessorUTest, TestRoceTimelineRunShouldReturnTrueWhenProcessorRunSuccess)
 {
+    DataInventory::GetInstance().Reset();
     auto processor = RoCETimelineProcessor(PROF_DIR);
-    DataInventory dataInventory;
-    EXPECT_TRUE(processor.Run(dataInventory, PROCESSOR_NAME_ROCE_TIMELINE));
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
+    EXPECT_TRUE(processor.Run(PROCESSOR_NAME_ROCE_TIMELINE));
 }
 
 TEST_F(SysIOProcessorUTest, TestRunShouldReturnFalseWhenSysIOProcessorFail)
 {
+    DataInventory::GetInstance().Reset();
     auto processor = NicProcessor(PROF_DIR);
-    DataInventory dataInventory;
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     // 获取host侧的时间信息失败
     MOCKER_CPP(&Context::GetProfTimeRecordInfo).stubs().will(returnValue(false));
-    EXPECT_FALSE(processor.Run(dataInventory, PROCESSOR_NAME_NIC));
+    EXPECT_FALSE(processor.Run(PROCESSOR_NAME_NIC));
     MOCKER_CPP(&Context::GetProfTimeRecordInfo).reset();
     // 获取deviceID失败，返回HOST_ID（64）
     MOCKER_CPP(&GetDeviceIdByDevicePath).stubs().will(returnValue(static_cast<uint16_t>(HOST_ID)));
-    EXPECT_FALSE(processor.Run(dataInventory, PROCESSOR_NAME_NIC));
+    EXPECT_FALSE(processor.Run(PROCESSOR_NAME_NIC));
     MOCKER_CPP(&GetDeviceIdByDevicePath).reset();
     // 创建dbRunner的shared_ptr失败
     MOCKER_CPP(&DBInfo::ConstructDBRunner).stubs().will(returnValue(false));
-    EXPECT_FALSE(processor.Run(dataInventory, PROCESSOR_NAME_NIC));
+    EXPECT_FALSE(processor.Run(PROCESSOR_NAME_NIC));
     MOCKER_CPP(&DBInfo::ConstructDBRunner).reset();
     // NicOriginalData表不存在
     MOCKER_CPP(&DataProcessor::CheckPathAndTable).stubs().will(returnValue(CHECK_FAILED));
-    EXPECT_FALSE(processor.Run(dataInventory, PROCESSOR_NAME_NIC));
+    EXPECT_FALSE(processor.Run(PROCESSOR_NAME_NIC));
     MOCKER_CPP(&DataProcessor::CheckPathAndTable).reset();
     // NicReportData表不存在
     MOCKER_CPP(&DataProcessor::CheckPathAndTable)
         .stubs()
         .will(returnValue(CHECK_SUCCESS))
         .then(returnValue(CHECK_FAILED));
-    EXPECT_FALSE(processor.Run(dataInventory, PROCESSOR_NAME_NIC));
+    EXPECT_FALSE(processor.Run(PROCESSOR_NAME_NIC));
     MOCKER_CPP(&DataProcessor::CheckPathAndTable).reset();
 }
 
 TEST_F(SysIOProcessorUTest, TestProcessDataShouldReturnEmptyVectorWhenSysIOProcessorFail)
 {
+    DataInventory::GetInstance().Reset();
     auto processor = NicProcessor(PROF_DIR);
-    DataInventory dataInventory;
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     // 时间相关信息不存在
     MOCKER_CPP(&Context::GetClockMonotonicRaw).stubs().will(returnValue(false));
-    EXPECT_FALSE(processor.Run(dataInventory, PROCESSOR_NAME_NIC));
+    EXPECT_FALSE(processor.Run(PROCESSOR_NAME_NIC));
     MOCKER_CPP(&Context::GetClockMonotonicRaw).reset();
     // LoadData failed
     MOCKER_CPP(&OriSysIOData::empty).stubs().will(returnValue(true));
-    EXPECT_FALSE(processor.Run(dataInventory, PROCESSOR_NAME_NIC));
+    EXPECT_FALSE(processor.Run(PROCESSOR_NAME_NIC));
     MOCKER_CPP(&OriSysIOData::empty).reset();
     // Reserve failed
     Analysis::Test::StubReserveFailureForVector<std::vector<SysIOOriginalData>>();
-    EXPECT_FALSE(processor.Run(dataInventory, PROCESSOR_NAME_NIC));
+    EXPECT_FALSE(processor.Run(PROCESSOR_NAME_NIC));
     Analysis::Test::ResetReserveFailureForVector<std::vector<SysIOOriginalData>>();
 }
 
 TEST_F(SysIOProcessorUTest, TestProcessSummaryDataShouldReturnEmptyVectorWhenQueryDataFailed)
 {
+    DataInventory::GetInstance().Reset();
     auto processor = NicProcessor(PROF_DIR);
-    DataInventory dataInventory;
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     // 取到的数据为空
     MOCKER_CPP(&OriSysIOReportData::empty).stubs().will(returnValue(true));
-    EXPECT_FALSE(processor.Run(dataInventory, PROCESSOR_NAME_NIC));
+    EXPECT_FALSE(processor.Run(PROCESSOR_NAME_NIC));
     MOCKER_CPP(&OriSysIOReportData::empty).reset();
 }
 
 TEST_F(SysIOProcessorUTest, TestRunShouldReturnFalseWhenSysIOTimelineProcessorFail)
 {
+    DataInventory::GetInstance().Reset();
     auto processor = NicTimelineProcessor(PROF_DIR);
-    DataInventory dataInventory;
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     // 获取host侧的时间信息失败
     MOCKER_CPP(&Context::GetProfTimeRecordInfo).stubs().will(returnValue(false));
-    EXPECT_FALSE(processor.Run(dataInventory, PROCESSOR_NAME_NIC_TIMELINE));
+    EXPECT_FALSE(processor.Run(PROCESSOR_NAME_NIC_TIMELINE));
     MOCKER_CPP(&Context::GetProfTimeRecordInfo).reset();
     // 获取Monotonic信息失败
     MOCKER_CPP(&Context::GetClockMonotonicRaw).stubs().will(returnValue(false));
-    EXPECT_FALSE(processor.Run(dataInventory, PROCESSOR_NAME_NIC_TIMELINE));
+    EXPECT_FALSE(processor.Run(PROCESSOR_NAME_NIC_TIMELINE));
     MOCKER_CPP(&Context::GetClockMonotonicRaw).reset();
     // 获取deviceID失败，返回HOST_ID（64）
     MOCKER_CPP(&GetDeviceIdByDevicePath).stubs().will(returnValue(static_cast<uint16_t>(HOST_ID)));
-    EXPECT_FALSE(processor.Run(dataInventory, PROCESSOR_NAME_NIC_TIMELINE));
+    EXPECT_FALSE(processor.Run(PROCESSOR_NAME_NIC_TIMELINE));
     MOCKER_CPP(&GetDeviceIdByDevicePath).reset();
     // 创建dbRunner的shared_ptr失败
     MOCKER_CPP(&DBInfo::ConstructDBRunner).stubs().will(returnValue(false));
-    EXPECT_FALSE(processor.Run(dataInventory, PROCESSOR_NAME_NIC_TIMELINE));
+    EXPECT_FALSE(processor.Run(PROCESSOR_NAME_NIC_TIMELINE));
     MOCKER_CPP(&DBInfo::ConstructDBRunner).reset();
     // NicReceiveSend表不存在
     MOCKER_CPP(&DataProcessor::CheckPathAndTable).stubs().will(returnValue(CHECK_FAILED));
-    EXPECT_FALSE(processor.Run(dataInventory, PROCESSOR_NAME_NIC_TIMELINE));
+    EXPECT_FALSE(processor.Run(PROCESSOR_NAME_NIC_TIMELINE));
     MOCKER_CPP(&DataProcessor::CheckPathAndTable).reset();
 }
 
 TEST_F(SysIOProcessorUTest, TestRunShouldReturnFalseWhenFormatDataFail)
 {
+    DataInventory::GetInstance().Reset();
     auto processor = NicTimelineProcessor(PROF_DIR);
-    DataInventory dataInventory;
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     Analysis::Test::StubReserveFailureForVector<std::vector<SysIOReceiveSendData>>();
-    EXPECT_FALSE(processor.Run(dataInventory, PROCESSOR_NAME_NIC_TIMELINE));
+    EXPECT_FALSE(processor.Run(PROCESSOR_NAME_NIC_TIMELINE));
     Analysis::Test::ResetReserveFailureForVector<std::vector<SysIOReceiveSendData>>();
 }
 
@@ -278,9 +296,11 @@ const SysIOReportDataFormat SYS_IO_REPORT_DATA_IN_WINDOW = {
 
 TEST_F(SysIOProcessorUTest, TestNicOriginalDataShouldMapTimestampAndScaleBandwidth)
 {
+    DataInventory::GetInstance().Reset();
     auto processor = NicProcessor(PROF_DIR);
-    DataInventory dataInventory;
-    ASSERT_TRUE(processor.Run(dataInventory, PROCESSOR_NAME_NIC));
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
+    ASSERT_TRUE(processor.Run(PROCESSOR_NAME_NIC));
     auto nicData = dataInventory.GetPtr<std::vector<NicOriginalData>>();
     ASSERT_NE(nicData, nullptr);
     ASSERT_EQ(1U, nicData->size());
@@ -305,6 +325,7 @@ TEST_F(SysIOProcessorUTest, TestNicOriginalDataShouldMapTimestampAndScaleBandwid
 
 TEST_F(SysIOProcessorUTest, TestNicReportDataShouldConvertDurationToLocalTimestamp)
 {
+    DataInventory::GetInstance().Reset();
     // 独立 PROF 目录：需要一条落在采集窗口内的 report 记录，避免污染既有 fixture
     const std::string profDir = File::PathJoin({SYS_IO_DIR, "PROF_REPORT"});
     ASSERT_TRUE(File::CreateDir(profDir));
@@ -317,8 +338,9 @@ TEST_F(SysIOProcessorUTest, TestNicReportDataShouldConvertDurationToLocalTimesta
     ASSERT_TRUE(dbRunner.InsertData("NicReportData", SYS_IO_REPORT_DATA_IN_WINDOW));
 
     auto processor = NicProcessor(profDir);
-    DataInventory dataInventory;
-    EXPECT_TRUE(processor.Run(dataInventory, PROCESSOR_NAME_NIC));
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
+    EXPECT_TRUE(processor.Run(PROCESSOR_NAME_NIC));
     auto reportData = dataInventory.GetPtr<std::vector<NicReportData>>();
     ASSERT_NE(reportData, nullptr);
     ASSERT_EQ(1U, reportData->size());

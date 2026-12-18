@@ -42,13 +42,15 @@ private:
 
 class TestProcess : public Process {
 public:
-    explicit TestProcess(std::function<uint32_t(DataInventory&, const Context&)> action) : action_(std::move(action)) {}
+    explicit TestProcess(std::function<uint32_t(const Context&)> action) : action_(std::move(action)) {}
 private:
-    uint32_t ProcessEntry(DataInventory& inventory, const Context& context) override { return action_(inventory, context); }
-    std::function<uint32_t(DataInventory&, const Context&)> action_;
+    uint32_t ProcessEntry(const Context& context) override {
+        return action_(context);
+    }
+    std::function<uint32_t(const Context&)> action_;
 };
 
-ProcessCreator Action(std::function<uint32_t(DataInventory&, const Context&)> action)
+ProcessCreator Action(std::function<uint32_t(const Context&)> action)
 {
     return [action]() -> std::unique_ptr<Process> { return std::unique_ptr<Process>(new TestProcess(action)); };
 }
@@ -58,8 +60,10 @@ TopoNodeCreatorFactory Factory(ProcessCreator creator)
 }
 void BindTest(TopoBuildContext& context, const std::string& scope, uint32_t chip)
 {
-    context.scopeContexts[scope] = std::make_shared<TestContext>(chip);
-    context.scopeInventories[scope] = std::make_shared<DataInventory>();
+    auto testContext = std::make_shared<TestContext>(chip);
+    // 数据中心为进程级单例：设备侧数据按 deviceId 切分，scope 需绑定各自的 deviceId。
+    testContext->SetDeviceId(scope == "device_1" ? 1 : 0);
+    context.scopeContexts[scope] = testContext;
     context.scopeChips[scope] = chip;
 }
 RuntimeProcessInfo Node(ProcessCreator action, const std::string& scope = "device_0")
@@ -68,12 +72,11 @@ RuntimeProcessInfo Node(ProcessCreator action, const std::string& scope = "devic
     info.creator = std::move(action);
     info.scope = scope;
     info.context = std::make_shared<TestContext>(5);
-    info.inventory = std::make_shared<DataInventory>();
     info.processName = "test";
     info.mandatory = true;
     return info;
 }
-uint32_t Success(DataInventory&, const Context&) { return ANALYSIS_OK; }
+uint32_t Success(const Context&) { return ANALYSIS_OK; }
 
 TopoNodeDefinition RegisteredDeviceDefinition()
 {
@@ -86,7 +89,7 @@ TopoNodeDefinition RegisteredDeviceDefinition()
     definition.opensDeviceScope = true;
     definition.creatorFactory = [](const TopoBuildContext& context) {
         const auto path = context.scopePaths.at(context.currentScope);
-        return Action([path](DataInventory&, const Context& device) {
+        return Action([path](const Context& device) {
             return path == std::to_string(device.GetChipID()) ? ANALYSIS_OK : ANALYSIS_ERROR;
         });
     };
@@ -95,7 +98,7 @@ TopoNodeDefinition RegisteredDeviceDefinition()
 REGISTER_TOPO_NODE_DEFINITION(RegisteredDeviceDefinition());
 
 REGISTER_TOPO_NODE_SEQUENCE(typeid(void), TOPO_NODE(FLOW_CONTROL, "RuntimeTest.MacroFailure"), true,
-                            Factory(Action([](DataInventory&, const Context&) { return ANALYSIS_ERROR; })),
+                            Factory(Action([](const Context&) { return ANALYSIS_ERROR; })),
                             TOPO_DEPS(), nullptr);
 REGISTER_TOPO_NODE_SEQUENCE(typeid(void), TOPO_NODE(FLOW_CONTROL, "RuntimeTest.MacroDefault"), true,
                             Factory(Action(Success)), TOPO_DEPS(TOPO_NODE(FLOW_CONTROL, "RuntimeTest.MacroFailure")),
@@ -173,8 +176,9 @@ TEST(RuntimeTopology, ReusesDefinitionWithIndependentDeviceBindings)
     producer.id = {TopoNodeStage::DEVICE_PROCESSING, "producer"};
     producer.scopeKind = TopoScopeKind::DEVICE;
     producer.mandatory = true;
-    producer.creatorFactory = Factory(Action([](DataInventory& inventory, const Context& ctx) {
-        return inventory.Inject(std::make_shared<int>(ctx.GetChipID())) ? ANALYSIS_OK : ANALYSIS_ERROR;
+    producer.creatorFactory = Factory(Action([](const Context& ctx) {
+        DataInventory& inventory = DataInventory::GetInstance();
+        return inventory.Inject(std::make_shared<int>(ctx.GetChipID()), ctx.GetDeviceId()) ? ANALYSIS_OK : ANALYSIS_ERROR;
     }));
     TopoNodeDefinition consumer;
     consumer.id = {TopoNodeStage::DEVICE_PROCESSING, "consumer"};
@@ -182,8 +186,9 @@ TEST(RuntimeTopology, ReusesDefinitionWithIndependentDeviceBindings)
     consumer.mandatory = true;
     consumer.inputDataTypes = {typeid(int)};
     consumer.processDependencies = {producer.id};
-    consumer.creatorFactory = Factory(Action([&](DataInventory& inventory, const Context& ctx) {
-        auto value = inventory.GetPtr<int>();
+    consumer.creatorFactory = Factory(Action([&](const Context& ctx) {
+        DataInventory& inventory = DataInventory::GetInstance();
+        auto value = inventory.GetPtr<int>(ctx.GetDeviceId());
         if (!value || *value != static_cast<int>(ctx.GetChipID())) { return ANALYSIS_ERROR; }
         ++reads;
         return ANALYSIS_OK;
@@ -200,8 +205,7 @@ TEST(RuntimeTopology, ReusesDefinitionWithIndependentDeviceBindings)
     ProcessControl executor(graph);
     EXPECT_TRUE(executor.ExecuteProcess());
     EXPECT_EQ(reads, 2);
-    EXPECT_EQ(context.scopeInventories.at("device_0")->Size(), 0U);
-    EXPECT_EQ(context.scopeInventories.at("device_1")->Size(), 0U);
+    EXPECT_EQ(DataInventory::GetInstance().Size(), 0U);
     std::string log;
     RecordProcessStat(executor.GetExecuteStat(), "PROF_test", log);
     EXPECT_NE(log.find("device_0/consumer"), std::string::npos);
@@ -215,12 +219,12 @@ TEST(RuntimeTopology, FastDeviceAdvancesWhileOtherDeviceStillRunning)
     std::condition_variable changed;
     bool childRan = false;
     RuntimeProcessCollection graph;
-    graph.emplace(1, Node(Action([&](DataInventory&, const Context&) {
+    graph.emplace(1, Node(Action([&](const Context&) {
         std::unique_lock<std::mutex> lock(mutex);
         return changed.wait_for(lock, std::chrono::seconds(3), [&] { return childRan; }) ? ANALYSIS_OK : ANALYSIS_ERROR;
     }), "device_1"));
     graph.emplace(2, Node(Action(Success)));
-    auto child = Node(Action([&](DataInventory&, const Context&) {
+    auto child = Node(Action([&](const Context&) {
         std::lock_guard<std::mutex> lock(mutex);
         childRan = true;
         changed.notify_all();
@@ -243,7 +247,7 @@ TEST(RuntimeTopology, SharedExportDependencyRunsOnce)
     int calls = 0;
     TopoNodeDefinition shared;
     shared.id = {TopoNodeStage::DATA_PROCESSING, "shared"};
-    shared.creatorFactory = Factory(Action([&](DataInventory&, const Context&) { ++calls; return ANALYSIS_OK; }));
+    shared.creatorFactory = Factory(Action([&](const Context&) { ++calls; return ANALYSIS_OK; }));
     definitions.emplace(shared.id, shared);
     std::vector<TopoNodeId> roots;
     for (const auto& name : {"db", "timeline", "summary"}) {
@@ -310,13 +314,13 @@ TEST(RuntimeTopology, ScopedOverridesApplyToUnscopedDependencies)
     TopoNodeDefinition init;
     init.id = {TopoNodeStage::FLOW_CONTROL, "runtime-init", "export"};
     init.mandatory = true;
-    init.creatorFactory = Factory(Action([&](DataInventory&, const Context&) { initialized = true; return ANALYSIS_OK; }));
+    init.creatorFactory = Factory(Action([&](const Context&) { initialized = true; return ANALYSIS_OK; }));
     definitions.emplace(init.id, init);
     TopoNodeDefinition consumer;
     consumer.id = {TopoNodeStage::DATA_PROCESSING, "scoped-processor", "export"};
     consumer.mandatory = true;
     consumer.processDependencies = {init.id};
-    consumer.creatorFactory = Factory(Action([&](DataInventory&, const Context&) { return initialized ? ANALYSIS_OK : ANALYSIS_ERROR; }));
+    consumer.creatorFactory = Factory(Action([&](const Context&) { return initialized ? ANALYSIS_OK : ANALYSIS_ERROR; }));
     // A static definition supplies the scope classification; the request adds the lifecycle dependency.
     auto base = consumer;
     base.id.scope.clear();
@@ -340,14 +344,14 @@ TEST(RuntimeTopology, RequiredFailureDrainsAlreadyRunningWork)
     bool failureReturned = false;
     std::atomic<bool> peerFinished{false};
     RuntimeProcessCollection graph;
-    graph.emplace(1, Node(Action([&](DataInventory&, const Context&) {
+    graph.emplace(1, Node(Action([&](const Context&) {
         std::unique_lock<std::mutex> lock(mutex);
         if (!changed.wait_for(lock, std::chrono::seconds(3), [&] { return peerStarted; })) { return ANALYSIS_ERROR; }
         failureReturned = true;
         changed.notify_all();
         return ANALYSIS_ERROR;
     })));
-    graph.emplace(2, Node(Action([&](DataInventory&, const Context&) {
+    graph.emplace(2, Node(Action([&](const Context&) {
         std::unique_lock<std::mutex> lock(mutex);
         peerStarted = true;
         changed.notify_all();
@@ -393,11 +397,11 @@ TEST(RuntimeTopology, NullCreatorResultIsFailure)
 TEST(RuntimeTopology, ExceptionsPropagateAndFailedOptionalProducerBlocksRequiredConsumer)
 {
     RuntimeProcessCollection graph;
-    auto producer = Node(Action([](DataInventory&, const Context&) -> uint32_t { throw std::runtime_error("bad input"); }));
+    auto producer = Node(Action([](const Context&) -> uint32_t { throw std::runtime_error("bad input"); }));
     producer.mandatory = false;
     graph.emplace(1, producer);
     std::atomic<bool> ran{false};
-    auto consumer = Node(Action([&](DataInventory&, const Context&) { ran = true; return ANALYSIS_OK; }));
+    auto consumer = Node(Action([&](const Context&) { ran = true; return ANALYSIS_OK; }));
     consumer.processDependence = {1};
     graph.emplace(2, consumer);
     ProcessControl executor(graph);
@@ -409,7 +413,7 @@ TEST(RuntimeTopology, ExceptionsPropagateAndFailedOptionalProducerBlocksRequired
 TEST(RuntimeTopology, FailureLogsIdentifyExecutedProducerWithoutBlamingBlockedConsumer)
 {
     RuntimeProcessCollection graph;
-    auto producer = Node(Action([](DataInventory&, const Context&) { return 0x2aU; }));
+    auto producer = Node(Action([](const Context&) { return 0x2aU; }));
     producer.processName = "optional_parser";
     producer.context = std::make_shared<TestContext>(15);
     producer.mandatory = false;
@@ -451,7 +455,7 @@ TEST(RuntimeTopology, RequiredBlockedNodeReportsDistinctRootFailuresAcrossDepend
     RuntimeProcessCollection graph;
     for (RuntimeProcessKey key : {1U, 2U})
     {
-        auto producer = Node(Action([](DataInventory&, const Context&) { return 0x2aU; }),
+        auto producer = Node(Action([](const Context&) { return 0x2aU; }),
                              "device_" + std::to_string(key));
         producer.processName = "parser";
         producer.mandatory = false;
@@ -485,7 +489,7 @@ TEST(RuntimeTopology, RequiredBlockedNodeReportsDistinctRootFailuresAcrossDepend
 TEST(RuntimeTopology, StageQualifiedLabelsKeepSharedNamesDistinguishable)
 {
     RuntimeProcessCollection graph;
-    auto processor = Node(Action([](DataInventory&, const Context&) { return 0x2aU; }));
+    auto processor = Node(Action([](const Context&) { return 0x2aU; }));
     processor.processName = "FusionOp";
     processor.stage = TopoNodeStage::DATA_PROCESSING;
     processor.mandatory = false;
@@ -566,7 +570,7 @@ TEST(RuntimeTopology, DfxStopDoesNotPromoteUnrelatedOptionalFailureToOverallErro
         std::string name_ = "parser";
     };
     RuntimeProcessCollection graph;
-    auto optional = Node(Action([](DataInventory&, const Context&) { return ANALYSIS_ERROR; }));
+    auto optional = Node(Action([](const Context&) { return ANALYSIS_ERROR; }));
     optional.mandatory = false;
     graph.emplace(1, optional);
     auto parser = Node(Action(Success));
@@ -602,7 +606,7 @@ TEST(RuntimeTopology, DeviceLimitReleasesAfterLastNodeWithoutCompletionCallbacks
         {
             completedBranches[index] = 0;
             const auto scope = "device_" + std::to_string(index);
-            auto init = Node(Action([&](DataInventory&, const Context&)
+            auto init = Node(Action([&](const Context&)
             {
                 const int count = ++active;
                 maximum = std::max(maximum.load(), count);
@@ -613,7 +617,7 @@ TEST(RuntimeTopology, DeviceLimitReleasesAfterLastNodeWithoutCompletionCallbacks
             for (uint64_t branch = 0; branch < 2; ++branch)
             {
                 const bool fail = optionalFailure && branch == 1;
-                auto work = Node(Action([&, index, fail](DataInventory&, const Context&)
+                auto work = Node(Action([&, index, fail](const Context&)
                 {
                     if (++completedBranches[index] == 2) { --active; }
                     return fail ? ANALYSIS_ERROR : ANALYSIS_OK;
@@ -639,7 +643,7 @@ TEST(RuntimeTopology, ExclusiveResourcesAreAcquiredBeforeWorkerDispatch)
     std::atomic<int> active{0};
     std::atomic<bool> overlap{false};
     for (uint64_t key = 1; key <= 12; ++key) {
-        auto node = Node(Action([&](DataInventory&, const Context&) {
+        auto node = Node(Action([&](const Context&) {
             if (++active != 1) { overlap = true; }
             for (int index = 0; index < 100; ++index) { std::this_thread::yield(); }
             --active;
@@ -688,7 +692,7 @@ TEST(RuntimeTopology, CoarseDeviceBodiesRunExistingSchedulerBeforeSharedExport)
     host.id = {TopoNodeStage::HOST_PROCESSING, "HostC", "host"};
     host.scopeKind = TopoScopeKind::HOST;
     host.mandatory = true;
-    host.creatorFactory = Factory(Action([&](DataInventory&, const Context&) { ++hosts; return ANALYSIS_OK; }));
+    host.creatorFactory = Factory(Action([&](const Context&) { ++hosts; return ANALYSIS_OK; }));
     definitions.emplace(host.id, host);
     TopoNodeDefinition device;
     device.id = {TopoNodeStage::DEVICE_PROCESSING, "DeviceC"};
@@ -696,21 +700,21 @@ TEST(RuntimeTopology, CoarseDeviceBodiesRunExistingSchedulerBeforeSharedExport)
     device.mandatory = true;
     device.processDependencies = {host.id};
     device.opensDeviceScope = true;
-    device.creatorFactory = Factory(Action([&](DataInventory&, const Context& ctx) {
+    device.creatorFactory = Factory(Action([&](const Context& ctx) {
         if (hosts != 1) { return ANALYSIS_ERROR; }
-        auto internal = std::make_shared<DataInventory>();
         RuntimeProcessCollection operations;
-        operations.emplace(1, RuntimeProcessInfo{Action([](DataInventory& data, const Context& chip) {
+        operations.emplace(1, RuntimeProcessInfo{Action([](const Context& chip) {
+            DataInventory& data = DataInventory::GetInstance();
             return data.Inject(std::make_shared<int>(chip.GetChipID())) ? ANALYSIS_OK : ANALYSIS_ERROR;
         }), {}, {}, {CHIP_ID_ALL}, "Parser", true});
-        operations.emplace(2, RuntimeProcessInfo{Action([](DataInventory& data, const Context& chip) {
+        operations.emplace(2, RuntimeProcessInfo{Action([](const Context& chip) {
+            DataInventory& data = DataInventory::GetInstance();
             const auto value = data.GetPtr<int>();
             return value && *value == static_cast<int>(chip.GetChipID()) ? ANALYSIS_OK : ANALYSIS_ERROR;
         }), {typeid(int)}, {1}, {CHIP_ID_ALL}, "Persistence", true});
         for (auto& operation : operations)
         {
             operation.second.context = std::make_shared<TestContext>(ctx.GetChipID());
-            operation.second.inventory = internal;
         }
         ProcessControlOptions options;
         options.maxWorkerThreads = 1;
@@ -725,7 +729,7 @@ TEST(RuntimeTopology, CoarseDeviceBodiesRunExistingSchedulerBeforeSharedExport)
     output.mandatory = true;
     output.processDependencies = {{device.id.stage, device.id.name, "device_0"},
                                   {device.id.stage, device.id.name, "device_1"}};
-    output.creatorFactory = Factory(Action([&](DataInventory&, const Context&) {
+    output.creatorFactory = Factory(Action([&](const Context&) {
         return devices == 2 ? ANALYSIS_OK : ANALYSIS_ERROR;
     }));
     definitions.emplace(output.id, output);
@@ -745,17 +749,16 @@ TEST(RuntimeTopology, CoarseDeviceBodiesRunExistingSchedulerBeforeSharedExport)
 TEST(RuntimeTopology, InnerNullProcessFailureBlocksCoarseDeviceExport)
 {
     RuntimeProcessCollection graph;
-    graph.emplace(1, Node(Action([](DataInventory&, const Context& ctx) {
+    graph.emplace(1, Node(Action([](const Context& ctx) {
         RuntimeProcessCollection operations;
         operations.emplace(1, RuntimeProcessInfo{[]() -> std::unique_ptr<Process> { return nullptr; },
                            {}, {}, {CHIP_ID_ALL}, "Parser", true});
         operations.at(1).context = std::make_shared<TestContext>(ctx.GetChipID());
-        operations.at(1).inventory = std::make_shared<DataInventory>();
         ProcessControl inner(operations);
         return inner.ExecuteProcess() ? ANALYSIS_OK : ANALYSIS_ERROR;
     })));
     std::atomic<bool> exported{false};
-    auto output = Node(Action([&](DataInventory&, const Context&) { exported = true; return ANALYSIS_OK; }), "export");
+    auto output = Node(Action([&](const Context&) { exported = true; return ANALYSIS_OK; }), "export");
     output.processDependence = {1};
     graph.emplace(2, output);
     ProcessControl executor(graph);
@@ -793,15 +796,17 @@ TopoNodeDefinition NativePersistence()
     auto definition =
         NativeDefinition("Config.Persistence",
                          Action(
-                             [](DataInventory& data, const Context& context)
+                             [](const Context& context)
                              {
-                                 const auto value = data.GetPtr<int>();
+                                 DataInventory& data = DataInventory::GetInstance();
+                                 const auto value = data.GetPtr<int>(context.GetDeviceId());
                                  if (!value || *value != static_cast<int>(context.GetChipID()))
                                  {
                                      return ANALYSIS_ERROR;
                                  }
                                  ++nativeProduced;
-                                 return data.Inject(std::make_shared<long>(*value)) ? ANALYSIS_OK : ANALYSIS_ERROR;
+                                 return data.Inject(std::make_shared<long>(*value), context.GetDeviceId()) ? ANALYSIS_OK
+                                                                                                          : ANALYSIS_ERROR;
                              }),
                          TOPO_DEPS(TOPO_NODE(DEVICE_PROCESSING, "Config.Parser")), {typeid(int)});
     definition.id.stage = TopoNodeStage::DEVICE_PERSISTENCE;
@@ -821,15 +826,20 @@ TopoNodeDefinition NativeAlternativeConsumer()
 REGISTER_TOPO_NODE_DEFINITION(NativeInit());
 REGISTER_TOPO_NODE_DEFINITION(NativeDefinition(
     "Config.Parser",
-    Action([](DataInventory& data, const Context& context)
-           { return data.Inject(std::make_shared<int>(context.GetChipID())) ? ANALYSIS_OK : ANALYSIS_ERROR; }),
+    Action([](const Context& context)
+           {
+               DataInventory& data = DataInventory::GetInstance();
+               return data.Inject(std::make_shared<int>(context.GetChipID()), context.GetDeviceId()) ? ANALYSIS_OK
+                                                                                                       : ANALYSIS_ERROR;
+           }),
     TOPO_DEPS(TOPO_NODE(DEVICE_PROCESSING, "Config.Init"))));
 REGISTER_TOPO_NODE_DEFINITION(NativePersistence());
 REGISTER_TOPO_NODE_DEFINITION(NativeDefinition("Config.Calculation",
                                                Action(
-                                                   [](DataInventory& data, const Context& context)
+                                                   [](const Context& context)
                                                    {
-                                                       const auto value = data.GetPtr<long>();
+                                                       DataInventory& data = DataInventory::GetInstance();
+                                                       const auto value = data.GetPtr<long>(context.GetDeviceId());
                                                        if (!value || *value != static_cast<long>(context.GetChipID()))
                                                        {
                                                            return ANALYSIS_ERROR;
@@ -847,10 +857,10 @@ REGISTER_TOPO_NODE_DEFINITION(NativeDefinition("Config.ModelV6", Action(Success)
                                                TOPO_DEPS(TOPO_NODE(DEVICE_PROCESSING, "Config.Init")), {}, {15}));
 REGISTER_TOPO_NODE_DEFINITION(NativeAlternativeConsumer());
 REGISTER_TOPO_NODE_DEFINITION(NativeDefinition("Config.Failure",
-                                               Action([](DataInventory&, const Context&) { return ANALYSIS_ERROR; })));
+                                               Action([](const Context&) { return ANALYSIS_ERROR; })));
 REGISTER_TOPO_NODE_DEFINITION(NativeDefinition("Config.FailedConsumer",
                                                Action(
-                                                   [](DataInventory&, const Context&)
+                                                   [](const Context&)
                                                    {
                                                        nativeConsumed = true;
                                                        return ANALYSIS_OK;
@@ -918,14 +928,14 @@ TEST(RuntimeTopology, NativeDevicesReleaseSlotsBeforeCrossDeviceExportAndPreserv
     BindTest(context, "device_0", 5);
     BindTest(context, "device_1", 15);
     context.scopeContexts["export"] = std::make_shared<TestContext>(0);
-    context.scopeInventories["export"] = std::make_shared<DataInventory>();
+    DataInventory::GetInstance().Reset();
     nativeProduced = 0;
     nativeComputed = 0;
     TopoNodeCollection definitions;
     TopoNodeDefinition output;
     output.id = {TopoNodeStage::DATA_PROCESSING, "Aggregate", "export"};
     output.creatorFactory =
-        Factory(Action([](DataInventory&, const Context&)
+        Factory(Action([](const Context&)
                        { return nativeProduced == 2 && nativeComputed == 2 ? ANALYSIS_OK : ANALYSIS_ERROR; }));
     std::vector<TopoNodeId> roots{output.id};
     for (const auto& scope : {"device_0", "device_1"}) {
@@ -976,7 +986,7 @@ TopoNodeDefinition ExportWithDeviceDependencies(std::vector<TopoNodeId> dependen
 void BindExport(TopoBuildContext& context)
 {
     context.scopeContexts["export"] = std::make_shared<TestContext>(0);
-    context.scopeInventories["export"] = std::make_shared<DataInventory>();
+    DataInventory::GetInstance().Reset();
 }
 }  // namespace
 
@@ -1071,9 +1081,9 @@ TEST(RuntimeTopology, StandaloneExportBuildDoesNotScheduleDeviceParsing)
 TEST(RuntimeTopology, MandatoryFailureOnlyBlocksDependentBranch)
 {
     RuntimeProcessCollection graph;
-    graph[1] = Node(Action([](DataInventory&, const Context&) { return ANALYSIS_ERROR; }));
+    graph[1] = Node(Action([](const Context&) { return ANALYSIS_ERROR; }));
     std::atomic<int> independent{0};
-    graph[2] = Node(Action([&](DataInventory&, const Context&) { ++independent; return ANALYSIS_OK; }));
+    graph[2] = Node(Action([&](const Context&) { ++independent; return ANALYSIS_OK; }));
     graph[2].completionDependence = {1};
     graph[3] = Node(Action(Success));
     graph[3].processDependence = {1};
@@ -1097,11 +1107,11 @@ TEST(RuntimeTopology, MandatoryFailureOnlyBlocksDependentBranch)
 TEST(RuntimeTopology, NoDataSkipsRequiredChainAndReleasesResourcesWithoutFailure)
 {
     RuntimeProcessCollection graph;
-    graph[1] = Node(Action([](DataInventory&, const Context&) { return ANALYSIS_SKIP; }));
+    graph[1] = Node(Action([](const Context&) { return ANALYSIS_SKIP; }));
     graph[1].opensDeviceScope = true;
     graph[1].resources = {"shared"};
     std::atomic<int> skippedRuns{0};
-    graph[2] = Node(Action([&](DataInventory&, const Context&) { ++skippedRuns; return ANALYSIS_OK; }));
+    graph[2] = Node(Action([&](const Context&) { ++skippedRuns; return ANALYSIS_OK; }));
     graph[2].processDependence = {1};
     graph[3] = Node(graph[2].creator);
     graph[3].processDependence = {2};
@@ -1110,7 +1120,7 @@ TEST(RuntimeTopology, NoDataSkipsRequiredChainAndReleasesResourcesWithoutFailure
     graph[4].opensDeviceScope = true;
     graph[4].resources = {"shared"};
     std::atomic<int> handled{0};
-    graph[5] = Node(Action([&](DataInventory&, const Context&) { ++handled; return ANALYSIS_OK; }), "export");
+    graph[5] = Node(Action([&](const Context&) { ++handled; return ANALYSIS_OK; }), "export");
     graph[5].processDependence = {3, 4};
     graph[5].runOnDependencyFailure = true;
     ProcessControlOptions options;
@@ -1150,8 +1160,8 @@ TEST(RuntimeTopology, FailedDependencyTakesPrecedenceOverNoData)
     {
         SCOPED_TRACE(reverse);
         RuntimeProcessCollection graph;
-        graph[1] = Node(Action([](DataInventory&, const Context&) { return ANALYSIS_SKIP; }));
-        graph[2] = Node(Action([](DataInventory&, const Context&) { return ANALYSIS_ERROR; }));
+        graph[1] = Node(Action([](const Context&) { return ANALYSIS_SKIP; }));
+        graph[2] = Node(Action([](const Context&) { return ANALYSIS_ERROR; }));
         graph[2].mandatory = false;
         graph[3] = Node(Action(Success));
         graph[3].processDependence = reverse ? std::vector<RuntimeProcessKey>{2, 1}
@@ -1182,11 +1192,11 @@ TEST(RuntimeTopology, NoDataAtDfxStopStillCancelsPendingNodes)
         std::string name_ = "stop";
     };
     RuntimeProcessCollection graph;
-    graph[1] = Node(Action([](DataInventory&, const Context&) { return ANALYSIS_SKIP; }));
+    graph[1] = Node(Action([](const Context&) { return ANALYSIS_SKIP; }));
     graph[1].context = std::make_shared<StopContext>();
     graph[1].processName = "stop";
     std::atomic<int> handled{0};
-    graph[2] = Node(Action([&](DataInventory&, const Context&) { ++handled; return ANALYSIS_OK; }));
+    graph[2] = Node(Action([&](const Context&) { ++handled; return ANALYSIS_OK; }));
     graph[2].processDependence = {1};
     graph[2].runOnDependencyFailure = true;
     ProcessControl executor(graph);
@@ -1205,14 +1215,14 @@ TEST(RuntimeTopology, NoDataAtDfxStopStillCancelsPendingNodes)
 TEST(RuntimeTopology, DependencyFailurePolicyWaitsForAllPredecessorsAndKeepsNormalNodesBlocked)
 {
     RuntimeProcessCollection graph;
-    graph[1] = Node(Action([](DataInventory&, const Context&) { return ANALYSIS_ERROR; }));
+    graph[1] = Node(Action([](const Context&) { return ANALYSIS_ERROR; }));
     std::atomic<int> completed{0};
-    graph[2] = Node(Action([&](DataInventory&, const Context&) { ++completed; return ANALYSIS_OK; }));
+    graph[2] = Node(Action([&](const Context&) { ++completed; return ANALYSIS_OK; }));
     graph[2].completionDependence = {1};
     graph[3] = Node(Action(Success));
     graph[3].processDependence = {1};
     std::atomic<int> handled{0};
-    graph[4] = Node(Action([&](DataInventory&, const Context&)
+    graph[4] = Node(Action([&](const Context&)
     {
         EXPECT_EQ(completed.load(), 1);
         ++handled;
@@ -1238,7 +1248,7 @@ TEST(RuntimeTopology, CompilerPreservesDependencyFailurePolicyForResolvedDepende
     TopoNodeDefinition producer;
     producer.id = {TopoNodeStage::DATA_PROCESSING, "FailingProducer"};
     producer.mandatory = true;
-    producer.creatorFactory = Factory(Action([](DataInventory&, const Context&) { return ANALYSIS_ERROR; }));
+    producer.creatorFactory = Factory(Action([](const Context&) { return ANALYSIS_ERROR; }));
     TopoNodeDefinition normal;
     normal.id = {TopoNodeStage::SUMMARY_GENERATION, "NormalConsumer"};
     normal.mandatory = true;
@@ -1266,9 +1276,9 @@ TEST(RuntimeTopology, CompilerPreservesDependencyFailurePolicyForResolvedDepende
 TEST(RuntimeTopology, RuntimeBindingsPreserveDependencyFailurePolicy)
 {
     RuntimeProcessCollection operations;
-    operations.emplace(1, Node(Action([](DataInventory&, const Context&) { return ANALYSIS_ERROR; })));
+    operations.emplace(1, Node(Action([](const Context&) { return ANALYSIS_ERROR; })));
     std::atomic<int> calls{0};
-    auto handler = Node(Action([&](DataInventory&, const Context&) { ++calls; return ANALYSIS_OK; }));
+    auto handler = Node(Action([&](const Context&) { ++calls; return ANALYSIS_OK; }));
     handler.processDependence = {1};
     handler.runOnDependencyFailure = true;
     operations.emplace(2, handler);
@@ -1281,15 +1291,15 @@ TEST(RuntimeTopology, RuntimeBindingsPreserveDependencyFailurePolicy)
 TEST(RuntimeTopology, BlockedDeviceNodesReleaseSlotWithoutRunningCallbacks)
 {
     RuntimeProcessCollection graph;
-    graph[1] = Node(Action([](DataInventory&, const Context&) { return ANALYSIS_ERROR; }));
+    graph[1] = Node(Action([](const Context&) { return ANALYSIS_ERROR; }));
     graph[1].opensDeviceScope = true;
     graph[2] = Node(Action(Success));
     graph[2].processDependence = {1};
     std::atomic<int> markedComplete{0};
-    graph[3] = Node(Action([&](DataInventory&, const Context&) { ++markedComplete; return ANALYSIS_OK; }));
+    graph[3] = Node(Action([&](const Context&) { ++markedComplete; return ANALYSIS_OK; }));
     graph[3].processDependence = {1, 2};
     std::atomic<int> nextDevice{0};
-    graph[4] = Node(Action([&](DataInventory&, const Context&) { ++nextDevice; return ANALYSIS_OK; }), "device_1");
+    graph[4] = Node(Action([&](const Context&) { ++nextDevice; return ANALYSIS_OK; }), "device_1");
     // Ensure device_0 acquired its slot first, while device_1 remains independent of its success.
     graph[4].completionDependence = {1};
     graph[4].opensDeviceScope = true;
@@ -1326,7 +1336,7 @@ TEST(RuntimeTopology, CompilerExpandsCompletionDependenciesAndPrefersSuccessEdge
     BindTest(context, "device_0", 5);
     BindTest(context, "device_1", 15);
     context.scopeContexts["export"] = std::make_shared<TestContext>(0);
-    context.scopeInventories["export"] = std::make_shared<DataInventory>();
+    DataInventory::GetInstance().Reset();
     TopoNodeCollection overlay;
     TopoNodeDefinition producer;
     producer.id = TOPO_NODE(DEVICE_PROCESSING, "Completion.Producer");
@@ -1364,14 +1374,14 @@ TEST(RuntimeTopology, DfxStopCancelsNodesWhileMandatoryFailureKeepsBranchesRunni
     {
         SCOPED_TRACE(dfx ? "DFX stop" : "mandatory failure");
         RuntimeProcessCollection graph;
-        graph[1] = Node(Action([dfx](DataInventory&, const Context&)
+        graph[1] = Node(Action([dfx](const Context&)
             { return dfx ? ANALYSIS_OK : ANALYSIS_ERROR; }));
         if (dfx) { graph[1].context = std::make_shared<StopContext>(); }
         graph[1].processName = "stop";
         graph[2] = Node(Action(Success));
         graph[2].completionDependence = {1};
         std::atomic<int> handlerRuns{0};
-        graph[3] = Node(Action([&](DataInventory&, const Context&) { ++handlerRuns; return ANALYSIS_OK; }));
+        graph[3] = Node(Action([&](const Context&) { ++handlerRuns; return ANALYSIS_OK; }));
         graph[3].processDependence = {2};
         graph[3].runOnDependencyFailure = true;
         graph[4] = Node(Action(Success));

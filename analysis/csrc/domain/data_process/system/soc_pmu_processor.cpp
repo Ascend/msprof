@@ -24,8 +24,10 @@ namespace Analysis
 {
 namespace Domain
 {
-bool SocPmuProcessor::Process(DataInventory &inventory)
+bool SocPmuProcessor::Process()
 {
+    DataInventory &inventory = DataInventory::GetInstance();
+
     std::vector<SocPmuSummaryData> all;
     for (const auto &devicePath : Utils::File::GetFilesWithPrefix(profPath_, DEVICE_PREFIX))
     {
@@ -40,7 +42,7 @@ bool SocPmuProcessor::Process(DataInventory &inventory)
             all.emplace_back(std::move(result));
         }
     }
-    return SaveToDataInventory(std::move(all), inventory, PROCESSOR_NAME_SOC_PMU);
+    return SaveToDataInventory(std::move(all), PROCESSOR_NAME_SOC_PMU);
 }
 
 bool SocPmuProcessor::ProcessSingleDevice(const std::string &devicePath, SocPmuSummaryData &result)

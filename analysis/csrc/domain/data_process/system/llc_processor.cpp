@@ -19,6 +19,7 @@
 
 #include <cstddef>
 #include <map>
+#include <set>
 #include <unordered_set>
 
 #include "analysis/csrc/domain/services/environment/context.h"
@@ -41,18 +42,42 @@ std::unordered_set<std::string> LLC_MODES = {LLC_PROFILING_READ, LLC_PROFILING_W
 
 LLcProcessor::LLcProcessor(const std::string &profPath) : DataProcessor(profPath) {}
 
-bool LLcProcessor::Process(DataInventory &dataInventory)
+bool LLcProcessor::Process()
 {
+    DataInventory &dataInventory = DataInventory::GetInstance();
+
     bool flag = true;
     std::vector<LLcData> allProcessedData;
     std::vector<LLcSummaryData> allSummaryData;
     auto deviceList = File::GetFilesWithPrefix(profPath_, DEVICE_PREFIX);
+    // 数据中心优先：一次取出全部设备的 LLC 指标，逐设备只做时间对齐与格式化；
+    // 未被数据中心覆盖的设备再走读库路径。
+    std::set<uint16_t> servedIds;
+    const auto inventoryData = dataInventory.GetAll<std::vector<LlcMetricData>>();
+    if (inventoryData != nullptr)
+    {
+        for (const auto &item : *inventoryData)
+        {
+            if (item.second == nullptr)
+            {
+                continue;
+            }
+            servedIds.insert(item.first);
+            flag = ProcessFromInventory(item.first, *item.second, allProcessedData, allSummaryData) && flag;
+        }
+    }
     for (const auto &devicePath : deviceList)
     {
-        flag = ProcessSingleDevice(devicePath, allProcessedData, allSummaryData) && flag;
+        // 解析不出设备号时按「未由数据中心提供」处理，避免与数据中心里的无效键误匹配。
+        const uint16_t inventoryDeviceId = GetDeviceIdByDevicePath(devicePath);
+        if (inventoryDeviceId != Analysis::Common::INVALID_DEVICE_ID && servedIds.count(inventoryDeviceId) > 0)
+        {
+            continue;
+        }
+        flag = ProcessFromSqlite(devicePath, allProcessedData, allSummaryData) && flag;
     }
-    if (!SaveToDataInventory<LLcData>(std::move(allProcessedData), dataInventory, PROCESSOR_NAME_LLC) ||
-        !SaveToDataInventory<LLcSummaryData>(std::move(allSummaryData), dataInventory, PROCESSOR_NAME_LLC))
+    if (!SaveToDataInventory<LLcData>(std::move(allProcessedData), PROCESSOR_NAME_LLC) ||
+        !SaveToDataInventory<LLcSummaryData>(std::move(allSummaryData), PROCESSOR_NAME_LLC))
     {
         flag = false;
         ERROR("Save LLC Data To DataInventory failed, profPath is %.", profPath_);
@@ -60,8 +85,48 @@ bool LLcProcessor::Process(DataInventory &dataInventory)
     return flag;
 }
 
-bool LLcProcessor::ProcessSingleDevice(const std::string &devicePath, std::vector<LLcData> &allProcessedData,
-                                       std::vector<LLcSummaryData> &allSummaryData)
+bool LLcProcessor::ProcessFromInventory(uint16_t deviceId, const std::vector<LlcMetricData> &samples,
+                                        std::vector<LLcData> &allProcessedData,
+                                        std::vector<LLcSummaryData> &allSummaryData)
+{
+    if (samples.empty())
+    {
+        WARN("No LLC inventory samples to format, device id is %.", deviceId);
+        return true;
+    }
+    LocaltimeContext localtimeContext;
+    localtimeContext.deviceId = deviceId;
+    if (!Context::GetInstance().GetProfTimeRecordInfo(localtimeContext.timeRecord, profPath_, deviceId))
+    {
+        ERROR(
+            "Failed to obtain the time in start_info and end_info, "
+            "profPath is %, device id is %.",
+            profPath_, deviceId);
+        return false;
+    }
+    std::string mode;
+    if (!GetProfilingMode(deviceId, mode))
+    {
+        return false;
+    }
+    auto processedData = FormatData(samples, localtimeContext, mode);
+    if (processedData.empty())
+    {
+        ERROR("Format LLC data error, device id is %.", deviceId);
+        return false;
+    }
+    FilterDataByStartTime(processedData, localtimeContext.timeRecord.startTimeNs, PROCESSOR_NAME_LLC);
+    auto summaryData = ProcessSummaryData(deviceId, samples, mode);
+    if (!summaryData.empty())
+    {
+        allSummaryData.insert(allSummaryData.end(), summaryData.begin(), summaryData.end());
+    }
+    allProcessedData.insert(allProcessedData.end(), processedData.begin(), processedData.end());
+    return true;
+}
+
+bool LLcProcessor::ProcessFromSqlite(const std::string &devicePath, std::vector<LLcData> &allProcessedData,
+                                     std::vector<LLcSummaryData> &allSummaryData)
 {
     LocaltimeContext localtimeContext;
     localtimeContext.deviceId = GetDeviceIdByDevicePath(devicePath);
@@ -96,19 +161,18 @@ bool LLcProcessor::ProcessSingleDevice(const std::string &devicePath, std::vecto
         }
         return true;
     }
-    std::string mode = Context::GetInstance().GetLLCProfiling(localtimeContext.deviceId, profPath_);
-    if (LLC_MODES.find(mode) == LLC_MODES.end())
+    std::string mode;
+    if (!GetProfilingMode(localtimeContext.deviceId, mode))
     {
-        ERROR("GetLLCProfiling failed in path: %, device id is %", profPath_, localtimeContext.deviceId);
         return false;
     }
-    OriLLcData oriData = LoadData(llcDB, localtimeContext.deviceId);
-    if (oriData.empty())
+    std::vector<LlcMetricData> metricData = LoadData(llcDB, localtimeContext.deviceId);
+    if (metricData.empty())
     {
         ERROR("Get % data failed, profPath is %, device is %", llcDB.tableName, profPath_, localtimeContext.deviceId);
         return false;
     }
-    auto processedData = FormatData(oriData, localtimeContext, mode);
+    auto processedData = FormatData(metricData, localtimeContext, mode);
     if (processedData.empty())
     {
         ERROR("Format LLC data error, dbPath is %.", dbPath);
@@ -116,7 +180,7 @@ bool LLcProcessor::ProcessSingleDevice(const std::string &devicePath, std::vecto
     }
     FilterDataByStartTime(processedData, localtimeContext.timeRecord.startTimeNs, PROCESSOR_NAME_LLC);
 
-    auto summaryData = ProcessSummaryData(localtimeContext.deviceId, oriData, mode);
+    auto summaryData = ProcessSummaryData(localtimeContext.deviceId, metricData, mode);
     if (summaryData.empty())
     {
         ERROR("Process LLC summary data error, dbPath is %.", dbPath);
@@ -127,7 +191,19 @@ bool LLcProcessor::ProcessSingleDevice(const std::string &devicePath, std::vecto
     return true;
 }
 
-std::vector<LLcSummaryData> LLcProcessor::ProcessSummaryData(uint16_t deviceId, const OriLLcData &oriData,
+bool LLcProcessor::GetProfilingMode(uint16_t deviceId, std::string &mode)
+{
+    mode = Context::GetInstance().GetLLCProfiling(deviceId, profPath_);
+    if (LLC_MODES.find(mode) == LLC_MODES.end())
+    {
+        ERROR("GetLLCProfiling failed in path: %, device id is %", profPath_, deviceId);
+        return false;
+    }
+    return true;
+}
+
+std::vector<LLcSummaryData> LLcProcessor::ProcessSummaryData(uint16_t deviceId,
+                                                             const std::vector<LlcMetricData> &metricData,
                                                              const std::string &mode)
 {
     std::vector<LLcSummaryData> processedData;
@@ -138,14 +214,11 @@ std::vector<LLcSummaryData> LLcProcessor::ProcessSummaryData(uint16_t deviceId, 
         std::size_t count = 0;
     };
     std::map<uint32_t, Totals> byLlcId;
-    for (const auto &row : oriData)
+    for (const auto &row : metricData)
     {
-        uint32_t llcId;
-        double timestamp, hitRate, throughput;
-        std::tie(llcId, timestamp, hitRate, throughput) = row;
-        auto &totals = byLlcId[llcId];
-        totals.hitRate += hitRate;
-        totals.throughput += throughput;
+        auto &totals = byLlcId[row.l3tid];
+        totals.hitRate += row.hitRate;
+        totals.throughput += row.throughput;
         ++totals.count;
     }
     if (byLlcId.empty())
@@ -177,23 +250,37 @@ std::vector<LLcSummaryData> LLcProcessor::ProcessSummaryData(uint16_t deviceId, 
     return processedData;
 }
 
-OriLLcData LLcProcessor::LoadData(const DBInfo &llcDB, uint16_t deviceId)
+std::vector<LlcMetricData> LLcProcessor::LoadData(const DBInfo &llcDB, uint16_t deviceId)
 {
-    OriLLcData oriData;
+    using LlcMetricRow = std::vector<std::tuple<uint32_t, double, double, double>>;
+    LlcMetricRow rows;
     std::string sql{"SELECT l3tid, timestamp, hitrate, throughput FROM " + llcDB.tableName +
                     " WHERE device_id = " + std::to_string(deviceId)};
-    if (!llcDB.dbRunner->QueryData(sql, oriData) || oriData.empty())
+    if (!llcDB.dbRunner->QueryData(sql, rows) || rows.empty())
     {
         ERROR("Failed to obtain data from the % table.", llcDB.tableName);
+        return {};
     }
-    return oriData;
+    std::vector<LlcMetricData> metricData;
+    if (!Reserve(metricData, rows.size()))
+    {
+        return {};
+    }
+    for (const auto &row : rows)
+    {
+        LlcMetricData item;
+        item.deviceId = deviceId;
+        std::tie(item.l3tid, item.timestamp, item.hitRate, item.throughput) = row;
+        metricData.emplace_back(item);
+    }
+    return metricData;
 }
 
-std::vector<LLcData> LLcProcessor::FormatData(const OriLLcData &oriData, const LocaltimeContext &localtimeContext,
-                                              const std::string &mode)
+std::vector<LLcData> LLcProcessor::FormatData(const std::vector<LlcMetricData> &metricData,
+                                              const LocaltimeContext &localtimeContext, const std::string &mode)
 {
     std::vector<LLcData> formatData;
-    if (!Reserve(formatData, oriData.size()))
+    if (!Reserve(formatData, metricData.size()))
     {
         ERROR("Reserve for LLC data failed, profPath is %, deviceId is %.", profPath_, localtimeContext.deviceId);
         return formatData;
@@ -201,12 +288,12 @@ std::vector<LLcData> LLcProcessor::FormatData(const OriLLcData &oriData, const L
     LLcData tempData;
     tempData.deviceId = localtimeContext.deviceId;
     tempData.mode = mode;
-    double oriTimestamp;
-    for (const auto &row : oriData)
+    for (const auto &row : metricData)
     {
-        std::tie(tempData.llcID, oriTimestamp, tempData.hitRate, tempData.throughput) = row;
-        tempData.timestamp = HPFloat(oriTimestamp).Uint64();
-        tempData.hitRate = tempData.hitRate * PERCENTAGE;
+        tempData.llcID = row.l3tid;
+        tempData.timestamp = HPFloat(row.timestamp).Uint64();
+        tempData.hitRate = row.hitRate * PERCENTAGE;
+        tempData.throughput = row.throughput;
         formatData.emplace_back(tempData);
     }
     return formatData;

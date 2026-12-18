@@ -37,7 +37,7 @@ class ApiStatisticAssembler : public SummaryAssembler
     ApiStatisticAssembler(const std::string &name, const std::string &profPath);
 
    private:
-    uint8_t AssembleData(DataInventory &dataInventory);
+    uint8_t AssembleData();
     void GenerateApiStatistic(const std::vector<ApiData> &apiData);
 };
 }  // namespace Application

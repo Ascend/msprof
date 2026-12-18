@@ -18,6 +18,7 @@
 #define ANALYSIS_DOMAIN_MC2_COMM_INFO_PROCESSOR_H
 
 #include "analysis/csrc/domain/data_process/data_processor.h"
+#include "analysis/csrc/domain/entities/hal/include/hal_host_runtime.h"
 #include "analysis/csrc/domain/entities/viewer_data/ai_task/include/mc2_comm_info_data.h"
 
 namespace Analysis
@@ -34,8 +35,11 @@ class Mc2CommInfoProcessor : public DataProcessor
     explicit Mc2CommInfoProcessor(const std::string &profPath);
 
    private:
-    bool Process(DataInventory &dataInventory) override;
-    std::vector<MC2CommInfoData> LoadOriData(const DBInfo &mc2DB, const std::string &dbPath);
+    bool Process() override;
+    static OriMc2InfoData LoadOriData(const DBInfo &mc2DB, const std::string &dbPath);
+    // 中间库行 -> 数据中心交接结构体（列序与 SQL 一致），供回退路径复用同一个 FormatData。
+    static std::vector<Mc2CommInfoRow> ToSamples(const OriMc2InfoData &oriData);
+    static std::vector<MC2CommInfoData> FormatData(const std::vector<Mc2CommInfoRow> &oriData);
 };
 }  // namespace Domain
 }  // namespace Analysis

@@ -41,7 +41,7 @@ class L2CacheProcessor : public DataProcessor
    private:
     using SummaryRows = std::vector<std::tuple<uint32_t, uint32_t, std::string, std::string>>;
 
-    bool Process(DataInventory &inventory) override;
+    bool Process() override;
     bool ProcessSingleDevice(const std::string &devicePath, L2CacheSummaryData &result);
     void FormatSummaryRows(const SummaryRows &rows, const TaskOpMap &names, L2CacheSummaryData &result);
 };

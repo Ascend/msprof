@@ -79,6 +79,8 @@ class LowPowerProcessorUTest : public testing::Test
 
     virtual void SetUp()
     {
+        DataInventory::GetInstance().Reset();
+
         nlohmann::json record = {
             {"startCollectionTimeBegin", "1715760307197379"},
             {"endCollectionTimeEnd", "1715760313397397"},
@@ -106,10 +108,11 @@ class LowPowerProcessorUTest : public testing::Test
 TEST_F(LowPowerProcessorUTest, TestRunShouldReturnTrueWhenRunSuccess)
 {
     auto processor = LowPowerProcessor(PROF);
-    auto dataInventory = DataInventory();
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     std::string processorName = "LOW_POWER";
     MOCKER_CPP(&Context::IsChipV6).stubs().will(returnValue(true));
-    EXPECT_TRUE(processor.Run(dataInventory, processorName));
+    EXPECT_TRUE(processor.Run(processorName));
 
     uint16_t expectNum = FREQ_DATA.size();
     auto res = dataInventory.GetPtr<std::vector<LowPowerData>>();
@@ -120,36 +123,38 @@ TEST_F(LowPowerProcessorUTest, TestProcessShouldReturnTrueWhenChipNotStars)
 {
     MOCKER_CPP(&Context::IsChipV6).stubs().will(returnValue(true));
     auto processor = LowPowerProcessor(PROF);
-    auto dataInventory = DataInventory();
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     std::string processorName = "LOW_POWER";
-    EXPECT_TRUE(processor.Run(dataInventory, processorName));
+    EXPECT_TRUE(processor.Run(processorName));
     MOCKER_CPP(&Context::IsChipV6).reset();
 }
 
 TEST_F(LowPowerProcessorUTest, TestProcessShouldReturnFalseWhenProcessFailed)
 {
     auto processor = LowPowerProcessor(PROF);
-    auto dataInventory = DataInventory();
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     MOCKER_CPP(&Context::GetProfTimeRecordInfo).stubs().will(returnValue(false));
     MOCKER_CPP(&Context::IsChipV6).stubs().will(returnValue(true));
-    EXPECT_FALSE(processor.Run(dataInventory, PROCESSOR_NAME_LOW_POWER));
+    EXPECT_FALSE(processor.Run(PROCESSOR_NAME_LOW_POWER));
     MOCKER_CPP(&Context::GetProfTimeRecordInfo).reset();
 
     MOCKER_CPP(&DataProcessor::CheckPathAndTable).stubs().will(returnValue(CHECK_FAILED));
     auto processor2 = LowPowerProcessor(PROF);
-    EXPECT_FALSE(processor.Run(dataInventory, PROCESSOR_NAME_LOW_POWER));
+    EXPECT_FALSE(processor.Run(PROCESSOR_NAME_LOW_POWER));
     MOCKER_CPP(&DataProcessor::CheckPathAndTable).reset();
 
     MOCKER_CPP(&Utils::GetDeviceIdByDevicePath).stubs().will(returnValue(UINT16_MAX));
-    EXPECT_FALSE(processor.Run(dataInventory, PROCESSOR_NAME_LOW_POWER));
+    EXPECT_FALSE(processor.Run(PROCESSOR_NAME_LOW_POWER));
     MOCKER_CPP(&Utils::GetDeviceIdByDevicePath).reset();
 
     MOCKER_CPP(&DataProcessor::SaveToDataInventory<LowPowerData>).stubs().will(returnValue(false));
-    EXPECT_FALSE(processor.Run(dataInventory, PROCESSOR_NAME_LOW_POWER));
+    EXPECT_FALSE(processor.Run(PROCESSOR_NAME_LOW_POWER));
     MOCKER_CPP(&DataProcessor::SaveToDataInventory<LowPowerData>).reset();
 
     MOCKER_CPP(&DBInfo::ConstructDBRunner).stubs().will(returnValue(false));
-    EXPECT_FALSE(processor.Run(dataInventory, PROCESSOR_NAME_LOW_POWER));
+    EXPECT_FALSE(processor.Run(PROCESSOR_NAME_LOW_POWER));
     MOCKER_CPP(&DBInfo::ConstructDBRunner).reset();
     MOCKER_CPP(&Context::IsChipV6).reset();
 }
@@ -160,4 +165,124 @@ TEST_F(LowPowerProcessorUTest, TestLoadDataShouldReturnOriDataWhenDbIsNull)
     DBInfo dbInfo("lowpower.db", "LowPower");
     dbInfo.dbRunner = nullptr;
     EXPECT_EQ(processor.LoadData("", dbInfo).size(), 0ul);
+}
+
+namespace
+{
+// 落库列序：timestamp, die_id, data0_hard..data9_hard, data0_soft..data9_soft（共 22 列）；
+// 读方只消费 timestamp / die_id / data0_soft 三列，故这里时间戳取唯一值保证排序后顺序确定。
+const LowPowerDataFormat INVENTORY_LOW_POWER_DATA = {
+    {1746926653520000ULL, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 200.0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
+    {1746947297520000ULL, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1650.0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
+    {1746965912520000ULL, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 800.0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
+    {1746984498520000ULL, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1000.0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
+};
+
+// 中间库行(timestamp, die_id, data0_soft) -> 数据中心交接结构体；字段序与读库 SQL 一致，
+// 保证两条路径的输入完全相同。
+std::vector<LowPowerRow> ToLowPowerSamples()
+{
+    std::vector<LowPowerRow> samples;
+    samples.reserve(INVENTORY_LOW_POWER_DATA.size());
+    for (const auto &row : INVENTORY_LOW_POWER_DATA)
+    {
+        LowPowerRow sample;
+        sample.timestamp = std::get<0>(row);
+        sample.dieId = std::get<1>(row);
+        sample.data0Soft = std::get<12>(row);
+        samples.emplace_back(sample);
+    }
+    return samples;
+}
+
+// 建一套独立的 PROF 目录与中间库，避免动 fixture 共用的 PROF（用例内会删 sqlite 目录）
+bool CreateLowPowerProf(const std::string &profPath)
+{
+    const std::string devicePath = File::PathJoin({profPath, DEVICE_PREFIX + "0"});
+    if (!File::CreateDir(profPath) || !File::CreateDir(devicePath) ||
+        !File::CreateDir(File::PathJoin({devicePath, SQLITE})))
+    {
+        return false;
+    }
+    std::shared_ptr<LowPowerDB> database;
+    MAKE_SHARED0_RETURN_VALUE(database, LowPowerDB, false);
+    const std::string dbPath = File::PathJoin({devicePath, SQLITE, database->GetDBName()});
+    std::shared_ptr<DBRunner> dbRunner;
+    MAKE_SHARED_RETURN_VALUE(dbRunner, DBRunner, false, dbPath);
+    return dbRunner->CreateTable("LowPower", database->GetTableCols("LowPower")) &&
+           dbRunner->InsertData("LowPower", INVENTORY_LOW_POWER_DATA);
+}
+}  // namespace
+
+// P0：数据中心命中路径与中间库回退路径的输出必须逐字段一致
+TEST_F(LowPowerProcessorUTest, InventoryHitMatchesDbPath)
+{
+    const std::string profPath = File::PathJoin({DATA_DIR, "PROF_inventory_hit"});
+    const std::string devicePath = File::PathJoin({profPath, DEVICE_PREFIX + "0"});
+    const std::string sqlitePath = File::PathJoin({devicePath, SQLITE});
+    ASSERT_TRUE(CreateLowPowerProf(profPath));
+
+    // 1) 中间库回退路径基线
+    LowPowerProcessor dbProcessor(profPath);
+    DataInventory& dbInventory = DataInventory::GetInstance();
+    dbInventory.Reset();
+    ASSERT_TRUE(dbProcessor.Run(PROCESSOR_NAME_LOW_POWER));
+    const auto dbData = dbInventory.GetPtr<std::vector<LowPowerData>>();
+    ASSERT_NE(nullptr, dbData);
+    // 先硬断言条数，避免两条路径都为空时逐字段比较形同虚设
+    ASSERT_EQ(INVENTORY_LOW_POWER_DATA.size(), dbData->size());
+
+    // 2) 数据中心命中路径：第二轮前删掉 sqlite 目录，证明该路径完全不依赖中间库
+    ASSERT_TRUE(File::RemoveDir(sqlitePath, 0));
+    ASSERT_FALSE(File::Exist(File::PathJoin({sqlitePath, "lowpower.db"})));
+    const uint16_t deviceId = GetDeviceIdByDevicePath(devicePath);
+    ASSERT_EQ(static_cast<uint16_t>(0), deviceId);
+    auto samples = std::make_shared<std::vector<LowPowerRow>>(ToLowPowerSamples());
+    DataInventory& dcInventory = DataInventory::GetInstance();
+    dcInventory.Reset();
+    ASSERT_TRUE(dcInventory.Inject(std::move(samples), deviceId));
+
+    LowPowerProcessor dcProcessor(profPath);
+    ASSERT_TRUE(dcProcessor.Run(PROCESSOR_NAME_LOW_POWER));
+    const auto dcData = dcInventory.GetPtr<std::vector<LowPowerData>>();
+    ASSERT_NE(nullptr, dcData);
+    ASSERT_EQ(dbData->size(), dcData->size());
+    for (std::size_t i = 0; i < dbData->size(); ++i)
+    {
+        const auto &expected = dbData->at(i);
+        const auto &actual = dcData->at(i);
+        EXPECT_EQ(expected.timestamp, actual.timestamp);
+        EXPECT_EQ(expected.deviceId, actual.deviceId);
+        EXPECT_EQ(expected.dieId, actual.dieId);
+        EXPECT_DOUBLE_EQ(expected.freq, actual.freq);
+    }
+    EXPECT_TRUE(File::RemoveDir(profPath, 0));
+}
+
+// P1：注入命中后即使中间库文件不存在，Run 仍应成功且输出非空（证明没有依赖 DB）
+TEST_F(LowPowerProcessorUTest, InventoryHitOmitsDbRead)
+{
+    const std::string profPath = File::PathJoin({DATA_DIR, "PROF_inventory_hit_no_db"});
+    const std::string devicePath = File::PathJoin({profPath, DEVICE_PREFIX + "0"});
+    ASSERT_TRUE(File::CreateDir(profPath));
+    ASSERT_TRUE(File::CreateDir(devicePath));
+    // 故意不建 sqlite/lowpower.db
+    ASSERT_FALSE(File::Exist(File::PathJoin({devicePath, SQLITE, "lowpower.db"})));
+
+    const uint16_t deviceId = GetDeviceIdByDevicePath(devicePath);
+    auto samples = std::make_shared<std::vector<LowPowerRow>>(ToLowPowerSamples());
+    DataInventory& inventory = DataInventory::GetInstance();
+    inventory.Reset();
+    ASSERT_TRUE(inventory.Inject(std::move(samples), deviceId));
+
+    LowPowerProcessor processor(profPath);
+    EXPECT_TRUE(processor.Run(PROCESSOR_NAME_LOW_POWER));
+    const auto data = inventory.GetPtr<std::vector<LowPowerData>>();
+    ASSERT_NE(nullptr, data);
+    EXPECT_EQ(INVENTORY_LOW_POWER_DATA.size(), data->size());
+    for (const auto &item : *data)
+    {
+        EXPECT_EQ(deviceId, item.deviceId);
+    }
+    EXPECT_TRUE(File::RemoveDir(profPath, 0));
 }

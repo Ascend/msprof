@@ -16,7 +16,12 @@
 #ifndef ANALYSIS_DOMAIN_NETDEV_STATS_PROCESSOR_H
 #define ANALYSIS_DOMAIN_NETDEV_STATS_PROCESSOR_H
 
+#include <cstdint>
+#include <tuple>
+#include <vector>
+
 #include "analysis/csrc/domain/data_process/data_processor.h"
+#include "analysis/csrc/domain/entities/hal/include/hal_netdev_stats.h"
 #include "analysis/csrc/domain/entities/viewer_data/system/include/netdev_stats_data.h"
 #include "analysis/csrc/infrastructure/utils/time_utils.h"
 
@@ -39,13 +44,15 @@ class NetDevStatsProcessor : public DataProcessor
     explicit NetDevStatsProcessor(const std::string &profPath);
 
    private:
-    bool Process(DataInventory &dataInventory) override;
-    bool ProcessSingleDevice(const std::string &devicePath, std::vector<NetDevStatsEventData> &allEventsData,
-                             const ProfTimeRecord &record);
+    bool Process() override;
+    bool ProcessSingleDevice(const std::string &devicePath, bool skipDetailData,
+                             std::vector<NetDevStatsEventData> &allEventsData, const ProfTimeRecord &record);
     std::vector<NetDevStatsEventData> ProcessData(const DBInfo &netDevStatsDB, uint16_t deviceId,
                                                   const ProfTimeRecord &record);
-    std::vector<NetDevStatsEventData> ComputeEventData(const std::vector<OriNetDevStatsData> &oriData,
-                                                       uint16_t deviceId, const ProfTimeRecord &record);
+    // 中间库行 -> 数据中心结构体，复用同一份 FormatData 逻辑
+    static std::vector<HalNetDevStatsData> ToSamples(const std::vector<OriNetDevStatsData> &oriData);
+    std::vector<NetDevStatsEventData> FormatData(const std::vector<HalNetDevStatsData> &samples, uint16_t deviceId,
+                                                 const ProfTimeRecord &record);
 };
 }  // namespace Domain
 }  // namespace Analysis

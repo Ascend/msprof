@@ -32,7 +32,7 @@ class HostPlatformProcessor final : public DataProcessor
     explicit HostPlatformProcessor(const std::string& profPath) : DataProcessor(profPath) {}
 
    private:
-    bool Process(Infra::DataInventory& dataInventory) override;
+    bool Process() override;
 };
 }  // namespace Domain
 }  // namespace Analysis

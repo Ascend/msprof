@@ -32,7 +32,7 @@ class L2CacheParser final : public Parser
     std::vector<std::string> GetFilePattern() override;
     uint32_t GetTrunkSize() override;
     uint64_t GetReadOffset(uint64_t fileSize, uint32_t trunkSize) const override;
-    uint32_t ParseData(Infra::DataInventory &dataInventory, const Infra::Context &context) override;
+    uint32_t ParseData(const Infra::Context &context) override;
     std::vector<std::string> filePrefix_{"l2_cache.data"};
 };
 }  // namespace Domain

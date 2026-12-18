@@ -56,10 +56,12 @@ std::vector<UbBwRow> GenerateUbRows(const std::vector<HalUbBwData> &data)
 }
 }  // namespace
 
-uint32_t UbPersistence::ProcessEntry(Infra::DataInventory &dataInventory, const Infra::Context &context)
+uint32_t UbPersistence::ProcessEntry(const Infra::Context &context)
 {
+    DataInventory &dataInventory = DataInventory::GetInstance();
+
     const auto &deviceContext = static_cast<const DeviceContext &>(context);
-    const auto data = dataInventory.GetPtr<std::vector<HalUbBwData>>();
+    const auto data = dataInventory.GetPtr<std::vector<HalUbBwData>>(context.GetDeviceId());
     if (data == nullptr)
     {
         ERROR("UB raw data is null.");

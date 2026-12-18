@@ -73,9 +73,11 @@ double HostNetworkUsageAssembler::GetNetCardTotalSpeed()
     return totalMbps * Analysis::Common::MBPS_TO_BYTES / Analysis::Common::BYTE_SIZE;
 }
 
-uint8_t HostNetworkUsageAssembler::AssembleData(DataInventory &dataInventory)
+uint8_t HostNetworkUsageAssembler::AssembleData()
 {
-    auto networkData = dataInventory.GetPtr<std::vector<NetWorkUsageData>>();
+    DataInventory &dataInventory = DataInventory::GetInstance();
+
+    auto networkData = dataInventory.GetPtr<std::vector<NetWorkUsageData>>(Analysis::Common::HOST_ID);
     if (networkData == nullptr || networkData->empty())
     {
         WARN("Host network usage data not exist.");

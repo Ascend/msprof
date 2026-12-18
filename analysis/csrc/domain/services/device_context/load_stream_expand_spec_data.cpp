@@ -57,8 +57,10 @@ bool CheckPathAndTableExists(const std::string& path, DBRunner& dbRunner, const 
     return true;
 }
 
-uint32_t ReadHostStreamExpandInfo(DataInventory& dataInventory, const DeviceContext& deviceContext)
+uint32_t ReadHostStreamExpandInfo(const DeviceContext& deviceContext)
 {
+    DataInventory& dataInventory = DataInventory::GetInstance();
+
     StreamExpandSpecDB streamExpandSpecDB;
     DeviceInfo deviceInfo{};
     deviceContext.Getter(deviceInfo);
@@ -92,15 +94,30 @@ uint32_t ReadHostStreamExpandInfo(DataInventory& dataInventory, const DeviceCont
     std::shared_ptr<StreamExpandSpec> data;
     MAKE_SHARED_RETURN_VALUE(data, StreamExpandSpec, ANALYSIS_ERROR,
                              std::move(StreamExpandSpec{std::move(streamExpandSpec)}));
-    dataInventory.Inject(std::move(data));
+    // StreamExpandSpec 取自 host/sqlite，与设备无关；device scope 下每个设备都会执行本节点，
+    // 因此用 HOST_ID 存放并交由首个设备写入，其余设备跳过写入、共用同一份数据。
+    dataInventory.InjectIfAbsent(std::move(data), Common::HOST_ID);
     return ANALYSIS_OK;
 }
 }  // namespace
 
-uint32_t LoadStreamExpandSpec::ProcessEntry(DataInventory& dataInventory, const Infra::Context& context)
+uint32_t LoadStreamExpandSpec::ProcessEntry(const Infra::Context& context)
 {
-    const auto& deviceContext = dynamic_cast<const DeviceContext&>(context);
-    return ReadHostStreamExpandInfo(dataInventory, deviceContext);
+    // 该表取自 host/sqlite，整个 profile 只有一份；本节点每设备都会实例化，
+    // 由首个执行到的实例装载一次，其余实例直接返回。
+    if (gate_ == nullptr)
+    {
+        const auto& deviceContext = dynamic_cast<const DeviceContext&>(context);
+        return ReadHostStreamExpandInfo(deviceContext);
+    }
+    std::call_once(gate_->flag,
+                   [this, &context]()
+                   {
+                       const auto& deviceContext = dynamic_cast<const DeviceContext&>(context);
+                       gate_->status.store(static_cast<int>(ReadHostStreamExpandInfo(deviceContext)),
+                                           std::memory_order_release);
+                   });
+    return static_cast<uint32_t>(gate_->status.load(std::memory_order_acquire));
 }
 
 }  // namespace Domain

@@ -87,8 +87,9 @@ uint32_t LpmInfoParser::ParseDataItem(uint8_t* binaryData, uint32_t binaryDataSi
     return parser(binaryData, binaryDataSize, data, 0);
 }
 
-uint32_t LpmInfoParser::ParseData(DataInventory& dataInventory, const Infra::Context& context)
+uint32_t LpmInfoParser::ParseData(const Infra::Context& context)
 {
+    DataInventory& dataInventory = DataInventory::GetInstance();
     const auto& deviceContext = static_cast<const DeviceContext&>(context);
     DeviceInfo deviceInfo;
     DeviceStartLog deviceStart;
@@ -156,7 +157,7 @@ uint32_t LpmInfoParser::ParseData(DataInventory& dataInventory, const Infra::Con
     }
     std::shared_ptr<HalLpmInfoData> data;
     MAKE_SHARED_RETURN_VALUE(data, HalLpmInfoData, ANALYSIS_ERROR, std::move(result));
-    if (!dataInventory.Inject(std::move(data)))
+    if (!dataInventory.Inject(std::move(data), DeviceId()))
     {
         ERROR("Inject LpmInfo data into DataInventory failed");
         return ANALYSIS_ERROR;

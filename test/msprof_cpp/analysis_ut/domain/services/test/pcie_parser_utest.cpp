@@ -135,6 +135,8 @@ class PcieParserUtest : public testing::Test {
 protected:
     void SetUp() override
     {
+        Infra::DataInventory::GetInstance().Reset();
+
         ASSERT_TRUE(Utils::File::CreateDir(PCIE_ROOT));
         ASSERT_TRUE(Utils::File::CreateDir(PCIE_DATA_DIR));
         context_.deviceContextInfo.deviceFilePath = PCIE_ROOT;
@@ -150,11 +152,11 @@ protected:
     std::shared_ptr<const std::vector<HalPcieData>> RunParser()
     {
         PcieParser parser;
-        EXPECT_EQ(static_cast<uint32_t>(ANALYSIS_OK), parser.Run(dataInventory_, context_));
-        return dataInventory_.GetPtr<std::vector<HalPcieData>>();
+        EXPECT_EQ(static_cast<uint32_t>(ANALYSIS_OK), parser.Run(context_));
+        return dataInventory_.GetPtr<std::vector<HalPcieData>>(context_.GetDeviceId());
     }
 
-    Infra::DataInventory dataInventory_;
+    Infra::DataInventory& dataInventory_ = Infra::DataInventory::GetInstance();
     DeviceContext context_;
 };
 

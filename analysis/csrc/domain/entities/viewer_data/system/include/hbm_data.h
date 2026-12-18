@@ -32,15 +32,6 @@ struct HbmData : public BasicData
     double bandWidth = 0;   // MB/s
     std::string eventType;  // read和write
 };
-
-struct HbmSummaryData
-{
-    uint16_t deviceId = UINT16_MAX;
-    uint8_t hbmId = 0;  // Per-HBM row ID; all uint8_t values are valid.
-    bool isAverage = false;
-    double readBandwidth = 0;
-    double writeBandwidth = 0;
-};
 }  // namespace Domain
 }  // namespace Analysis
 

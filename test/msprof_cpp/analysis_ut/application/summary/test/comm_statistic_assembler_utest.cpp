@@ -48,6 +48,8 @@ class CommStatisticAssemblerUTest : public testing::Test
     }
     virtual void SetUp()
     {
+        DataInventory::GetInstance().Reset();
+
         if (File::Check(BASE_PATH))
         {
             File::RemoveDir(BASE_PATH, DEPTH);
@@ -86,15 +88,17 @@ static std::vector<HcclStatisticData> GenerateCommStatisticData()
 TEST_F(CommStatisticAssemblerUTest, ShouldReturnTrueWhenDataNotExist)
 {
     CommStatisticAssembler assembler(PROCESSOR_NAME_COMM_STATISTIC, PROF_PATH);
-    DataInventory dataInventory;
-    EXPECT_TRUE(assembler.Run(dataInventory));
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
+    EXPECT_TRUE(assembler.Run());
     auto files = File::GetOriginData(RESULT_PATH, {COMM_STATISTIC_NAME}, {});
     EXPECT_EQ(0ul, files.size());
 }
 
 TEST_F(CommStatisticAssemblerUTest, ShouldReturnTrueWhenCommStatisticExist)
 {
-    DataInventory dataInventory;
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     std::shared_ptr<std::vector<HcclStatisticData>> commStatisticDataS;
     auto commStatisticData = GenerateCommStatisticData();
     MAKE_SHARED_NO_OPERATION(commStatisticDataS, std::vector<HcclStatisticData>, commStatisticData);
@@ -102,7 +106,7 @@ TEST_F(CommStatisticAssemblerUTest, ShouldReturnTrueWhenCommStatisticExist)
     dataInventory.Inject(std::move(commStatisticDataS));
 
     CommStatisticAssembler assembler(PROCESSOR_NAME_COMM_STATISTIC, PROF_PATH);
-    EXPECT_TRUE(assembler.Run(dataInventory));
+    EXPECT_TRUE(assembler.Run());
     auto files = File::GetOriginData(RESULT_PATH, {COMM_STATISTIC_NAME}, {});
     EXPECT_EQ(1ul, files.size());
     FileReader reader(files.back());
@@ -120,7 +124,8 @@ TEST_F(CommStatisticAssemblerUTest, ShouldReturnTrueWhenCommStatisticExist)
 TEST_F(CommStatisticAssemblerUTest, ShouldKeepInventoryOrderWhenSorting)
 {
     // 排序只作用于本地数组：输入升序，装配后 CSV 仍按 totalTime 降序，且数据中心顺序不变
-    DataInventory dataInventory;
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     auto commStatisticData = GenerateCommStatisticData();
     std::reverse(commStatisticData.begin(), commStatisticData.end());
     std::vector<std::string> inputOrder;
@@ -133,7 +138,7 @@ TEST_F(CommStatisticAssemblerUTest, ShouldKeepInventoryOrderWhenSorting)
     dataInventory.Inject(std::move(commStatisticDataS));
 
     CommStatisticAssembler assembler(PROCESSOR_NAME_COMM_STATISTIC, PROF_PATH);
-    EXPECT_TRUE(assembler.Run(dataInventory));
+    EXPECT_TRUE(assembler.Run());
 
     // 1) 装配结果仍按 totalTime 降序
     auto files = File::GetOriginData(RESULT_PATH, {COMM_STATISTIC_NAME}, {});
@@ -161,13 +166,14 @@ TEST_F(CommStatisticAssemblerUTest, ShouldReturnFalseWhenDataExistAndResEmpty)
 {
     using ResDataFormat = std::vector<std::vector<std::string>>;
     CommStatisticAssembler assembler(PROCESSOR_NAME_COMM_STATISTIC, PROF_PATH);
-    DataInventory dataInventory;
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     std::shared_ptr<std::vector<HcclStatisticData>> commStatisticDataS;
     auto commStatisticData = GenerateCommStatisticData();
     MAKE_SHARED_NO_OPERATION(commStatisticDataS, std::vector<HcclStatisticData>, commStatisticData);
     dataInventory.Inject(std::move(commStatisticDataS));
 
     MOCKER_CPP(&ResDataFormat::empty).stubs().will(returnValue(true));
-    EXPECT_FALSE(assembler.Run(dataInventory));
+    EXPECT_FALSE(assembler.Run());
     MOCKER_CPP(&ResDataFormat::empty).reset();
 }

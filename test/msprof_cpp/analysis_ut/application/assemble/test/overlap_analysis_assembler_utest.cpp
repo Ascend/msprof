@@ -52,7 +52,9 @@ class OverlapAnalysisAssemblerUTest : public testing::Test
 
     static void TearDownTestCase() { EXPECT_TRUE(File::RemoveDir(BASE_PATH, DEPTH)); }
 
-    void SetUp() override { EXPECT_TRUE(File::CreateDir(RESULT_PATH)); }
+    void SetUp() override {
+        DataInventory::GetInstance().Reset();
+ EXPECT_TRUE(File::CreateDir(RESULT_PATH)); }
 
     void TearDown() override
     {
@@ -102,7 +104,8 @@ std::string ReadOnlyJsonFile()
 
 TEST_F(OverlapAnalysisAssemblerUTest, RunShouldDumpOverlapAnalysisDataFromDataInventory)
 {
-    DataInventory dataInventory;
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     std::shared_ptr<std::vector<OverlapAnalysisData>> overlapData;
     MAKE_SHARED0_NO_OPERATION(overlapData, std::vector<OverlapAnalysisData>, GenerateOverlapData());
     ASSERT_TRUE(dataInventory.Inject<std::vector<OverlapAnalysisData>>(std::move(overlapData)));
@@ -110,7 +113,7 @@ TEST_F(OverlapAnalysisAssemblerUTest, RunShouldDumpOverlapAnalysisDataFromDataIn
     MOCKER_CPP(&Context::GetPidFromInfoJson).stubs().will(returnValue(10087));  // formatted pid: device0 10330080
 
     OverlapAnalysisAssembler assembler;
-    EXPECT_TRUE(assembler.Run(dataInventory, PROF_PATH));
+    EXPECT_TRUE(assembler.Run(PROF_PATH));
 
     const auto json = ReadOnlyJsonFile();
     const std::vector<std::string> expectedFragments = {
@@ -132,13 +135,14 @@ TEST_F(OverlapAnalysisAssemblerUTest, RunShouldDumpOverlapAnalysisDataFromDataIn
 
 TEST_F(OverlapAnalysisAssemblerUTest, RunShouldNotDumpFileWhenOverlapDataIsEmpty)
 {
-    DataInventory dataInventory;
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     std::shared_ptr<std::vector<OverlapAnalysisData>> overlapData;
     MAKE_SHARED0_NO_OPERATION(overlapData, std::vector<OverlapAnalysisData>);
     ASSERT_TRUE(dataInventory.Inject<std::vector<OverlapAnalysisData>>(std::move(overlapData)));
 
     OverlapAnalysisAssembler assembler;
-    EXPECT_TRUE(assembler.Run(dataInventory, PROF_PATH));
+    EXPECT_TRUE(assembler.Run(PROF_PATH));
 
     auto files = File::GetOriginData(RESULT_PATH, {"msprof"}, {});
     EXPECT_TRUE(files.empty());

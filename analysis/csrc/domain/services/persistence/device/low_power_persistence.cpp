@@ -18,6 +18,7 @@
 
 #include "analysis/csrc/domain/services/persistence/device/low_power_persistence.h"
 
+#include <memory>
 #include <tuple>
 #include <utility>
 #include <vector>
@@ -64,11 +65,11 @@ auto GenerateRow(const HalLowPowerData& data, double timestamp, bool isChipV620,
                            GetLowPowerSampleValue(data, Index, isChipV620)...);
 }
 
-using LowPowerRow = decltype(GenerateRow(std::declval<const HalLowPowerData&>(), std::declval<double>(), false,
-                                         MakeIndexSequence<LOW_POWER_SAMPLE_COUNT>{}));
-using ProcessedData = std::vector<LowPowerRow>;
+using LowPowerDbRow = decltype(GenerateRow(std::declval<const HalLowPowerData&>(), std::declval<double>(), false,
+                                           MakeIndexSequence<LOW_POWER_SAMPLE_COUNT>{}));
+using ProcessedData = std::vector<LowPowerDbRow>;
 
-LowPowerRow GenerateRow(const HalLowPowerData& data, double timestamp, bool isChipV620)
+LowPowerDbRow GenerateRow(const HalLowPowerData& data, double timestamp, bool isChipV620)
 {
     return GenerateRow(data, timestamp, isChipV620, MakeIndexSequence<LOW_POWER_SAMPLE_COUNT>{});
 }
@@ -95,10 +96,12 @@ bool GenerateLowPowerData(const std::vector<HalLogData>& source, const DeviceCon
 }
 }  // namespace
 
-uint32_t LowPowerPersistence::ProcessEntry(DataInventory& dataInventory, const Context& context)
+uint32_t LowPowerPersistence::ProcessEntry(const Context& context)
 {
+    DataInventory& dataInventory = DataInventory::GetInstance();
+
     const auto& deviceContext = static_cast<const DeviceContext&>(context);
-    auto socProfileData = dataInventory.GetPtr<HalSocProfileData>();
+    auto socProfileData = dataInventory.GetPtr<HalSocProfileData>(context.GetDeviceId());
     INFO("start c model lowpower data process");
     if (socProfileData == nullptr)
     {
@@ -130,6 +133,19 @@ uint32_t LowPowerPersistence::ProcessEntry(DataInventory& dataInventory, const C
     {
         ERROR("Save LowPower data failed: %", dbPath);
         return ANALYSIS_ERROR;
+    }
+    // 落库行为不变；额外把同一份落库行发布到数据中心，供 export 侧 processor 免去写完立即读回的 IO。
+    // 读方只取 (timestamp, die_id, data0_soft) 三列，timestamp 按读方 SQL 的整型取值口径换算（REAL 截断）。
+    std::vector<LowPowerRow> samples;
+    samples.reserve(data.size());
+    for (const auto& row : data)
+    {
+        samples.push_back(LowPowerRow{static_cast<uint64_t>(std::get<0>(row)), std::get<1>(row),
+                                      std::get<2 + LOW_POWER_DATA0_SOFT_INDEX>(row)});
+    }
+    if (!dataInventory.Inject(std::make_shared<std::vector<LowPowerRow>>(std::move(samples)), context.GetDeviceId()))
+    {
+        ERROR("Inject LowPower data failed, deviceId: %.", static_cast<uint32_t>(context.GetDeviceId()));
     }
     return ANALYSIS_OK;
 }

@@ -79,14 +79,15 @@ uint32_t FftsProfileParser::ParseDataItem(uint8_t *binaryData, uint32_t binaryDa
     return ANALYSIS_OK;
 }
 
-uint32_t FftsProfileParser::ParseData(DataInventory &dataInventory, const Infra::Context &context)
+uint32_t FftsProfileParser::ParseData(const Infra::Context &context)
 {
+    DataInventory &dataInventory = DataInventory::GetInstance();
     // V6芯片使用V6的pmu解析项（128字节record，含context和block），其余芯片走原V4解析项
     parserType_ =
         (context.GetChipID() == CHIP_V6_1_0 || context.GetChipID() == CHIP_V6_1_1 || context.GetChipID() == CHIP_V6_2_0)
             ? PMU_PARSER_V6
             : PMU_PARSER;
-    auto streamExpandSpecData = dataInventory.GetPtr<StreamExpandSpec>();
+    auto streamExpandSpecData = dataInventory.GetPtr<StreamExpandSpec>(Common::HOST_ID);
     uint16_t expandStatus =
         streamExpandSpecData && streamExpandSpecData->expandStatus ? streamExpandSpecData->expandStatus : 0;
     auto trunkSize = this->GetTrunkSize();
@@ -111,7 +112,7 @@ uint32_t FftsProfileParser::ParseData(DataInventory &dataInventory, const Infra:
     INFO("Ffts_profile.data parser is completed, begin to save data into dataInventory!");
     std::shared_ptr<std::vector<HalPmuData>> data;
     MAKE_SHARED_RETURN_VALUE(data, std::vector<HalPmuData>, ANALYSIS_ERROR, std::move(halUniData_));
-    dataInventory.Inject(std::move(data));
+    dataInventory.Inject(std::move(data), DeviceId());
     return stat;
 }
 

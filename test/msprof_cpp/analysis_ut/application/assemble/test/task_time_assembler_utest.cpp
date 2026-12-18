@@ -49,6 +49,8 @@ class TaskTimeAssemblerUTest : public testing::Test
     }
     virtual void SetUp()
     {
+        DataInventory::GetInstance().Reset();
+
         if (File::Check(BASE_PATH))
         {
             File::RemoveDir(BASE_PATH, DEPTH);
@@ -135,15 +137,17 @@ static std::vector<TaskInfoData> GenerateTaskInfoData()
 TEST_F(TaskTimeAssemblerUTest, ShouldReturnTrueWhenTaskTimeDataNotExist)
 {
     TaskTimeAssembler assembler(PROCESSOR_TASK_TIME_SUMMARY, PROF_PATH);
-    DataInventory dataInventory;
-    EXPECT_TRUE(assembler.Run(dataInventory));
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
+    EXPECT_TRUE(assembler.Run());
     auto files = File::GetOriginData(RESULT_PATH, {"task_time"}, {});
     EXPECT_EQ(0ul, files.size());
 }
 
 TEST_F(TaskTimeAssemblerUTest, ShouldReturnTrueWhenTaskTimeDataAssembleSuccess)
 {
-    DataInventory dataInventory;
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     std::shared_ptr<std::vector<AscendTaskData>> taskS;
     std::shared_ptr<std::vector<TaskInfoData>> infoS;
     auto task = GenerateTaskData();
@@ -153,7 +157,7 @@ TEST_F(TaskTimeAssemblerUTest, ShouldReturnTrueWhenTaskTimeDataAssembleSuccess)
     dataInventory.Inject(std::move(taskS));
     dataInventory.Inject(std::move(infoS));
     TaskTimeAssembler assembler(PROCESSOR_TASK_TIME_SUMMARY, PROF_PATH);
-    EXPECT_TRUE(assembler.Run(dataInventory));
+    EXPECT_TRUE(assembler.Run());
     auto files = File::GetOriginData(RESULT_PATH, {"task_time"}, {});
     EXPECT_EQ(1ul, files.size());
     FileReader reader(files.back());
@@ -168,7 +172,8 @@ TEST_F(TaskTimeAssemblerUTest, ShouldReturnTrueWhenTaskTimeDataAssembleSuccess)
 
 TEST_F(TaskTimeAssemblerUTest, ShouldReturnTrueWhenExistTaskInfoAndAscendTask)
 {
-    DataInventory dataInventory;
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     std::shared_ptr<std::vector<AscendTaskData>> taskS;
     std::shared_ptr<std::vector<TaskInfoData>> infoS;
     auto task = GenerateTaskData();
@@ -178,7 +183,7 @@ TEST_F(TaskTimeAssemblerUTest, ShouldReturnTrueWhenExistTaskInfoAndAscendTask)
     dataInventory.Inject(std::move(taskS));
     dataInventory.Inject(std::move(infoS));
     TaskTimeAssembler assembler(PROCESSOR_TASK_TIME_SUMMARY, PROF_PATH);
-    EXPECT_TRUE(assembler.Run(dataInventory));
+    EXPECT_TRUE(assembler.Run());
     auto files = File::GetOriginData(RESULT_PATH, {"task_time"}, {});
     EXPECT_EQ(1ul, files.size());
     FileReader reader(files.back());
@@ -227,7 +232,8 @@ TEST_F(TaskTimeAssemblerUTest, ShouldSortByNumericTimestampNotDeviceId)
     add(2, 20, 1000000, 1001000, 1000.0, "WideUs");
     add(10, 10, 999000, 999500, 500.0, "NarrowUs");
 
-    DataInventory dataInventory;
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     std::shared_ptr<std::vector<AscendTaskData>> taskS;
     std::shared_ptr<std::vector<TaskInfoData>> infoS;
     MAKE_SHARED_NO_OPERATION(taskS, std::vector<AscendTaskData>, tasks);
@@ -235,7 +241,7 @@ TEST_F(TaskTimeAssemblerUTest, ShouldSortByNumericTimestampNotDeviceId)
     dataInventory.Inject(std::move(taskS));
     dataInventory.Inject(std::move(infoS));
     TaskTimeAssembler assembler(PROCESSOR_TASK_TIME_SUMMARY, PROF_PATH);
-    EXPECT_TRUE(assembler.Run(dataInventory));
+    EXPECT_TRUE(assembler.Run());
     auto files = File::GetOriginData(RESULT_PATH, {"task_time"}, {});
     ASSERT_EQ(1ul, files.size());
     FileReader reader(files.back());

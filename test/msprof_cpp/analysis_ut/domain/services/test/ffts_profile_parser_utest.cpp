@@ -41,6 +41,8 @@ class FftsProfileParserUTest : public Test {
 protected:
     void SetUp() override
     {
+        DataInventory::GetInstance().Reset();
+
         profilePath_ = "./ffts_profile_" + std::to_string(getpid()) + "_" +
             ::testing::UnitTest::GetInstance()->current_test_info()->name();
         EXPECT_TRUE(File::CreateDir(profilePath_));
@@ -139,7 +141,7 @@ protected:
     }
 
 protected:
-    DataInventory dataInventory_;
+    DataInventory& dataInventory_ = DataInventory::GetInstance();
     std::string profilePath_;
 };
 
@@ -150,7 +152,7 @@ TEST_F(FftsProfileParserUTest, TestParseShouldReturnNoDataWhenDataFuncTypeIsInva
     context.deviceContextInfo.deviceFilePath = profilePath_;
     std::vector<ContextPmu> pmu{GenerateInvalidPmu()};
     WriteBin(pmu, File::PathJoin({profilePath_, "data"}), "ffts_profile.data.0.slice_0");
-    ASSERT_EQ(ANALYSIS_OK, parser.Run(dataInventory_, context));
+    ASSERT_EQ(ANALYSIS_OK, parser.Run(context));
     auto pmuData = dataInventory_.GetPtr<std::vector<HalPmuData>>();
     // 虽然数据没有解析 但是resize了数据大小,结构体中将填充默认值数据
     ASSERT_EQ(1ul, pmuData->size());
@@ -167,7 +169,7 @@ TEST_F(FftsProfileParserUTest, ShouldReturnContextPmuWhenParserRun)
     context.deviceContextInfo.deviceFilePath = profilePath_;
     std::vector<ContextPmu> pmu{GenerateContextPmu()};
     WriteBin(pmu, File::PathJoin({profilePath_, "data"}), "ffts_profile.data.0.slice_0");
-    ASSERT_EQ(ANALYSIS_OK, parser.Run(dataInventory_, context));
+    ASSERT_EQ(ANALYSIS_OK, parser.Run(context));
     auto pmuData = dataInventory_.GetPtr<std::vector<HalPmuData>>();
     ASSERT_EQ(1ul, pmuData->size());
     ASSERT_EQ(AcceleratorType::MIX_AIC, pmuData->data()[0].pmu.acceleratorType);
@@ -184,7 +186,7 @@ TEST_F(FftsProfileParserUTest, ShouldReturnBlockPmuWhenParserRun)
     context.deviceContextInfo.deviceFilePath = profilePath_;
     std::vector<BlockPmu> pmu{GenerateBlockPmu()};
     WriteBin(pmu, File::PathJoin({profilePath_, "data"}), "ffts_profile.data.0.slice_0");
-    ASSERT_EQ(ANALYSIS_OK, parser.Run(dataInventory_, context));
+    ASSERT_EQ(ANALYSIS_OK, parser.Run(context));
     auto pmuData = dataInventory_.GetPtr<std::vector<HalPmuData>>();
     ASSERT_EQ(1ul, pmuData->size());
     ASSERT_EQ(AcceleratorType::MIX_AIC, pmuData->data()[0].pmu.acceleratorType);
@@ -204,7 +206,7 @@ TEST_F(FftsProfileParserUTest, ShouldReturnContextPmuAndBlockPmuWhenParserRun)
     WriteBin(contextPmu, File::PathJoin({profilePath_, "data"}), "ffts_profile.data.0.slice_0");
     std::vector<BlockPmu> blockPmu{GenerateBlockPmu()};
     WriteBin(blockPmu, File::PathJoin({profilePath_, "data"}), "ffts_profile.data.0.slice_0");
-    ASSERT_EQ(ANALYSIS_OK, parser.Run(dataInventory_, context));
+    ASSERT_EQ(ANALYSIS_OK, parser.Run(context));
     auto pmuData = dataInventory_.GetPtr<std::vector<HalPmuData>>();
     ASSERT_EQ(2ul, pmuData->size());
     ASSERT_EQ(AcceleratorType::MIX_AIC, pmuData->data()[0].pmu.acceleratorType);
@@ -225,7 +227,7 @@ TEST_F(FftsProfileParserUTest, ShouldReturnContextPmuAndBlockPmuWhenParserMultiF
     WriteBin(contextPmu, File::PathJoin({profilePath_, "data"}), "ffts_profile.data.0.slice_0");
     std::vector<BlockPmu> blockPmu{GenerateBlockPmu()};
     WriteBin(blockPmu, File::PathJoin({profilePath_, "data"}), "ffts_profile.data.0.slice_1");
-    ASSERT_EQ(ANALYSIS_OK, parser.Run(dataInventory_, context));
+    ASSERT_EQ(ANALYSIS_OK, parser.Run(context));
     auto pmuData = dataInventory_.GetPtr<std::vector<HalPmuData>>();
     ASSERT_EQ(2ul, pmuData->size());
     ASSERT_EQ(AcceleratorType::MIX_AIC, pmuData->data()[0].pmu.acceleratorType);
@@ -240,7 +242,7 @@ TEST_F(FftsProfileParserUTest, ShouldReturnNoDataWhenPathNull)
     FftsProfileParser parser;
     DeviceContext context;
     context.deviceContextInfo.deviceFilePath = "";
-    ASSERT_EQ(Analysis::ANALYSIS_OK, parser.Run(dataInventory_, context));
+    ASSERT_EQ(Analysis::ANALYSIS_OK, parser.Run(context));
     auto pmuData = dataInventory_.GetPtr<std::vector<HalPmuData>>();
     ASSERT_EQ(0ul, pmuData->size());
 }
@@ -253,7 +255,7 @@ TEST_F(FftsProfileParserUTest, ShouldParseErrorWhenResizeException)
     std::vector<BlockPmu> pmu{GenerateBlockPmu()};
     WriteBin(pmu, File::PathJoin({profilePath_, "data"}), "ffts_profile.data.0.slice_0");
     MOCKER_CPP(&Resize<HalPmuData>).stubs().will(returnValue(false));
-    ASSERT_EQ(PARSER_PARSE_DATA_ERROR, parser.Run(dataInventory_, context));
+    ASSERT_EQ(PARSER_PARSE_DATA_ERROR, parser.Run(context));
     MOCKER_CPP(&Resize<HalPmuData>).reset();
 }
 
@@ -265,7 +267,7 @@ TEST_F(FftsProfileParserUTest, ShouldParseV6ContextPmuWhenParserRun)
     context.deviceContextInfo.deviceInfo.chipID = CHIP_V6_1_0;
     std::vector<Chip6Pmu> pmu{GenerateChip6Pmu(false)};
     WriteBin(pmu, File::PathJoin({profilePath_, "data"}), "ffts_profile.data.0.slice_0");
-    ASSERT_EQ(ANALYSIS_OK, parser.Run(dataInventory_, context));
+    ASSERT_EQ(ANALYSIS_OK, parser.Run(context));
     auto pmuData = dataInventory_.GetPtr<std::vector<HalPmuData>>();
     ASSERT_EQ(1ul, pmuData->size());
     ASSERT_EQ(HalPmuType::PMU, pmuData->data()[0].type);
@@ -284,7 +286,7 @@ TEST_F(FftsProfileParserUTest, ShouldParseV6BlockPmuWhenParserRun)
     context.deviceContextInfo.deviceInfo.chipID = CHIP_V6_1_0;
     std::vector<Chip6Pmu> pmu{GenerateChip6Pmu(true)};
     WriteBin(pmu, File::PathJoin({profilePath_, "data"}), "ffts_profile.data.0.slice_0");
-    ASSERT_EQ(ANALYSIS_OK, parser.Run(dataInventory_, context));
+    ASSERT_EQ(ANALYSIS_OK, parser.Run(context));
     auto pmuData = dataInventory_.GetPtr<std::vector<HalPmuData>>();
     ASSERT_EQ(1ul, pmuData->size());
     ASSERT_EQ(HalPmuType::BLOCK_PMU, pmuData->data()[0].type);

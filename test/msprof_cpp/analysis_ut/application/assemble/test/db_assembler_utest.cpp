@@ -113,14 +113,14 @@ public:
     {
     }
 
-    bool Run(DataInventory& dataInventory)
+    bool Run()
     {
         std::vector<TopoNodeId> roots;
         Analysis::Application::DBAssembler::GetTopologyRoots(Analysis::Application::GetAllDBJsonKeys(), roots);
-        return RunRoots(roots, dataInventory);
+        return RunRoots(roots);
     }
 
-    bool RunSaver(const std::string& name, DataInventory& dataInventory)
+    bool RunSaver(const std::string& name)
     {
         const TopoNodeId saver{TopoNodeStage::DATABASE_PERSISTENCE, std::string("DB:") + name};
         const TopoNodeId stringIds{TopoNodeStage::FLOW_CONTROL, std::string("DB:") + TABLE_NAME_STRING_IDS};
@@ -128,15 +128,14 @@ public:
         {
             return false;
         }
-        return RunRoots({saver, stringIds}, dataInventory);
+        return RunRoots({saver, stringIds});
     }
 
 private:
-    bool RunRoots(const std::vector<TopoNodeId>& roots, DataInventory& dataInventory)
+    bool RunRoots(const std::vector<TopoNodeId>& roots)
     {
         TopoBuildContext context;
         context.scopeContexts["export"] = std::make_shared<Analysis::Infra::Context>();
-        context.scopeInventories["export"] = std::shared_ptr<DataInventory>(&dataInventory, [](DataInventory*) {});
         context.profPath = profPath_;
         context.dbPath = dbPath_;
         RuntimeProcessCollection processes;
@@ -945,8 +944,9 @@ static std::vector<UbData> GenerateUbData()
     return res;
 }
 
-static void InjectHcclData(DataInventory& dataInventory)
+static void InjectHcclData()
 {
+    DataInventory& dataInventory = DataInventory::GetInstance();
     std::shared_ptr<std::vector<CommunicationTaskData>> dataTaskS;
     std::shared_ptr<std::vector<CommunicationOpData>> dataOpS;
     std::shared_ptr<std::vector<KfcTaskData>> kfcTaskS;
@@ -1000,9 +1000,10 @@ TEST_F(DBAssemblerUTest, TestRunApiDataShouldReturnTrueWhenRunSuccess)
     std::shared_ptr<std::vector<ApiData>> dataS;
     auto data = GenerateApiData();
     MAKE_SHARED_NO_OPERATION(dataS, std::vector<ApiData>, data);
-    auto dataInventory = DataInventory();
-    dataInventory.Inject(std::move(dataS));
-    EXPECT_TRUE(assembler.Run(dataInventory));
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
+    dataInventory.Inject(std::move(dataS), Analysis::Common::HOST_ID);
+    EXPECT_TRUE(assembler.Run());
 
     // start, end, type, globalTid, connectionId, name
     using QueryDataFormat = std::vector<std::tuple<uint64_t, uint64_t, uint16_t,
@@ -1028,21 +1029,23 @@ TEST_F(DBAssemblerUTest, TestRunApiDataShouldReturnFalseWhenReserveFailed)
     std::shared_ptr<std::vector<ApiData>> dataS;
     auto data = GenerateApiData();
     MAKE_SHARED_NO_OPERATION(dataS, std::vector<ApiData>, data);
-    auto dataInventory = DataInventory();
-    dataInventory.Inject(std::move(dataS));
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
+    dataInventory.Inject(std::move(dataS), Analysis::Common::HOST_ID);
 
     // Reserve failed
     StubReserveFailureForVector<SaveDataFormat>();
-    EXPECT_FALSE(assembler.Run(dataInventory));
+    EXPECT_FALSE(assembler.Run());
     ResetReserveFailureForVector<SaveDataFormat>();
 }
 
 TEST_F(DBAssemblerUTest, TestRunHcclDataShouldReturnTrueWhenRunSuccess)
 {
     auto assembler = DBAssembler(PROF, File::PathJoin(std::vector<std::string>{PROF, OUTPUT_PATH}));
-    auto dataInventory = DataInventory();
-    InjectHcclData(dataInventory);
-    EXPECT_TRUE(assembler.Run(dataInventory));
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
+    InjectHcclData();
+    EXPECT_TRUE(assembler.Run());
 
     uint64_t expectName = IdPool::GetInstance().GetUint64Id("hcom_broadcast__674_0_1");
     // 小算子数据
@@ -1086,13 +1089,14 @@ TEST_F(DBAssemblerUTest, TestRunHcclDataShouldReturnFalseWhenReserveFailed)
     using CommunicationOpDataFormat = std::vector<std::tuple<uint64_t, uint64_t, uint64_t, uint64_t, uint64_t,
         int64_t, int32_t, int32_t, uint64_t, uint64_t, uint64_t, uint64_t, uint16_t, int64_t>>;
     auto assembler = DBAssembler(PROF, File::PathJoin(std::vector<std::string>{PROF, OUTPUT_PATH}));
-    auto dataInventory = DataInventory();
-    InjectHcclData(dataInventory);
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
+    InjectHcclData();
     // Reserve CommunicationTaskDataFormat failed
     StubReserveFailureForVector<CommunicationTaskDataFormat>();
     // Reserve CommunicationOpDataFormat failed
     StubReserveFailureForVector<CommunicationOpDataFormat>();
-    EXPECT_FALSE(assembler.Run(dataInventory));
+    EXPECT_FALSE(assembler.Run());
     ResetReserveFailureForVector<CommunicationTaskDataFormat>();
     ResetReserveFailureForVector<CommunicationOpDataFormat>();
 }
@@ -1103,12 +1107,13 @@ TEST_F(DBAssemblerUTest, TestRunAccPmuDataShouldReturnTrueWhenRunSuccess)
     using AccPmuDataFormat = std::vector<std::tuple<uint16_t, uint32_t, uint32_t,
         uint32_t, uint32_t, uint64_t, uint16_t>>;
     auto assembler = DBAssembler(PROF, File::PathJoin(std::vector<std::string>{PROF, OUTPUT_PATH}));
-    auto dataInventory = DataInventory();
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     auto data = GenerateAccPmuData();
     std::shared_ptr<std::vector<AccPmuData>> dataS;
     MAKE_SHARED0_NO_OPERATION(dataS, std::vector<AccPmuData>, data);
     dataInventory.Inject<std::vector<AccPmuData>>(std::move(dataS));
-    EXPECT_TRUE(assembler.Run(dataInventory));
+    EXPECT_TRUE(assembler.Run());
 }
 
 TEST_F(DBAssemblerUTest, TestRunAccPmuDataShouldReturnFalseWhenReserveFailed)
@@ -1117,26 +1122,28 @@ TEST_F(DBAssemblerUTest, TestRunAccPmuDataShouldReturnFalseWhenReserveFailed)
     using SaveDataFormat = std::vector<std::tuple<uint16_t, uint32_t, uint32_t,
         uint32_t, uint32_t, uint64_t, uint16_t>>;
     auto assembler = DBAssembler(PROF, File::PathJoin(std::vector<std::string>{PROF, OUTPUT_PATH}));
-    auto dataInventory = DataInventory();
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     auto data = GenerateAccPmuData();
     std::shared_ptr<std::vector<AccPmuData>> dataS;
     MAKE_SHARED0_NO_OPERATION(dataS, std::vector<AccPmuData>, data);
     dataInventory.Inject<std::vector<AccPmuData>>(std::move(dataS));
     // Reserve failed
     StubReserveFailureForVector<SaveDataFormat>();
-    EXPECT_FALSE(assembler.Run(dataInventory));
+    EXPECT_FALSE(assembler.Run());
     ResetReserveFailureForVector<SaveDataFormat>();
 }
 
 TEST_F(DBAssemblerUTest, TestRunAicoreFreqDataShouldReturnTrueWhenRunSuccess)
 {
     auto assembler = DBAssembler(PROF, File::PathJoin(std::vector<std::string>{PROF, OUTPUT_PATH}));
-    auto dataInventory = DataInventory();
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     auto data = GenerateAicoreFreqData();
     std::shared_ptr<std::vector<LowPowerData>> dataS;
     MAKE_SHARED0_NO_OPERATION(dataS, std::vector<LowPowerData>, data);
     dataInventory.Inject<std::vector<LowPowerData>>(std::move(dataS));
-    EXPECT_TRUE(assembler.Run(dataInventory));
+    EXPECT_TRUE(assembler.Run());
 
     // deviceId, timestampNs, freq, dieId
     using AicoreFreqDataFormat = std::vector<std::tuple<uint16_t, uint64_t, double, int32_t>>;
@@ -1158,14 +1165,15 @@ TEST_F(DBAssemblerUTest, TestRunAicoreFreqDataShouldReturnFalseWhenReserveFailed
     // deviceId, timestampNs, freq, dieId
     using SaveDataFormat = std::vector<std::tuple<uint16_t, uint64_t, double, int32_t>>;
     auto assembler = DBAssembler(PROF, File::PathJoin(std::vector<std::string>{PROF, OUTPUT_PATH}));
-    auto dataInventory = DataInventory();
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     auto data = GenerateAicoreFreqData();
     std::shared_ptr<std::vector<LowPowerData>> dataS;
     MAKE_SHARED0_NO_OPERATION(dataS, std::vector<LowPowerData>, data);
     dataInventory.Inject<std::vector<LowPowerData>>(std::move(dataS));
     // Reserve failed
     StubReserveFailureForVector<SaveDataFormat>();
-    EXPECT_FALSE(assembler.Run(dataInventory));
+    EXPECT_FALSE(assembler.Run());
     ResetReserveFailureForVector<SaveDataFormat>();
 }
 
@@ -1174,12 +1182,13 @@ TEST_F(DBAssemblerUTest, TestRunDDRDataShouldReturnTrueWhenRunSuccess)
     // device_id, timestamp, flux_read, flux_write
     using DDRDataFormat = std::vector<std::tuple<uint32_t, double, double, double>>;
     auto assembler = DBAssembler(PROF, File::PathJoin(std::vector<std::string>{PROF, OUTPUT_PATH}));
-    auto dataInventory = DataInventory();
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     auto data = GenerateDDRData();
     std::shared_ptr<std::vector<DDRData>> dataS;
     MAKE_SHARED0_NO_OPERATION(dataS, std::vector<DDRData>, data);
     dataInventory.Inject<std::vector<DDRData>>(std::move(dataS));
-    EXPECT_TRUE(assembler.Run(dataInventory));
+    EXPECT_TRUE(assembler.Run());
 }
 
 TEST_F(DBAssemblerUTest, TestRunDDRDataShouldReturnFalseWhenReserveFailed)
@@ -1187,14 +1196,15 @@ TEST_F(DBAssemblerUTest, TestRunDDRDataShouldReturnFalseWhenReserveFailed)
     // device_id, timestamp, flux_read, flux_write
     using SaveDataFormat = std::vector<std::tuple<uint16_t, uint64_t, uint64_t, uint64_t>>;
     auto assembler = DBAssembler(PROF, File::PathJoin(std::vector<std::string>{PROF, OUTPUT_PATH}));
-    auto dataInventory = DataInventory();
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     auto data = GenerateDDRData();
     std::shared_ptr<std::vector<DDRData>> dataS;
     MAKE_SHARED0_NO_OPERATION(dataS, std::vector<DDRData>, data);
     dataInventory.Inject<std::vector<DDRData>>(std::move(dataS));
     // Reserve failed
     StubReserveFailureForVector<SaveDataFormat>();
-    EXPECT_FALSE(assembler.Run(dataInventory));
+    EXPECT_FALSE(assembler.Run());
     ResetReserveFailureForVector<SaveDataFormat>();
 }
 
@@ -1202,8 +1212,9 @@ TEST_F(DBAssemblerUTest, TestRunEnumDataShouldReturnTrueWhenProcessorRunSuccess)
 {
     // 执行enum processor
     auto assembler = DBAssembler(PROF, File::PathJoin(std::vector<std::string>{PROF, OUTPUT_PATH}));
-    auto dataInventory = DataInventory();
-    EXPECT_TRUE(assembler.Run(dataInventory));
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
+    EXPECT_TRUE(assembler.Run());
 
     // 校验processor生成的若干表及内容
     std::shared_ptr<DBRunner> dbRunner;
@@ -1222,21 +1233,23 @@ TEST_F(DBAssemblerUTest, TestRunShouldReturnFalseWhenReserveFailedThenDataIsEmpt
 {
     using SaveDataFormat = std::tuple<uint16_t, std::string>;
     auto assembler = DBAssembler(PROF, File::PathJoin(std::vector<std::string>{PROF, OUTPUT_PATH}));
-    auto dataInventory = DataInventory();
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     StubReserveFailureForElem<SaveDataFormat>();
-    EXPECT_FALSE(assembler.Run(dataInventory));
+    EXPECT_FALSE(assembler.Run());
     ResetReserveFailureForElem<SaveDataFormat>();
 }
 
 TEST_F(DBAssemblerUTest, TestRunHbmDataShouldReturnTrueWhenRunSuccess)
 {
     auto assembler = DBAssembler(PROF, File::PathJoin(std::vector<std::string>{PROF, OUTPUT_PATH}));
-    auto dataInventory = DataInventory();
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     auto data = GenerateHbmData();
     std::shared_ptr<std::vector<HbmData>> dataS;
     MAKE_SHARED0_NO_OPERATION(dataS, std::vector<HbmData>, data);
     dataInventory.Inject<std::vector<HbmData>>(std::move(dataS));
-    EXPECT_TRUE(assembler.Run(dataInventory));
+    EXPECT_TRUE(assembler.Run());
 }
 
 TEST_F(DBAssemblerUTest, TestRunHbmDataShouldReturnFalseWhenReserveFailed)
@@ -1244,14 +1257,15 @@ TEST_F(DBAssemblerUTest, TestRunHbmDataShouldReturnFalseWhenReserveFailed)
     // device_id, timestamp, flux_read, flux_write
     using SaveDataFormat = std::vector<std::tuple<uint16_t, uint64_t, uint64_t, uint8_t, uint64_t>>;
     auto assembler = DBAssembler(PROF, File::PathJoin(std::vector<std::string>{PROF, OUTPUT_PATH}));
-    auto dataInventory = DataInventory();
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     auto data = GenerateHbmData();
     std::shared_ptr<std::vector<HbmData>> dataS;
     MAKE_SHARED0_NO_OPERATION(dataS, std::vector<HbmData>, data);
     dataInventory.Inject<std::vector<HbmData>>(std::move(dataS));
     // Reserve failed
     StubReserveFailureForVector<SaveDataFormat>();
-    EXPECT_FALSE(assembler.Run(dataInventory));
+    EXPECT_FALSE(assembler.Run());
     ResetReserveFailureForVector<SaveDataFormat>();
 }
 
@@ -1266,8 +1280,9 @@ TEST_F(DBAssemblerUTest, TestRunHostInfoShouldReturnTrueWhenProcessorRunSuccess)
     MOCKER_CPP(&Analysis::Domain::Environment::Context::GetHostName).stubs().will(returnValue(hostName));
 
     auto assembler = DBAssembler(PROF, File::PathJoin(std::vector<std::string>{PROF, OUTPUT_PATH}));
-    auto dataInventory = DataInventory();
-    EXPECT_TRUE(assembler.RunSaver(PROCESSOR_NAME_HOST_INFO, dataInventory));
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
+    EXPECT_TRUE(assembler.RunSaver(PROCESSOR_NAME_HOST_INFO));
     MOCKER_CPP(&File::GetFilesWithPrefix).reset();
     MOCKER_CPP(&Analysis::Domain::Environment::Context::GetHostUid).reset();
     MOCKER_CPP(&Analysis::Domain::Environment::Context::GetHostName).reset();
@@ -1287,20 +1302,22 @@ TEST_F(DBAssemblerUTest, TestRunHostInfoShouldReturnTrueWhenProcessorRunSuccess)
 TEST_F(DBAssemblerUTest, TestRunHostInfoShouldReturnTrueWhenNoHost)
 {
     auto assembler = DBAssembler(PROF, File::PathJoin(std::vector<std::string>{PROF, OUTPUT_PATH}));
-    auto dataInventory = DataInventory();
-    EXPECT_TRUE(assembler.Run(dataInventory));
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
+    EXPECT_TRUE(assembler.Run());
 }
 
 
 TEST_F(DBAssemblerUTest, TestRunHccsDataShouldReturnTrueWhenRunSuccess)
 {
     auto assembler = DBAssembler(PROF, File::PathJoin(std::vector<std::string>{PROF, OUTPUT_PATH}));
-    auto dataInventory = DataInventory();
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     auto data = GenerateHccsData();
     std::shared_ptr<std::vector<HccsData>> dataS;
     MAKE_SHARED0_NO_OPERATION(dataS, std::vector<HccsData>, data);
     dataInventory.Inject<std::vector<HccsData>>(std::move(dataS));
-    EXPECT_TRUE(assembler.Run(dataInventory));
+    EXPECT_TRUE(assembler.Run());
 }
 
 TEST_F(DBAssemblerUTest, TestRunHccsDataShouldReturnFalseWhenReserveFailed)
@@ -1308,14 +1325,15 @@ TEST_F(DBAssemblerUTest, TestRunHccsDataShouldReturnFalseWhenReserveFailed)
     // deviceId, timestampNs, txThroughput, rxThroughput
     using SaveDataFormat = std::vector<std::tuple<uint16_t, uint64_t, uint64_t, uint64_t>>;
     auto assembler = DBAssembler(PROF, File::PathJoin(std::vector<std::string>{PROF, OUTPUT_PATH}));
-    auto dataInventory = DataInventory();
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     auto data = GenerateHccsData();
     std::shared_ptr<std::vector<HccsData>> dataS;
     MAKE_SHARED0_NO_OPERATION(dataS, std::vector<HccsData>, data);
     dataInventory.Inject<std::vector<HccsData>>(std::move(dataS));
     // Reserve failed
     StubReserveFailureForVector<SaveDataFormat>();
-    EXPECT_FALSE(assembler.Run(dataInventory));
+    EXPECT_FALSE(assembler.Run());
     ResetReserveFailureForVector<SaveDataFormat>();
 }
 
@@ -1323,12 +1341,13 @@ TEST_F(DBAssemblerUTest, TestRunHccsDataShouldReturnFalseWhenReserveFailed)
 TEST_F(DBAssemblerUTest, TestRunLLcDataShouldReturnTrueWhenRunSuccess)
 {
     auto assembler = DBAssembler(PROF, File::PathJoin(std::vector<std::string>{PROF, OUTPUT_PATH}));
-    auto dataInventory = DataInventory();
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     auto data = GenerateLlcData();
     std::shared_ptr<std::vector<LLcData>> dataS;
     MAKE_SHARED0_NO_OPERATION(dataS, std::vector<LLcData>, data);
     dataInventory.Inject<std::vector<LLcData>>(std::move(dataS));
-    EXPECT_TRUE(assembler.Run(dataInventory));
+    EXPECT_TRUE(assembler.Run());
 }
 
 TEST_F(DBAssemblerUTest, TestRunLLcDataShouldReturnFalseWhenReserveFailed)
@@ -1336,26 +1355,28 @@ TEST_F(DBAssemblerUTest, TestRunLLcDataShouldReturnFalseWhenReserveFailed)
     // deviceId, llcID, timestamp, hitRate, throughput, mode
     using SaveDataFormat = std::vector<std::tuple<uint16_t, uint32_t, uint64_t, double, uint64_t, uint64_t>>;
     auto assembler = DBAssembler(PROF, File::PathJoin(std::vector<std::string>{PROF, OUTPUT_PATH}));
-    auto dataInventory = DataInventory();
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     auto data = GenerateLlcData();
     std::shared_ptr<std::vector<LLcData>> dataS;
     MAKE_SHARED0_NO_OPERATION(dataS, std::vector<LLcData>, data);
     dataInventory.Inject<std::vector<LLcData>>(std::move(dataS));
     // Reserve failed
     StubReserveFailureForVector<SaveDataFormat>();
-    EXPECT_FALSE(assembler.Run(dataInventory));
+    EXPECT_FALSE(assembler.Run());
     ResetReserveFailureForVector<SaveDataFormat>();
 }
 
 TEST_F(DBAssemblerUTest, TestRunMsprofTxDataShouldReturnTrueWhenRunSuccess)
 {
     auto assembler = DBAssembler(PROF, File::PathJoin(std::vector<std::string>{PROF, OUTPUT_PATH}));
-    auto dataInventory = DataInventory();
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     auto data = GenerateMsprofTxData();
     std::shared_ptr<std::vector<MsprofTxHostData>> dataS;
     MAKE_SHARED0_NO_OPERATION(dataS, std::vector<MsprofTxHostData>, data);
-    dataInventory.Inject<std::vector<MsprofTxHostData>>(std::move(dataS));
-    EXPECT_TRUE(assembler.Run(dataInventory));
+    dataInventory.Inject<std::vector<MsprofTxHostData>>(std::move(dataS), Analysis::Common::HOST_ID);
+    EXPECT_TRUE(assembler.Run());
 }
 
 TEST_F(DBAssemblerUTest, TestRunMsprofTxDataShouldReturnFalseWhenReserveFailed)
@@ -1364,14 +1385,15 @@ TEST_F(DBAssemblerUTest, TestRunMsprofTxDataShouldReturnFalseWhenReserveFailed)
     using SaveDataFormat = std::vector<std::tuple<uint64_t, uint64_t, uint16_t,
         uint32_t, uint32_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t>>;
     auto assembler = DBAssembler(PROF, File::PathJoin(std::vector<std::string>{PROF, OUTPUT_PATH}));
-    auto dataInventory = DataInventory();
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     auto data = GenerateMsprofTxData();
     std::shared_ptr<std::vector<MsprofTxHostData>> dataS;
     MAKE_SHARED0_NO_OPERATION(dataS, std::vector<MsprofTxHostData>, data);
-    dataInventory.Inject<std::vector<MsprofTxHostData>>(std::move(dataS));
+    dataInventory.Inject<std::vector<MsprofTxHostData>>(std::move(dataS), Analysis::Common::HOST_ID);
     // Reserve failed
     StubReserveFailureForVector<SaveDataFormat>();
-    EXPECT_FALSE(assembler.Run(dataInventory));
+    EXPECT_FALSE(assembler.Run());
     ResetReserveFailureForVector<SaveDataFormat>();
 }
 
@@ -1396,8 +1418,9 @@ TEST_F(DBAssemblerUTest, TestRunNpuDataShouldReturnTrueWhenProcessorRunSuccess)
         .then(returnValue(chip7))
         .then(returnValue(chipX));
     auto assembler = DBAssembler(PROF, File::PathJoin(std::vector<std::string>{PROF, OUTPUT_PATH}));
-    auto dataInventory = DataInventory();
-    EXPECT_TRUE(assembler.RunSaver(PROCESSOR_NAME_NPU_INFO, dataInventory));
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
+    EXPECT_TRUE(assembler.RunSaver(PROCESSOR_NAME_NPU_INFO));
     MOCKER_CPP(&File::GetFilesWithPrefix).reset();
     MOCKER_CPP(&Analysis::Domain::Environment::Context::GetPlatformVersion).reset();
     std::shared_ptr<DBRunner> dbRunner;
@@ -1433,19 +1456,21 @@ TEST_F(DBAssemblerUTest, TestRunNpuDataShouldReturnTrueWhenProcessorRunSuccess)
 TEST_F(DBAssemblerUTest, TestRunNpuDataShouldReturnTrueWhenNoDevice)
 {
     auto assembler = DBAssembler(PROF, File::PathJoin(std::vector<std::string>{PROF, OUTPUT_PATH}));
-    auto dataInventory = DataInventory();
-    EXPECT_TRUE(assembler.Run(dataInventory));
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
+    EXPECT_TRUE(assembler.Run());
 }
 
 TEST_F(DBAssemblerUTest, TestRunNpuMemDataShouldReturnTrueWhenRunSuccess)
 {
     auto assembler = DBAssembler(PROF, File::PathJoin(std::vector<std::string>{PROF, OUTPUT_PATH}));
-    auto dataInventory = DataInventory();
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     auto data = GenerateNpuMemData();
     std::shared_ptr<std::vector<NpuMemData>> dataS;
     MAKE_SHARED0_NO_OPERATION(dataS, std::vector<NpuMemData>, data);
     dataInventory.Inject<std::vector<NpuMemData>>(std::move(dataS));
-    EXPECT_TRUE(assembler.Run(dataInventory));
+    EXPECT_TRUE(assembler.Run());
 }
 
 TEST_F(DBAssemblerUTest, TestRunNpuMemDataShouldReturnFalseWhenReserveFailed)
@@ -1453,26 +1478,28 @@ TEST_F(DBAssemblerUTest, TestRunNpuMemDataShouldReturnFalseWhenReserveFailed)
     // type, ddr, hbm, timestamp, deviceId
     using SaveDataFormat = std::vector<std::tuple<uint64_t, uint64_t, uint64_t, uint64_t, uint16_t>>;
     auto assembler = DBAssembler(PROF, File::PathJoin(std::vector<std::string>{PROF, OUTPUT_PATH}));
-    auto dataInventory = DataInventory();
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     auto data = GenerateNpuMemData();
     std::shared_ptr<std::vector<NpuMemData>> dataS;
     MAKE_SHARED0_NO_OPERATION(dataS, std::vector<NpuMemData>, data);
     dataInventory.Inject<std::vector<NpuMemData>>(std::move(dataS));
     // Reserve failed
     StubReserveFailureForVector<SaveDataFormat>();
-    EXPECT_FALSE(assembler.Run(dataInventory));
+    EXPECT_FALSE(assembler.Run());
     ResetReserveFailureForVector<SaveDataFormat>();
 }
 
 TEST_F(DBAssemblerUTest, TestRunPCIeDataShouldReturnTrueWhenRunSuccess)
 {
     auto assembler = DBAssembler(PROF, File::PathJoin(std::vector<std::string>{PROF, OUTPUT_PATH}));
-    auto dataInventory = DataInventory();
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     auto data = GeneratePCIeData();
     std::shared_ptr<std::vector<PCIeData>> dataS;
     MAKE_SHARED0_NO_OPERATION(dataS, std::vector<PCIeData>, data);
     dataInventory.Inject<std::vector<PCIeData>>(std::move(dataS));
-    EXPECT_TRUE(assembler.Run(dataInventory));
+    EXPECT_TRUE(assembler.Run());
 }
 
 TEST_F(DBAssemblerUTest, TestRunPCIeDataShouldReturnFalseWhenReserveFailed)
@@ -1484,14 +1511,15 @@ TEST_F(DBAssemblerUTest, TestRunPCIeDataShouldReturnFalseWhenReserveFailed)
         uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t,
         uint64_t, uint64_t, uint64_t, uint64_t, uint64_t>>;
     auto assembler = DBAssembler(PROF, File::PathJoin(std::vector<std::string>{PROF, OUTPUT_PATH}));
-    auto dataInventory = DataInventory();
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     auto data = GeneratePCIeData();
     std::shared_ptr<std::vector<PCIeData>> dataS;
     MAKE_SHARED0_NO_OPERATION(dataS, std::vector<PCIeData>, data);
     dataInventory.Inject<std::vector<PCIeData>>(std::move(dataS));
     // Reserve failed
     StubReserveFailureForVector<SaveDataFormat>();
-    EXPECT_FALSE(assembler.Run(dataInventory));
+    EXPECT_FALSE(assembler.Run());
     ResetReserveFailureForVector<SaveDataFormat>();
 }
 
@@ -1499,9 +1527,10 @@ TEST_F(DBAssemblerUTest, TestRunSessionTimeInfoShouldReturnTrueWhenProcessorRunS
 {
     using TimeDataFormat = std::vector<std::tuple<uint64_t, uint64_t>>;
     Utils::ProfTimeRecord expectRecord{1715760307197379000, 1715760313397397000, UINT64_MAX};
-    auto dataInventory = DataInventory();
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     auto assembler = DBAssembler(PROF, File::PathJoin(std::vector<std::string>{PROF, OUTPUT_PATH}));
-    EXPECT_TRUE(assembler.Run(dataInventory));
+    EXPECT_TRUE(assembler.Run());
 
     std::shared_ptr<DBRunner> dbRunner;
     MAKE_SHARED_NO_OPERATION(dbRunner, DBRunner, GetMsprofDbPath());
@@ -1517,21 +1546,23 @@ TEST_F(DBAssemblerUTest, TestRunSessionTimeInfoShouldReturnFalseWhenGetTimeFaile
 {
     using TimeDataFormat = std::vector<std::tuple<uint64_t, uint64_t>>;
     MOCKER_CPP(&Analysis::Domain::Environment::Context::GetProfTimeRecordInfo).stubs().will(returnValue(false));
-    auto dataInventory = DataInventory();
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     auto assembler = DBAssembler(PROF, File::PathJoin(std::vector<std::string>{PROF, OUTPUT_PATH}));
-    EXPECT_FALSE(assembler.Run(dataInventory));
+    EXPECT_FALSE(assembler.Run());
     MOCKER_CPP(&Analysis::Domain::Environment::Context::GetProfTimeRecordInfo).reset();
 }
 
 TEST_F(DBAssemblerUTest, TestRunSocShouldReturnTrueWhenProcessorRunSuccess)
 {
     auto assembler = DBAssembler(PROF, File::PathJoin(std::vector<std::string>{PROF, OUTPUT_PATH}));
-    auto dataInventory = DataInventory();
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     auto data = GenerateSocData();
     std::shared_ptr<std::vector<SocBandwidthData>> dataS;
     MAKE_SHARED0_NO_OPERATION(dataS, std::vector<SocBandwidthData>, data);
     dataInventory.Inject<std::vector<SocBandwidthData>>(std::move(dataS));
-    EXPECT_TRUE(assembler.Run(dataInventory));
+    EXPECT_TRUE(assembler.Run());
 }
 
 TEST_F(DBAssemblerUTest, TestRunSocShouldReturnFalseWhenGetTimeFailed)
@@ -1539,14 +1570,15 @@ TEST_F(DBAssemblerUTest, TestRunSocShouldReturnFalseWhenGetTimeFailed)
     // l2_buffer_bw_level, mata_bw_level, timestamp, deviceId
     using SaveDataFormat = std::vector<std::tuple<uint32_t, uint32_t, uint64_t, uint16_t>>;
     auto assembler = DBAssembler(PROF, File::PathJoin(std::vector<std::string>{PROF, OUTPUT_PATH}));
-    auto dataInventory = DataInventory();
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     auto data = GenerateSocData();
     std::shared_ptr<std::vector<SocBandwidthData>> dataS;
     MAKE_SHARED0_NO_OPERATION(dataS, std::vector<SocBandwidthData>, data);
     dataInventory.Inject<std::vector<SocBandwidthData>>(std::move(dataS));
     // Reserve failed
     StubReserveFailureForVector<SaveDataFormat>();
-    EXPECT_FALSE(assembler.Run(dataInventory));
+    EXPECT_FALSE(assembler.Run());
     ResetReserveFailureForVector<SaveDataFormat>();
 }
 
@@ -1555,10 +1587,11 @@ TEST_F(DBAssemblerUTest, TestRunStringIdsShouldReturnTrueWhenProcessorRunSuccess
     using IDS_DATA_FORMAT = std::vector<std::tuple<uint64_t, std::string>>;
     IDS_DATA_FORMAT result;
     auto assembler = DBAssembler(PROF, File::PathJoin(std::vector<std::string>{PROF, OUTPUT_PATH}));
-    auto dataInventory = DataInventory();
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     IdPool::GetInstance().GetUint64Id("pool");
     IdPool::GetInstance().GetUint64Id("Conv2d");
-    EXPECT_TRUE(assembler.Run(dataInventory));
+    EXPECT_TRUE(assembler.Run());
 
     std::string sql{"SELECT * FROM STRING_IDS"};
     std::shared_ptr<DBRunner> MsprofDBRunner;
@@ -1574,16 +1607,18 @@ TEST_F(DBAssemblerUTest, TestRunStringIdsShouldReturnFalseWhenReserveFailedThenD
     StubReserveFailureForVector<ProcessedDataFormat>();
     IdPool::GetInstance().GetUint64Id("pool");
     IdPool::GetInstance().GetUint64Id("Conv2d");
-    auto dataInventory = DataInventory();
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     auto assembler = DBAssembler(PROF, File::PathJoin(std::vector<std::string>{PROF, OUTPUT_PATH}));
-    EXPECT_FALSE(assembler.Run(dataInventory));
+    EXPECT_FALSE(assembler.Run());
     ResetReserveFailureForVector<ProcessedDataFormat>();
 }
 
 TEST_F(DBAssemblerUTest, TestRunSysIOShouldReturnTrueWhenProcessorRunSuccess)
 {
     auto assembler = DBAssembler(PROF, File::PathJoin(std::vector<std::string>{PROF, OUTPUT_PATH}));
-    auto dataInventory = DataInventory();
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     auto nicData = GenerateNicData();
     auto roceData = GenerateRoceData();
     std::shared_ptr<std::vector<NicOriginalData>> nicDataS;
@@ -1593,7 +1628,7 @@ TEST_F(DBAssemblerUTest, TestRunSysIOShouldReturnTrueWhenProcessorRunSuccess)
 
     dataInventory.Inject(std::move(nicDataS));
     dataInventory.Inject(std::move(roceDataS));
-    EXPECT_TRUE(assembler.Run(dataInventory));
+    EXPECT_TRUE(assembler.Run());
 
     std::shared_ptr<DBRunner> dbRunner;
     MAKE_SHARED_NO_OPERATION(dbRunner, DBRunner, GetMsprofDbPath());
@@ -1615,13 +1650,14 @@ TEST_F(DBAssemblerUTest, TestRunSysIOShouldReturnTrueWhenProcessorRunSuccess)
 TEST_F(DBAssemblerUTest, TestRunSysIOShouldReturnTrueWhenRoceDataExistButSysIOOriginalDataEmpty)
 {
     auto assembler = DBAssembler(PROF, File::PathJoin(std::vector<std::string>{PROF, OUTPUT_PATH}));
-    auto dataInventory = DataInventory();
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     auto emptyData = GenerateEmptyRoceData();
     std::shared_ptr<std::vector<RoceOriginalData>> emptyDataS;
     MAKE_SHARED0_NO_OPERATION(emptyDataS, std::vector<RoceOriginalData>, emptyData);
     // test Run when roceData exist but sysIOOriginalData is empty
     dataInventory.Inject(std::move(emptyDataS));
-    EXPECT_TRUE(assembler.Run(dataInventory));
+    EXPECT_TRUE(assembler.Run());
 }
 
 
@@ -1633,7 +1669,8 @@ TEST_F(DBAssemblerUTest, TestRunSysIOShouldReturnFalseWhenGetTimeFailed)
     using SysIODataFormat = std::vector<std::tuple<uint16_t, uint64_t, uint64_t, double, double, uint32_t,
         uint32_t, uint32_t, uint32_t, double, double, uint32_t, uint32_t, uint32_t, uint32_t, uint16_t>>;
     auto assembler = DBAssembler(PROF, File::PathJoin(std::vector<std::string>{PROF, OUTPUT_PATH}));
-    auto dataInventory = DataInventory();
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     auto nicData = GenerateNicData();
     std::shared_ptr<std::vector<NicOriginalData>> nicDataS;
     MAKE_SHARED0_NO_OPERATION(nicDataS, std::vector<NicOriginalData>, nicData);
@@ -1641,44 +1678,48 @@ TEST_F(DBAssemblerUTest, TestRunSysIOShouldReturnFalseWhenGetTimeFailed)
 
     // Reserve failed
     StubReserveFailureForVector<SysIODataFormat>();
-    EXPECT_FALSE(assembler.Run(dataInventory));
+    EXPECT_FALSE(assembler.Run());
     ResetReserveFailureForVector<SysIODataFormat>();
 }
 
 TEST_F(DBAssemblerUTest, TestRunShouldReturnTrueWhenDataIsEmpty)
 {
     IdPool::GetInstance().Clear();
-    auto dataInventory = DataInventory();
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     auto assembler = DBAssembler(PROF, File::PathJoin(std::vector<std::string>{PROF, OUTPUT_PATH}));
-    EXPECT_TRUE(assembler.Run(dataInventory));
+    EXPECT_TRUE(assembler.Run());
 }
 
 TEST_F(DBAssemblerUTest, TestRunSaveNpuOpMemDataShouldReturnTrueWhenRunSuccess)
 {
     auto assembler = DBAssembler(PROF, File::PathJoin(std::vector<std::string>{PROF, OUTPUT_PATH}));
-    auto dataInventory = DataInventory();
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     auto data = GenerateNpuOpMemData();
     std::shared_ptr<std::vector<NpuOpMemData>> dataS;
     MAKE_SHARED0_NO_OPERATION(dataS, std::vector<NpuOpMemData>, data);
     dataInventory.Inject<std::vector<NpuOpMemData>>(std::move(dataS));
-    EXPECT_TRUE(assembler.Run(dataInventory));
+    EXPECT_TRUE(assembler.Run());
 }
 
 TEST_F(DBAssemblerUTest, TestRunSaveNpuModuleMemDataShouldReturnTrueWhenRunSuccess)
 {
     auto assembler = DBAssembler(PROF, File::PathJoin(std::vector<std::string>{PROF, OUTPUT_PATH}));
-    auto dataInventory = DataInventory();
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     auto data = GenerateNpuModuleMemData();
     std::shared_ptr<std::vector<NpuModuleMemData>> dataS;
     MAKE_SHARED0_NO_OPERATION(dataS, std::vector<NpuModuleMemData>, data);
     dataInventory.Inject<std::vector<NpuModuleMemData>>(std::move(dataS));
-    EXPECT_TRUE(assembler.Run(dataInventory));
+    EXPECT_TRUE(assembler.Run());
 }
 
 TEST_F(DBAssemblerUTest, TestRunSaveAscendTaskDataShouldReturnTrueWhenRunSuccess)
 {
     auto assembler = DBAssembler(PROF, File::PathJoin(std::vector<std::string>{PROF, OUTPUT_PATH}));
-    auto dataInventory = DataInventory();
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     auto data = GenerateAscendTaskData();
     auto deviceTx = GenerateDeviceTxData();
     std::shared_ptr<std::vector<MsprofTxDeviceData>> txDataS;
@@ -1687,13 +1728,14 @@ TEST_F(DBAssemblerUTest, TestRunSaveAscendTaskDataShouldReturnTrueWhenRunSuccess
     MAKE_SHARED0_NO_OPERATION(txDataS, std::vector<MsprofTxDeviceData>, deviceTx);
     dataInventory.Inject<std::vector<AscendTaskData>>(std::move(dataS));
     dataInventory.Inject<std::vector<MsprofTxDeviceData>>(std::move(txDataS));
-    EXPECT_TRUE(assembler.Run(dataInventory));
+    EXPECT_TRUE(assembler.Run());
 }
 
 TEST_F(DBAssemblerUTest, TestRunSaveComputeTaskInfoShouldReturnTrueWhenRunSuccess)
 {
     auto assembler = DBAssembler(PROF, File::PathJoin(std::vector<std::string>{PROF, OUTPUT_PATH}));
-    auto dataInventory = DataInventory();
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     auto data = GenerateComputeTaskInfo();
     auto kfcStream = GenerateKfcStreamData();
     std::shared_ptr<std::vector<MC2CommInfoData>> kfcStreamS;
@@ -1702,7 +1744,7 @@ TEST_F(DBAssemblerUTest, TestRunSaveComputeTaskInfoShouldReturnTrueWhenRunSucces
     MAKE_SHARED0_NO_OPERATION(kfcStreamS, std::vector<MC2CommInfoData>, kfcStream);
     dataInventory.Inject<std::vector<TaskInfoData>>(std::move(dataS));
     dataInventory.Inject(std::move(kfcStreamS));
-    EXPECT_TRUE(assembler.Run(dataInventory));
+    EXPECT_TRUE(assembler.Run());
 }
 
 // Host PMU data is stored as three tables: an event dictionary (one row per name/source pair), one
@@ -1751,12 +1793,13 @@ TEST_F(DBAssemblerUTest, TestRunSaveHostPmuCounterDataKeepsSoftwareProvenance)
     };
 
     auto assembler = DBAssembler(PROF, File::PathJoin(std::vector<std::string>{PROF, OUTPUT_PATH}));
-    auto dataInventory = DataInventory();
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     std::shared_ptr<std::vector<Analysis::Domain::PmuCounterBundle>> dataS;
     MAKE_SHARED0_NO_OPERATION(dataS, std::vector<Analysis::Domain::PmuCounterBundle>,
                               std::vector<Analysis::Domain::PmuCounterBundle>{makeBundle(0), makeBundle(1)});
-    dataInventory.Inject<std::vector<Analysis::Domain::PmuCounterBundle>>(std::move(dataS));
-    EXPECT_TRUE(assembler.RunSaver(PROCESSOR_NAME_HOST_PMU_COUNTER, dataInventory));
+    dataInventory.Inject<std::vector<Analysis::Domain::PmuCounterBundle>>(std::move(dataS), Analysis::Common::HOST_ID);
+    EXPECT_TRUE(assembler.RunSaver(PROCESSOR_NAME_HOST_PMU_COUNTER));
 
     std::shared_ptr<DBRunner> dbRunner;
     MAKE_SHARED0_NO_OPERATION(dbRunner, DBRunner, GetMsprofDbPath());
@@ -1882,12 +1925,13 @@ TEST_F(DBAssemblerUTest, TestRunSaveHostPmuCounterDataKeepsZeroRawValue)
     };
 
     auto assembler = DBAssembler(PROF, File::PathJoin(std::vector<std::string>{PROF, OUTPUT_PATH}));
-    auto dataInventory = DataInventory();
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     std::shared_ptr<std::vector<Analysis::Domain::PmuCounterBundle>> dataS;
     MAKE_SHARED0_NO_OPERATION(dataS, std::vector<Analysis::Domain::PmuCounterBundle>,
                               std::vector<Analysis::Domain::PmuCounterBundle>{makeBundle()});
-    dataInventory.Inject<std::vector<Analysis::Domain::PmuCounterBundle>>(std::move(dataS));
-    EXPECT_TRUE(assembler.RunSaver(PROCESSOR_NAME_HOST_PMU_COUNTER, dataInventory));
+    dataInventory.Inject<std::vector<Analysis::Domain::PmuCounterBundle>>(std::move(dataS), Analysis::Common::HOST_ID);
+    EXPECT_TRUE(assembler.RunSaver(PROCESSOR_NAME_HOST_PMU_COUNTER));
 
     std::shared_ptr<DBRunner> dbRunner;
     MAKE_SHARED0_NO_OPERATION(dbRunner, DBRunner, GetMsprofDbPath());
@@ -1931,12 +1975,13 @@ TEST_F(DBAssemblerUTest, TestRunSaveHostPmuCounterDataWithoutSamplesSkipsSampleT
     };
 
     auto assembler = DBAssembler(PROF, File::PathJoin(std::vector<std::string>{PROF, OUTPUT_PATH}));
-    auto dataInventory = DataInventory();
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     std::shared_ptr<std::vector<Analysis::Domain::PmuCounterBundle>> dataS;
     MAKE_SHARED0_NO_OPERATION(dataS, std::vector<Analysis::Domain::PmuCounterBundle>,
                               std::vector<Analysis::Domain::PmuCounterBundle>{makeBundle()});
-    dataInventory.Inject<std::vector<Analysis::Domain::PmuCounterBundle>>(std::move(dataS));
-    EXPECT_TRUE(assembler.RunSaver(PROCESSOR_NAME_HOST_PMU_COUNTER, dataInventory));
+    dataInventory.Inject<std::vector<Analysis::Domain::PmuCounterBundle>>(std::move(dataS), Analysis::Common::HOST_ID);
+    EXPECT_TRUE(assembler.RunSaver(PROCESSOR_NAME_HOST_PMU_COUNTER));
 
     std::shared_ptr<DBRunner> dbRunner;
     MAKE_SHARED0_NO_OPERATION(dbRunner, DBRunner, GetMsprofDbPath());
@@ -1957,50 +2002,55 @@ TEST_F(DBAssemblerUTest, TestRunSaveHostPmuCounterDataWithoutSamplesSkipsSampleT
 TEST_F(DBAssemblerUTest, TestRunSaveMemcpyInfoDataShouldReturnTrueWhenRunSuccess)
 {
     auto assembler = DBAssembler(PROF, File::PathJoin(std::vector<std::string>{PROF, OUTPUT_PATH}));
-    auto dataInventory = DataInventory();
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     auto data = GenerateMemcpyInfoData();
     std::shared_ptr<std::vector<MemcpyInfoData>> dataS;
     MAKE_SHARED0_NO_OPERATION(dataS, std::vector<MemcpyInfoData>, data);
     dataInventory.Inject<std::vector<MemcpyInfoData>>(std::move(dataS));
-    EXPECT_TRUE(assembler.Run(dataInventory));
+    EXPECT_TRUE(assembler.Run());
 }
 
 TEST_F(DBAssemblerUTest, TestRunSaveMemcpyInfoDataShouldReturnFalseWhenReserveFailedThenDataIsEmpty)
 {
     using ProcessedDataFormat = std::vector<std::tuple<uint64_t, uint64_t, uint16_t>>;
     auto assembler = DBAssembler(PROF, File::PathJoin(std::vector<std::string>{PROF, OUTPUT_PATH}));
-    auto dataInventory = DataInventory();
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     auto data = GenerateMemcpyInfoData();
     std::shared_ptr<std::vector<MemcpyInfoData>> dataS;
     MAKE_SHARED0_NO_OPERATION(dataS, std::vector<MemcpyInfoData>, data);
     dataInventory.Inject<std::vector<MemcpyInfoData>>(std::move(dataS));
     StubReserveFailureForVector<ProcessedDataFormat>();
-    EXPECT_FALSE(assembler.Run(dataInventory));
+    EXPECT_FALSE(assembler.Run());
     ResetReserveFailureForVector<ProcessedDataFormat>();
 }
 
 TEST_F(DBAssemblerUTest, TestRunAssemblerShouldReturnFalseWhenProfPathIsEmpty)
 {
     auto assembler = DBAssembler("", File::PathJoin(std::vector<std::string>{PROF, OUTPUT_PATH}));
-    auto dataInventory = DataInventory();
-    EXPECT_FALSE(assembler.Run(dataInventory));
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
+    EXPECT_FALSE(assembler.Run());
 }
 
- 	 
+
 TEST_F(DBAssemblerUTest, TestSaveMetaDataShouldReturnFalseWhenReserveFailed)
 {
     auto assembler = DBAssembler(PROF, File::PathJoin(std::vector<std::string>{PROF, OUTPUT_PATH}));
-    auto dataInventory = DataInventory();
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     using DataFormat = std::vector<std::tuple<std::string, std::string>>;
     StubReserveFailureForVector<DataFormat>();
-    EXPECT_FALSE(assembler.Run(dataInventory));
+    EXPECT_FALSE(assembler.Run());
     ResetReserveFailureForVector<DataFormat>();
 }
 
 TEST_F(DBAssemblerUTest, TestSaveNpuOpMemDataShouldReturnFalseWhenReserveFailed)
 {
     auto assembler = DBAssembler(PROF, File::PathJoin(std::vector<std::string>{PROF, OUTPUT_PATH}));
-    auto dataInventory = DataInventory();
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     using NpuOpMemDataFormat = std::vector<std::tuple<uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t,
                                                       uint64_t, uint64_t, uint64_t, uint16_t>>;
     std::vector<NpuOpMemData> res;
@@ -2010,14 +2060,15 @@ TEST_F(DBAssemblerUTest, TestSaveNpuOpMemDataShouldReturnFalseWhenReserveFailed)
     MAKE_SHARED0_NO_OPERATION(dataSave, std::vector<NpuOpMemData>, res);
     dataInventory.Inject<std::vector<NpuOpMemData>>(std::move(dataSave));
     StubReserveFailureForVector<NpuOpMemDataFormat>();
-    EXPECT_FALSE(assembler.Run(dataInventory));
+    EXPECT_FALSE(assembler.Run());
     ResetReserveFailureForVector<NpuOpMemDataFormat>();
 }
 
 TEST_F(DBAssemblerUTest, TestSaveComputeTaskInfoShouldReturnFalseWhenReserveFailed)
 {
     auto assembler = DBAssembler(PROF, File::PathJoin(std::vector<std::string>{PROF, OUTPUT_PATH}));
-    auto dataInventory = DataInventory();
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     using ComputeTaskInfoFormat = std::vector<std::tuple<uint64_t, uint64_t, uint32_t, uint32_t,
                                                          uint64_t, uint64_t, uint64_t, uint64_t,
                                                          uint64_t, uint64_t, uint64_t, uint64_t,
@@ -2029,14 +2080,15 @@ TEST_F(DBAssemblerUTest, TestSaveComputeTaskInfoShouldReturnFalseWhenReserveFail
     MAKE_SHARED0_NO_OPERATION(dataSave, std::vector<TaskInfoData>, res);
     dataInventory.Inject<std::vector<TaskInfoData>>(std::move(dataSave));
     StubReserveFailureForVector<ComputeTaskInfoFormat>();
-    EXPECT_FALSE(assembler.Run(dataInventory));
+    EXPECT_FALSE(assembler.Run());
     ResetReserveFailureForVector<ComputeTaskInfoFormat>();
 }
 
 TEST_F(DBAssemblerUTest, TestSaveAscendTaskDataShouldReturnFalseWhenReserveFailed)
 {
     auto assembler = DBAssembler(PROF, File::PathJoin(std::vector<std::string>{PROF, OUTPUT_PATH}));
-    auto dataInventory = DataInventory();
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     using ascendTaskDataFormat = std::vector<std::tuple<uint64_t, uint64_t, uint32_t, int64_t, uint64_t,
                                                        uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t>>;
     std::vector<AscendTaskData> res;
@@ -2046,19 +2098,20 @@ TEST_F(DBAssemblerUTest, TestSaveAscendTaskDataShouldReturnFalseWhenReserveFaile
     MAKE_SHARED0_NO_OPERATION(dataSave, std::vector<AscendTaskData>, res);
     dataInventory.Inject<std::vector<AscendTaskData>>(std::move(dataSave));
     StubReserveFailureForVector<ascendTaskDataFormat>();
-    EXPECT_FALSE(assembler.Run(dataInventory));
+    EXPECT_FALSE(assembler.Run());
     ResetReserveFailureForVector<ascendTaskDataFormat>();
 }
 
 TEST_F(DBAssemblerUTest, TestRunSaveTaskPmuDataShouldReturnTrueWhenRunSuccess)
 {
     auto assembler = DBAssembler(PROF, File::PathJoin(std::vector<std::string>{PROF, OUTPUT_PATH}));
-    auto dataInventory = DataInventory();
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     auto data = GenerateUnifiedTaskPmuData();
     std::shared_ptr<std::vector<UnifiedTaskPmu>> dataS;
     MAKE_SHARED0_NO_OPERATION(dataS, std::vector<UnifiedTaskPmu>, data);
     dataInventory.Inject<std::vector<UnifiedTaskPmu>>(std::move(dataS));
-    EXPECT_TRUE(assembler.Run(dataInventory));
+    EXPECT_TRUE(assembler.Run());
 
     // 读回校验：TASK_PMU_INFO 表列为 timestampNs, globalTaskId, name(header), value
     using TaskPmuResultFormat = std::vector<std::tuple<uint64_t, uint64_t, uint64_t, double>>;
@@ -2076,23 +2129,25 @@ TEST_F(DBAssemblerUTest, TestRunSaveTaskPmuDataShouldReturnTrueWhenRunSuccess)
 TEST_F(DBAssemblerUTest, TestRunSaveSamplePmuTimelineDataShouldReturnTrueWhenRunSuccess)
 {
     auto assembler = DBAssembler(PROF, File::PathJoin(std::vector<std::string>{PROF, OUTPUT_PATH}));
-    auto dataInventory = DataInventory();
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     auto data = GenerateUnifiedSampleTimelinePmuData();
     std::shared_ptr<std::vector<UnifiedSampleTimelinePmu>> dataS;
     MAKE_SHARED0_NO_OPERATION(dataS, std::vector<UnifiedSampleTimelinePmu>, data);
     dataInventory.Inject<std::vector<UnifiedSampleTimelinePmu>>(std::move(dataS));
-    EXPECT_TRUE(assembler.Run(dataInventory));
+    EXPECT_TRUE(assembler.Run());
 }
 
 TEST_F(DBAssemblerUTest, TestRunSaveSamplePmuSummaryDataShouldReturnTrueWhenRunSuccess)
 {
     auto assembler = DBAssembler(PROF, File::PathJoin(std::vector<std::string>{PROF, OUTPUT_PATH}));
-    auto dataInventory = DataInventory();
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     auto data = GenerateUnifiedSampleSummaryPmuData();
     std::shared_ptr<std::vector<UnifiedSampleSummaryPmu>> dataS;
     MAKE_SHARED0_NO_OPERATION(dataS, std::vector<UnifiedSampleSummaryPmu>, data);
     dataInventory.Inject<std::vector<UnifiedSampleSummaryPmu>>(std::move(dataS));
-    EXPECT_TRUE(assembler.Run(dataInventory));
+    EXPECT_TRUE(assembler.Run());
 }
 
 TEST_F(DBAssemblerUTest, TestRunSaveTaskPmuDataShouldReturnFalseWhenReserveFailedThenDataIsEmpty)
@@ -2100,13 +2155,14 @@ TEST_F(DBAssemblerUTest, TestRunSaveTaskPmuDataShouldReturnFalseWhenReserveFaile
     // 与 SaveTaskPmuData 中 PTFormat 保持一致：timestampNs, globalTaskId, name(header), value
     using PTFormat = std::vector<std::tuple<uint64_t, uint64_t, uint64_t, double>>;
     auto assembler = DBAssembler(PROF, File::PathJoin(std::vector<std::string>{PROF, OUTPUT_PATH}));
-    auto dataInventory = DataInventory();
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     auto data = GenerateUnifiedTaskPmuData();
     std::shared_ptr<std::vector<UnifiedTaskPmu>> dataS;
     MAKE_SHARED0_NO_OPERATION(dataS, std::vector<UnifiedTaskPmu>, data);
     dataInventory.Inject<std::vector<UnifiedTaskPmu>>(std::move(dataS));
     StubReserveFailureForVector<PTFormat>();
-    EXPECT_FALSE(assembler.Run(dataInventory));
+    EXPECT_FALSE(assembler.Run());
     ResetReserveFailureForVector<PTFormat>();
 }
 
@@ -2114,13 +2170,14 @@ TEST_F(DBAssemblerUTest, TestRunSaveSamplePmuTimelineDataShouldReturnFalseWhenRe
 {
     using PSTFormat = std::vector<std::tuple<uint16_t, uint64_t, uint64_t, double, double, uint16_t, uint64_t>>;
     auto assembler = DBAssembler(PROF, File::PathJoin(std::vector<std::string>{PROF, OUTPUT_PATH}));
-    auto dataInventory = DataInventory();
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     auto data = GenerateUnifiedSampleTimelinePmuData();
     std::shared_ptr<std::vector<UnifiedSampleTimelinePmu>> dataS;
     MAKE_SHARED0_NO_OPERATION(dataS, std::vector<UnifiedSampleTimelinePmu>, data);
     dataInventory.Inject<std::vector<UnifiedSampleTimelinePmu>>(std::move(dataS));
     StubReserveFailureForVector<PSTFormat>();
-    EXPECT_FALSE(assembler.Run(dataInventory));
+    EXPECT_FALSE(assembler.Run());
     ResetReserveFailureForVector<PSTFormat>();
 }
 
@@ -2128,160 +2185,174 @@ TEST_F(DBAssemblerUTest, TestRunSaveSamplePmuSummaryDataShouldReturnFalseWhenRes
 {
     using PSSFormat = std::vector<std::tuple<uint16_t, uint64_t, double, uint16_t, uint64_t>>;
     auto assembler = DBAssembler(PROF, File::PathJoin(std::vector<std::string>{PROF, OUTPUT_PATH}));
-    auto dataInventory = DataInventory();
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     auto data = GenerateUnifiedSampleSummaryPmuData();
     std::shared_ptr<std::vector<UnifiedSampleSummaryPmu>> dataS;
     MAKE_SHARED0_NO_OPERATION(dataS, std::vector<UnifiedSampleSummaryPmu>, data);
     dataInventory.Inject<std::vector<UnifiedSampleSummaryPmu>>(std::move(dataS));
     StubReserveFailureForVector<PSSFormat>();
-    EXPECT_FALSE(assembler.Run(dataInventory));
+    EXPECT_FALSE(assembler.Run());
     ResetReserveFailureForVector<PSSFormat>();
 }
 
 TEST_F(DBAssemblerUTest, TestRunSaveTaskPmuDataShouldReturnTrueWhenTaskPmuDataIsNotExist)
 {
     auto assembler = DBAssembler(PROF, File::PathJoin(std::vector<std::string>{PROF, OUTPUT_PATH}));
-    auto dataInventory = DataInventory();
-    EXPECT_TRUE(assembler.Run(dataInventory));
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
+    EXPECT_TRUE(assembler.Run());
 }
 
 TEST_F(DBAssemblerUTest, TestRunSaveSamplePmuTimelineDataShouldReturnTrueWhenSamplePmuTimelineDataIsNotExist)
 {
     auto assembler = DBAssembler(PROF, File::PathJoin(std::vector<std::string>{PROF, OUTPUT_PATH}));
-    auto dataInventory = DataInventory();
-    EXPECT_TRUE(assembler.Run(dataInventory));
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
+    EXPECT_TRUE(assembler.Run());
 }
 
 TEST_F(DBAssemblerUTest, TestRunSaveSamplePmuSummaryDataShouldReturnTrueWhenSamplePmuSummaryDataIsNotExist)
 {
     auto assembler = DBAssembler(PROF, File::PathJoin(std::vector<std::string>{PROF, OUTPUT_PATH}));
-    auto dataInventory = DataInventory();
-    EXPECT_TRUE(assembler.Run(dataInventory));
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
+    EXPECT_TRUE(assembler.Run());
 }
 
 TEST_F(DBAssemblerUTest, TestRunSaveCpuUsageDataShouldReturnFalseWhenReserveFailedThenDataIsEmpty)
 {
     using format = std::vector<std::tuple<uint64_t, uint64_t, double>>;
     auto assembler = DBAssembler(PROF, File::PathJoin(std::vector<std::string>{PROF, OUTPUT_PATH}));
-    auto dataInventory = DataInventory();
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     auto data = GenerateCpuUsageData();
     std::shared_ptr<std::vector<CpuUsageData>> dataS;
     MAKE_SHARED0_NO_OPERATION(dataS, std::vector<CpuUsageData>, data);
-    dataInventory.Inject<std::vector<CpuUsageData>>(std::move(dataS));
+    dataInventory.Inject<std::vector<CpuUsageData>>(std::move(dataS), Analysis::Common::HOST_ID);
     StubReserveFailureForVector<format>();
-    EXPECT_FALSE(assembler.Run(dataInventory));
+    EXPECT_FALSE(assembler.Run());
     ResetReserveFailureForVector<format>();
 }
 
 TEST_F(DBAssemblerUTest, TestRunSaveCpuUsageDataShouldReturnTrueWhenRunSuccess)
 {
     auto assembler = DBAssembler(PROF, File::PathJoin(std::vector<std::string>{PROF, OUTPUT_PATH}));
-    auto dataInventory = DataInventory();
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     auto data = GenerateCpuUsageData();
     std::shared_ptr<std::vector<CpuUsageData>> dataS;
     MAKE_SHARED0_NO_OPERATION(dataS, std::vector<CpuUsageData>, data);
-    dataInventory.Inject<std::vector<CpuUsageData>>(std::move(dataS));
-    EXPECT_TRUE(assembler.Run(dataInventory));
+    dataInventory.Inject<std::vector<CpuUsageData>>(std::move(dataS), Analysis::Common::HOST_ID);
+    EXPECT_TRUE(assembler.Run());
 }
 
 TEST_F(DBAssemblerUTest, TestRunSaveHostMemUsageDataShouldReturnFalseWhenReserveFailedThenDataIsEmpty)
 {
     using format = std::vector<std::tuple<uint64_t, double>>;
     auto assembler = DBAssembler(PROF, File::PathJoin(std::vector<std::string>{PROF, OUTPUT_PATH}));
-    auto dataInventory = DataInventory();
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     auto data = GenerateHostMemUsageData();
     std::shared_ptr<std::vector<MemUsageData>> dataS;
     MAKE_SHARED0_NO_OPERATION(dataS, std::vector<MemUsageData>, data);
-    dataInventory.Inject<std::vector<MemUsageData>>(std::move(dataS));
+    dataInventory.Inject<std::vector<MemUsageData>>(std::move(dataS), Analysis::Common::HOST_ID);
     StubReserveFailureForVector<format>();
-    EXPECT_FALSE(assembler.Run(dataInventory));
+    EXPECT_FALSE(assembler.Run());
     ResetReserveFailureForVector<format>();
 }
 
 TEST_F(DBAssemblerUTest, TestRunSaveHostMemUsageDataShouldReturnTrueWhenRunSuccess)
 {
     auto assembler = DBAssembler(PROF, File::PathJoin(std::vector<std::string>{PROF, OUTPUT_PATH}));
-    auto dataInventory = DataInventory();
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     auto data = GenerateHostMemUsageData();
     std::shared_ptr<std::vector<MemUsageData>> dataS;
     MAKE_SHARED0_NO_OPERATION(dataS, std::vector<MemUsageData>, data);
-    dataInventory.Inject<std::vector<MemUsageData>>(std::move(dataS));
-    EXPECT_TRUE(assembler.Run(dataInventory));
+    dataInventory.Inject<std::vector<MemUsageData>>(std::move(dataS), Analysis::Common::HOST_ID);
+    EXPECT_TRUE(assembler.Run());
 }
 
 TEST_F(DBAssemblerUTest, TestRunSaveHostDiskUsageDataShouldReturnFalseWhenReserveFailedThenDataIsEmpty)
 {
     using format = std::vector<std::tuple<uint64_t, double, double, double>>;
     auto assembler = DBAssembler(PROF, File::PathJoin(std::vector<std::string>{PROF, OUTPUT_PATH}));
-    auto dataInventory = DataInventory();
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     auto data = GenerateHostDiskUsageData();
     std::shared_ptr<std::vector<DiskUsageData>> dataS;
     MAKE_SHARED0_NO_OPERATION(dataS, std::vector<DiskUsageData>, data);
-    dataInventory.Inject<std::vector<DiskUsageData>>(std::move(dataS));
+    dataInventory.Inject<std::vector<DiskUsageData>>(std::move(dataS), Analysis::Common::HOST_ID);
     StubReserveFailureForVector<format>();
-    EXPECT_FALSE(assembler.Run(dataInventory));
+    EXPECT_FALSE(assembler.Run());
     ResetReserveFailureForVector<format>();
 }
 
 TEST_F(DBAssemblerUTest, TestRunSaveHostDiskUsageDataShouldReturnTrueWhenRunSuccess)
 {
     auto assembler = DBAssembler(PROF, File::PathJoin(std::vector<std::string>{PROF, OUTPUT_PATH}));
-    auto dataInventory = DataInventory();
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     auto data = GenerateHostDiskUsageData();
     std::shared_ptr<std::vector<DiskUsageData>> dataS;
     MAKE_SHARED0_NO_OPERATION(dataS, std::vector<DiskUsageData>, data);
-    dataInventory.Inject<std::vector<DiskUsageData>>(std::move(dataS));
-    EXPECT_TRUE(assembler.Run(dataInventory));
+    dataInventory.Inject<std::vector<DiskUsageData>>(std::move(dataS), Analysis::Common::HOST_ID);
+    EXPECT_TRUE(assembler.Run());
 }
 
 TEST_F(DBAssemblerUTest, TestRunSaveHostNetworkUsageDataShouldReturnFalseWhenReserveFailedThenDataIsEmpty)
 {
     using format = std::vector<std::tuple<uint64_t, double, double>>;
     auto assembler = DBAssembler(PROF, File::PathJoin(std::vector<std::string>{PROF, OUTPUT_PATH}));
-    auto dataInventory = DataInventory();
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     auto data = GenerateHostNetWorkUsageData();
     std::shared_ptr<std::vector<NetWorkUsageData>> dataS;
     MAKE_SHARED0_NO_OPERATION(dataS, std::vector<NetWorkUsageData>, data);
-    dataInventory.Inject<std::vector<NetWorkUsageData>>(std::move(dataS));
+    dataInventory.Inject<std::vector<NetWorkUsageData>>(std::move(dataS), Analysis::Common::HOST_ID);
     StubReserveFailureForVector<format>();
-    EXPECT_FALSE(assembler.Run(dataInventory));
+    EXPECT_FALSE(assembler.Run());
     ResetReserveFailureForVector<format>();
 }
 
 TEST_F(DBAssemblerUTest, TestRunSaveHostNetworkUsageDataShouldReturnTrueWhenRunSuccess)
 {
     auto assembler = DBAssembler(PROF, File::PathJoin(std::vector<std::string>{PROF, OUTPUT_PATH}));
-    auto dataInventory = DataInventory();
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     auto data = GenerateHostNetWorkUsageData();
     std::shared_ptr<std::vector<NetWorkUsageData>> dataS;
     MAKE_SHARED0_NO_OPERATION(dataS, std::vector<NetWorkUsageData>, data);
-    dataInventory.Inject<std::vector<NetWorkUsageData>>(std::move(dataS));
-    EXPECT_TRUE(assembler.Run(dataInventory));
+    dataInventory.Inject<std::vector<NetWorkUsageData>>(std::move(dataS), Analysis::Common::HOST_ID);
+    EXPECT_TRUE(assembler.Run());
 }
 
 TEST_F(DBAssemblerUTest, TestRunSaveOSRuntimeApiDataShouldReturnFalseWhenReserveFailedThenDataIsEmpty)
 {
     using format = std::vector<std::tuple<uint64_t, uint64_t, uint64_t, uint64_t>>;
     auto assembler = DBAssembler(PROF, File::PathJoin(std::vector<std::string>{PROF, OUTPUT_PATH}));
-    auto dataInventory = DataInventory();
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     auto data = GenerateOSRuntimeApiData();
     std::shared_ptr<std::vector<OSRuntimeApiData>> dataS;
     MAKE_SHARED0_NO_OPERATION(dataS, std::vector<OSRuntimeApiData>, data);
-    dataInventory.Inject<std::vector<OSRuntimeApiData>>(std::move(dataS));
+    dataInventory.Inject<std::vector<OSRuntimeApiData>>(std::move(dataS), Analysis::Common::HOST_ID);
     StubReserveFailureForVector<format>();
-    EXPECT_FALSE(assembler.Run(dataInventory));
+    EXPECT_FALSE(assembler.Run());
     ResetReserveFailureForVector<format>();
 }
 
 TEST_F(DBAssemblerUTest, TestRunSaveOSRuntimeApiDataShouldReturnTrueWhenRunSuccess)
 {
     auto assembler = DBAssembler(PROF, File::PathJoin(std::vector<std::string>{PROF, OUTPUT_PATH}));
-    auto dataInventory = DataInventory();
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     auto data = GenerateOSRuntimeApiData();
     std::shared_ptr<std::vector<OSRuntimeApiData>> dataS;
     MAKE_SHARED0_NO_OPERATION(dataS, std::vector<OSRuntimeApiData>, data);
-    dataInventory.Inject<std::vector<OSRuntimeApiData>>(std::move(dataS));
-    EXPECT_TRUE(assembler.Run(dataInventory));
+    dataInventory.Inject<std::vector<OSRuntimeApiData>>(std::move(dataS), Analysis::Common::HOST_ID);
+    EXPECT_TRUE(assembler.Run());
 }
 
 TEST_F(DBAssemblerUTest, TestRunNetDevStatDataShouldReturnFalseWhenReserveFailed)
@@ -2294,36 +2365,39 @@ TEST_F(DBAssemblerUTest, TestRunNetDevStatDataShouldReturnFalseWhenReserveFailed
                                uint64_t, double, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t,
                                uint64_t, uint64_t, uint64_t, uint64_t, double, uint64_t, double>>;
     auto assembler = DBAssembler(PROF, File::PathJoin(std::vector<std::string>{PROF, OUTPUT_PATH}));
-    auto dataInventory = DataInventory();
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     // Empty data
-    EXPECT_TRUE(assembler.Run(dataInventory));
+    EXPECT_TRUE(assembler.Run());
     auto data = GenerateNetDevStatsData();
     std::shared_ptr<std::vector<NetDevStatsEventData>> dataS;
     MAKE_SHARED0_NO_OPERATION(dataS, std::vector<NetDevStatsEventData>, data);
     dataInventory.Inject<std::vector<NetDevStatsEventData>>(std::move(dataS));
     // Reserve failed
     StubReserveFailureForVector<NetDevStatEventDataFormat>();
-    EXPECT_FALSE(assembler.Run(dataInventory));
+    EXPECT_FALSE(assembler.Run());
     ResetReserveFailureForVector<NetDevStatEventDataFormat>();
 }
 
 TEST_F(DBAssemblerUTest, TestRunSaveNetDevStatsDataFailsOnEmptyInput)
 {
     auto assembler = DBAssembler(PROF, File::PathJoin(std::vector<std::string>{PROF, OUTPUT_PATH}));
-    DataInventory dataInventory;
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     ASSERT_TRUE(dataInventory.Inject(std::make_shared<std::vector<NetDevStatsEventData>>()));
-    EXPECT_FALSE(assembler.RunSaver(PROCESSOR_NAME_NETDEV_STATS, dataInventory));
+    EXPECT_FALSE(assembler.RunSaver(PROCESSOR_NAME_NETDEV_STATS));
 }
 
 TEST_F(DBAssemblerUTest, TestRunSaveNetDevStatsDataShouldReturnTrueWhenRunSuccess)
 {
     auto assembler = DBAssembler(PROF, File::PathJoin(std::vector<std::string>{PROF, OUTPUT_PATH}));
-    auto dataInventory = DataInventory();
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     auto data = GenerateNetDevStatsData();
     std::shared_ptr<std::vector<NetDevStatsEventData>> dataS;
     MAKE_SHARED0_NO_OPERATION(dataS, std::vector<NetDevStatsEventData>, data);
     dataInventory.Inject<std::vector<NetDevStatsEventData>>(std::move(dataS));
-    EXPECT_TRUE(assembler.Run(dataInventory));
+    EXPECT_TRUE(assembler.Run());
 }
 
 TEST_F(DBAssemblerUTest, TestRunSaveQosDataShouldReturnTrueWhenReserveFailed)
@@ -2331,36 +2405,39 @@ TEST_F(DBAssemblerUTest, TestRunSaveQosDataShouldReturnTrueWhenReserveFailed)
     // deviceId, eventName, bandwidth, timestampNs
     using QosDataFormat = std::vector<std::tuple<uint64_t, uint64_t, uint64_t, uint64_t, int32_t>>;
     auto assembler = DBAssembler(PROF, File::PathJoin(std::vector<std::string>{PROF, OUTPUT_PATH}));
-    auto dataInventory = DataInventory();
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     auto data = GenerateQosData();
     std::shared_ptr<std::vector<QosData>> dataS;
     MAKE_SHARED0_NO_OPERATION(dataS, std::vector<QosData>, data);
     dataInventory.Inject<std::vector<QosData>>(std::move(dataS));
     // Reserve failed
     StubReserveFailureForVector<QosDataFormat>();
-    EXPECT_FALSE(assembler.RunSaver(PROCESSOR_NAME_QOS, dataInventory));
+    EXPECT_FALSE(assembler.RunSaver(PROCESSOR_NAME_QOS));
     ResetReserveFailureForVector<QosDataFormat>();
 }
 
 TEST_F(DBAssemblerUTest, TestRunSaveQosDataShouldReturnTrueWhenDataNotExistOrRunSuccess)
 {
     auto assembler = DBAssembler(PROF, File::PathJoin(std::vector<std::string>{PROF, OUTPUT_PATH}));
-    auto dataInventory = DataInventory();
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     // Empty data
-    EXPECT_TRUE(assembler.RunSaver(PROCESSOR_NAME_QOS, dataInventory));
+    EXPECT_TRUE(assembler.RunSaver(PROCESSOR_NAME_QOS));
 
     // Run success
     auto data = GenerateQosData();
     std::shared_ptr<std::vector<QosData>> dataS;
     MAKE_SHARED0_NO_OPERATION(dataS, std::vector<QosData>, data);
     dataInventory.Inject<std::vector<QosData>>(std::move(dataS));
-    EXPECT_TRUE(assembler.RunSaver(PROCESSOR_NAME_QOS, dataInventory));
+    EXPECT_TRUE(assembler.RunSaver(PROCESSOR_NAME_QOS));
 }
 
 TEST_F(DBAssemblerUTest, TestRunSaveQosDataShouldNotOverflowWhenBandwidthExceedsUint32Range)
 {
     auto assembler = DBAssembler(PROF, File::PathJoin(std::vector<std::string>{PROF, OUTPUT_PATH}));
-    auto dataInventory = DataInventory();
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     QosData qosData;
     qosData.deviceId = 0; // deviceId 0
     qosData.timestamp = 1746706291651036160; // timestamp 1746706291651036160
@@ -2370,7 +2447,7 @@ TEST_F(DBAssemblerUTest, TestRunSaveQosDataShouldNotOverflowWhenBandwidthExceeds
     std::shared_ptr<std::vector<QosData>> dataS;
     MAKE_SHARED0_NO_OPERATION(dataS, std::vector<QosData>, data);
     dataInventory.Inject<std::vector<QosData>>(std::move(dataS));
-    EXPECT_TRUE(assembler.RunSaver(PROCESSOR_NAME_QOS, dataInventory));
+    EXPECT_TRUE(assembler.RunSaver(PROCESSOR_NAME_QOS));
 
     // deviceId, eventName, bandwidth, timestampNs, dieId
     using QosQueryFormat = std::vector<std::tuple<uint64_t, uint64_t, uint64_t, uint64_t, int32_t>>;
@@ -2391,12 +2468,13 @@ TEST_F(DBAssemblerUTest, TestRunSaveQosDataShouldNotOverflowWhenBandwidthExceeds
 TEST_F(DBAssemblerUTest, TestRunSaveDPUDataShouldReturnTrueWhenRunSuccess)
 {
     auto assembler = DBAssembler(PROF, File::PathJoin(std::vector<std::string>{PROF, OUTPUT_PATH}));
-    auto dataInventory = DataInventory();
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     auto data = GenerateDPUData();
     std::shared_ptr<std::vector<DPUData>> dataS;
     MAKE_SHARED0_NO_OPERATION(dataS, std::vector<DPUData>, data);
     dataInventory.Inject<std::vector<DPUData>>(std::move(dataS));
-    EXPECT_TRUE(assembler.Run(dataInventory));
+    EXPECT_TRUE(assembler.Run());
 
     // dpuDeviceId, globalTid, startNs, endNs, globalTaskId, streamId, taskId, opName, args
     using DPUDataFormat = std::vector<std::tuple<uint16_t, uint64_t, uint64_t, uint64_t,
@@ -2446,12 +2524,13 @@ TEST_F(DBAssemblerUTest, TestRunSaveDPUDataShouldUseZeroPidWhenPidMissing)
 {
     MOCKER_CPP(&Analysis::Domain::Environment::Context::GetPidFromInfoJson).stubs().will(returnValue(0u));
     auto assembler = DBAssembler(PROF, File::PathJoin(std::vector<std::string>{PROF, OUTPUT_PATH}));
-    auto dataInventory = DataInventory();
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     auto data = GenerateDPUData();
     std::shared_ptr<std::vector<DPUData>> dataS;
     MAKE_SHARED0_NO_OPERATION(dataS, std::vector<DPUData>, data);
     dataInventory.Inject<std::vector<DPUData>>(std::move(dataS));
-    EXPECT_TRUE(assembler.Run(dataInventory));
+    EXPECT_TRUE(assembler.Run());
 
     using DPUDataFormat = std::vector<std::tuple<uint16_t, uint64_t, uint64_t, uint64_t,
         uint64_t, uint32_t, uint32_t, uint64_t, uint64_t>>;
@@ -2472,26 +2551,28 @@ TEST_F(DBAssemblerUTest, TestRunSaveDPUDataShouldReturnFalseWhenReserveFailed)
     using DPUDataFormat = std::vector<std::tuple<uint16_t, uint64_t, uint64_t, uint64_t,
         uint64_t, uint32_t, uint32_t, uint64_t, uint64_t>>;
     auto assembler = DBAssembler(PROF, File::PathJoin(std::vector<std::string>{PROF, OUTPUT_PATH}));
-    auto dataInventory = DataInventory();
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     auto data = GenerateDPUData();
     std::shared_ptr<std::vector<DPUData>> dataS;
     MAKE_SHARED0_NO_OPERATION(dataS, std::vector<DPUData>, data);
     dataInventory.Inject<std::vector<DPUData>>(std::move(dataS));
 
     StubReserveFailureForVector<DPUDataFormat>();
-    EXPECT_FALSE(assembler.Run(dataInventory));
+    EXPECT_FALSE(assembler.Run());
     ResetReserveFailureForVector<DPUDataFormat>();
 }
 
 TEST_F(DBAssemblerUTest, TestRunSaveSIODataShouldReturnTrueWhenRunSuccess)
 {
     auto assembler = DBAssembler(PROF, File::PathJoin(std::vector<std::string>{PROF, OUTPUT_PATH}));
-    auto dataInventory = DataInventory();
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     auto data = GenerateSioData();
     std::shared_ptr<std::vector<SioData>> dataS;
     MAKE_SHARED0_NO_OPERATION(dataS, std::vector<SioData>, data);
     dataInventory.Inject<std::vector<SioData>>(std::move(dataS));
-    EXPECT_TRUE(assembler.Run(dataInventory));
+    EXPECT_TRUE(assembler.Run());
 
     using SioDataFormat = std::vector<std::tuple<uint16_t, uint64_t, uint64_t,
         double, double, double, double, double, double, double, double>>;
@@ -2526,26 +2607,28 @@ TEST_F(DBAssemblerUTest, TestRunSaveSIODataShouldReturnFalseWhenReserveFailed)
     using SioDataFormat = std::vector<std::tuple<uint16_t, uint64_t, uint64_t,
         double, double, double, double, double, double, double, double>>;
     auto assembler = DBAssembler(PROF, File::PathJoin(std::vector<std::string>{PROF, OUTPUT_PATH}));
-    auto dataInventory = DataInventory();
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     auto data = GenerateSioData();
     std::shared_ptr<std::vector<SioData>> dataS;
     MAKE_SHARED0_NO_OPERATION(dataS, std::vector<SioData>, data);
     dataInventory.Inject<std::vector<SioData>>(std::move(dataS));
 
     StubReserveFailureForVector<SioDataFormat>();
-    EXPECT_FALSE(assembler.Run(dataInventory));
+    EXPECT_FALSE(assembler.Run());
     ResetReserveFailureForVector<SioDataFormat>();
 }
 
 TEST_F(DBAssemblerUTest, TestRunSaveUBDataShouldReturnTrueWhenRunSuccess)
 {
     auto assembler = DBAssembler(PROF, File::PathJoin(std::vector<std::string>{PROF, OUTPUT_PATH}));
-    auto dataInventory = DataInventory();
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     auto data = GenerateUbData();
     std::shared_ptr<std::vector<UbData>> dataS;
     MAKE_SHARED0_NO_OPERATION(dataS, std::vector<UbData>, data);
     dataInventory.Inject<std::vector<UbData>>(std::move(dataS));
-    EXPECT_TRUE(assembler.Run(dataInventory));
+    EXPECT_TRUE(assembler.Run());
 
     using UbDataFormat = std::vector<std::tuple<uint16_t, uint16_t, uint64_t, uint64_t, uint64_t>>;
     UbDataFormat ubResult;
@@ -2567,14 +2650,15 @@ TEST_F(DBAssemblerUTest, TestRunSaveUBDataShouldReturnFalseWhenReserveFailed)
 {
     using UbDataFormat = std::vector<std::tuple<uint16_t, uint16_t, uint64_t, uint64_t, uint64_t>>;
     auto assembler = DBAssembler(PROF, File::PathJoin(std::vector<std::string>{PROF, OUTPUT_PATH}));
-    auto dataInventory = DataInventory();
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     auto data = GenerateUbData();
     std::shared_ptr<std::vector<UbData>> dataS;
     MAKE_SHARED0_NO_OPERATION(dataS, std::vector<UbData>, data);
     dataInventory.Inject<std::vector<UbData>>(std::move(dataS));
 
     StubReserveFailureForVector<UbDataFormat>();
-    EXPECT_FALSE(assembler.Run(dataInventory));
+    EXPECT_FALSE(assembler.Run());
     ResetReserveFailureForVector<UbDataFormat>();
 }
 
@@ -2582,12 +2666,13 @@ TEST_F(DBAssemblerUTest, TestRunSaveOverlapAnalysisDataShouldReturnTrueWhenRunSu
 {
     using OverlapAnalysisDataFormat = std::vector<std::tuple<uint64_t, uint16_t, uint64_t, uint64_t, uint16_t>>;
     auto assembler = DBAssembler(PROF, File::PathJoin(std::vector<std::string>{PROF, OUTPUT_PATH}));
-    auto dataInventory = DataInventory();
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     auto data = GenerateOverlapAnalysisData();
     std::shared_ptr<std::vector<OverlapAnalysisData>> dataS;
     MAKE_SHARED0_NO_OPERATION(dataS, std::vector<OverlapAnalysisData>, data);
     dataInventory.Inject<std::vector<OverlapAnalysisData>>(std::move(dataS));
-    EXPECT_TRUE(assembler.Run(dataInventory));
+    EXPECT_TRUE(assembler.Run());
 
     OverlapAnalysisDataFormat overlapResult;
     const OverlapAnalysisDataFormat expectResult = {
@@ -2608,26 +2693,28 @@ TEST_F(DBAssemblerUTest, TestRunSaveOverlapAnalysisDataShouldReturnFalseWhenRese
 {
     using OverlapAnalysisDataFormat = std::vector<std::tuple<uint64_t, uint16_t, uint64_t, uint64_t, uint16_t>>;
     auto assembler = DBAssembler(PROF, File::PathJoin(std::vector<std::string>{PROF, OUTPUT_PATH}));
-    auto dataInventory = DataInventory();
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     auto data = GenerateOverlapAnalysisData();
     std::shared_ptr<std::vector<OverlapAnalysisData>> dataS;
     MAKE_SHARED0_NO_OPERATION(dataS, std::vector<OverlapAnalysisData>, data);
     dataInventory.Inject<std::vector<OverlapAnalysisData>>(std::move(dataS));
 
     StubReserveFailureForVector<OverlapAnalysisDataFormat>();
-    EXPECT_FALSE(assembler.Run(dataInventory));
+    EXPECT_FALSE(assembler.Run());
     ResetReserveFailureForVector<OverlapAnalysisDataFormat>();
 }
 
 TEST_F(DBAssemblerUTest, TestRunSaveCCUDataShouldReturnTrueWhenRunSuccess)
 {
     auto assembler = DBAssembler(PROF, File::PathJoin(std::vector<std::string>{PROF, OUTPUT_PATH}));
-    auto dataInventory = DataInventory();
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     auto data = GenerateCCUData();
     std::shared_ptr<std::vector<CCUMissionTimelineData>> dataS;
     MAKE_SHARED0_NO_OPERATION(dataS, std::vector<CCUMissionTimelineData>, data);
     dataInventory.Inject<std::vector<CCUMissionTimelineData>>(std::move(dataS));
-    EXPECT_TRUE(assembler.Run(dataInventory));
+    EXPECT_TRUE(assembler.Run());
 
     // deviceId, globalTaskId, name, startNs, endNs, args
     using CCUDataFormat = std::vector<std::tuple<uint16_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t>>;
@@ -2680,7 +2767,7 @@ TEST_F(DBAssemblerUTest, ShouldBuildAllSaverNodesAndMakeStringIdsRunLast)
 
     TopoBuildContext context;
     context.scopeContexts["export"] = std::make_shared<Analysis::Infra::Context>();
-    context.scopeInventories["export"] = std::make_shared<DataInventory>();
+    DataInventory::GetInstance().Reset();
     context.profPath = PROF;
     context.dbPath = DBAssembler::MakeDBPath(context.profPath);
     RuntimeProcessCollection processes;
@@ -2733,7 +2820,8 @@ TEST_F(DBAssemblerUTest, ShouldBuildAllSaverNodesAndMakeStringIdsRunLast)
 
 TEST_F(DBAssemblerUTest, ShouldSaveHostPlatformDataFromDataInventory)
 {
-    DataInventory dataInventory;
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     NumaLevelsHierarchyData hierarchy;
     hierarchy.id = 1;
     hierarchy.title0_id = 2;
@@ -2781,24 +2869,24 @@ TEST_F(DBAssemblerUTest, ShouldSaveHostPlatformDataFromDataInventory)
     metric.tidId = 1;
 
     ASSERT_TRUE(dataInventory.Inject(std::make_shared<std::vector<NumaLevelsHierarchyData>>(
-        std::vector<NumaLevelsHierarchyData>{hierarchy})));
+        std::vector<NumaLevelsHierarchyData>{hierarchy}), Analysis::Common::HOST_ID));
     ASSERT_TRUE(dataInventory.Inject(std::make_shared<std::vector<NumaMetricsData>>(
-        std::vector<NumaMetricsData>{numaMetric})));
+        std::vector<NumaMetricsData>{numaMetric}), Analysis::Common::HOST_ID));
     ASSERT_TRUE(dataInventory.Inject(std::make_shared<std::vector<NumaScalingValuesData>>(
-        std::vector<NumaScalingValuesData>{scalingValue})));
+        std::vector<NumaScalingValuesData>{scalingValue}), Analysis::Common::HOST_ID));
     ASSERT_TRUE(dataInventory.Inject(std::make_shared<std::vector<NumaTitlesNamesData>>(
-        std::vector<NumaTitlesNamesData>{titlesName})));
+        std::vector<NumaTitlesNamesData>{titlesName}), Analysis::Common::HOST_ID));
     ASSERT_TRUE(dataInventory.Inject(std::make_shared<std::vector<HostCoreThreadData>>(
-        std::vector<HostCoreThreadData>{thread})));
+        std::vector<HostCoreThreadData>{thread}), Analysis::Common::HOST_ID));
     ASSERT_TRUE(dataInventory.Inject(std::make_shared<std::vector<HostCoreProcessData>>(
-        std::vector<HostCoreProcessData>{process})));
+        std::vector<HostCoreProcessData>{process}), Analysis::Common::HOST_ID));
     ASSERT_TRUE(dataInventory.Inject(std::make_shared<std::vector<HostCoreMetricDescData>>(
-        std::vector<HostCoreMetricDescData>{metricDesc})));
+        std::vector<HostCoreMetricDescData>{metricDesc}), Analysis::Common::HOST_ID));
     ASSERT_TRUE(dataInventory.Inject(std::make_shared<std::vector<HostCoreMetricData>>(
-        std::vector<HostCoreMetricData>{metric})));
+        std::vector<HostCoreMetricData>{metric}), Analysis::Common::HOST_ID));
 
     DBAssembler assembler(PROF, File::PathJoin({PROF, OUTPUT_PATH}));
-    ASSERT_TRUE(assembler.RunSaver(PROCESSOR_NAME_HOST_PLATFORM, dataInventory));
+    ASSERT_TRUE(assembler.RunSaver(PROCESSOR_NAME_HOST_PLATFORM));
 
     DBRunner dbRunner(GetMsprofDbPath());
     EXPECT_TRUE(dbRunner.CheckTableExists(TABLE_NAME_NUMA_LEVELS_HIERARCHY_NAMES));
@@ -3014,11 +3102,12 @@ static std::shared_ptr<std::vector<GenericEventBundle>> MakeFtraceBundle(bool du
 TEST_F(DBAssemblerUTest, FtraceSaverWritesTypedValuesAndMarkersAfterStrings)
 {
     auto assembler = DBAssembler(PROF, File::PathJoin({PROF, OUTPUT_PATH}));
-    DataInventory inventory;
+    DataInventory& inventory = DataInventory::GetInstance();
+    inventory.Reset();
     // The empty string is the first ID in the shared pool. A ftrace string must still join successfully.
     ASSERT_EQ(0U, IdPool::GetInstance().GetUint64Id(""));
     inventory.Inject(MakeFtraceBundle(false));
-    ASSERT_TRUE(assembler.RunSaver(PROCESSOR_NAME_FTRACE_GENERIC_EVENT, inventory));
+    ASSERT_TRUE(assembler.RunSaver(PROCESSOR_NAME_FTRACE_GENERIC_EVENT));
 
     DBRunner db(GetMsprofDbPath());
     using MetaRow = std::tuple<std::string, std::string>;
@@ -3080,12 +3169,13 @@ TEST_F(DBAssemblerUTest, FtraceSaverWritesTypedValuesAndMarkersAfterStrings)
 TEST_F(DBAssemblerUTest, FtraceSaverReusesNonemptyStringZeroId)
 {
     auto assembler = DBAssembler(PROF, File::PathJoin({PROF, OUTPUT_PATH}));
-    DataInventory inventory;
+    DataInventory& inventory = DataInventory::GetInstance();
+    inventory.Reset();
     ASSERT_EQ(0U, IdPool::GetInstance().GetUint64Id("worker"));
     auto bundles = MakeFtraceBundle(false);
     bundles->front().events.front().values.front().strVal = "worker";
     inventory.Inject(std::move(bundles));
-    ASSERT_TRUE(assembler.RunSaver(PROCESSOR_NAME_FTRACE_GENERIC_EVENT, inventory));
+    ASSERT_TRUE(assembler.RunSaver(PROCESSOR_NAME_FTRACE_GENERIC_EVENT));
     DBRunner db(GetMsprofDbPath());
     std::vector<std::tuple<uint64_t, std::string>> strings;
     ASSERT_TRUE(db.QueryData("SELECT strId, value FROM GENERIC_EVENT_DATA "
@@ -3096,7 +3186,8 @@ TEST_F(DBAssemblerUTest, FtraceSaverReusesNonemptyStringZeroId)
 TEST_F(DBAssemblerUTest, FtraceSaverSelectsValueColumnByFieldType)
 {
     auto assembler = DBAssembler(PROF, File::PathJoin({PROF, OUTPUT_PATH}));
-    DataInventory inventory;
+    DataInventory& inventory = DataInventory::GetInstance();
+    inventory.Reset();
     ASSERT_EQ(0U, IdPool::GetInstance().GetUint64Id("worker"));
     auto bundles = MakeFtraceBundle(false);
     auto& bundle = bundles->front();
@@ -3111,7 +3202,7 @@ TEST_F(DBAssemblerUTest, FtraceSaverSelectsValueColumnByFieldType)
     value.kind = GenericFieldKind::UINT_VALUE;
     bundle.events.front().values.emplace_back(value);
     inventory.Inject(std::move(bundles));
-    ASSERT_TRUE(assembler.RunSaver(PROCESSOR_NAME_FTRACE_GENERIC_EVENT, inventory));
+    ASSERT_TRUE(assembler.RunSaver(PROCESSOR_NAME_FTRACE_GENERIC_EVENT));
 
     DBRunner db(GetMsprofDbPath());
     using TypeRow = std::tuple<uint64_t, std::string>;
@@ -3133,7 +3224,8 @@ TEST_F(DBAssemblerUTest, FtraceSaverSelectsValueColumnByFieldType)
 TEST_F(DBAssemblerUTest, FtraceSaverFiltersOnlyFieldFailedEvents)
 {
     auto assembler = DBAssembler(PROF, File::PathJoin({PROF, OUTPUT_PATH}));
-    DataInventory inventory;
+    DataInventory& inventory = DataInventory::GetInstance();
+    inventory.Reset();
     auto bundles = MakeFtraceBundle(false);
     auto& events = bundles->front().events;
     const auto original = events.front();
@@ -3149,7 +3241,7 @@ TEST_F(DBAssemblerUTest, FtraceSaverFiltersOnlyFieldFailedEvents)
         events.emplace_back(std::move(event));
     }
     inventory.Inject(std::move(bundles));
-    ASSERT_TRUE(assembler.RunSaver(PROCESSOR_NAME_FTRACE_GENERIC_EVENT, inventory));
+    ASSERT_TRUE(assembler.RunSaver(PROCESSOR_NAME_FTRACE_GENERIC_EVENT));
     DBRunner db(GetMsprofDbPath());
     std::vector<std::tuple<uint64_t, uint64_t>> accepted;
     ASSERT_TRUE(db.QueryData("SELECT genericEventId, rawTimestamp FROM GENERIC_EVENTS "
@@ -3175,7 +3267,8 @@ TEST_F(DBAssemblerUTest, FtraceSaverFiltersOnlyFieldFailedEvents)
 TEST_F(DBAssemblerUTest, FtraceSaverLeavesOnlyPresenceMarkerWhenAllEventsFailFields)
 {
     auto assembler = DBAssembler(PROF, File::PathJoin({PROF, OUTPUT_PATH}));
-    DataInventory inventory;
+    DataInventory& inventory = DataInventory::GetInstance();
+    inventory.Reset();
     auto bundles = MakeFtraceBundle(false);
     auto& events = bundles->front().events;
     events.front().flags = FTRACE_EVENT_FLAG_FIELD_FAILED;
@@ -3184,7 +3277,7 @@ TEST_F(DBAssemblerUTest, FtraceSaverLeavesOnlyPresenceMarkerWhenAllEventsFailFie
     incomplete.flags |= FTRACE_EVENT_FLAG_INCOMPLETE;
     events.emplace_back(std::move(incomplete));
     inventory.Inject(std::move(bundles));
-    ASSERT_TRUE(assembler.RunSaver(PROCESSOR_NAME_FTRACE_GENERIC_EVENT, inventory));
+    ASSERT_TRUE(assembler.RunSaver(PROCESSOR_NAME_FTRACE_GENERIC_EVENT));
     DBRunner db(GetMsprofDbPath());
     std::vector<std::tuple<std::string, std::string>> markers;
     ASSERT_TRUE(db.QueryData("SELECT name, value FROM META_DATA ORDER BY name", markers));
@@ -3199,9 +3292,10 @@ TEST_F(DBAssemblerUTest, FtraceSaverLeavesOnlyPresenceMarkerWhenAllEventsFailFie
 TEST_F(DBAssemblerUTest, FtraceSaverDoesNotMarkCompletionAfterUniqueIndexFailure)
 {
     auto assembler = DBAssembler(PROF, File::PathJoin({PROF, OUTPUT_PATH}));
-    DataInventory inventory;
+    DataInventory& inventory = DataInventory::GetInstance();
+    inventory.Reset();
     inventory.Inject(MakeFtraceBundle(true));
-    EXPECT_FALSE(assembler.RunSaver(PROCESSOR_NAME_FTRACE_GENERIC_EVENT, inventory));
+    EXPECT_FALSE(assembler.RunSaver(PROCESSOR_NAME_FTRACE_GENERIC_EVENT));
 
     DBRunner db(GetMsprofDbPath());
     using MetaRow = std::tuple<std::string, std::string>;
@@ -3213,8 +3307,9 @@ TEST_F(DBAssemblerUTest, FtraceSaverDoesNotMarkCompletionAfterUniqueIndexFailure
 TEST_F(DBAssemblerUTest, FtraceSaverLeavesNoMarkersWithoutArtifacts)
 {
     auto assembler = DBAssembler(PROF, File::PathJoin({PROF, OUTPUT_PATH}));
-    DataInventory inventory;
-    ASSERT_TRUE(assembler.RunSaver(PROCESSOR_NAME_FTRACE_GENERIC_EVENT, inventory));
+    DataInventory& inventory = DataInventory::GetInstance();
+    inventory.Reset();
+    ASSERT_TRUE(assembler.RunSaver(PROCESSOR_NAME_FTRACE_GENERIC_EVENT));
 
     DBRunner db(GetMsprofDbPath());
     std::vector<std::tuple<std::string>> markers;

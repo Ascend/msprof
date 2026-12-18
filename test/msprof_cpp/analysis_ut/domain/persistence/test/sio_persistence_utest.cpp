@@ -52,6 +52,8 @@ class SioPersistenceUTest : public testing::Test {
 protected:
     void SetUp() override
     {
+        DataInventory::GetInstance().Reset();
+
         ASSERT_TRUE(File::CreateDir(DEVICE_PATH));
         ASSERT_TRUE(File::CreateDir(File::PathJoin({DEVICE_PATH, SQLITE})));
         context_.deviceContextInfo.deviceFilePath = DEVICE_PATH;
@@ -66,7 +68,7 @@ protected:
         ASSERT_TRUE(File::RemoveDir(DEVICE_PATH, 0));
     }
 
-    DataInventory dataInventory_;
+    DataInventory& dataInventory_ = DataInventory::GetInstance();
     DeviceContext context_;
 };
 
@@ -84,7 +86,7 @@ TEST_F(SioPersistenceUTest, ShouldSaveSioDataFromSocProfile)
     ASSERT_TRUE(dataInventory_.Inject(std::move(source)));
 
     SioPersistence persistence;
-    ASSERT_EQ(ANALYSIS_OK, persistence.Run(dataInventory_, context_));
+    ASSERT_EQ(ANALYSIS_OK, persistence.Run(context_));
 
     DBRunner runner(DB_PATH);
     std::vector<SioQueryRow> rows;
@@ -108,7 +110,7 @@ TEST_F(SioPersistenceUTest, ShouldNotCreateDatabaseForEmptyData)
     ASSERT_TRUE(dataInventory_.Inject(std::move(source)));
 
     SioPersistence persistence;
-    ASSERT_EQ(ANALYSIS_OK, persistence.Run(dataInventory_, context_));
+    ASSERT_EQ(ANALYSIS_OK, persistence.Run(context_));
     ASSERT_FALSE(File::Exist(DB_PATH));
 }
 
@@ -119,14 +121,14 @@ TEST_F(SioPersistenceUTest, ShouldNotCreateDatabaseWhenNoSioDataRemainsAfterFilt
     ASSERT_TRUE(dataInventory_.Inject(std::move(source)));
 
     SioPersistence persistence;
-    ASSERT_EQ(ANALYSIS_OK, persistence.Run(dataInventory_, context_));
+    ASSERT_EQ(ANALYSIS_OK, persistence.Run(context_));
     ASSERT_FALSE(File::Exist(DB_PATH));
 }
 
 TEST_F(SioPersistenceUTest, ShouldReturnErrorWhenDataIsNull)
 {
     SioPersistence persistence;
-    ASSERT_EQ(ANALYSIS_ERROR, persistence.Run(dataInventory_, context_));
+    ASSERT_EQ(ANALYSIS_ERROR, persistence.Run(context_));
 }
 
 }  // namespace Domain

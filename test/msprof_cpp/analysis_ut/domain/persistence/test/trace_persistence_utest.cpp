@@ -45,6 +45,8 @@ class TracePersistenceUtest : public testing::Test
    protected:
     void SetUp() override
     {
+        DataInventory::GetInstance().Reset();
+
         EXPECT_TRUE(File::CreateDir(DEVICE_PATH));
         EXPECT_TRUE(File::CreateDir(File::PathJoin({DEVICE_PATH, "sqlite"})));
     }
@@ -66,7 +68,7 @@ class TracePersistenceUtest : public testing::Test
     }
 
    protected:
-    DataInventory dataInventory_;
+    DataInventory& dataInventory_ = DataInventory::GetInstance();
 };
 
 //  modelId     tagId   timestamp   streamId
@@ -99,7 +101,7 @@ class TracePersistenceUtest : public testing::Test
 //  2           1       80          2
 TEST_F(TracePersistenceUtest, ShouldSaveTraceDBSuccess)
 {
-    DataInventory dataInventory_;
+    DataInventory& dataInventory_ = DataInventory::GetInstance();
     auto data = std::make_shared<std::vector<HalTrackData>>();
     data->emplace_back(CreateHalTrackData(2, 20000, 33));     // 2, 20000, 33
     data->emplace_back(CreateHalTrackData(2, 20001, 36));     // 2, 20001, 36
@@ -134,17 +136,17 @@ TEST_F(TracePersistenceUtest, ShouldSaveTraceDBSuccess)
     context.deviceContextInfo.deviceFilePath = DEVICE_PATH;
 
     auto process = StepTraceProcess();
-    ASSERT_EQ(ANALYSIS_OK, process.Run(dataInventory_, context));
+    ASSERT_EQ(ANALYSIS_OK, process.Run(context));
 
     auto traceProcess = TracePersistence();
-    ASSERT_EQ(ANALYSIS_OK, traceProcess.Run(dataInventory_, context));
+    ASSERT_EQ(ANALYSIS_OK, traceProcess.Run(context));
 
     auto traceDb = TraceDB();
 }
 
 TEST_F(TracePersistenceUtest, ShouldSaveTraceDBSuccessWhenDataIsAged)
 {
-    DataInventory dataInventory_;
+    DataInventory& dataInventory_ = DataInventory::GetInstance();
     auto data = std::make_shared<std::vector<HalTrackData>>();
     data->emplace_back(CreateHalTrackData(1, 0, 10));          // 1, 0, 10
     data->emplace_back(CreateHalTrackData(1, 3, 19));          // 1, 3, 19
@@ -161,14 +163,20 @@ TEST_F(TracePersistenceUtest, ShouldSaveTraceDBSuccessWhenDataIsAged)
     context.deviceContextInfo.deviceFilePath = DEVICE_PATH;
 
     auto process = StepTraceProcess();
-    ASSERT_EQ(ANALYSIS_OK, process.Run(dataInventory_, context));
+    ASSERT_EQ(ANALYSIS_OK, process.Run(context));
 
     auto traceProcess = TracePersistence();
-    ASSERT_EQ(ANALYSIS_OK, traceProcess.Run(dataInventory_, context));
+    ASSERT_EQ(ANALYSIS_OK, traceProcess.Run(context));
 }
 
 TEST_F(TracePersistenceUtest, ShouldPersistPythonCompatibleTraceSemantics)
 {
+    // 数据中心按 deviceId 切分数据，注入键必须与 persistence 读取时一致。
+    DeviceContext context;
+    context.deviceContextInfo.deviceFilePath = DEVICE_PATH;
+    context.deviceContextInfo.deviceInfo.deviceId = 2;
+    const uint16_t deviceId = context.GetDeviceId();
+
     auto stepTasks = std::make_shared<std::map<uint32_t, std::vector<StepTraceTasks>>>();
     StepTraceTasks task;
     task.indexId = 7;
@@ -184,19 +192,16 @@ TEST_F(TracePersistenceUtest, ShouldPersistPythonCompatibleTraceSemantics)
     task.getNextTable[1].starts = {3, 7};
     task.getNextTable[1].ends = {6, 10};
     (*stepTasks)[5].push_back(task);
-    ASSERT_TRUE(dataInventory_.Inject(std::move(stepTasks)));
+    ASSERT_TRUE(dataInventory_.Inject(std::move(stepTasks), deviceId));
 
     auto halData = std::make_shared<std::vector<HalTrackData>>();
     HalTrackData nonStepData{};
     nonStepData.type = TS_TASK_FLIP;
     halData->push_back(nonStepData);
-    ASSERT_TRUE(dataInventory_.Inject(std::move(halData)));
+    ASSERT_TRUE(dataInventory_.Inject(std::move(halData), deviceId));
 
-    DeviceContext context;
-    context.deviceContextInfo.deviceFilePath = DEVICE_PATH;
-    context.deviceContextInfo.deviceInfo.deviceId = 2;
     TracePersistence persistence;
-    ASSERT_EQ(ANALYSIS_OK, persistence.Run(dataInventory_, context));
+    ASSERT_EQ(ANALYSIS_OK, persistence.Run(context));
 
     std::shared_ptr<DBRunner> dbRunner;
     MAKE_SHARED_NO_OPERATION(dbRunner, DBRunner, TRACE_DB_PATH);
@@ -252,7 +257,7 @@ TEST_F(TracePersistenceUtest, ShouldCreateEmptyPythonCompatibleTraceTables)
     DeviceContext context;
     context.deviceContextInfo.deviceFilePath = DEVICE_PATH;
     TracePersistence persistence;
-    ASSERT_EQ(ANALYSIS_OK, persistence.Run(dataInventory_, context));
+    ASSERT_EQ(ANALYSIS_OK, persistence.Run(context));
 
     std::shared_ptr<DBRunner> dbRunner;
     MAKE_SHARED_NO_OPERATION(dbRunner, DBRunner, TRACE_DB_PATH);

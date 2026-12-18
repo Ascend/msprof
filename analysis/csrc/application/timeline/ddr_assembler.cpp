@@ -59,8 +59,10 @@ void GenerateDDRTrace(const std::vector<DDRData> &ddrData, const std::unordered_
     }
 }
 
-uint8_t DDRAssembler::AssembleData(DataInventory &dataInventory, const std::string &profPath)
+uint8_t DDRAssembler::AssembleData(const std::string &profPath)
 {
+    DataInventory &dataInventory = DataInventory::GetInstance();
+
     auto ddrData = dataInventory.GetPtr<std::vector<DDRData>>();
     if (ddrData == nullptr)
     {

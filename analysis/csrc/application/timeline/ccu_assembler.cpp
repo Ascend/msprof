@@ -144,8 +144,10 @@ void CCUAssembler::GenerateMetaData(std::unordered_map<uint16_t, uint32_t> &pidM
     }
 }
 
-uint8_t CCUAssembler::AssembleData(DataInventory &dataInventory, const std::string &profPath)
+uint8_t CCUAssembler::AssembleData(const std::string &profPath)
 {
+    DataInventory &dataInventory = DataInventory::GetInstance();
+
     auto ccuData = dataInventory.GetPtr<std::vector<CCUMissionTimelineData>>();
     auto ccuDataV62 = dataInventory.GetPtr<std::vector<CCUV62TimelineData>>();
     if (ccuData == nullptr && ccuDataV62 == nullptr)

@@ -224,10 +224,12 @@ void LogModeling::AddToDeviceTask(
     }
 }
 
-uint32_t LogModeling::ProcessEntry(Infra::DataInventory& dataInventory, const Infra::Context& context)
+uint32_t LogModeling::ProcessEntry(const Infra::Context& context)
 {
-    auto logData = dataInventory.GetCopy<std::vector<HalLogData>>();
-    auto deviceTaskMap = dataInventory.GetCopy<std::map<TaskId, std::vector<DeviceTask>>>();
+    DataInventory& dataInventory = DataInventory::GetInstance();
+
+    auto logData = dataInventory.GetCopy<std::vector<HalLogData>>(context.GetDeviceId());
+    auto deviceTaskMap = dataInventory.GetCopy<std::map<TaskId, std::vector<DeviceTask>>>(context.GetDeviceId());
     if (logData == nullptr || deviceTaskMap == nullptr)
     {
         ERROR("data null:logData:%, deviceTaskMap:%", logData != nullptr, deviceTaskMap != nullptr);
@@ -236,7 +238,7 @@ uint32_t LogModeling::ProcessEntry(Infra::DataInventory& dataInventory, const In
 
     // 为了后面补BatchId，按stream和开始结束的维度给log分组
     // flip 仅用于查批次边界（ModelingComputeBatchIdBinary 只写 task 侧 batchId），不需要修改
-    auto flipTrack = dataInventory.GetPtr<std::vector<HalTrackData>>();
+    auto flipTrack = dataInventory.GetPtr<std::vector<HalTrackData>>(context.GetDeviceId());
     SplitLogGroups(*logData, flipTrack.get());
     OutputLogCounts(*logData);
 
@@ -264,7 +266,8 @@ uint32_t LogModeling::ProcessEntry(Infra::DataInventory& dataInventory, const In
                     });
     size_t fftsMatchedCount = GetDeviceTaskNodeSize(*deviceTaskMap) - acsqMatchedCount - deviceTaskNum;
     INFO("FFTS matched count:%", fftsMatchedCount);
-    if (!dataInventory.Replace(std::move(logData)) || !dataInventory.Replace(std::move(deviceTaskMap)))
+    if (!dataInventory.Replace(std::move(logData), context.GetDeviceId()) ||
+        !dataInventory.Replace(std::move(deviceTaskMap), context.GetDeviceId()))
     {
         ERROR("Write back log data or deviceTask map failed.");
         return Analysis::ANALYSIS_ERROR;

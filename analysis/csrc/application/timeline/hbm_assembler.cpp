@@ -59,8 +59,10 @@ void GenerateHbmTrace(const std::vector<HbmData> &hbmData, const std::unordered_
     }
 }
 
-uint8_t HBMAssembler::AssembleData(DataInventory &dataInventory, const std::string &profPath)
+uint8_t HBMAssembler::AssembleData(const std::string &profPath)
 {
+    DataInventory &dataInventory = DataInventory::GetInstance();
+
     auto hbmData = dataInventory.GetPtr<std::vector<HbmData>>();
     if (hbmData == nullptr)
     {

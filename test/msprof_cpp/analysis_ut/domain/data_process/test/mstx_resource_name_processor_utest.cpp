@@ -38,10 +38,13 @@ class MstxResourceNameProcessorUTest : public testing::Test
    protected:
     DBRunner db{File::PathJoin({PROF_PATH, "host", "sqlite", "msproftx.db"})};
     MstxResourceNameProcessor processor{PROF_PATH};
-    DataInventory inventory;
+    DataInventory& inventory = DataInventory::GetInstance();
 
     void SetUp() override
     {
+        DataInventory::GetInstance().Reset();
+
+        inventory.Reset();
         ASSERT_TRUE(File::CreateDir(PROF_PATH));
         ASSERT_TRUE(File::CreateDir(File::PathJoin({PROF_PATH, "host"})));
         ASSERT_TRUE(File::CreateDir(File::PathJoin({PROF_PATH, "host", "sqlite"})));
@@ -78,10 +81,10 @@ class MstxResourceNameProcessorUTest : public testing::Test
         ASSERT_TRUE(
             streams.CreateTable("GeLogicStreamInfo", {{"physic_stream", "INTEGER"}, {"logic_stream", "INTEGER"}}));
         ASSERT_TRUE(streams.InsertData("GeLogicStreamInfo", physicalToLogical));
-        ASSERT_TRUE(HashInitProcessor(PROF_PATH).Run(inventory, PROCESSOR_NAME_HASH));
+        ASSERT_TRUE(HashInitProcessor(PROF_PATH).Run(PROCESSOR_NAME_HASH));
     }
 
-    bool RunProcessor() { return processor.Run(inventory, PROCESSOR_NAME_MSTX_RESOURCE_NAME); }
+    bool RunProcessor() { return processor.Run(PROCESSOR_NAME_MSTX_RESOURCE_NAME); }
 };
 
 TEST_F(MstxResourceNameProcessorUTest, MissingDatabaseTableOrRowsLeaveInventoryEmpty)

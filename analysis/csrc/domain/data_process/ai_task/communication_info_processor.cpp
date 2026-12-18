@@ -17,8 +17,16 @@
  */
 #include "communication_info_processor.h"
 
+#include <iterator>
 #include <limits>
+#include <map>
+#include <memory>
+#include <string>
+#include <tuple>
+#include <utility>
+#include <vector>
 
+#include "analysis/csrc/domain/entities/hal/include/hal_hccl.h"
 #include "analysis/csrc/domain/services/environment/context.h"
 
 namespace Analysis
@@ -42,22 +50,98 @@ std::string GetGroupNameValue(const std::string& groupName, GeHashMap& hashMap)
     }
     return groupName;
 }
+
+// 交接结构体（HcclTaskRow / KfcTaskRow）-> 业务结构体的唯一一份映射实现。
+// 两种样本类型字段同名（宽度与各自 SELECT 列序一致），用模板共用同一份转换逻辑，
+// 保证「数据中心路径」与「中间库回退路径」的转换结果逐字段一致。
+template <typename TaskSampleT>
+CommunicationTaskData BuildTaskData(const TaskSampleT& oriData, const Utils::ProfTimeRecord& timeRecord,
+                                    GeHashMap& hashMap, uint16_t deviceId, HcclType type)
+{
+    CommunicationTaskData taskData;
+    HPFloat timestampFp{oriData.timestamp};
+    HPFloat durationFp{oriData.duration};
+    taskData.modelId = oriData.modelId;
+    taskData.hcclName = oriData.hcclName;
+    taskData.planeId = oriData.planeId;
+    taskData.streamId = oriData.streamId;
+    taskData.taskId = oriData.taskId;
+    taskData.srcRank = oriData.localRank;
+    taskData.dstRank = oriData.remoteRank;
+    taskData.transportType = oriData.transportType;
+    taskData.size = oriData.size;
+    taskData.dataType = oriData.dataType;
+    taskData.linkType = oriData.linkType;
+    taskData.contextId = oriData.contextId;
+    taskData.notifyId = oriData.notifyId;
+    taskData.batchId = oriData.batchId;
+    taskData.rdmaType = oriData.rdmaType;
+    taskData.timestamp = GetLocalTime(timestampFp, timeRecord).Uint64();
+    taskData.duration = durationFp.Uint64();
+    taskData.opId = oriData.opId;
+    taskData.bandwidth = oriData.bandwidth;
+    taskData.isMaster = oriData.isMaster;
+    taskData.iterId = oriData.iterId;
+    taskData.groupName = GetGroupNameValue(oriData.groupName, hashMap);
+    taskData.taskType = taskData.hcclName;
+    // source 从数据中来：KfcTask 的 source 列记录该行是 HCCL 还是 MC2，不能一律按默认类型硬标；
+    // 仅当数据中 source 缺失(INVALID)时才回退到入参 type
+    taskData.source =
+        (oriData.source == static_cast<int32_t>(HcclType::INVALID)) ? type : static_cast<HcclType>(oriData.source);
+    taskData.deviceId = deviceId;
+    return taskData;
+}
+
+// 交接结构体（HcclOpRow / KfcOpRow）-> 业务结构体的唯一一份映射实现，语义同 BuildTaskData
+template <typename OpSampleT>
+CommunicationOpData BuildOpData(const OpSampleT& oriData, const Utils::ProfTimeRecord& timeRecord, GeHashMap& hashMap,
+                                uint16_t deviceId, HcclType type)
+{
+    CommunicationOpData opData;
+    HPFloat startFp{oriData.start};
+    HPFloat endFp{oriData.end};
+    opData.connectionId = oriData.connectionId;
+    opData.opName = oriData.opName;
+    opData.relay = oriData.relay;
+    opData.retry = oriData.retry;
+    opData.dataType = oriData.dataType;
+    opData.algType = oriData.algType;
+    opData.count = oriData.count;
+    opData.opType = oriData.opType;
+    opData.modelId = oriData.modelId;
+    opData.rankSize = oriData.rankSize;
+    opData.iterId = oriData.iterId;
+    opData.timestamp = Utils::GetLocalTime(startFp, timeRecord).Uint64();
+    opData.end = Utils::GetLocalTime(endFp, timeRecord).Uint64();
+    opData.groupName = GetGroupNameValue(oriData.groupName, hashMap);
+    // source 从数据中来：KfcOP 的 source 列记录该行是 HCCL 还是 MC2，不能一律按默认类型硬标
+    opData.source =
+        (oriData.source == static_cast<int32_t>(HcclType::INVALID)) ? type : static_cast<HcclType>(oriData.source);
+    opData.deviceId = deviceId;
+    return opData;
+}
 }  // namespace
 
 CommunicationInfoProcessor::CommunicationInfoProcessor(const std::string& profPaths) : DataProcessor(profPaths) {}
 
-bool CommunicationInfoProcessor::Process(DataInventory& dataInventory)
+bool CommunicationInfoProcessor::Process()
 {
+    DataInventory& dataInventory = DataInventory::GetInstance();
+
     CommunicationData communicationData;
     auto deviceList = Utils::File::GetFilesWithPrefix(profPath_, DEVICE_PREFIX);
     bool flag = true;
-    auto hashMap = dataInventory.GetPtr<GeHashMap>();
+    auto hashMap = dataInventory.GetPtr<GeHashMap>(HOST_ID);
     if (hashMap == nullptr)
     {
         ERROR("Can't get hash data.");
         return false;
     }
     communicationData.hashMap = *hashMap;
+    // 数据中心已有该类型数据时一次性取出全部设备（不再按 deviceId 逐个查中间库），
+    // 逐设备补时间上下文并格式化；数据中心没有的设备再回退读中间库。
+    InventoryHcclData inventory;
+    flag = LoadInventoryData(communicationData, inventory) && flag;
     for (const auto& devicePath : deviceList)
     {
         communicationData.deviceId = Utils::GetDeviceIdByDevicePath(devicePath);
@@ -71,16 +155,17 @@ bool CommunicationInfoProcessor::Process(DataInventory& dataInventory)
             flag = false;
             continue;
         }
-        flag = ProcessOneDevice(devicePath, communicationData) && flag;
+        flag = ProcessOneDevice(devicePath, communicationData, inventory) && flag;
     }
-    if (!SaveToDataInventory<CommunicationTaskData>(std::move(communicationData.resTaskData), dataInventory,
+    // 数据中心有数据但本地无对应设备目录时（正常流程不会出现），仍按数据中心数据导出，避免丢数据
+    AppendInventoryOnlyData(communicationData, inventory);
+    if (!SaveToDataInventory<CommunicationTaskData>(std::move(communicationData.resTaskData),
                                                     TABLE_NAME_COMMUNICATION_TASK_INFO))
     {
         ERROR("Save data failed, %.", TABLE_NAME_COMMUNICATION_TASK_INFO);
         return false;
     }
-    if (!SaveToDataInventory<CommunicationOpData>(std::move(communicationData.resOpData), dataInventory,
-                                                  TABLE_NAME_COMMUNICATION_OP))
+    if (!SaveToDataInventory<CommunicationOpData>(std::move(communicationData.resOpData), TABLE_NAME_COMMUNICATION_OP))
     {
         ERROR("Save data failed, %.", TABLE_NAME_COMMUNICATION_OP);
         return false;
@@ -92,7 +177,7 @@ OriTaskDataFormat CommunicationInfoProcessor::LoadTaskData(const DBInfo& taskSin
 {
     OriTaskDataFormat oriTaskData;
     // needSource=true（KfcTask）时 SELECT 追加 source 列，逐行记录该算子是 HCCL 还是 MC2；
-    // HCCL 表无 source 列，不加该列，tuple 末尾 source 元素越界读恒为 0(=HCCL)
+    // HCCL 表无 source 列，不加该列，tuple 末尾 source 元素恒为 0(=HCCL)
     std::string sql{
         "SELECT model_id, hccl_name, group_name, plane_id, stream_id, task_id, local_rank, "
         "remote_rank, transport_type, size, data_type, link_type, context_id, notify_id, batch_id, "
@@ -108,7 +193,7 @@ OriTaskDataFormat CommunicationInfoProcessor::LoadTaskData(const DBInfo& taskSin
 OriOpDataFormat CommunicationInfoProcessor::LoadOpData(const DBInfo& opSingleDevice, bool needSource)
 {
     OriOpDataFormat oriOpData;
-    // needSource=true（KfcOP）时 SELECT 追加 source 列；HCCL 表无该列，越界读恒为 0(=HCCL)
+    // needSource=true（KfcOP）时 SELECT 追加 source 列；HCCL 表无该列，该元素恒为 0(=HCCL)
     std::string sql{
         "SELECT connection_id, op_name, relay, retry, data_type, alg_type, count, group_name, op_type, "
         "model_id, rank_size, start, end, iter_id" +
@@ -120,85 +205,365 @@ OriOpDataFormat CommunicationInfoProcessor::LoadOpData(const DBInfo& opSingleDev
     return oriOpData;
 }
 
-bool CommunicationInfoProcessor::FormatTaskData(const OriTaskDataFormat& oriTaskData,
+std::vector<HcclTaskRow> CommunicationInfoProcessor::ToTaskSamples(const OriTaskDataFormat& oriTaskData)
+{
+    std::vector<HcclTaskRow> samples;
+    samples.reserve(oriTaskData.size());
+    for (const auto& row : oriTaskData)
+    {
+        HcclTaskRow sample;
+        // 与 SELECT 列序一一对应；HCCL 表 SELECT 不含 source，此处取到 tuple 的默认值 0(=HCCL)
+        std::tie(sample.modelId, sample.hcclName, sample.groupName, sample.planeId, sample.streamId, sample.taskId,
+                 sample.localRank, sample.remoteRank, sample.transportType, sample.size, sample.dataType,
+                 sample.linkType, sample.contextId, sample.notifyId, sample.batchId, sample.rdmaType, sample.timestamp,
+                 sample.duration, sample.opId, sample.bandwidth, sample.isMaster, sample.iterId, sample.source) = row;
+        samples.emplace_back(std::move(sample));
+    }
+    return samples;
+}
+
+std::vector<HcclOpRow> CommunicationInfoProcessor::ToOpSamples(const OriOpDataFormat& oriOpData)
+{
+    std::vector<HcclOpRow> samples;
+    samples.reserve(oriOpData.size());
+    for (const auto& row : oriOpData)
+    {
+        HcclOpRow sample;
+        // 与 SELECT 列序一一对应；HCCL 表 SELECT 不含 source，此处取到 tuple 的默认值 0(=HCCL)
+        std::tie(sample.connectionId, sample.opName, sample.relay, sample.retry, sample.dataType, sample.algType,
+                 sample.count, sample.groupName, sample.opType, sample.modelId, sample.rankSize, sample.start,
+                 sample.end, sample.iterId, sample.source) = row;
+        samples.emplace_back(std::move(sample));
+    }
+    return samples;
+}
+
+std::vector<KfcTaskRow> CommunicationInfoProcessor::ToKfcTaskSamples(const OriTaskDataFormat& oriTaskData)
+{
+    std::vector<KfcTaskRow> samples;
+    samples.reserve(oriTaskData.size());
+    for (const auto& row : oriTaskData)
+    {
+        KfcTaskRow sample;
+        // 与 KfcTask 的 SELECT 列序一一对应（needSource=true，末尾 source 逐行来自数据）
+        std::tie(sample.modelId, sample.hcclName, sample.groupName, sample.planeId, sample.streamId, sample.taskId,
+                 sample.localRank, sample.remoteRank, sample.transportType, sample.size, sample.dataType,
+                 sample.linkType, sample.contextId, sample.notifyId, sample.batchId, sample.rdmaType, sample.timestamp,
+                 sample.duration, sample.opId, sample.bandwidth, sample.isMaster, sample.iterId, sample.source) = row;
+        samples.emplace_back(std::move(sample));
+    }
+    return samples;
+}
+
+std::vector<KfcOpRow> CommunicationInfoProcessor::ToKfcOpSamples(const OriOpDataFormat& oriOpData)
+{
+    std::vector<KfcOpRow> samples;
+    samples.reserve(oriOpData.size());
+    for (const auto& row : oriOpData)
+    {
+        KfcOpRow sample;
+        // 与 KfcOP 的 SELECT 列序一一对应（needSource=true，末尾 source 逐行来自数据）
+        std::tie(sample.connectionId, sample.opName, sample.relay, sample.retry, sample.dataType, sample.algType,
+                 sample.count, sample.groupName, sample.opType, sample.modelId, sample.rankSize, sample.start,
+                 sample.end, sample.iterId, sample.source) = row;
+        samples.emplace_back(std::move(sample));
+    }
+    return samples;
+}
+
+bool CommunicationInfoProcessor::LoadInventoryData(CommunicationData& communicationData, InventoryHcclData& inventory)
+{
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    bool flag = true;
+    const auto taskInventory = dataInventory.GetAll<std::vector<HcclTaskRow>>();
+    if (taskInventory != nullptr)
+    {
+        for (const auto& item : *taskInventory)
+        {
+            if (item.second == nullptr || item.second->empty())
+            {
+                continue;
+            }
+            communicationData.deviceId = item.first;
+            if (!Context::GetInstance().GetProfTimeRecordInfo(communicationData.timeRecord, profPath_, item.first))
+            {
+                ERROR(
+                    "Failed to obtain the time in start_info and end_info. "
+                    "Path is %, device id is %.",
+                    profPath_, item.first);
+                flag = false;
+                continue;
+            }
+            std::vector<CommunicationTaskData> taskData;
+            if (!FormatTaskData(*item.second, taskData, communicationData, HcclType::HCCL))
+            {
+                flag = false;
+                continue;
+            }
+            inventory.taskData.emplace(item.first, std::move(taskData));
+        }
+    }
+    const auto opInventory = dataInventory.GetAll<std::vector<HcclOpRow>>();
+    if (opInventory != nullptr)
+    {
+        for (const auto& item : *opInventory)
+        {
+            if (item.second == nullptr || item.second->empty())
+            {
+                continue;
+            }
+            communicationData.deviceId = item.first;
+            if (!Context::GetInstance().GetProfTimeRecordInfo(communicationData.timeRecord, profPath_, item.first))
+            {
+                ERROR(
+                    "Failed to obtain the time in start_info and end_info. "
+                    "Path is %, device id is %.",
+                    profPath_, item.first);
+                flag = false;
+                continue;
+            }
+            std::vector<CommunicationOpData> opData;
+            if (!FormatOpData(*item.second, opData, communicationData, HcclType::HCCL))
+            {
+                flag = false;
+                continue;
+            }
+            inventory.opData.emplace(item.first, std::move(opData));
+        }
+    }
+    // KfcTask / KfcOP：与 HCCL 明细同样「顶部一次 GetAll + 逐设备」，格式化后按 deviceId 暂存。
+    // source 由数据本身给出（KfcTask/KfcOP 有 source 列），故 type 传 INVALID 表示不强制默认值。
+    const auto kfcTaskInventory = dataInventory.GetAll<std::vector<KfcTaskRow>>();
+    if (kfcTaskInventory != nullptr)
+    {
+        for (const auto& item : *kfcTaskInventory)
+        {
+            if (item.second == nullptr || item.second->empty())
+            {
+                continue;
+            }
+            communicationData.deviceId = item.first;
+            if (!Context::GetInstance().GetProfTimeRecordInfo(communicationData.timeRecord, profPath_, item.first))
+            {
+                ERROR(
+                    "Failed to obtain the time in start_info and end_info. "
+                    "Path is %, device id is %.",
+                    profPath_, item.first);
+                flag = false;
+                continue;
+            }
+            std::vector<CommunicationTaskData> kfcTaskData;
+            if (!FormatTaskData(*item.second, kfcTaskData, communicationData, HcclType::INVALID))
+            {
+                flag = false;
+                continue;
+            }
+            inventory.kfcTaskData.emplace(item.first, std::move(kfcTaskData));
+        }
+    }
+    const auto kfcOpInventory = dataInventory.GetAll<std::vector<KfcOpRow>>();
+    if (kfcOpInventory != nullptr)
+    {
+        for (const auto& item : *kfcOpInventory)
+        {
+            if (item.second == nullptr || item.second->empty())
+            {
+                continue;
+            }
+            communicationData.deviceId = item.first;
+            if (!Context::GetInstance().GetProfTimeRecordInfo(communicationData.timeRecord, profPath_, item.first))
+            {
+                ERROR(
+                    "Failed to obtain the time in start_info and end_info. "
+                    "Path is %, device id is %.",
+                    profPath_, item.first);
+                flag = false;
+                continue;
+            }
+            std::vector<CommunicationOpData> kfcOpData;
+            if (!FormatOpData(*item.second, kfcOpData, communicationData, HcclType::INVALID))
+            {
+                flag = false;
+                continue;
+            }
+            inventory.kfcOpData.emplace(item.first, std::move(kfcOpData));
+        }
+    }
+    return flag;
+}
+
+void CommunicationInfoProcessor::AppendInventoryOnlyData(CommunicationData& communicationData,
+                                                         InventoryHcclData& inventory)
+{
+    for (auto& item : inventory.taskData)
+    {
+        communicationData.deviceId = item.first;
+        if (!Context::GetInstance().GetProfTimeRecordInfo(communicationData.timeRecord, profPath_, item.first))
+        {
+            ERROR(
+                "Failed to obtain the time in start_info and end_info. "
+                "Path is %, device id is %.",
+                profPath_, item.first);
+            continue;
+        }
+        FilterDataByStartTime(item.second, communicationData.timeRecord.startTimeNs,
+                              TABLE_NAME_COMMUNICATION_TASK_INFO);
+        communicationData.resTaskData.insert(communicationData.resTaskData.end(),
+                                             std::make_move_iterator(item.second.begin()),
+                                             std::make_move_iterator(item.second.end()));
+    }
+    inventory.taskData.clear();
+    for (auto& item : inventory.opData)
+    {
+        communicationData.deviceId = item.first;
+        if (!Context::GetInstance().GetProfTimeRecordInfo(communicationData.timeRecord, profPath_, item.first))
+        {
+            ERROR(
+                "Failed to obtain the time in start_info and end_info. "
+                "Path is %, device id is %.",
+                profPath_, item.first);
+            continue;
+        }
+        FilterDataByStartTime(item.second, communicationData.timeRecord.startTimeNs,
+                              TABLE_NAME_COMMUNICATION_TASK_INFO);
+        communicationData.resOpData.insert(communicationData.resOpData.end(),
+                                           std::make_move_iterator(item.second.begin()),
+                                           std::make_move_iterator(item.second.end()));
+    }
+    inventory.opData.clear();
+    // KfcTask / KfcOP：同样把「只在数据中心存在」的设备数据补导出，避免丢数据
+    for (auto& item : inventory.kfcTaskData)
+    {
+        communicationData.deviceId = item.first;
+        if (!Context::GetInstance().GetProfTimeRecordInfo(communicationData.timeRecord, profPath_, item.first))
+        {
+            ERROR(
+                "Failed to obtain the time in start_info and end_info. "
+                "Path is %, device id is %.",
+                profPath_, item.first);
+            continue;
+        }
+        FilterDataByStartTime(item.second, communicationData.timeRecord.startTimeNs,
+                              TABLE_NAME_COMMUNICATION_TASK_INFO);
+        communicationData.resTaskData.insert(communicationData.resTaskData.end(),
+                                             std::make_move_iterator(item.second.begin()),
+                                             std::make_move_iterator(item.second.end()));
+    }
+    inventory.kfcTaskData.clear();
+    for (auto& item : inventory.kfcOpData)
+    {
+        communicationData.deviceId = item.first;
+        if (!Context::GetInstance().GetProfTimeRecordInfo(communicationData.timeRecord, profPath_, item.first))
+        {
+            ERROR(
+                "Failed to obtain the time in start_info and end_info. "
+                "Path is %, device id is %.",
+                profPath_, item.first);
+            continue;
+        }
+        FilterDataByStartTime(item.second, communicationData.timeRecord.startTimeNs,
+                              TABLE_NAME_COMMUNICATION_TASK_INFO);
+        communicationData.resOpData.insert(communicationData.resOpData.end(),
+                                           std::make_move_iterator(item.second.begin()),
+                                           std::make_move_iterator(item.second.end()));
+    }
+    inventory.kfcOpData.clear();
+}
+
+bool CommunicationInfoProcessor::FormatTaskData(const std::vector<HcclTaskRow>& taskSamples,
                                                 std::vector<CommunicationTaskData>& taskFormatData,
                                                 CommunicationData& communicationData, HcclType type)
 {
-    if (!Utils::Reserve(taskFormatData, oriTaskData.size()))
+    if (!Utils::Reserve(taskFormatData, taskSamples.size()))
     {
         ERROR("Reserve for communication task data failed.");
         return false;
     }
-    for (auto& row : oriTaskData)
+    for (const auto& sample : taskSamples)
     {
-        taskFormatData.push_back(UpdateTaskInfo(row, communicationData, type));
+        taskFormatData.push_back(UpdateTaskInfo(sample, communicationData, type));
     }
     return true;
 }
 
-bool CommunicationInfoProcessor::FormatOpData(const OriOpDataFormat& oriOpData,
+bool CommunicationInfoProcessor::FormatOpData(const std::vector<HcclOpRow>& opSamples,
                                               std::vector<CommunicationOpData>& opFormatData,
                                               CommunicationData& communicationData, HcclType type)
 {
-    if (!Utils::Reserve(opFormatData, oriOpData.size()))
+    if (!Utils::Reserve(opFormatData, opSamples.size()))
     {
         ERROR("Reserve for communication op data failed.");
         return false;
     }
-    for (auto& row : oriOpData)
+    for (const auto& sample : opSamples)
     {
-        opFormatData.push_back(UpdateOpInfo(row, communicationData, type));
+        opFormatData.push_back(UpdateOpInfo(sample, communicationData, type));
     }
     return true;
 }
 
-CommunicationTaskData CommunicationInfoProcessor::UpdateTaskInfo(const HcclTaskFormat& oriData,
-                                                                 CommunicationData& communicationData, HcclType type)
+bool CommunicationInfoProcessor::FormatTaskData(const std::vector<KfcTaskRow>& taskSamples,
+                                                std::vector<CommunicationTaskData>& taskFormatData,
+                                                CommunicationData& communicationData, HcclType type)
 {
-    CommunicationTaskData taskData;
-    double timestamp, duration;
-    int32_t source;
-    std::string groupName;
-    std::tie(taskData.modelId, taskData.hcclName, groupName, taskData.planeId, taskData.streamId, taskData.taskId,
-             taskData.srcRank, taskData.dstRank, taskData.transportType, taskData.size, taskData.dataType,
-             taskData.linkType, taskData.contextId, taskData.notifyId, taskData.batchId, taskData.rdmaType, timestamp,
-             duration, taskData.opId, taskData.bandwidth, taskData.isMaster, taskData.iterId, source) = oriData;
-    HPFloat timestampFp{timestamp};
-    HPFloat durationFp{duration};
-    taskData.timestamp = GetLocalTime(timestampFp, communicationData.timeRecord).Uint64();
-    taskData.duration = durationFp.Uint64();
-    taskData.groupName = GetGroupNameValue(groupName, communicationData.hashMap);
-    taskData.taskType = taskData.hcclName;
-    // source 从数据中来：KfcTask 的 source 列记录该行是 HCCL 还是 MC2，不能一律按默认类型硬标；
-    // 仅当数据中 source 缺失(INVALID)时才回退到入参 type
-    taskData.source = (source == static_cast<int32_t>(HcclType::INVALID)) ? type : static_cast<HcclType>(source);
-    taskData.deviceId = communicationData.deviceId;
-    return taskData;
+    if (!Utils::Reserve(taskFormatData, taskSamples.size()))
+    {
+        ERROR("Reserve for communication task data failed.");
+        return false;
+    }
+    for (const auto& sample : taskSamples)
+    {
+        taskFormatData.push_back(UpdateTaskInfo(sample, communicationData, type));
+    }
+    return true;
 }
 
-CommunicationOpData CommunicationInfoProcessor::UpdateOpInfo(const HcclOpFormat& oriData,
+bool CommunicationInfoProcessor::FormatOpData(const std::vector<KfcOpRow>& opSamples,
+                                              std::vector<CommunicationOpData>& opFormatData,
+                                              CommunicationData& communicationData, HcclType type)
+{
+    if (!Utils::Reserve(opFormatData, opSamples.size()))
+    {
+        ERROR("Reserve for communication op data failed.");
+        return false;
+    }
+    for (const auto& sample : opSamples)
+    {
+        opFormatData.push_back(UpdateOpInfo(sample, communicationData, type));
+    }
+    return true;
+}
+
+CommunicationTaskData CommunicationInfoProcessor::UpdateTaskInfo(const HcclTaskRow& oriData,
+                                                                 CommunicationData& communicationData, HcclType type)
+{
+    return BuildTaskData(oriData, communicationData.timeRecord, communicationData.hashMap, communicationData.deviceId,
+                         type);
+}
+
+CommunicationOpData CommunicationInfoProcessor::UpdateOpInfo(const HcclOpRow& oriData,
                                                              CommunicationData& communicationData, HcclType type)
 {
-    CommunicationOpData opData;
-    double start, end;
-    int32_t source;
-    std::string groupName;
-    std::tie(opData.connectionId, opData.opName, opData.relay, opData.retry, opData.dataType, opData.algType,
-             opData.count, groupName, opData.opType, opData.modelId, opData.rankSize, start, end, opData.iterId,
-             source) = oriData;
-    HPFloat startFp{start};
-    HPFloat endFp{end};
-    opData.timestamp = Utils::GetLocalTime(startFp, communicationData.timeRecord).Uint64();
-    opData.end = Utils::GetLocalTime(endFp, communicationData.timeRecord).Uint64();
-    opData.groupName = GetGroupNameValue(groupName, communicationData.hashMap);
-    // source 从数据中来：KfcOP 的 source 列记录该行是 HCCL 还是 MC2，不能一律按默认类型硬标
-    opData.source = (source == static_cast<int32_t>(HcclType::INVALID)) ? type : static_cast<HcclType>(source);
-    opData.deviceId = communicationData.deviceId;
-    return opData;
+    return BuildOpData(oriData, communicationData.timeRecord, communicationData.hashMap, communicationData.deviceId,
+                       type);
+}
+
+CommunicationTaskData CommunicationInfoProcessor::UpdateTaskInfo(const KfcTaskRow& oriData,
+                                                                 CommunicationData& communicationData, HcclType type)
+{
+    return BuildTaskData(oriData, communicationData.timeRecord, communicationData.hashMap, communicationData.deviceId,
+                         type);
+}
+
+CommunicationOpData CommunicationInfoProcessor::UpdateOpInfo(const KfcOpRow& oriData,
+                                                             CommunicationData& communicationData, HcclType type)
+{
+    return BuildOpData(oriData, communicationData.timeRecord, communicationData.hashMap, communicationData.deviceId,
+                       type);
 }
 
 bool CommunicationInfoProcessor::ProcessTaskTable(const std::string& devicePath, const std::string& dbName,
-                                                  const std::string& tableName, OriTaskDataFormat& oriTaskData,
+                                                  const std::string& tableName,
                                                   std::vector<CommunicationTaskData>& taskFormatData,
                                                   CommunicationData& communicationData, HcclType type, bool needSource)
 {
@@ -214,12 +579,12 @@ bool CommunicationInfoProcessor::ProcessTaskTable(const std::string& devicePath,
         // 表缺失/为空视为正常，不影响后续业务；损坏才视为失败
         return status == NOT_EXIST;
     }
-    oriTaskData = LoadTaskData(taskDBInfo, needSource);
-    return FormatTaskData(oriTaskData, taskFormatData, communicationData, type);
+    // 回退路径：中间库行先转成与数据中心一致的结构体，两条路径共用同一份映射逻辑
+    return FormatTaskData(ToTaskSamples(LoadTaskData(taskDBInfo, needSource)), taskFormatData, communicationData, type);
 }
 
 bool CommunicationInfoProcessor::ProcessOpTable(const std::string& devicePath, const std::string& dbName,
-                                                const std::string& tableName, OriOpDataFormat& oriOpData,
+                                                const std::string& tableName,
                                                 std::vector<CommunicationOpData>& opFormatData,
                                                 CommunicationData& communicationData, HcclType type, bool needSource)
 {
@@ -235,54 +600,138 @@ bool CommunicationInfoProcessor::ProcessOpTable(const std::string& devicePath, c
         // 表缺失/为空视为正常，不影响后续业务；损坏才视为失败
         return status == NOT_EXIST;
     }
-    oriOpData = LoadOpData(opDBInfo, needSource);
-    return FormatOpData(oriOpData, opFormatData, communicationData, type);
+    // 回退路径：中间库行先转成与数据中心一致的结构体，两条路径共用同一份映射逻辑
+    return FormatOpData(ToOpSamples(LoadOpData(opDBInfo, needSource)), opFormatData, communicationData, type);
+}
+
+bool CommunicationInfoProcessor::ProcessKfcTaskTable(const std::string& devicePath,
+                                                     std::vector<CommunicationTaskData>& taskFormatData,
+                                                     CommunicationData& communicationData)
+{
+    // 回退路径（数据中心无本设备 KfcTask 明细时）：SQL 与行结构保持原样，needSource=true
+    // （KfcTask 表有 source 列，逐行记录 HCCL / MC2），type 传 INVALID 表示不强制默认值
+    DBInfo taskDBInfo("hccl_single_device.db", "KfcTask");
+    std::string taskDBPath = Utils::File::PathJoin({devicePath, SQLITE, taskDBInfo.dbName});
+    if (!taskDBInfo.ConstructDBRunner(taskDBPath))
+    {
+        return false;
+    }
+    auto status = CheckPathAndTable(taskDBPath, taskDBInfo, false);
+    if (status != CHECK_SUCCESS)
+    {
+        // 表缺失/为空视为正常，不影响后续业务；损坏才视为失败
+        return status == NOT_EXIST;
+    }
+    return FormatTaskData(ToKfcTaskSamples(LoadTaskData(taskDBInfo, true)), taskFormatData, communicationData,
+                          HcclType::INVALID);
+}
+
+bool CommunicationInfoProcessor::ProcessKfcOpTable(const std::string& devicePath,
+                                                   std::vector<CommunicationOpData>& opFormatData,
+                                                   CommunicationData& communicationData)
+{
+    // 回退路径（数据中心无本设备 KfcOP 明细时）：SQL 与行结构保持原样，needSource=true
+    DBInfo opDBInfo("hccl_single_device.db", "KfcOP");
+    std::string opDBPath = Utils::File::PathJoin({devicePath, SQLITE, opDBInfo.dbName});
+    if (!opDBInfo.ConstructDBRunner(opDBPath))
+    {
+        return false;
+    }
+    auto status = CheckPathAndTable(opDBPath, opDBInfo, false);
+    if (status != CHECK_SUCCESS)
+    {
+        // 表缺失/为空视为正常，不影响后续业务；损坏才视为失败
+        return status == NOT_EXIST;
+    }
+    return FormatOpData(ToKfcOpSamples(LoadOpData(opDBInfo, true)), opFormatData, communicationData, HcclType::INVALID);
 }
 
 bool CommunicationInfoProcessor::ProcessKfcData(const std::string& devicePath,
                                                 std::vector<CommunicationTaskData>& taskData,
                                                 std::vector<CommunicationOpData>& opData,
-                                                CommunicationData& communicationData)
+                                                CommunicationData& communicationData, bool taskFromInventory,
+                                                bool opFromInventory)
 {
-    // 先清空原始数据，避免多 device 场景下残留上一 device 的数据
-    communicationData.oriKfcTaskData.clear();
-    communicationData.oriKfcOpData.clear();
-    // KfcTask / KfcOP 两表独立处理，谁有谁加载；缺表/空表不阻塞另一张表
-    // source 从数据中来（needSource=true）：KfcTask 中既有 source=hccl 也有 source=mc2 的行，
-    // 不能一律硬标成 MC2；type 仅作为数据中 source 缺失(INVALID)时的兜底，传 INVALID 表示不强制默认
-    return ProcessTaskTable(devicePath, "hccl_single_device.db", "KfcTask", communicationData.oriKfcTaskData, taskData,
-                            communicationData, HcclType::INVALID, true) &&
-           ProcessOpTable(devicePath, "hccl_single_device.db", "KfcOP", communicationData.oriKfcOpData, opData,
-                          communicationData, HcclType::INVALID, true);
+    // KfcTask / KfcOP 两表独立处理，谁有谁加载；缺表/空表不阻塞另一张表。
+    // 已由数据中心提供明细的表不再回退读中间库，避免同一份数据被消费两次。
+    if (!taskFromInventory && !ProcessKfcTaskTable(devicePath, taskData, communicationData))
+    {
+        return false;
+    }
+    if (!opFromInventory && !ProcessKfcOpTable(devicePath, opData, communicationData))
+    {
+        return false;
+    }
+    return true;
 }
 
 bool CommunicationInfoProcessor::ProcessHcclData(const std::string& devicePath,
                                                  std::vector<CommunicationTaskData>& taskData,
                                                  std::vector<CommunicationOpData>& opData,
-                                                 CommunicationData& communicationData)
+                                                 CommunicationData& communicationData, bool taskFromInventory,
+                                                 bool opFromInventory)
 {
-    // 先清空原始数据，避免多 device 场景下残留上一 device 的数据
-    communicationData.oriTaskData.clear();
-    communicationData.oriOpData.clear();
     // HCCLTaskSingleDevice / HCCLOpSingleDevice 两表独立处理，谁有谁加载；缺表/空表不阻塞另一张表
-    // 这两张表无 source 列，needSource=false：SELECT 不含 source，tuple 末尾越界读为 0(=HCCL)
-    return ProcessTaskTable(devicePath, "hccl_single_device.db", "HCCLTaskSingleDevice", communicationData.oriTaskData,
-                            taskData, communicationData, HcclType::HCCL, false) &&
-           ProcessOpTable(devicePath, "hccl_single_device.db", "HCCLOpSingleDevice", communicationData.oriOpData,
-                          opData, communicationData, HcclType::HCCL, false);
+    // 这两张表无 source 列，needSource=false：SELECT 不含 source，tuple 末尾元素恒为 0(=HCCL)
+    // 已由数据中心提供明细的表不再回退读中间库，避免同一份数据被消费两次
+    if (!taskFromInventory && !ProcessTaskTable(devicePath, "hccl_single_device.db", "HCCLTaskSingleDevice", taskData,
+                                                communicationData, HcclType::HCCL, false))
+    {
+        return false;
+    }
+    if (!opFromInventory && !ProcessOpTable(devicePath, "hccl_single_device.db", "HCCLOpSingleDevice", opData,
+                                            communicationData, HcclType::HCCL, false))
+    {
+        return false;
+    }
+    return true;
 }
 
-bool CommunicationInfoProcessor::ProcessOneDevice(const std::string& devicePath, CommunicationData& communicationData)
+bool CommunicationInfoProcessor::ProcessOneDevice(const std::string& devicePath, CommunicationData& communicationData,
+                                                  InventoryHcclData& inventory)
 {
     bool flag = true;
     std::vector<CommunicationTaskData> taskData;
     std::vector<CommunicationOpData> opData;
-    if (!ProcessHcclData(devicePath, taskData, opData, communicationData))
+    // 从数据中心取走本设备已格式化的明细（HCCL 表）；取走后该项不再参与「仅数据中心」兜底导出
+    auto taskIt = inventory.taskData.find(communicationData.deviceId);
+    const bool taskFromInventory = taskIt != inventory.taskData.end();
+    if (taskFromInventory)
+    {
+        taskData = std::move(taskIt->second);
+        inventory.taskData.erase(taskIt);
+    }
+    auto opIt = inventory.opData.find(communicationData.deviceId);
+    const bool opFromInventory = opIt != inventory.opData.end();
+    if (opFromInventory)
+    {
+        opData = std::move(opIt->second);
+        inventory.opData.erase(opIt);
+    }
+    if (!ProcessHcclData(devicePath, taskData, opData, communicationData, taskFromInventory, opFromInventory))
     {
         ERROR("Process hccl data failed, %.", TABLE_NAME_COMMUNICATION_TASK_INFO);
         flag = false;
     }
-    if (!ProcessKfcData(devicePath, taskData, opData, communicationData))
+    // KFC 明细：数据中心已提供本设备数据时直接取用（行序仍排在 HCCL 明细之后），
+    // 取走后该项不再参与「仅数据中心」兜底导出；数据中心没有的设备再回退读中间库。
+    auto kfcTaskIt = inventory.kfcTaskData.find(communicationData.deviceId);
+    const bool kfcTaskFromInventory = kfcTaskIt != inventory.kfcTaskData.end();
+    if (kfcTaskFromInventory)
+    {
+        taskData.insert(taskData.end(), std::make_move_iterator(kfcTaskIt->second.begin()),
+                        std::make_move_iterator(kfcTaskIt->second.end()));
+        inventory.kfcTaskData.erase(kfcTaskIt);
+    }
+    auto kfcOpIt = inventory.kfcOpData.find(communicationData.deviceId);
+    const bool kfcOpFromInventory = kfcOpIt != inventory.kfcOpData.end();
+    if (kfcOpFromInventory)
+    {
+        opData.insert(opData.end(), std::make_move_iterator(kfcOpIt->second.begin()),
+                      std::make_move_iterator(kfcOpIt->second.end()));
+        inventory.kfcOpData.erase(kfcOpIt);
+    }
+    if (!ProcessKfcData(devicePath, taskData, opData, communicationData, kfcTaskFromInventory, kfcOpFromInventory))
     {
         ERROR("Process kfc data failed, %.", TABLE_NAME_COMMUNICATION_TASK_INFO);
         flag = false;

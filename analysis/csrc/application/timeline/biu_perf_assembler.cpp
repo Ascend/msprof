@@ -81,8 +81,10 @@ void GenerateBiuPerfTrace(const std::vector<BiuPerfData> &biuPerfData,
     }
 }
 
-uint8_t BiuPerfAssembler::AssembleData(DataInventory &dataInventory, const std::string &profPath)
+uint8_t BiuPerfAssembler::AssembleData(const std::string &profPath)
 {
+    DataInventory &dataInventory = DataInventory::GetInstance();
+
     auto biuPerf = dataInventory.GetPtr<std::vector<BiuPerfData>>();
     if (biuPerf == nullptr)
     {

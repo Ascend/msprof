@@ -40,6 +40,8 @@ class LogModelingUTest : public Test {
 protected:
     void SetUp() override
     {
+        Infra::DataInventory::GetInstance().Reset();
+
         auto data = std::make_shared<std::vector<HalLogData>>();
         dataInventory_.Inject(std::move(data));
         auto deviceData = std::make_shared<std::map<TaskId, std::vector<Domain::DeviceTask>>>();
@@ -53,7 +55,7 @@ protected:
     }
 
 protected:
-    Infra::DataInventory dataInventory_;
+    Infra::DataInventory& dataInventory_ = Infra::DataInventory::GetInstance();
 };
 
 
@@ -83,8 +85,9 @@ static std::vector<HalLogData> GetRepeatedDeviceTaskData()
     return logData;
 }
 
-static void CheckRepeatedDeviceTaskData(Infra::DataInventory& dataInventory)
+static void CheckRepeatedDeviceTaskData()
 {
+    Infra::DataInventory& dataInventory = Infra::DataInventory::GetInstance();
     auto deviceData = dataInventory.GetPtr<std::map<TaskId, std::vector<Domain::DeviceTask>>>();
     ASSERT_TRUE(deviceData);
     EXPECT_EQ(deviceData->size(), 7ul);
@@ -156,9 +159,9 @@ TEST_F(LogModelingUTest, ShouldGetRepeatedDeviceTaskData)
     // when
     Domain::LogModeling modeling;
     DeviceContext context;
-    ASSERT_EQ(modeling.Run(dataInventory_, context), Analysis::ANALYSIS_OK);
+    ASSERT_EQ(modeling.Run(context), Analysis::ANALYSIS_OK);
 
-    CheckRepeatedDeviceTaskData(dataInventory_);
+    CheckRepeatedDeviceTaskData();
 }
 
 TEST_F(LogModelingUTest, ShouldKeepEndLogTimestampOnlyForV62)
@@ -176,7 +179,7 @@ TEST_F(LogModelingUTest, ShouldKeepEndLogTimestampOnlyForV62)
         DeviceContext context;
         context.deviceContextInfo.deviceInfo.chipID = chip;
         Domain::LogModeling modeling;
-        ASSERT_EQ(Analysis::ANALYSIS_OK, modeling.Run(dataInventory_, context));
+        ASSERT_EQ(Analysis::ANALYSIS_OK, modeling.Run(context));
         auto taskResult = dataInventory_.GetPtr<std::map<TaskId, std::vector<Domain::DeviceTask>>>();
         ASSERT_EQ(1ul, taskResult->size());
         ASSERT_EQ(1ul, taskResult->begin()->second.size());
@@ -225,7 +228,7 @@ TEST_F(LogModelingUTest, ShouldGetRightDeviceTaskData)
     dataInventory_.Replace(std::move(logDataS));
     Domain::LogModeling modeling;
     DeviceContext context;
-    ASSERT_EQ(modeling.Run(dataInventory_, context), Analysis::ANALYSIS_OK);
+    ASSERT_EQ(modeling.Run(context), Analysis::ANALYSIS_OK);
 
     auto deviceData = dataInventory_.GetPtr<std::map<TaskId, std::vector<Domain::DeviceTask>>>();
     ASSERT_TRUE(deviceData);
@@ -296,8 +299,9 @@ static std::vector<HalLogData> GetRightDeviceTaskDataWhenInputFlippedTasks()
     return logData;
 }
 
-static void CheckFlippedTasks(Infra::DataInventory& dataInventory)
+static void CheckFlippedTasks()
 {
+    Infra::DataInventory& dataInventory = Infra::DataInventory::GetInstance();
     auto deviceData = dataInventory.GetPtr<std::map<TaskId, std::vector<Domain::DeviceTask>>>();
     ASSERT_TRUE(deviceData);
     EXPECT_EQ(deviceData->size(), 13ul);
@@ -362,9 +366,9 @@ TEST_F(LogModelingUTest, ShouldGetRightDeviceTaskDataWhenInputFlippedTasks)
     // when
     Domain::LogModeling modeling;
     DeviceContext context;
-    ASSERT_EQ(modeling.Run(dataInventory_, context), Analysis::ANALYSIS_OK);
+    ASSERT_EQ(modeling.Run(context), Analysis::ANALYSIS_OK);
 
-    CheckFlippedTasks(dataInventory_);
+    CheckFlippedTasks();
 }
 
 /*
@@ -429,7 +433,7 @@ TEST_F(LogModelingUTest, ShouldGetDeviceTaskTheSameAsEndTaskWhenStartTaskMoreTha
     dataInventory_.Replace(std::move(logDataS));
     Domain::LogModeling modeling;
     DeviceContext context;
-    ASSERT_EQ(modeling.Run(dataInventory_, context), Analysis::ANALYSIS_OK);
+    ASSERT_EQ(modeling.Run(context), Analysis::ANALYSIS_OK);
     auto deviceTask = dataInventory_.GetPtr<std::map<TaskId, std::vector<DeviceTask>>>();
     EXPECT_EQ(2ul, deviceTask->size());
     std::vector<uint64_t> expectStart{100, 500, 900, 1300};
@@ -496,7 +500,7 @@ TEST_F(LogModelingUTest, ShouldGetDeviceTaskTheSameAsStartTaskWhenStartTaskLessT
     dataInventory_.Replace(std::move(logDataS));
     Domain::LogModeling modeling;
     DeviceContext context;
-    ASSERT_EQ(modeling.Run(dataInventory_, context), Analysis::ANALYSIS_OK);
+    ASSERT_EQ(modeling.Run(context), Analysis::ANALYSIS_OK);
     auto deviceTask = dataInventory_.GetPtr<std::map<TaskId, std::vector<DeviceTask>>>();
     EXPECT_EQ(2ul, deviceTask->size());
     std::vector<uint64_t> expectStart{400, 600, 900, 1300};

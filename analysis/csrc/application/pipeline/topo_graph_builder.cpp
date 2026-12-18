@@ -143,8 +143,8 @@ bool IntermediateReady(const std::string& path, bool& ready)
 void Bind(TopoBuildContext& context, const std::string& scope, std::shared_ptr<Infra::Context> value)
 {
     context.scopeContexts[scope] = std::move(value);
-    // 每个 scope 使用独立的数据中心，避免设备侧数据互相可见。
-    context.scopeInventories[scope] = std::make_shared<DataInventory>();
+    // 所有 scope 共用同一个数据中心：设备侧数据按 deviceId 切分，host 侧数据用 HOST_ID，
+    // 未按设备区分的数据用缺省键，三者键空间互不重叠。
 }
 
 void AddCallback(TopoNodeCollection& definitions, const TopoNodeId& id, TopoScopeKind scope,
@@ -160,7 +160,7 @@ void AddCallback(TopoNodeCollection& definitions, const TopoNodeId& id, TopoScop
     definition.creatorFactory = [action](const TopoBuildContext&)
     {
         return [action]() -> std::unique_ptr<Process>
-        { return std::unique_ptr<Process>(new TopoCallbackProcess([action](DataInventory&) { return action(); })); };
+        { return std::unique_ptr<Process>(new TopoCallbackProcess([action]() { return action(); })); };
     };
     definitions.emplace(id, std::move(definition));
 }
@@ -168,7 +168,13 @@ void AddCallback(TopoNodeCollection& definitions, const TopoNodeId& id, TopoScop
 ProcessCreator Callback(std::function<bool()> action)
 {
     return [action]() -> std::unique_ptr<Process>
-    { return std::unique_ptr<Process>(new TopoCallbackProcess([action](DataInventory&) { return action(); })); };
+    { return std::unique_ptr<Process>(new TopoCallbackProcess([action]() { return action(); })); };
+}
+
+// 需要读取/写入数据中心的节点使用该重载；Callback 的其它节点行为保持不变。
+ProcessCreator CallbackWithInventory(TopoProcessCallback action)
+{
+    return [action]() -> std::unique_ptr<Process> { return std::unique_ptr<Process>(new TopoCallbackProcess(action)); };
 }
 
 ProcessCreator CreateEnvironment(const TopoBuildContext& context)
@@ -212,8 +218,8 @@ ProcessCreator CreateHost(const TopoBuildContext& context)
     }
     const auto path = pathEntry->second;
     const bool reused = reuseEntry->second;
-    return Callback(
-        [path, reused]
+    return CallbackWithInventory(
+        [path, reused]()
         {
             if (reused)
             {
@@ -224,7 +230,9 @@ ProcessCreator CreateHost(const TopoBuildContext& context)
             {
                 return false;
             }
-            KernelParserWorker worker(path);
+            // host 侧落库节点把数据同时发布到本 scope 的数据中心（host 侧键为 HOST_ID），
+            // 供后续 export 侧节点避免「写完立即读回中间库」。
+            KernelParserWorker worker(path, true);
             return worker.Run(false) == ANALYSIS_OK;
         });
 }
@@ -576,6 +584,7 @@ bool PlanUnifiedPipeline(const PipelineRequest& request, TopoBuildContext& conte
 
 bool TopoGraphBuilder::Build(const PipelineRequest& request, RuntimeProcessCollection& processes)
 {
+    DataInventory::GetInstance().Reset();
     processes.clear();
     runtimeNodeKeys_.clear();
     try
@@ -599,6 +608,7 @@ bool TopoGraphBuilder::Build(const PipelineRequest& request, RuntimeProcessColle
 bool TopoGraphBuilder::Build(const std::string& profPath, const std::set<ExportMode>& modes,
                              const std::string& reportsJson, RuntimeProcessCollection& processes)
 {
+    DataInventory::GetInstance().Reset();
     processes.clear();
     runtimeNodeKeys_.clear();
     try

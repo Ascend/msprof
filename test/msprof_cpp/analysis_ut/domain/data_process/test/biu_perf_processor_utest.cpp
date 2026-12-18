@@ -52,6 +52,8 @@ class BiuPerfProcessorUTest : public testing::Test
    protected:
     virtual void SetUp()
     {
+        DataInventory::GetInstance().Reset();
+
         if (File::Check(BASE_PATH))
         {
             File::RemoveDir(BASE_PATH, DEPTH);
@@ -94,8 +96,9 @@ class BiuPerfProcessorUTest : public testing::Test
 TEST_F(BiuPerfProcessorUTest, TestRunShouldReturnTrueWhenProcessorRunSuccess)
 {
     auto processor = BiuPerfProcessor(PROF_PATH_A);
-    DataInventory dataInventory;
-    EXPECT_TRUE(processor.Run(dataInventory, PROCESSOR_NAME_NPU_MEM));
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
+    EXPECT_TRUE(processor.Run(PROCESSOR_NAME_NPU_MEM));
     auto res = dataInventory.GetPtr<ProcessedFormat>();
     EXPECT_EQ(DATA_A.size(), res->size());
 }
@@ -103,45 +106,50 @@ TEST_F(BiuPerfProcessorUTest, TestRunShouldReturnTrueWhenProcessorRunSuccess)
 TEST_F(BiuPerfProcessorUTest, TestRunShouldReturnFalseWhenGetProfTimeRecordInfoFailed)
 {
     auto processor = BiuPerfProcessor(PROF_PATH_A);
-    DataInventory dataInventory;
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     MOCKER_CPP(&Context::GetProfTimeRecordInfo).stubs().will(returnValue(false));
-    EXPECT_FALSE(processor.Run(dataInventory, PROCESSOR_NAME_NPU_MEM));
+    EXPECT_FALSE(processor.Run(PROCESSOR_NAME_NPU_MEM));
     MOCKER_CPP(&Context::GetProfTimeRecordInfo).reset();
 }
 
 TEST_F(BiuPerfProcessorUTest, TestRunShouldReturnFalseWhenConstructDBRunnerFailed)
 {
     auto processor = BiuPerfProcessor(PROF_PATH_A);
-    DataInventory dataInventory;
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     MOCKER_CPP(&DBInfo::ConstructDBRunner).stubs().will(returnValue(false));
-    EXPECT_FALSE(processor.Run(dataInventory, PROCESSOR_NAME_NPU_MEM));
+    EXPECT_FALSE(processor.Run(PROCESSOR_NAME_NPU_MEM));
     MOCKER_CPP(&DBInfo::ConstructDBRunner).reset();
 }
 
 TEST_F(BiuPerfProcessorUTest, TestRunShouldReturnTrueWhenDbFileNotExist)
 {
     auto processor = BiuPerfProcessor(PROF_PATH_A);
-    DataInventory dataInventory;
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     MOCKER_CPP(&Utils::File::Exist).stubs().will(returnValue(false));
-    EXPECT_TRUE(processor.Run(dataInventory, PROCESSOR_NAME_NPU_MEM));
+    EXPECT_TRUE(processor.Run(PROCESSOR_NAME_NPU_MEM));
     MOCKER_CPP(&Utils::File::Exist).reset();
 }
 
 TEST_F(BiuPerfProcessorUTest, TestRunShouldReturnFalseWhenFileReaderCheckFailed)
 {
     auto processor = BiuPerfProcessor(PROF_PATH_A);
-    DataInventory dataInventory;
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     MOCKER_CPP(&Utils::FileReader::Check).stubs().will(returnValue(false));
-    EXPECT_FALSE(processor.Run(dataInventory, PROCESSOR_NAME_NPU_MEM));
+    EXPECT_FALSE(processor.Run(PROCESSOR_NAME_NPU_MEM));
     MOCKER_CPP(&Utils::FileReader::Check).reset();
 }
 
 TEST_F(BiuPerfProcessorUTest, TestRunShouldReturnFalseWhenSaveToDataInventoryFailed)
 {
     auto processor = BiuPerfProcessor(PROF_PATH_A);
-    DataInventory dataInventory;
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     MOCKER_CPP(&DataProcessor::SaveToDataInventory<BiuPerfData>).stubs().will(returnValue(false));
-    EXPECT_FALSE(processor.Run(dataInventory, PROCESSOR_NAME_NPU_MEM));
+    EXPECT_FALSE(processor.Run(PROCESSOR_NAME_NPU_MEM));
     MOCKER_CPP(&DataProcessor::SaveToDataInventory<BiuPerfData>).reset();
 }
 
@@ -149,8 +157,9 @@ TEST_F(BiuPerfProcessorUTest, TestRunShouldReturnFalseWhenReserveFailed)
 {
     StubReserveFailureForVector<ProcessedFormat>();
     auto processor = BiuPerfProcessor(PROF_PATH_A);
-    DataInventory dataInventory;
-    EXPECT_FALSE(processor.Run(dataInventory, PROCESSOR_NAME_NPU_MEM));
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
+    EXPECT_FALSE(processor.Run(PROCESSOR_NAME_NPU_MEM));
     ResetReserveFailureForVector<ProcessedFormat>();
 }
 
@@ -159,15 +168,17 @@ TEST_F(BiuPerfProcessorUTest, TestRunShouldReturnTrueWhenNoDeviceFound)
     std::vector<std::string> emptyList;
     MOCKER_CPP(&Utils::File::GetFilesWithPrefix).stubs().will(returnValue(emptyList));
     auto processor = BiuPerfProcessor(PROF_PATH_A);
-    DataInventory dataInventory;
-    EXPECT_TRUE(processor.Run(dataInventory, PROCESSOR_NAME_NPU_MEM));
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
+    EXPECT_TRUE(processor.Run(PROCESSOR_NAME_NPU_MEM));
     MOCKER_CPP(&Utils::File::GetFilesWithPrefix).reset();
 }
 
 TEST_F(BiuPerfProcessorUTest, TestRunShouldReturnFalseWhenLoadBiuPerfDataReturnsEmpty)
 {
     auto processor = BiuPerfProcessor(PROF_PATH_A);
-    DataInventory dataInventory;
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     if (File::Check(BASE_PATH))
     {
         File::RemoveDir(BASE_PATH, DEPTH);
@@ -177,14 +188,15 @@ TEST_F(BiuPerfProcessorUTest, TestRunShouldReturnFalseWhenLoadBiuPerfDataReturns
     File::CreateDir(File::PathJoin({PROF_PATH_A, DEVICE_SUFFIX}));
     File::CreateDir(File::PathJoin({PROF_PATH_A, DEVICE_SUFFIX, SQLITE_SUFFIX}));
     CreateBiuPerfData(File::PathJoin({PROF_PATH_A, DEVICE_SUFFIX, SQLITE_SUFFIX, DB_NAME}), OriBiuPerfFormat{});
-    EXPECT_FALSE(processor.Run(dataInventory, PROCESSOR_NAME_NPU_MEM));
+    EXPECT_FALSE(processor.Run(PROCESSOR_NAME_NPU_MEM));
 }
 
 TEST_F(BiuPerfProcessorUTest, TestRunShouldKeepBiuPerfFieldsAndConvertDuration)
 {
     auto processor = BiuPerfProcessor(PROF_PATH_A);
-    DataInventory dataInventory;
-    EXPECT_TRUE(processor.Run(dataInventory, PROCESSOR_NAME_NPU_MEM));
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
+    EXPECT_TRUE(processor.Run(PROCESSOR_NAME_NPU_MEM));
     auto res = dataInventory.GetPtr<ProcessedFormat>();
     ASSERT_NE(nullptr, res);
     ASSERT_EQ(DATA_A.size(), res->size());
@@ -207,8 +219,9 @@ TEST_F(BiuPerfProcessorUTest, TestRunShouldKeepBiuPerfFieldsAndConvertDuration)
 TEST_F(BiuPerfProcessorUTest, TestRunShouldConvertSyscntToLocalTime)
 {
     auto processor = BiuPerfProcessor(PROF_PATH_A);
-    DataInventory dataInventory;
-    EXPECT_TRUE(processor.Run(dataInventory, PROCESSOR_NAME_NPU_MEM));
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
+    EXPECT_TRUE(processor.Run(PROCESSOR_NAME_NPU_MEM));
     auto res = dataInventory.GetPtr<ProcessedFormat>();
     ASSERT_NE(nullptr, res);
     ASSERT_EQ(DATA_A.size(), res->size());

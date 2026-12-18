@@ -29,8 +29,8 @@ class ChipTransV6Assembler : public JsonAssembler
 
    private:
     friend class ChipTransAssembler;
-    uint8_t AssembleData(DataInventory &dataInventory, const std::string &profPath) override;
-    uint8_t AssembleInto(DataInventory &dataInventory, const std::string &profPath, JsonEventSink &sink);
+    uint8_t AssembleData(const std::string &profPath) override;
+    uint8_t AssembleInto(const std::string &profPath, JsonEventSink &sink);
 
    private:
 };

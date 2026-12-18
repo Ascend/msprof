@@ -35,7 +35,7 @@ class DvppAssembler : public JsonAssembler
     DvppAssembler();
 
    private:
-    uint8_t AssembleData(DataInventory &dataInventory, const std::string &profPath) override;
+    uint8_t AssembleData(const std::string &profPath) override;
     uint32_t GetDvppPid(uint32_t sortIndex, uint16_t deviceId, const std::string &processName);
     std::unordered_map<std::string, uint32_t> pidMap_;
     uint32_t sortIndex_ = 0;

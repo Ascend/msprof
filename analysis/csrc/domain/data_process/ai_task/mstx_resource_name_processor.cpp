@@ -71,8 +71,10 @@ void AddResourceName(NameRow &row, uint32_t hostPid, MstxResourceNameData &names
 
 MstxResourceNameProcessor::MstxResourceNameProcessor(const std::string &profPath) : DataProcessor(profPath) {}
 
-bool MstxResourceNameProcessor::Process(DataInventory &dataInventory)
+bool MstxResourceNameProcessor::Process()
 {
+    DataInventory &dataInventory = DataInventory::GetInstance();
+
     DBInfo db("msproftx.db", "MstxResourceName");
     auto dbPath = Utils::File::PathJoin({profPath_, Common::HOST, Common::SQLITE, db.dbName});
     if (!db.ConstructDBRunner(dbPath))
@@ -108,7 +110,8 @@ bool MstxResourceNameProcessor::Process(DataInventory &dataInventory)
         return true;
     }
     std::shared_ptr<MstxResourceNameData> names;
-    MAKE_SHARED_RETURN_VALUE(names, MstxResourceNameData, false, dataInventory.GetPtr<StreamMap>());
+    MAKE_SHARED_RETURN_VALUE(names, MstxResourceNameData, false,
+                             dataInventory.GetPtr<StreamMap>(Analysis::Common::HOST_ID));
     const auto hostPid = Environment::Context::GetInstance().GetPidFromInfoJson(Common::HOST_ID, profPath_);
     for (auto &row : rows)
     {

@@ -34,10 +34,10 @@ const uint64_t INVALID_DB_SIZE = 0;
 }
 DataProcessor::DataProcessor(const std::string &profPath) : profPath_(profPath) {}
 
-bool DataProcessor::Run(DataInventory &dataInventory, const std::string &processorName)
+bool DataProcessor::Run(const std::string &processorName)
 {
     INFO("% Run. Dir is %", processorName, profPath_);
-    auto retFlag = Process(dataInventory);
+    auto retFlag = Process();
     if (!retFlag)
     {
         PRINT_ERROR("% run failed!", processorName);

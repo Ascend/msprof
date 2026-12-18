@@ -18,6 +18,9 @@
 
 #include "analysis/csrc/domain/services/persistence/host/npu_op_mem_db_dumper.h"
 
+#include <utility>
+
+#include "analysis/csrc/infrastructure/data_inventory/include/data_inventory.h"
 #include "analysis/csrc/infrastructure/dfx/log.h"
 #include "analysis/csrc/infrastructure/utils/utils.h"
 
@@ -26,14 +29,37 @@ namespace Analysis
 namespace Domain
 {
 
-NpuOpMemRawDBDumper::NpuOpMemRawDBDumper(const std::string &hostFilePath)
-    : BaseDumper<NpuOpMemRawDBDumper>(hostFilePath, "NpuOpMemRaw")
+NpuOpMemRawDBDumper::NpuOpMemRawDBDumper(const std::string &hostFilePath, bool publishInventory)
+    : BaseDumper<NpuOpMemRawDBDumper>(hostFilePath, "NpuOpMemRaw"), publishInventory_(publishInventory)
 {
     MAKE_SHARED0_NO_OPERATION(database_, Infra::TaskMemoryDB);
 }
 
+bool NpuOpMemRawDBDumper::DumpData(const std::vector<std::shared_ptr<ParserAdditionalInfo>> &rawData)
+{
+    pendingSamples_.clear();
+    // 落库逻辑完全复用 BaseDumper::DumpData：建表/INSERT 语句与原有行为不变。
+    if (!BaseDumper<NpuOpMemRawDBDumper>::DumpData(rawData))
+    {
+        pendingSamples_.clear();
+        return false;
+    }
+    if (publishInventory_ && !pendingSamples_.empty())
+    {
+        // 发布失败只影响优化效果（读方回退读库），不影响落库结果。
+        if (!Infra::DataInventory::GetInstance().Inject(
+                std::make_shared<std::vector<NpuOpMemRawRow>>(std::move(pendingSamples_)), Common::HOST_ID))
+        {
+            ERROR("Inject NpuOpMemRaw samples failed, host data");
+        }
+    }
+    pendingSamples_.clear();
+    return true;
+}
+
 NpuOpMemRawDBData NpuOpMemRawDBDumper::GenerateData(const std::vector<std::shared_ptr<ParserAdditionalInfo>> &rawData)
 {
+    pendingSamples_.clear();
     NpuOpMemRawDBData data;
     if (!Utils::Reserve(data, rawData.size()))
     {
@@ -52,6 +78,17 @@ NpuOpMemRawDBData NpuOpMemRawDBDumper::GenerateData(const std::vector<std::share
                           item->timeStamp, item->threadId, memoryInfo.totalAllocateMemory,
                           memoryInfo.totalReserveMemory, static_cast<uint32_t>(item->level), item->type,
                           "NPU:" + std::to_string(memoryInfo.deviceId));
+    }
+    // 与落库行同源同量、零过滤：按读方 SQL 列序生成数据中心样本。
+    // 读方 SQL 取用 operator、addr、size、timestamp、thread_id、total_allocate_memory、
+    // total_reserve_memory、device_type，跳过中间库的 level、type 两列；timestamp 在中间库为 NUMERIC，
+    // 读方按 double 取用，这里做同样的转换。
+    pendingSamples_.reserve(data.size());
+    for (const auto &row : data)
+    {
+        pendingSamples_.push_back(NpuOpMemRawRow{std::get<0>(row), std::get<1>(row), std::get<2>(row),
+                                                 static_cast<double>(std::get<3>(row)), std::get<4>(row),
+                                                 std::get<5>(row), std::get<6>(row), std::get<9>(row)});
     }
     return data;
 }

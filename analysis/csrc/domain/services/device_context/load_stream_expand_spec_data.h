@@ -17,7 +17,10 @@
 #ifndef MSPROF_ANALYSIS_LOAD_STREAM_EXPAND_SPEC_DATA_H
 #define MSPROF_ANALYSIS_LOAD_STREAM_EXPAND_SPEC_DATA_H
 
+#include <memory>
+
 #include "analysis/csrc/infrastructure/process/include/process.h"
+#include "analysis/csrc/infrastructure/process/include/topo_graph.h"
 
 namespace Analysis
 {
@@ -25,8 +28,14 @@ namespace Domain
 {
 class LoadStreamExpandSpec : public Infra::Process
 {
+   public:
+    LoadStreamExpandSpec() = default;
+    explicit LoadStreamExpandSpec(std::shared_ptr<Application::TopoOnceGate> gate) : gate_(std::move(gate)) {}
+
    private:
-    uint32_t ProcessEntry(Infra::DataInventory &dataInventory, const Infra::Context &deviceContext) override;
+    uint32_t ProcessEntry(const Infra::Context &deviceContext) override;
+
+    std::shared_ptr<Application::TopoOnceGate> gate_;
 };
 }  // namespace Domain
 }  // namespace Analysis

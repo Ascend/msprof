@@ -51,6 +51,8 @@ class LowPowerPersistenceUTest : public testing::Test {
 protected:
     void SetUp() override
     {
+        DataInventory::GetInstance().Reset();
+
         ASSERT_TRUE(File::CreateDir(DEVICE_PATH));
         ASSERT_TRUE(File::CreateDir(File::PathJoin({DEVICE_PATH, SQLITE})));
         context_.deviceContextInfo.deviceFilePath = DEVICE_PATH;
@@ -65,7 +67,7 @@ protected:
         ASSERT_TRUE(File::RemoveDir(DEVICE_PATH, 0));
     }
 
-    DataInventory dataInventory_;
+    DataInventory& dataInventory_ = DataInventory::GetInstance();
     DeviceContext context_;
 };
 
@@ -84,7 +86,7 @@ TEST_F(LowPowerPersistenceUTest, ShouldSavePythonCompatibleLowPowerTableWithNano
     ASSERT_TRUE(dataInventory_.Inject(std::move(source)));
 
     LowPowerPersistence persistence;
-    ASSERT_EQ(ANALYSIS_OK, persistence.Run(dataInventory_, context_));
+    ASSERT_EQ(ANALYSIS_OK, persistence.Run(context_));
 
     DBRunner runner(DB_PATH);
     std::vector<std::tuple<double, int32_t, uint32_t, double, uint32_t>> rows;
@@ -119,7 +121,7 @@ TEST_F(LowPowerPersistenceUTest, ShouldCombineData0SoftHighAndLowSamplesOnChipV6
     ASSERT_TRUE(dataInventory_.Inject(std::move(source)));
 
     LowPowerPersistence persistence;
-    ASSERT_EQ(ANALYSIS_OK, persistence.Run(dataInventory_, context_));
+    ASSERT_EQ(ANALYSIS_OK, persistence.Run(context_));
 
     DBRunner runner(DB_PATH);
     std::vector<std::tuple<double>> rows;
@@ -140,7 +142,7 @@ TEST_F(LowPowerPersistenceUTest, ShouldSaveDefaultDieIdAsNegativeOne)
     ASSERT_TRUE(dataInventory_.Inject(std::move(source)));
 
     LowPowerPersistence persistence;
-    ASSERT_EQ(ANALYSIS_OK, persistence.Run(dataInventory_, context_));
+    ASSERT_EQ(ANALYSIS_OK, persistence.Run(context_));
 
     DBRunner runner(DB_PATH);
     std::vector<std::tuple<int32_t>> rows;
@@ -155,7 +157,7 @@ TEST_F(LowPowerPersistenceUTest, ShouldNotCreateDatabaseForEmptyData)
     ASSERT_TRUE(dataInventory_.Inject(std::move(source)));
 
     LowPowerPersistence persistence;
-    ASSERT_EQ(ANALYSIS_OK, persistence.Run(dataInventory_, context_));
+    ASSERT_EQ(ANALYSIS_OK, persistence.Run(context_));
     ASSERT_FALSE(File::Exist(DB_PATH));
 }
 
@@ -166,7 +168,7 @@ TEST_F(LowPowerPersistenceUTest, ShouldNotCreateDatabaseWhenNoLowPowerDataRemain
     ASSERT_TRUE(dataInventory_.Inject(std::move(source)));
 
     LowPowerPersistence persistence;
-    ASSERT_EQ(ANALYSIS_OK, persistence.Run(dataInventory_, context_));
+    ASSERT_EQ(ANALYSIS_OK, persistence.Run(context_));
     ASSERT_FALSE(File::Exist(DB_PATH));
 }
 
@@ -182,7 +184,7 @@ TEST_F(LowPowerPersistenceUTest, ShouldReturnErrorWhenSavingLowPowerDataFails)
 
     MOCKER_CPP(&DBRunner::CreateTable).stubs().will(returnValue(false));
     LowPowerPersistence persistence;
-    ASSERT_EQ(ANALYSIS_ERROR, persistence.Run(dataInventory_, context_));
+    ASSERT_EQ(ANALYSIS_ERROR, persistence.Run(context_));
     MOCKER_CPP(&DBRunner::CreateTable).reset();
 }
 

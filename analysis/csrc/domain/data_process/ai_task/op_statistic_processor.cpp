@@ -154,8 +154,10 @@ bool formatData(const OpStatisticAggMap &aggregatedData, const DeviceTotalNsMap 
 
 OpStatisticProcessor::OpStatisticProcessor(const std::string &profPaths) : DataProcessor(profPaths) {}
 
-bool OpStatisticProcessor::Process(DataInventory &dataInventory)
+bool OpStatisticProcessor::Process()
 {
+    DataInventory &dataInventory = DataInventory::GetInstance();
+
     auto associatedTasks = dataInventory.GetPtr<AssociatedTaskCollection>();
     if (associatedTasks == nullptr)
     {
@@ -171,7 +173,7 @@ bool OpStatisticProcessor::Process(DataInventory &dataInventory)
     {
         return false;
     }
-    if (!SaveToDataInventory<OpStatisticData>(std::move(result), dataInventory, PROCESSOR_NAME_OP_STATISTIC))
+    if (!SaveToDataInventory<OpStatisticData>(std::move(result), PROCESSOR_NAME_OP_STATISTIC))
     {
         ERROR("Save data failed, %.", PROCESSOR_NAME_OP_STATISTIC);
         return false;

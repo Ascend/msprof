@@ -18,6 +18,10 @@
 
 #include "analysis/csrc/domain/services/persistence/device/ascend_task_persistence.h"
 
+#include <memory>
+#include <vector>
+
+#include "analysis/csrc/domain/entities/hal/include/hal_ai_task.h"
 #include "analysis/csrc/domain/entities/hal/include/top_down_task.h"
 #include "analysis/csrc/domain/services/association/calculator/hccl/include/hccl_calculator.h"
 #include "analysis/csrc/domain/services/persistence/device/persistence_utils.h"
@@ -69,10 +73,44 @@ ProcessedDataFormat GenerateAscendTaskData(const std::vector<TopDownTask>& ascen
     return processedData;
 }
 
-uint32_t AscendTaskPersistence::ProcessEntry(DataInventory& dataInventory, const Context& context)
+// 落库行 -> 数据中心交接结构体：与落库行同源同量（同序、不过滤、不抽样），
+// 供 export 侧 TaskProcessor 免去「写完立即读回中间库」的 IO。
+std::vector<AscendTaskRow> ToAscendTaskSamples(const ProcessedDataFormat& rows)
 {
+    std::vector<AscendTaskRow> samples;
+    if (!Utils::Reserve(samples, rows.size()))
+    {
+        ERROR("Reserve for ascend task sample data failed.");
+        return samples;
+    }
+    for (const auto& row : rows)
+    {
+        AscendTaskRow sample;
+        sample.startTime = std::get<6>(row);
+        sample.duration = std::get<7>(row);
+        sample.modelId = static_cast<uint32_t>(std::get<0>(row));
+        sample.indexId = std::get<1>(row);
+        sample.streamId = std::get<2>(row);
+        sample.taskId = std::get<3>(row);
+        sample.contextId = std::get<4>(row);
+        sample.batchId = std::get<5>(row);
+        // connection_id 落库列是 INTEGER（写方为 int64），读方按 uint64 读取，
+        // 注入侧用同样的宽度转换，保证数据中心取值与读库取值一致。
+        sample.connectionId = static_cast<uint64_t>(std::get<10>(row));
+        sample.hostTaskType = std::get<8>(row);
+        sample.deviceTaskType = std::get<9>(row);
+        sample.writeLatency = std::get<11>(row);
+        samples.push_back(std::move(sample));
+    }
+    return samples;
+}
+
+uint32_t AscendTaskPersistence::ProcessEntry(const Context& context)
+{
+    DataInventory& dataInventory = DataInventory::GetInstance();
+
     const DeviceContext& deviceContext = static_cast<const DeviceContext&>(context);
-    auto ascendTask = dataInventory.GetPtr<std::vector<TopDownTask>>();
+    auto ascendTask = dataInventory.GetPtr<std::vector<TopDownTask>>(context.GetDeviceId());
     SampleInfo info;
     deviceContext.Getter(info);
     if (!ascendTask)
@@ -100,6 +138,13 @@ uint32_t AscendTaskPersistence::ProcessEntry(DataInventory& dataInventory, const
     if (res)
     {
         INFO("Process % done!", ascendTaskDB.tableName);
+        // 落库行为不变；额外把落库结果发布到数据中心，供 export 侧 TaskProcessor 直接取用。
+        std::vector<AscendTaskRow> samples = ToAscendTaskSamples(data);
+        if (!dataInventory.Inject(std::make_shared<std::vector<AscendTaskRow>>(std::move(samples)),
+                                  context.GetDeviceId()))
+        {
+            ERROR("Inject ascend task data failed, deviceId: %.", context.GetDeviceId());
+        }
         return ANALYSIS_OK;
     }
     ERROR("Save % data failed: %", ascendTaskDB.tableName, dbPath);

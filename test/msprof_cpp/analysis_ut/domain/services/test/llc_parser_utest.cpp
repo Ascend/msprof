@@ -75,6 +75,8 @@ class LlcParserUtest : public testing::Test {
 protected:
     void SetUp() override
     {
+        Infra::DataInventory::GetInstance().Reset();
+
         ASSERT_TRUE(Utils::File::CreateDir(LLC_ROOT));
         ASSERT_TRUE(Utils::File::CreateDir(LLC_DATA_DIR));
         context_.deviceContextInfo.deviceFilePath = LLC_ROOT;
@@ -95,11 +97,11 @@ protected:
     std::shared_ptr<const std::vector<HalLlcData>> RunParser()
     {
         LlcParser parser;
-        EXPECT_EQ(static_cast<uint32_t>(ANALYSIS_OK), parser.Run(dataInventory_, context_));
-        return dataInventory_.GetPtr<std::vector<HalLlcData>>();
+        EXPECT_EQ(static_cast<uint32_t>(ANALYSIS_OK), parser.Run(context_));
+        return dataInventory_.GetPtr<std::vector<HalLlcData>>(context_.GetDeviceId());
     }
 
-    Infra::DataInventory dataInventory_;
+    Infra::DataInventory& dataInventory_ = Infra::DataInventory::GetInstance();
     DeviceContext context_;
 };
 
@@ -187,8 +189,8 @@ TEST_F(LlcParserUtest, ShouldReturnErrorForUnrepresentableV1Timestamp)
     WriteBytes("llc.data.0.slice_0", ToBytes(records));
 
     LlcParser parser;
-    EXPECT_EQ(static_cast<uint32_t>(PARSER_PARSE_DATA_ERROR), parser.Run(dataInventory_, context_));
-    EXPECT_EQ(nullptr, dataInventory_.GetPtr<std::vector<HalLlcData>>());
+    EXPECT_EQ(static_cast<uint32_t>(PARSER_PARSE_DATA_ERROR), parser.Run(context_));
+    EXPECT_EQ(nullptr, dataInventory_.GetPtr<std::vector<HalLlcData>>(context_.GetDeviceId()));
 }
 
 TEST_F(LlcParserUtest, ShouldReturnErrorWhenV1TimeContextIsMissing)
@@ -198,8 +200,8 @@ TEST_F(LlcParserUtest, ShouldReturnErrorWhenV1TimeContextIsMissing)
     WriteBytes("llc.data.0.slice_0", ToBytes(records));
 
     LlcParser parser;
-    EXPECT_EQ(static_cast<uint32_t>(PARSER_PARSE_DATA_ERROR), parser.Run(dataInventory_, context_));
-    EXPECT_EQ(nullptr, dataInventory_.GetPtr<std::vector<HalLlcData>>());
+    EXPECT_EQ(static_cast<uint32_t>(PARSER_PARSE_DATA_ERROR), parser.Run(context_));
+    EXPECT_EQ(nullptr, dataInventory_.GetPtr<std::vector<HalLlcData>>(context_.GetDeviceId()));
 }
 
 TEST_F(LlcParserUtest, ShouldConvertV1TimestampWithNegativeHostDeviceOffset)
@@ -239,8 +241,8 @@ TEST_F(LlcParserUtest, ShouldReturnErrorWhenConvertedV1TimestampExceedsUint64)
     WriteBytes("llc.data.0.slice_0", ToBytes(records));
 
     LlcParser parser;
-    EXPECT_EQ(static_cast<uint32_t>(PARSER_PARSE_DATA_ERROR), parser.Run(dataInventory_, context_));
-    EXPECT_EQ(nullptr, dataInventory_.GetPtr<std::vector<HalLlcData>>());
+    EXPECT_EQ(static_cast<uint32_t>(PARSER_PARSE_DATA_ERROR), parser.Run(context_));
+    EXPECT_EQ(nullptr, dataInventory_.GetPtr<std::vector<HalLlcData>>(context_.GetDeviceId()));
 }
 
 TEST_F(LlcParserUtest, ShouldReturnErrorWhenCollectionEpochPrecedesMonotonicClock)
@@ -250,8 +252,8 @@ TEST_F(LlcParserUtest, ShouldReturnErrorWhenCollectionEpochPrecedesMonotonicCloc
     WriteBytes("llc.data.0.slice_0", ToBytes(records));
 
     LlcParser parser;
-    EXPECT_EQ(static_cast<uint32_t>(PARSER_PARSE_DATA_ERROR), parser.Run(dataInventory_, context_));
-    EXPECT_EQ(nullptr, dataInventory_.GetPtr<std::vector<HalLlcData>>());
+    EXPECT_EQ(static_cast<uint32_t>(PARSER_PARSE_DATA_ERROR), parser.Run(context_));
+    EXPECT_EQ(nullptr, dataInventory_.GetPtr<std::vector<HalLlcData>>(context_.GetDeviceId()));
 }
 
 TEST_F(LlcParserUtest, ShouldSortFilesByNumericSliceSuffix)

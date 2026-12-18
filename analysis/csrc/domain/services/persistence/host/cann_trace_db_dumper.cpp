@@ -18,15 +18,18 @@
 
 #include "analysis/csrc/domain/services/persistence/host/cann_trace_db_dumper.h"
 
+#include <cstdlib>
 #include <set>
 #include <unordered_map>
 
 #include "analysis/csrc/application/database/db_constant.h"
+#include "analysis/csrc/domain/entities/hal/include/hal_host_ge.h"
 #include "analysis/csrc/domain/services/environment/context.h"
 #include "analysis/csrc/domain/services/parser/host/cann/hash_data.h"
 #include "analysis/csrc/domain/services/parser/host/cann/rt_add_info_center.h"
 #include "analysis/csrc/domain/services/parser/host/cann/tensor_desc_formatter.h"
 #include "analysis/csrc/domain/services/persistence/host/number_mapping.h"
+#include "analysis/csrc/infrastructure/data_inventory/include/data_inventory.h"
 #include "analysis/csrc/infrastructure/utils/thread_pool.h"
 #include "analysis/csrc/infrastructure/utils/time_logger.h"
 
@@ -62,6 +65,61 @@ using GeFusionOpsDumpData = std::vector<std::tuple<uint64_t, std::string, uint32
 
 namespace
 {
+const double KILO_BYTE = 1024.0;
+// SQLite 3.43.0 起 REAL 转 TEXT 改为「17 位有效数字的最短往返表示」（sqlite3FpDecode），
+// 更早版本用 %!.15g。读方对 GeFusionOpInfo 的内存列做 memory_xxx/1024.0 后按 std::string
+// 取 sqlite3_column_text，为与中间库路径逐字节一致，这里调用同一个 SQLite 库的格式化例程，
+// 并按运行期 SQLite 版本选择等价格式（版本信息来自被链接的同一个库）。
+const int SQLITE_SHORTEST_FLOAT_VERSION = 3043000;
+
+// 复现读方 SQL 的 memory_xxx/1024.0 再转文本：入参是落库的字节数文本，出参是读方可见的 KB 文本。
+std::string FormatKiloByteText(const std::string &byteText)
+{
+    char buffer[64] = {0};
+    const double kiloBytes = std::strtod(byteText.c_str(), nullptr) / KILO_BYTE;
+    const char *format = sqlite3_libversion_number() >= SQLITE_SHORTEST_FLOAT_VERSION ? "%!.17g" : "%!.15g";
+    sqlite3_snprintf(static_cast<int>(sizeof(buffer)), buffer, format, kiloBytes);
+    return std::string(buffer);
+}
+
+// 复现读方 TaskInfo SQL 里的 CASE 表达式：
+//   case when op_state is 'N/A' then 'N/A' when op_state is '1' then 'dynamic'
+//        when op_state is '0' then 'static' end
+// 读库路径由 SQL 完成该转换，写侧发布样本时必须产出同样的语义，否则两条路径的数据中心内容不一致。
+// 其余取值在 SQL 里落到 ELSE 分支即 NULL，原读库路径对 NULL 字符串列没有定义行为，这里取空串。
+std::string FormatOpStateText(const std::string &opState)
+{
+    if (opState == "N/A")
+    {
+        return "N/A";
+    }
+    if (opState == "1")
+    {
+        return "dynamic";
+    }
+    if (opState == "0")
+    {
+        return "static";
+    }
+    return "";
+}
+
+// publishInventory 为 true 且没有写侧汇聚缓冲时（单实例/单测），直接以 Common::HOST_ID 注入数据中心；
+// 发布失败只影响优化效果（读方回退读库），不影响落库结果。
+template <typename SampleType>
+void InjectHostSamples(std::vector<SampleType> &samples, const char *tableName)
+{
+    if (samples.empty())
+    {
+        return;
+    }
+    if (!Infra::DataInventory::GetInstance().Inject(std::make_shared<std::vector<SampleType>>(std::move(samples)),
+                                                    Common::HOST_ID))
+    {
+        ERROR("Inject % samples failed, host data", tableName);
+    }
+}
+
 std::shared_ptr<std::mutex> GetDatabaseMutex(const std::string &path)
 {
     static std::mutex registryMutex;
@@ -203,7 +261,12 @@ void AddHcclOpDumpData(HCCLOpsDumpData &data, const std::shared_ptr<Analysis::Do
                       opType, connectionId, kfcConnectionIds, relay, retry, dataType, algType, count, groupName);
 }
 }  // namespace
-CANNTraceDBDumper::CANNTraceDBDumper(std::string hostFilePath) : hostFilePath_(std::move(hostFilePath)), result_(true)
+CANNTraceDBDumper::CANNTraceDBDumper(std::string hostFilePath, bool publishInventory,
+                                     HostCannTracePublishBufferPtr publishBuffer)
+    : hostFilePath_(std::move(hostFilePath)),
+      result_(true),
+      publishInventory_(publishInventory),
+      publishBuffer_(std::move(publishBuffer))
 {
 }
 
@@ -329,6 +392,34 @@ void CANNTraceDBDumper::DumpHostTasks(const HostTasks &hostTasks)
     {
         result_ = false;
         ERROR("DumpHostTasks: persist HostTask failed");
+        return;
+    }
+    // 落库成功后把同一批行写数据中心（零过滤）：读方 HostTaskProcessor 走
+    // LoadHostData::ReadHostRuntimeFromDB，读库列序为 stream_id, request_id, batch_id, task_id,
+    // context_ids, model_id, task_type, kernel_name, connection_id, device_id，这里按该列序平移。
+    if (publishInventory_ || publishBuffer_ != nullptr)
+    {
+        std::vector<HostRuntimeTaskRow> samples;
+        if (!Utils::Reserve(samples, data.size()))
+        {
+            ERROR("DumpHostTasks: reserve for HostTask samples failed");
+            return;
+        }
+        for (const auto &row : data)
+        {
+            samples.push_back({std::get<2>(row), static_cast<int32_t>(std::get<1>(row)), std::get<5>(row),
+                               std::get<3>(row), std::get<4>(row), static_cast<uint64_t>(std::get<0>(row)),
+                               std::get<6>(row), std::get<7>(row), std::get<10>(row),
+                               static_cast<uint16_t>(std::get<8>(row))});
+        }
+        if (publishBuffer_ != nullptr)
+        {
+            publishBuffer_->AppendRuntimeTask(samples);
+        }
+        else
+        {
+            InjectHostSamples(samples, "HostTask");
+        }
     }
 }
 
@@ -366,6 +457,51 @@ void CANNTraceDBDumper::DumpOpDesc(const HostTasks &computeTasks)
     {
         result_ = false;
         ERROR("DumpOpDesc: persist TaskInfo failed");
+        return;
+    }
+    // 落库成功后把同一批行写数据中心（零过滤）：按读方 SQL 的列序组织，
+    // 并把 op_state 的 CASE 表达式结果直接落到样本里（写方与中间库两侧语义一致）。
+    if (publishInventory_ || publishBuffer_ != nullptr)
+    {
+        std::vector<HostGeTaskInfoRow> samples;
+        if (!Utils::Reserve(samples, data.size()))
+        {
+            ERROR("DumpOpDesc: reserve for TaskInfo samples failed");
+            return;
+        }
+        for (const auto &row : data)
+        {
+            samples.push_back({std::get<23>(row),                         // hashid
+                               std::get<0>(row),                          // model_id
+                               std::get<1>(row),                          // op_name
+                               std::get<2>(row),                          // stream_id
+                               std::get<3>(row),                          // task_id
+                               std::get<4>(row),                          // block_num
+                               std::get<5>(row),                          // mix_block_num
+                               std::get<7>(row),                          // task_type
+                               std::get<8>(row),                          // op_type
+                               std::get<22>(row),                         // op_flag
+                               std::get<12>(row),                         // batch_id
+                               std::get<14>(row),                         // input_formats
+                               std::get<15>(row),                         // input_data_types
+                               std::get<16>(row),                         // input_shapes
+                               std::get<17>(row),                         // output_formats
+                               std::get<18>(row),                         // output_data_types
+                               std::get<19>(row),                         // output_shapes
+                               static_cast<uint16_t>(std::get<20>(row)),  // device_id
+                               std::get<21>(row),                         // context_id
+                               FormatOpStateText(std::get<6>(row)),       // op_state(CASE)
+                               std::get<24>(row),                         // grid_dim
+                               std::get<25>(row)});                       // block_dim
+        }
+        if (publishBuffer_ != nullptr)
+        {
+            publishBuffer_->AppendTaskInfo(samples);
+        }
+        else
+        {
+            InjectHostSamples(samples, "TaskInfo");
+        }
     }
 }
 
@@ -690,6 +826,37 @@ void CANNTraceDBDumper::DumpGeFusionOps(const GeFusionOpInfos &geFusionOps)
     {
         result_ = false;
         ERROR("DumpGeFusionOps: persist GeFusionOpInfo failed");
+        return;
+    }
+    // 落库成功后把同一批行写数据中心（零过滤）：内存列按读方 SQL 的 /1024.0 复现为 KB 文本。
+    if (publishInventory_ || publishBuffer_ != nullptr)
+    {
+        std::vector<HostGeFusionOpRow> samples;
+        if (!Utils::Reserve(samples, data.size()))
+        {
+            ERROR("DumpGeFusionOps: reserve for GeFusionOpInfo samples failed");
+            return;
+        }
+        for (const auto &row : data)
+        {
+            samples.push_back({std::get<0>(row),                        // model_id
+                               std::get<1>(row),                        // fusion_name
+                               std::get<2>(row),                        // fusion_op_nums
+                               std::get<3>(row),                        // op_names
+                               FormatKiloByteText(std::get<4>(row)),    // memory_input
+                               FormatKiloByteText(std::get<5>(row)),    // memory_output
+                               FormatKiloByteText(std::get<6>(row)),    // memory_weight
+                               FormatKiloByteText(std::get<7>(row)),    // memory_workspace
+                               FormatKiloByteText(std::get<8>(row))});  // memory_total
+        }
+        if (publishBuffer_ != nullptr)
+        {
+            publishBuffer_->AppendFusionOp(samples);
+        }
+        else
+        {
+            InjectHostSamples(samples, "GeFusionOpInfo");
+        }
     }
 }
 }  // namespace Domain

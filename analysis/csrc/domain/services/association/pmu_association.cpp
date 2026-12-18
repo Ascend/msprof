@@ -137,8 +137,7 @@ void SetOverrideTotalTime(HalPmuData& pmuData, const DeviceContext& context, Cal
 }
 
 void PmuAssociation::MergeContextPmuToDeviceTask(std::vector<HalPmuData*>& pmuVec, std::vector<DeviceTask>& deviceVec,
-                                                 DataInventory& dataInventory, const DeviceContext& context,
-                                                 uint64_t& filterEnd)
+                                                 const DeviceContext& context, uint64_t& filterEnd)
 {
     size_t pmuIndex = 0;
     size_t taskIndex = 0;
@@ -162,11 +161,11 @@ void PmuAssociation::MergeContextPmuToDeviceTask(std::vector<HalPmuData*>& pmuVe
         }
         if (context.isChipV6())
         {
-            CalculateContextPmuV6(*pmuVec[pmuIndex], deviceVec[taskIndex], dataInventory, context);
+            CalculateContextPmuV6(*pmuVec[pmuIndex], deviceVec[taskIndex], context);
         }
         else
         {
-            CalculateContextPmu(*pmuVec[pmuIndex], deviceVec[taskIndex], dataInventory, context);
+            CalculateContextPmu(*pmuVec[pmuIndex], deviceVec[taskIndex], context);
         }
         filterEnd = std::min(filterEnd, deviceVec[taskIndex].taskEnd);
         pmuIndex++;
@@ -202,8 +201,7 @@ void PmuAssociation::MergeContextPmuToDeviceTask(std::vector<HalPmuData*>& pmuVe
     }
 }
 
-void PmuAssociation::CalculateContextPmu(HalPmuData& pmuData, DeviceTask& task, DataInventory& dataInventory,
-                                         const DeviceContext& context)
+void PmuAssociation::CalculateContextPmu(HalPmuData& pmuData, DeviceTask& task, const DeviceContext& context)
 {
     task.acceleratorType = pmuData.pmu.acceleratorType;
     CalculationElements params;
@@ -215,14 +213,14 @@ void PmuAssociation::CalculateContextPmu(HalPmuData& pmuData, DeviceTask& task, 
         if (pmuData.pmu.acceleratorType == MIX_AIC)
         {
             pmuInfoMix.aicTotalCycles = pmuData.pmu.totalCycle;
-            auto res = aicCalculator_->CalculatePmuMetric(dataInventory, context, params, pmuData, task);
+            auto res = aicCalculator_->CalculatePmuMetric(context, params, pmuData, task);
             pmuInfoMix.aicPmuResult.swap(res);
             pmuInfoMix.aiCoreTime = params.totalTime;
         }
         else
         {
             pmuInfoMix.aivTotalCycles = pmuData.pmu.totalCycle;
-            auto res = aivCalculator_->CalculatePmuMetric(dataInventory, context, params, pmuData, task);
+            auto res = aivCalculator_->CalculatePmuMetric(context, params, pmuData, task);
             pmuInfoMix.aivPmuResult.swap(res);
             pmuInfoMix.aivTime = params.totalTime;
         }
@@ -237,11 +235,11 @@ void PmuAssociation::CalculateContextPmu(HalPmuData& pmuData, DeviceTask& task, 
         std::vector<double> res;
         if (pmuData.pmu.acceleratorType == AIC)
         {
-            res = aicCalculator_->CalculatePmuMetric(dataInventory, context, params, pmuData, task);
+            res = aicCalculator_->CalculatePmuMetric(context, params, pmuData, task);
         }
         else
         {
-            res = aivCalculator_->CalculatePmuMetric(dataInventory, context, params, pmuData, task);
+            res = aivCalculator_->CalculatePmuMetric(context, params, pmuData, task);
         }
         pmuInfoNormal.totalTime = params.totalTime;
         pmuInfoNormal.pmuResult.swap(res);
@@ -250,8 +248,7 @@ void PmuAssociation::CalculateContextPmu(HalPmuData& pmuData, DeviceTask& task, 
     }
 }
 
-void PmuAssociation::CalculateContextPmuV6(HalPmuData& pmuData, DeviceTask& task, DataInventory& dataInventory,
-                                           const DeviceContext& context)
+void PmuAssociation::CalculateContextPmuV6(HalPmuData& pmuData, DeviceTask& task, const DeviceContext& context)
 {
     CalculationElements params;
     // 始终取 context 侧 PMU 时间（hd.timestamp），换算成 wall-clock ns 后随 pmuInfo 供下游落盘
@@ -280,14 +277,14 @@ void PmuAssociation::CalculateContextPmuV6(HalPmuData& pmuData, DeviceTask& task
         if (isAicReport)
         {
             pmuInfoMix.aicTotalCycles = pmuData.pmu.totalCycle;
-            auto res = aicCalculator_->CalculatePmuMetric(dataInventory, context, params, pmuData, task);
+            auto res = aicCalculator_->CalculatePmuMetric(context, params, pmuData, task);
             pmuInfoMix.aicPmuResult.swap(res);
             pmuInfoMix.aiCoreTime = isMst ? params.totalTime : 0;
         }
         else
         {
             pmuInfoMix.aivTotalCycles = pmuData.pmu.totalCycle;
-            auto res = aivCalculator_->CalculatePmuMetric(dataInventory, context, params, pmuData, task);
+            auto res = aivCalculator_->CalculatePmuMetric(context, params, pmuData, task);
             pmuInfoMix.aivPmuResult.swap(res);
             pmuInfoMix.aivTime = params.totalTime;
         }
@@ -305,11 +302,11 @@ void PmuAssociation::CalculateContextPmuV6(HalPmuData& pmuData, DeviceTask& task
         std::vector<double> res;
         if (pmuData.pmu.acceleratorType == AIC)
         {
-            res = aicCalculator_->CalculatePmuMetric(dataInventory, context, params, pmuData, task);
+            res = aicCalculator_->CalculatePmuMetric(context, params, pmuData, task);
         }
         else
         {
-            res = aivCalculator_->CalculatePmuMetric(dataInventory, context, params, pmuData, task);
+            res = aivCalculator_->CalculatePmuMetric(context, params, pmuData, task);
         }
         pmuInfoNormal.totalTime = params.totalTime;
         pmuInfoNormal.pmuResult.swap(res);
@@ -319,8 +316,7 @@ void PmuAssociation::CalculateContextPmuV6(HalPmuData& pmuData, DeviceTask& task
 }
 
 size_t PmuAssociation::MergeBlockPmuToDeviceTask(std::vector<HalPmuData*>& pmuData, DeviceTask& deviceTask,
-                                                 DataInventory& dataInventory, const DeviceContext& context,
-                                                 uint64_t& filterEnd)
+                                                 const DeviceContext& context, uint64_t& filterEnd)
 {
     if (deviceTask.pmuInfo == nullptr)
     {
@@ -365,14 +361,14 @@ size_t PmuAssociation::MergeBlockPmuToDeviceTask(std::vector<HalPmuData*>& pmuDa
     }
     if (core_type)
     {
-        auto pmuRes = aivCalculator_->CalculatePmuMetric(dataInventory, context, params, tempPmuData, deviceTask);
+        auto pmuRes = aivCalculator_->CalculatePmuMetric(context, params, tempPmuData, deviceTask);
         res->aivTime = params.totalTime;
         res->aivPmuResult.swap(pmuRes);
         res->aivTotalCycles = tempPmuData.pmu.totalCycle;
     }
     else
     {
-        auto pmuRes = aicCalculator_->CalculatePmuMetric(dataInventory, context, params, tempPmuData, deviceTask);
+        auto pmuRes = aicCalculator_->CalculatePmuMetric(context, params, tempPmuData, deviceTask);
         res->aiCoreTime = params.totalTime;
         res->aicPmuResult.swap(pmuRes);
         res->aicTotalCycles = tempPmuData.pmu.totalCycle;
@@ -381,7 +377,7 @@ size_t PmuAssociation::MergeBlockPmuToDeviceTask(std::vector<HalPmuData*>& pmuDa
 }
 
 void PmuAssociation::AssociationByPmuType(std::map<TaskId, std::vector<DeviceTask>>& deviceTask,
-                                          DataInventory& dataInventory, const DeviceContext& context)
+                                          const DeviceContext& context)
 {
     // 以匹配上的task的end时间为基准 和pmu的timestamp进行比较
     uint64_t filterEnd = UINT64_MAX;
@@ -399,7 +395,7 @@ void PmuAssociation::AssociationByPmuType(std::map<TaskId, std::vector<DeviceTas
         }
         std::sort(pmu.second.begin(), pmu.second.end(),
                   [](HalPmuData* ld, HalPmuData* rd) { return ld->hd.timestamp < rd->hd.timestamp; });
-        MergeContextPmuToDeviceTask(pmu.second, it->second, dataInventory, context, filterEnd);
+        MergeContextPmuToDeviceTask(pmu.second, it->second, context, filterEnd);
     }
     INFO("Context PMU has been calculated!");
     for (auto& pmu : blockPmuTask_)
@@ -424,7 +420,7 @@ void PmuAssociation::AssociationByPmuType(std::map<TaskId, std::vector<DeviceTas
                 INFO("block pmu is used only by MIX, but context pmu is not MIX! No association is required.");
                 continue;
             }
-            pmuIndex = MergeBlockPmuToDeviceTask(pmu.second, task, dataInventory, context, filterEnd);
+            pmuIndex = MergeBlockPmuToDeviceTask(pmu.second, task, context, filterEnd);
             if (pmuIndex == 0)
             {
                 break;
@@ -433,13 +429,15 @@ void PmuAssociation::AssociationByPmuType(std::map<TaskId, std::vector<DeviceTas
     }
 }
 
-uint32_t PmuAssociation::ProcessEntry(Infra::DataInventory& dataInventory, const Infra::Context& context)
+uint32_t PmuAssociation::ProcessEntry(const Infra::Context& context)
 {
+    DataInventory& dataInventory = DataInventory::GetInstance();
+
     auto& deviceContext = dynamic_cast<const DeviceContext&>(context);
     SampleInfo sampleInfo;
     deviceContext.Getter(sampleInfo);
-    auto deviceTask = dataInventory.GetCopy<std::map<TaskId, std::vector<DeviceTask>>>();
-    auto pmuData = dataInventory.GetCopy<std::vector<HalPmuData>>();
+    auto deviceTask = dataInventory.GetCopy<std::map<TaskId, std::vector<DeviceTask>>>(context.GetDeviceId());
+    auto pmuData = dataInventory.GetCopy<std::vector<HalPmuData>>(context.GetDeviceId());
     if (deviceTask == nullptr || deviceTask->empty() || pmuData == nullptr || pmuData->empty())
     {
         WARN("There is no deviceTask or PMUData, don't need to associate!");
@@ -476,7 +474,7 @@ uint32_t PmuAssociation::ProcessEntry(Infra::DataInventory& dataInventory, const
     // V6芯片：用host task表中的streamId替换PMU原始streamId
     if (isChipV6)
     {
-        auto streamIdInfo = dataInventory.GetPtr<HostStreamInfo>();
+        auto streamIdInfo = dataInventory.GetPtr<HostStreamInfo>(context.GetDeviceId());
         if (streamIdInfo)
         {
             for (auto& pmu : *pmuData)
@@ -501,8 +499,9 @@ uint32_t PmuAssociation::ProcessEntry(Infra::DataInventory& dataInventory, const
     {
         INFO("The acceleratorType of PMU is MIX");
     }
-    AssociationByPmuType(*deviceTask, dataInventory, deviceContext);
-    if (!dataInventory.Replace(std::move(deviceTask)) || !dataInventory.Replace(std::move(pmuData)))
+    AssociationByPmuType(*deviceTask, deviceContext);
+    if (!dataInventory.Replace(std::move(deviceTask), context.GetDeviceId()) ||
+        !dataInventory.Replace(std::move(pmuData), context.GetDeviceId()))
     {
         ERROR("Write back deviceTask or PMU data failed.");
         return ANALYSIS_ERROR;

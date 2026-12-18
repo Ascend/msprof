@@ -22,6 +22,7 @@
 #include <tuple>
 #include <vector>
 
+#include "analysis/csrc/domain/entities/hal/include/hal_host_runtime.h"
 #include "analysis/csrc/domain/services/persistence/host/base_dumper.h"
 #include "analysis/csrc/infrastructure/utils/parser_struct.h"
 
@@ -29,18 +30,27 @@ namespace Analysis
 {
 namespace Domain
 {
-using DpuHcclTrackRow =
+using DpuHcclTrackDbRow =
     std::tuple<uint32_t, uint32_t, uint32_t, uint64_t, uint64_t, std::string, std::string, std::string, uint32_t,
                uint32_t, uint32_t, std::string, std::string, uint64_t, uint32_t, uint32_t, uint32_t, uint32_t,
                std::string, std::string, std::string, std::string, std::string, std::string, std::string, std::string,
                std::string, std::string>;
-using DpuHcclTrackRows = std::vector<DpuHcclTrackRow>;
+using DpuHcclTrackDbRows = std::vector<DpuHcclTrackDbRow>;
 
 class DpuHcclTrackDumper : public BaseDumper<DpuHcclTrackDumper>
 {
    public:
-    explicit DpuHcclTrackDumper(const std::string &hostPath);
-    DpuHcclTrackRows GenerateData(const std::vector<std::shared_ptr<ParserAdditionalInfo>> &records);
+    // publishInventory 为是否把落库行同步发布到数据中心（false：仅解析不分析、单测等场景不发布）；
+    // dpu.db DPUHcclTrack 整个 profile 只有一份，发布键固定为 Common::HOST_ID。
+    explicit DpuHcclTrackDumper(const std::string &hostPath, bool publishInventory = false);
+    // 落库（INSERT 语句与 BaseDumper 完全一致）并在落库成功后把同一批行发布到数据中心。
+    bool DumpData(const std::vector<std::shared_ptr<ParserAdditionalInfo>> &records);
+    DpuHcclTrackDbRows GenerateData(const std::vector<std::shared_ptr<ParserAdditionalInfo>> &records);
+
+   private:
+    bool publishInventory_ = false;
+    // GenerateData 与落库行同源同量生成的样本，落库成功后由 DumpData 发布并清空。
+    std::vector<DpuHcclTrackRow> pendingSamples_;
 };
 }  // namespace Domain
 }  // namespace Analysis

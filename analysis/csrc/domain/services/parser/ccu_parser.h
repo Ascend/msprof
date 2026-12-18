@@ -68,14 +68,14 @@ struct CcuChannelDataSet
 class CcuMissionParser final : public Infra::Process
 {
    private:
-    uint32_t ProcessEntry(Infra::DataInventory& dataInventory, const Infra::Context& context) override;
+    uint32_t ProcessEntry(const Infra::Context& context) override;
     static bool DecodeV6_1(const uint8_t* data, size_t size, std::vector<CcuMissionRecord>& records);
 };
 
 class CcuChannelParser final : public Infra::Process
 {
    private:
-    uint32_t ProcessEntry(Infra::DataInventory& dataInventory, const Infra::Context& context) override;
+    uint32_t ProcessEntry(const Infra::Context& context) override;
     static bool DecodeV6_1(const uint8_t* data, size_t size, std::vector<CcuChannelRecord>& records);
 };
 

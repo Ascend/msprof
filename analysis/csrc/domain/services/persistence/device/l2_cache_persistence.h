@@ -33,7 +33,7 @@ using L2CacheSummaryDbRow = std::tuple<uint32_t, uint32_t, uint32_t, double, dou
 class L2CachePersistence : public Infra::Process
 {
    private:
-    uint32_t ProcessEntry(Infra::DataInventory &dataInventory, const Infra::Context &context) override;
+    uint32_t ProcessEntry(const Infra::Context &context) override;
 };
 }  // namespace Domain
 }  // namespace Analysis

@@ -103,8 +103,9 @@ std::string GetTraceName(uint16_t level, const std::string &name)
     return PROCESS_API + "@" + name;
 }
 
-std::unordered_set<uint64_t> GetMemcpyAsyncConnectionIds(DataInventory &dataInventory)
+std::unordered_set<uint64_t> GetMemcpyAsyncConnectionIds()
 {
+    DataInventory &dataInventory = DataInventory::GetInstance();
     std::unordered_set<uint64_t> connectionIds;
     auto taskData = dataInventory.GetPtr<std::vector<AscendTaskData>>();
     if (taskData == nullptr)
@@ -166,9 +167,11 @@ void GenerateConnectionTrace(const std::vector<ApiData> &apiData, uint32_t pid, 
     }
 }
 
-uint8_t CannAssembler::AssembleData(DataInventory &dataInventory, const std::string &profPath)
+uint8_t CannAssembler::AssembleData(const std::string &profPath)
 {
-    auto apiData = dataInventory.GetPtr<std::vector<ApiData>>();
+    DataInventory &dataInventory = DataInventory::GetInstance();
+
+    auto apiData = dataInventory.GetPtr<std::vector<ApiData>>(Analysis::Common::HOST_ID);
     if (apiData == nullptr)
     {
         WARN("Can't get apiData from dataInventory");
@@ -179,7 +182,7 @@ uint8_t CannAssembler::AssembleData(DataInventory &dataInventory, const std::str
     const auto names = dataInventory.GetPtr<MstxResourceNameData>();
     GenerateMetaData(*apiData, formatPid, pid, names.get(), events_);
     GenerateApiTrace(*apiData, events_, formatPid);
-    auto memcpyAsyncConnectionIds = GetMemcpyAsyncConnectionIds(dataInventory);
+    auto memcpyAsyncConnectionIds = GetMemcpyAsyncConnectionIds();
     GenerateConnectionTrace(*apiData, formatPid, events_, memcpyAsyncConnectionIds);
     if (events_.empty())
     {

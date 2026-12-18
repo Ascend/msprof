@@ -82,6 +82,8 @@ class UbParserUTest : public testing::Test
    protected:
     void SetUp() override
     {
+        Infra::DataInventory::GetInstance().Reset();
+
         ASSERT_TRUE(Utils::File::CreateDir(ROOT_DIR));
         ASSERT_TRUE(Utils::File::CreateDir(DATA_DIR));
         ASSERT_TRUE(Utils::File::CreateDir(SQLITE_DIR));
@@ -115,11 +117,12 @@ TEST_F(UbParserUTest, ShouldParseV6UbWithAllColumns)
     ASSERT_TRUE(WriteBin(record, DATA_DIR, fileName));
     UbParser parser;
     UbPersistence persistence;
-    Infra::DataInventory inventory;
+    Infra::DataInventory& inventory = Infra::DataInventory::GetInstance();
+    inventory.Reset();
 
-    ASSERT_EQ(ANALYSIS_OK, parser.Run(inventory, CreateContext(CHIP_V6_2_0)));
+    ASSERT_EQ(ANALYSIS_OK, parser.Run(CreateContext(CHIP_V6_2_0)));
     EXPECT_FALSE(Utils::File::Exist(Utils::File::PathJoin({SQLITE_DIR, "ub.db"})));
-    const auto parsedData = inventory.GetPtr<std::vector<HalUbBwData>>();
+    const auto parsedData = inventory.GetPtr<std::vector<HalUbBwData>>(CreateContext(CHIP_V6_2_0).GetDeviceId());
     ASSERT_NE(nullptr, parsedData);
     ASSERT_EQ(1UL, parsedData->size());
     EXPECT_EQ(3U, parsedData->at(0).deviceId);
@@ -127,7 +130,7 @@ TEST_F(UbParserUTest, ShouldParseV6UbWithAllColumns)
     EXPECT_EQ(500U, parsedData->at(0).timestamp);
     EXPECT_EQ(1001U, parsedData->at(0).metrics.front());
     EXPECT_EQ(1014U, parsedData->at(0).metrics.back());
-    ASSERT_EQ(ANALYSIS_OK, persistence.Run(inventory, CreateContext(CHIP_V6_2_0)));
+    ASSERT_EQ(ANALYSIS_OK, persistence.Run(CreateContext(CHIP_V6_2_0)));
     const std::vector<UbBwRow> rows = QueryRows();
     ASSERT_EQ(1UL, rows.size());
     EXPECT_EQ(3U, std::get<0>(rows[0]));
@@ -151,10 +154,11 @@ TEST_F(UbParserUTest, ShouldParseContinuousUbRecordAcrossSlices)
     ASSERT_TRUE(WriteBin(first, DATA_DIR, "ub.data.0.slice_1"));
     UbParser parser;
     UbPersistence persistence;
-    Infra::DataInventory inventory;
+    Infra::DataInventory& inventory = Infra::DataInventory::GetInstance();
+    inventory.Reset();
 
-    ASSERT_EQ(ANALYSIS_OK, parser.Run(inventory, CreateContext(CHIP_V6_1_0)));
-    ASSERT_EQ(ANALYSIS_OK, persistence.Run(inventory, CreateContext(CHIP_V6_1_0)));
+    ASSERT_EQ(ANALYSIS_OK, parser.Run(CreateContext(CHIP_V6_1_0)));
+    ASSERT_EQ(ANALYSIS_OK, persistence.Run(CreateContext(CHIP_V6_1_0)));
     const std::vector<UbBwRow> rows = QueryRows();
     ASSERT_EQ(1UL, rows.size());
     EXPECT_EQ(7U, std::get<1>(rows[0]));
@@ -168,20 +172,22 @@ TEST_F(UbParserUTest, ShouldReturnErrorWhenUbPersistenceFails)
     ASSERT_TRUE(WriteBin(record, DATA_DIR, "ub.data.0.slice_0"));
     UbParser parser;
     UbPersistence persistence;
-    Infra::DataInventory inventory;
+    Infra::DataInventory& inventory = Infra::DataInventory::GetInstance();
+    inventory.Reset();
 
     MOCKER_CPP(&Infra::DBRunner::CreateTable).stubs().will(returnValue(false));
-    EXPECT_EQ(ANALYSIS_OK, parser.Run(inventory, CreateContext(CHIP_V6_1_0)));
-    EXPECT_EQ(ANALYSIS_ERROR, persistence.Run(inventory, CreateContext(CHIP_V6_1_0)));
+    EXPECT_EQ(ANALYSIS_OK, parser.Run(CreateContext(CHIP_V6_1_0)));
+    EXPECT_EQ(ANALYSIS_ERROR, persistence.Run(CreateContext(CHIP_V6_1_0)));
     MOCKER_CPP(&Infra::DBRunner::CreateTable).reset();
 }
 
 TEST_F(UbParserUTest, ShouldReturnErrorWhenUbPersistenceHasNoInputData)
 {
     UbPersistence persistence;
-    Infra::DataInventory inventory;
+    Infra::DataInventory& inventory = Infra::DataInventory::GetInstance();
+    inventory.Reset();
 
-    EXPECT_EQ(ANALYSIS_ERROR, persistence.Run(inventory, CreateContext(CHIP_V6_1_0)));
+    EXPECT_EQ(ANALYSIS_ERROR, persistence.Run(CreateContext(CHIP_V6_1_0)));
 }
 }  // namespace
 }  // namespace Domain

@@ -35,8 +35,9 @@ void StreamTitlesAssembler::RecordStreamLane(StreamTrack track, DeviceStream str
     }
 }
 
-bool StreamTitlesAssembler::WriteStreamTitles(DataInventory &dataInventory)
+bool StreamTitlesAssembler::WriteStreamTitles()
 {
+    DataInventory &dataInventory = DataInventory::GetInstance();
     const auto names = dataInventory.GetPtr<MstxResourceNameData>();
     for (const auto &lane : lanes_)
     {

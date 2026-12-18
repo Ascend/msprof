@@ -52,7 +52,6 @@ struct BasicProcessInfo
     // The topology stage of the node, UNKNOWN for a graph assembled without a topology definition.
     Application::TopoNodeStage stage = Application::TopoNodeStage::UNKNOWN;
     std::shared_ptr<const Context> context;
-    std::shared_ptr<DataInventory> inventory;
     std::vector<std::string> resources;
     bool opensDeviceScope = false;
     // Wait for all predecessors, but allow execution when they failed or were blocked.

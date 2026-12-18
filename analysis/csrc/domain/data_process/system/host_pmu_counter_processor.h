@@ -31,7 +31,7 @@ class HostPmuCounterProcessor : public DataProcessor
     explicit HostPmuCounterProcessor(const std::string &profPath);
 
    private:
-    bool Process(DataInventory &dataInventory) override;
+    bool Process() override;
 };
 }  // namespace Domain
 }  // namespace Analysis

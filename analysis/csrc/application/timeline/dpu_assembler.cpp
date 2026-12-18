@@ -149,8 +149,10 @@ void DPUAssembler::GenerateDPUTrace(const std::vector<DPUData> &dpuData, uint32_
     }
 }
 
-uint8_t DPUAssembler::AssembleData(DataInventory &dataInventory, const std::string &profPath)
+uint8_t DPUAssembler::AssembleData(const std::string &profPath)
 {
+    DataInventory &dataInventory = DataInventory::GetInstance();
+
     INFO("Start DPU Assembler");
     auto dpuData = dataInventory.GetPtr<std::vector<DPUData>>();
     if (dpuData == nullptr)

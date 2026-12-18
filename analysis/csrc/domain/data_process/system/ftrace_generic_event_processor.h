@@ -35,7 +35,7 @@ class FtraceGenericEventProcessor : public DataProcessor
     explicit FtraceGenericEventProcessor(const std::string &profPath);
 
    private:
-    bool Process(DataInventory &dataInventory) override;
+    bool Process() override;
 };
 }  // namespace Domain
 }  // namespace Analysis

@@ -35,7 +35,7 @@ class OpStatisticAssembler : public SummaryAssembler
     OpStatisticAssembler(const std::string& name, const std::string& profPath);
 
    private:
-    uint8_t AssembleData(DataInventory& dataInventory);
+    uint8_t AssembleData();
     // 入参为数据中心里的数据，只读：排序在函数内部对本地指针数组做
     void GenerateOpStatistic(const std::vector<OpStatisticData>& opStatisticData);
 };

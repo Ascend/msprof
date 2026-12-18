@@ -47,6 +47,8 @@ class HccsSummaryExportUTest : public testing::Test
    protected:
     void SetUp() override
     {
+        DataInventory::GetInstance().Reset();
+
         DeliverableConsumer::Instance().ResetOk();
         ASSERT_TRUE(File::CreateDir(BASE));
         ASSERT_TRUE(File::CreateDir(PROF));
@@ -86,15 +88,15 @@ class HccsSummaryExportUTest : public testing::Test
         ASSERT_TRUE(runner.InsertData("HCCSEventsData", rows));
     }
 
-    bool Export(DataInventory &inventory)
+    bool Export()
     {
         HCCSProcessor processor(PROF);
-        if (!processor.Run(inventory, PROCESSOR_NAME_HCCS))
+        if (!processor.Run(PROCESSOR_NAME_HCCS))
         {
             return false;
         }
         auto assembler = SummaryFactory::GetAssemblerByName(PROCESSOR_NAME_HCCS, PROF);
-        return assembler != nullptr && assembler->Run(inventory);
+        return assembler != nullptr && assembler->Run();
     }
 
     std::vector<std::string> ReadCsv()
@@ -119,8 +121,9 @@ TEST_F(HccsSummaryExportUTest, ShouldExportInWindowSamplesInDeviceAndDirectionOr
     CreateDevice(2, {{2, 331124176903000, 9.87654, 2}});
     CreateDevice(10, {{10, 331124176903000, 0, 0}});
     CreateDevice(1, {{1, 0, 1.1111, 5.5555}, {1, 331124196902780, 2.2222, 7.7777}});
-    DataInventory inventory;
-    ASSERT_TRUE(Export(inventory));
+    DataInventory& inventory = DataInventory::GetInstance();
+    inventory.Reset();
+    ASSERT_TRUE(Export());
     const std::vector<std::string> expected{
         "Device_id,Mode,Max,Min,Average", "1,Tx (MB/s),2.222,2.222,2.222", "1,Rx (MB/s),7.778,7.778,7.778",
         "10,Tx (MB/s),0.0,0.0,0.0",       "10,Rx (MB/s),0.0,0.0,0.0",      "2,Tx (MB/s),9.877,9.877,9.877",
@@ -132,8 +135,9 @@ TEST_F(HccsSummaryExportUTest, ShouldExportInWindowSamplesInDeviceAndDirectionOr
 TEST_F(HccsSummaryExportUTest, ShouldSkipMissingDatabase)
 {
     DeviceDb(0);
-    DataInventory inventory;
-    EXPECT_TRUE(Export(inventory));
+    DataInventory& inventory = DataInventory::GetInstance();
+    inventory.Reset();
+    EXPECT_TRUE(Export());
     EXPECT_EQ(nullptr, inventory.GetPtr<std::vector<HccsData>>());
     ExpectNoCsv();
 }
@@ -142,8 +146,9 @@ TEST_F(HccsSummaryExportUTest, ShouldReportMissingTableWithoutWritingCsv)
 {
     DBRunner other(DeviceDb(0));
     ASSERT_TRUE(other.CreateTable("Unrelated", {{"value", "INTEGER"}}));
-    DataInventory inventory;
-    EXPECT_FALSE(Export(inventory));
+    DataInventory& inventory = DataInventory::GetInstance();
+    inventory.Reset();
+    EXPECT_FALSE(Export());
     ExpectNoCsv();
 }
 
@@ -151,8 +156,9 @@ TEST_F(HccsSummaryExportUTest, ShouldExportNextDeviceWhenFirstDeviceSamplesPrece
 {
     CreateDevice(0, {{0, 0, 5, 6}});
     CreateDevice(1, {{1, 331124176903000, 1, 2}});
-    DataInventory inventory;
-    ASSERT_TRUE(Export(inventory));
+    DataInventory& inventory = DataInventory::GetInstance();
+    inventory.Reset();
+    ASSERT_TRUE(Export());
     EXPECT_EQ((std::vector<std::string>{"Device_id,Mode,Max,Min,Average", "1,Tx (MB/s),1.0,1.0,1.0",
                                         "1,Rx (MB/s),2.0,2.0,2.0"}),
               ReadCsv());
@@ -162,8 +168,9 @@ TEST_F(HccsSummaryExportUTest, ShouldComputeTxAndRxStatisticsSeparately)
 {
     CreateDevice(0, {{0, 331124176903000, 280146.575, 10.125}, {0, 331124196902780, 280146.903, 20.25},
                      {0, 331124216902500, 280146.937, 30.375}, {0, 331124236902500, 280146.26, 40.5}});
-    DataInventory inventory;
-    ASSERT_TRUE(Export(inventory));
+    DataInventory& inventory = DataInventory::GetInstance();
+    inventory.Reset();
+    ASSERT_TRUE(Export());
     EXPECT_EQ((std::vector<std::string>{"Device_id,Mode,Max,Min,Average",
                                         "0,Tx (MB/s),280146.937,280146.26,280146.669",
                                         "0,Rx (MB/s),40.5,10.125,25.313"}), ReadCsv());
@@ -172,8 +179,9 @@ TEST_F(HccsSummaryExportUTest, ShouldComputeTxAndRxStatisticsSeparately)
 TEST_F(HccsSummaryExportUTest, ShouldIncludeZeroThroughputInBothAverages)
 {
     CreateDevice(0, {{0, 331124176903000, 0, 6}, {0, 331124196902780, 4, 0}});
-    DataInventory inventory;
-    ASSERT_TRUE(Export(inventory));
+    DataInventory& inventory = DataInventory::GetInstance();
+    inventory.Reset();
+    ASSERT_TRUE(Export());
     EXPECT_EQ((std::vector<std::string>{"Device_id,Mode,Max,Min,Average", "0,Tx (MB/s),4.0,0.0,2.0",
                                         "0,Rx (MB/s),6.0,0.0,3.0"}),
               ReadCsv());
@@ -183,8 +191,9 @@ TEST_F(HccsSummaryExportUTest, ShouldReportQueryFailureWithoutWritingCsv)
 {
     DBRunner runner(DeviceDb(0));
     ASSERT_TRUE(runner.CreateTable("HCCSEventsData", {{"device_id", "INTEGER"}}));
-    DataInventory inventory;
-    EXPECT_FALSE(Export(inventory));
+    DataInventory& inventory = DataInventory::GetInstance();
+    inventory.Reset();
+    EXPECT_FALSE(Export());
     ExpectNoCsv();
 }
 
@@ -192,22 +201,25 @@ TEST_F(HccsSummaryExportUTest, ShouldReportConsumerWriteFailure)
 {
     CreateDevice(0, {{0, 331124176903000, 1, 2}});
     DeliverableConsumer::Instance().SetBeforeWriteForTest([]() { throw std::runtime_error("write failed"); });
-    DataInventory inventory;
-    EXPECT_FALSE(Export(inventory));
+    DataInventory& inventory = DataInventory::GetInstance();
+    inventory.Reset();
+    EXPECT_FALSE(Export());
 }
 
 TEST_F(HccsSummaryExportUTest, ShouldReportMissingClockWithoutWritingCsv)
 {
     CreateDevice(0, {{0, 331124176903000, 1.125, 8.75}});
     MOCKER_CPP(&Environment::Context::GetProfTimeRecordInfo).stubs().will(returnValue(false));
-    DataInventory inventory;
-    EXPECT_FALSE(Export(inventory));
+    DataInventory& inventory = DataInventory::GetInstance();
+    inventory.Reset();
+    EXPECT_FALSE(Export());
     ExpectNoCsv();
 }
 
 TEST_F(HccsSummaryExportUTest, ShouldKeepDirectionOrderAcrossBatches)
 {
-    DataInventory inventory;
+    DataInventory& inventory = DataInventory::GetInstance();
+    inventory.Reset();
     const size_t count = CSV_ROW_BATCH + 1;
     auto hccs = std::make_shared<std::vector<HccsData>>(count);
     for (size_t i = 0; i < count; ++i)
@@ -217,7 +229,7 @@ TEST_F(HccsSummaryExportUTest, ShouldKeepDirectionOrderAcrossBatches)
         hccs->at(i).rxThroughput = 2.375;
     }
     ASSERT_TRUE(inventory.Inject(std::move(hccs)));
-    ASSERT_TRUE(SummaryFactory::GetAssemblerByName(PROCESSOR_NAME_HCCS, PROF)->Run(inventory));
+    ASSERT_TRUE(SummaryFactory::GetAssemblerByName(PROCESSOR_NAME_HCCS, PROF)->Run());
     const auto hccsLines = ReadCsv();
     ASSERT_EQ(count * 2 + 1, hccsLines.size());
     for (size_t i = 0; i < count; ++i)

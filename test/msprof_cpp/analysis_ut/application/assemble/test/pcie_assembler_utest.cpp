@@ -60,12 +60,14 @@ class PCIeAssemblerUTest : public testing::Test
         dataInventory_.RemoveRestData({});
         GlobalMockObject::verify();
     }
-    virtual void SetUp() { GlobalMockObject::verify(); }
+    virtual void SetUp() {
+        DataInventory::GetInstance().Reset();
+ GlobalMockObject::verify(); }
 
    protected:
-    static DataInventory dataInventory_;
+    static DataInventory& dataInventory_;
 };
-DataInventory PCIeAssemblerUTest::dataInventory_;
+DataInventory& PCIeAssemblerUTest::dataInventory_ = DataInventory::GetInstance();
 
 static std::vector<PCIeData> GeneratePCIeData()
 {
@@ -98,7 +100,7 @@ static std::vector<PCIeData> GeneratePCIeData()
 TEST_F(PCIeAssemblerUTest, ShouldReturnTrueWhenDataNotExists)
 {
     PCIeAssembler assembler;
-    EXPECT_TRUE(assembler.Run(dataInventory_, PROF_PATH));
+    EXPECT_TRUE(assembler.Run(PROF_PATH));
 }
 
 TEST_F(PCIeAssemblerUTest, ShouldReturnTrueWhenDataAssembleSuccess)
@@ -109,7 +111,7 @@ TEST_F(PCIeAssemblerUTest, ShouldReturnTrueWhenDataAssembleSuccess)
     MAKE_SHARED_NO_OPERATION(dataS, std::vector<PCIeData>, data);
     dataInventory_.Inject(std::move(dataS));
     MOCKER_CPP(&Context::GetPidFromInfoJson).stubs().will(returnValue(2328086));  // pid 2328086
-    EXPECT_TRUE(assembler.Run(dataInventory_, PROF_PATH));
+    EXPECT_TRUE(assembler.Run(PROF_PATH));
     auto files = File::GetOriginData(RESULT_PATH, {"msprof"}, {});
     EXPECT_EQ(1ul, files.size());
     FileReader reader(files.back());
@@ -145,7 +147,7 @@ TEST_F(PCIeAssemblerUTest, ShouldReturnFalseWhenDataAssembleFail)
     dataInventory_.Inject(std::move(dataS));
     MOCKER_CPP(&Context::GetPidFromInfoJson).stubs().will(returnValue(2328086));  // pid 2328086
     MOCKER_CPP(&JsonEventSink::empty).stubs().will(returnValue(true));
-    EXPECT_FALSE(assembler.Run(dataInventory_, PROF_PATH));
+    EXPECT_FALSE(assembler.Run(PROF_PATH));
 }
 
 TEST_F(PCIeAssemblerUTest, LargeBandwidthIsPreservedInTimelineJson)
@@ -155,10 +157,11 @@ TEST_F(PCIeAssemblerUTest, LargeBandwidthIsPreservedInTimelineJson)
     data.resize(1);
     data.front().txPost.avg = 15754ULL * MICRO_SECOND;
     data.front().rxPost.avg = 32000ULL * MICRO_SECOND;
-    DataInventory inventory;
+    DataInventory& inventory = DataInventory::GetInstance();
+    inventory.Reset();
     inventory.Inject(std::make_shared<std::vector<PCIeData>>(data));
     MOCKER_CPP(&Context::GetPidFromInfoJson).stubs().will(returnValue(2328086));
-    ASSERT_TRUE(assembler.Run(inventory, PROF_PATH));
+    ASSERT_TRUE(assembler.Run(PROF_PATH));
     const auto files = File::GetOriginData(RESULT_PATH, {"msprof"}, {});
     ASSERT_EQ(files.size(), 1UL);
     FileReader reader(files.front());

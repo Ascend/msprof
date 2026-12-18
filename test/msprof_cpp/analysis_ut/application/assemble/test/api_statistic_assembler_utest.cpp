@@ -51,6 +51,8 @@ class ApiStatisticAssemblerUTest : public testing::Test
     }
     virtual void SetUp()
     {
+        DataInventory::GetInstance().Reset();
+
         if (File::Check(BASE_PATH))
         {
             File::RemoveDir(BASE_PATH, DEPTH);
@@ -76,23 +78,25 @@ static std::vector<ApiData> GenerateApiData()
 TEST_F(ApiStatisticAssemblerUTest, ShouldReturnTrueWhenDataNotExist)
 {
     ApiStatisticAssembler assembler(PROCESSOR_NAME_API, PROF_PATH);
-    DataInventory dataInventory;
-    EXPECT_TRUE(assembler.Run(dataInventory));
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
+    EXPECT_TRUE(assembler.Run());
     auto files = File::GetOriginData(RESULT_PATH, {"api_statistic"}, {});
     EXPECT_EQ(0ul, files.size());
 }
 
 TEST_F(ApiStatisticAssemblerUTest, ShouldReturnTrueWhenApiStatisticExist)
 {
-    DataInventory dataInventory;
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     std::shared_ptr<std::vector<ApiData>> apiDataS;
     auto apiData = GenerateApiData();
     MAKE_SHARED_NO_OPERATION(apiDataS, std::vector<ApiData>, apiData);
 
-    dataInventory.Inject(std::move(apiDataS));
+    dataInventory.Inject(std::move(apiDataS), Analysis::Common::HOST_ID);
 
     ApiStatisticAssembler assembler(PROCESSOR_NAME_API, PROF_PATH);
-    EXPECT_TRUE(assembler.Run(dataInventory));
+    EXPECT_TRUE(assembler.Run());
     auto files = File::GetOriginData(RESULT_PATH, {"api_statistic"}, {});
     EXPECT_EQ(1ul, files.size());
     FileReader reader(files.back());
@@ -107,7 +111,8 @@ TEST_F(ApiStatisticAssemblerUTest, ShouldReturnTrueWhenApiStatisticExist)
 
 TEST_F(ApiStatisticAssemblerUTest, ShouldReturnTrueWhenApiStatisticExistWithTwoLevel)
 {
-    DataInventory dataInventory;
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     std::shared_ptr<std::vector<ApiData>> apiDataS;
     auto apiData = GenerateApiData();
     const int timeNum = 1;
@@ -121,10 +126,10 @@ TEST_F(ApiStatisticAssemblerUTest, ShouldReturnTrueWhenApiStatisticExistWithTwoL
     apiData.emplace_back(data);
     MAKE_SHARED_NO_OPERATION(apiDataS, std::vector<ApiData>, apiData);
 
-    dataInventory.Inject(std::move(apiDataS));
+    dataInventory.Inject(std::move(apiDataS), Analysis::Common::HOST_ID);
 
     ApiStatisticAssembler assembler(PROCESSOR_NAME_API, PROF_PATH);
-    EXPECT_TRUE(assembler.Run(dataInventory));
+    EXPECT_TRUE(assembler.Run());
     auto files = File::GetOriginData(RESULT_PATH, {"api_statistic"}, {});
     EXPECT_EQ(1ul, files.size());
     FileReader reader(files.back());
@@ -141,7 +146,8 @@ TEST_F(ApiStatisticAssemblerUTest, ShouldReturnTrueWhenApiStatisticExistWithTwoL
 
 TEST_F(ApiStatisticAssemblerUTest, ShouldReturnTrueWhenApiStatisticExistWithSingleLevelAndOneLevelName)
 {
-    DataInventory dataInventory;
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     std::shared_ptr<std::vector<ApiData>> apiDataS;
     auto apiData = GenerateApiData();
     const int timeNum = 2;
@@ -153,10 +159,10 @@ TEST_F(ApiStatisticAssemblerUTest, ShouldReturnTrueWhenApiStatisticExistWithSing
     apiData.emplace_back(data);
     MAKE_SHARED_NO_OPERATION(apiDataS, std::vector<ApiData>, apiData);
 
-    dataInventory.Inject(std::move(apiDataS));
+    dataInventory.Inject(std::move(apiDataS), Analysis::Common::HOST_ID);
 
     ApiStatisticAssembler assembler(PROCESSOR_NAME_API, PROF_PATH);
-    EXPECT_TRUE(assembler.Run(dataInventory));
+    EXPECT_TRUE(assembler.Run());
     auto files = File::GetOriginData(RESULT_PATH, {"api_statistic"}, {});
     EXPECT_EQ(1ul, files.size());
     FileReader reader(files.back());

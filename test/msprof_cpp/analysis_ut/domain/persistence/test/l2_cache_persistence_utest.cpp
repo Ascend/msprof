@@ -61,6 +61,8 @@ class L2CachePersistenceUTest : public testing::Test
    protected:
     void SetUp() override
     {
+        Infra::DataInventory::GetInstance().Reset();
+
         ASSERT_TRUE(Utils::File::CreateDir(ROOT_DIR));
         ASSERT_TRUE(Utils::File::CreateDir(SQLITE_DIR));
     }
@@ -78,7 +80,8 @@ class L2CachePersistenceUTest : public testing::Test
 
 TEST_F(L2CachePersistenceUTest, InsertsParseAndSummaryFromHalWithoutRecomputingRates)
 {
-    Infra::DataInventory inventory;
+    Infra::DataInventory& inventory = Infra::DataInventory::GetInstance();
+    inventory.Reset();
     auto parseRows = std::make_shared<std::vector<HalL2CacheRaw>>();
     parseRows->emplace_back(MakeRaw(1, 2, 3, {10, 20, 30, 40, 50, 60, 70, 80}));
     ASSERT_TRUE(inventory.Inject(std::move(parseRows)));
@@ -94,7 +97,7 @@ TEST_F(L2CachePersistenceUTest, InsertsParseAndSummaryFromHalWithoutRecomputingR
     ASSERT_TRUE(inventory.Inject(std::move(summaryRows)));
 
     L2CachePersistence persistence;
-    ASSERT_EQ(ANALYSIS_OK, persistence.Run(inventory, CreateContext()));
+    ASSERT_EQ(ANALYSIS_OK, persistence.Run(CreateContext()));
 
     Infra::DBRunner runner(DB_PATH);
     std::vector<L2CacheParseDbRow> parseDb;
@@ -112,22 +115,24 @@ TEST_F(L2CachePersistenceUTest, InsertsParseAndSummaryFromHalWithoutRecomputingR
 
 TEST_F(L2CachePersistenceUTest, EmptyInventoryReturnsOk)
 {
-    Infra::DataInventory inventory;
+    Infra::DataInventory& inventory = Infra::DataInventory::GetInstance();
+    inventory.Reset();
     L2CachePersistence persistence;
-    EXPECT_EQ(ANALYSIS_OK, persistence.Run(inventory, CreateContext()));
+    EXPECT_EQ(ANALYSIS_OK, persistence.Run(CreateContext()));
     EXPECT_FALSE(Utils::File::Exist(DB_PATH));
 }
 
 TEST_F(L2CachePersistenceUTest, WritesCurrentBatchParseRows)
 {
-    Infra::DataInventory inventory;
+    Infra::DataInventory& inventory = Infra::DataInventory::GetInstance();
+    inventory.Reset();
     auto parseRows = std::make_shared<std::vector<HalL2CacheRaw>>();
     parseRows->emplace_back(MakeRaw(0, 2, 3, {300, 100, 120, 60, 40, 0, 0, 0}));
     parseRows->emplace_back(MakeRaw(0, 2, 4, {3, 0, 1, 0, 0, 0, 0, 0}));
     ASSERT_TRUE(inventory.Inject(std::move(parseRows)));
 
     L2CachePersistence persistence;
-    ASSERT_EQ(ANALYSIS_OK, persistence.Run(inventory, CreateContext()));
+    ASSERT_EQ(ANALYSIS_OK, persistence.Run(CreateContext()));
 
     Infra::DBRunner runner(DB_PATH);
     std::vector<L2CacheParseDbRow> parseDb;
@@ -139,7 +144,8 @@ TEST_F(L2CachePersistenceUTest, WritesCurrentBatchParseRows)
 
 TEST_F(L2CachePersistenceUTest, SummaryOnlyWritesSummaryTable)
 {
-    Infra::DataInventory inventory;
+    Infra::DataInventory& inventory = Infra::DataInventory::GetInstance();
+    inventory.Reset();
     auto summaryRows = std::make_shared<std::vector<L2CacheSummaryRow>>();
     L2CacheSummaryRow summary;
     summary.taskType = 0;
@@ -151,7 +157,7 @@ TEST_F(L2CachePersistenceUTest, SummaryOnlyWritesSummaryTable)
     ASSERT_TRUE(inventory.Inject(std::move(summaryRows)));
 
     L2CachePersistence persistence;
-    ASSERT_EQ(ANALYSIS_OK, persistence.Run(inventory, CreateContext()));
+    ASSERT_EQ(ANALYSIS_OK, persistence.Run(CreateContext()));
 
     Infra::DBRunner runner(DB_PATH);
     std::vector<SummaryTuple> rows;

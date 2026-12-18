@@ -54,6 +54,8 @@ class ChipTransPersistenceUTest : public testing::Test {
 protected:
     void SetUp() override
     {
+        DataInventory::GetInstance().Reset();
+
         ASSERT_TRUE(File::CreateDir(DEVICE_PATH));
         ASSERT_TRUE(File::CreateDir(File::PathJoin({DEVICE_PATH, SQLITE})));
         context_.deviceContextInfo.deviceFilePath = DEVICE_PATH;
@@ -68,7 +70,7 @@ protected:
         ASSERT_TRUE(File::RemoveDir(DEVICE_PATH, 0));
     }
 
-    DataInventory dataInventory_;
+    DataInventory& dataInventory_ = DataInventory::GetInstance();
     DeviceContext context_;
 };
 
@@ -99,7 +101,7 @@ TEST_F(ChipTransPersistenceUTest, ShouldSaveV6PcieInfoAndFilterInvalidBandwidth)
     ASSERT_TRUE(dataInventory_.Inject(std::move(source)));
 
     ChipTransPersistence persistence;
-    ASSERT_EQ(ANALYSIS_OK, persistence.Run(dataInventory_, context_));
+    ASSERT_EQ(ANALYSIS_OK, persistence.Run(context_));
 
     DBRunner runner(DB_PATH);
     std::vector<PcieV6QueryRow> rows;
@@ -134,7 +136,7 @@ TEST_F(ChipTransPersistenceUTest, ShouldSaveV4PaAndPcieTables)
     ASSERT_TRUE(dataInventory_.Inject(std::move(source)));
 
     ChipTransPersistence persistence;
-    ASSERT_EQ(ANALYSIS_OK, persistence.Run(dataInventory_, context_));
+    ASSERT_EQ(ANALYSIS_OK, persistence.Run(context_));
 
     DBRunner runner(DB_PATH);
     std::vector<PaQueryRow> paRows;
@@ -163,7 +165,7 @@ TEST_F(ChipTransPersistenceUTest, ShouldNotCreateV6DatabaseWhenNoChipTransDataEx
     ASSERT_TRUE(dataInventory_.Inject(std::move(source)));
 
     ChipTransPersistence persistence;
-    ASSERT_EQ(ANALYSIS_OK, persistence.Run(dataInventory_, context_));
+    ASSERT_EQ(ANALYSIS_OK, persistence.Run(context_));
 
     EXPECT_FALSE(File::Exist(DB_PATH));
 }
@@ -181,14 +183,14 @@ TEST_F(ChipTransPersistenceUTest, ShouldNotCreateDatabaseWhenAllBandwidthDataIsI
     ASSERT_TRUE(dataInventory_.Inject(std::move(source)));
 
     ChipTransPersistence persistence;
-    ASSERT_EQ(ANALYSIS_OK, persistence.Run(dataInventory_, context_));
+    ASSERT_EQ(ANALYSIS_OK, persistence.Run(context_));
     EXPECT_FALSE(File::Exist(DB_PATH));
 }
 
 TEST_F(ChipTransPersistenceUTest, ShouldReturnErrorWhenDataIsNull)
 {
     ChipTransPersistence persistence;
-    ASSERT_EQ(ANALYSIS_ERROR, persistence.Run(dataInventory_, context_));
+    ASSERT_EQ(ANALYSIS_ERROR, persistence.Run(context_));
 }
 
 TEST_F(ChipTransPersistenceUTest, ShouldSaveDefaultDieIdAsNegativeOne)
@@ -204,7 +206,7 @@ TEST_F(ChipTransPersistenceUTest, ShouldSaveDefaultDieIdAsNegativeOne)
     ASSERT_TRUE(dataInventory_.Inject(std::move(source)));
 
     ChipTransPersistence persistence;
-    ASSERT_EQ(ANALYSIS_OK, persistence.Run(dataInventory_, context_));
+    ASSERT_EQ(ANALYSIS_OK, persistence.Run(context_));
 
     DBRunner runner(DB_PATH);
     std::vector<PcieV6QueryRow> rows;
@@ -220,7 +222,7 @@ TEST_F(ChipTransPersistenceUTest, ShouldNotCreateLegacyDatabaseWhenNoChipTransDa
     ASSERT_TRUE(dataInventory_.Inject(std::make_shared<HalSocProfileData>()));
 
     ChipTransPersistence persistence;
-    ASSERT_EQ(ANALYSIS_OK, persistence.Run(dataInventory_, context_));
+    ASSERT_EQ(ANALYSIS_OK, persistence.Run(context_));
 
     EXPECT_FALSE(File::Exist(DB_PATH));
 }
@@ -239,7 +241,7 @@ TEST_F(ChipTransPersistenceUTest, ShouldNotCreatePcieTableWhenOnlyPaDataExists)
     ASSERT_TRUE(dataInventory_.Inject(std::move(source)));
 
     ChipTransPersistence persistence;
-    ASSERT_EQ(ANALYSIS_OK, persistence.Run(dataInventory_, context_));
+    ASSERT_EQ(ANALYSIS_OK, persistence.Run(context_));
 
     DBRunner runner(DB_PATH);
     std::vector<PaQueryRow> paRows;

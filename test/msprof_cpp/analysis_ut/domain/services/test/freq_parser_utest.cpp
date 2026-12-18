@@ -66,6 +66,8 @@ class FreqParserUtest : public Test {
 protected:
     void SetUp() override
     {
+        Infra::DataInventory::GetInstance().Reset();
+
         EXPECT_TRUE(File::CreateDir(FREQ_LPM_PATH));
         EXPECT_TRUE(File::CreateDir(File::PathJoin({FREQ_LPM_PATH, "data"})));
     }
@@ -106,7 +108,7 @@ protected:
     }
 
 protected:
-    Infra::DataInventory dataInventory_;
+    Infra::DataInventory& dataInventory_ = Infra::DataInventory::GetInstance();
 };
 
 class FreqParserCountUtest : public FreqParserUtest, public WithParamInterface<uint32_t> {};
@@ -199,8 +201,9 @@ TEST_P(FreqParserFailureUtest, ShouldClearFailedRecordsAndRecoverOnNextRun)
     std::vector<FreqData> records{CreateFreqData(2), CreateFreqData(3), CreateFreqData(4)};
     ASSERT_TRUE(WriteBin(records, File::PathJoin({FREQ_LPM_PATH, "data"}), "lpmFreqConv.data.0.slice_0"));
     FreqParser parser;
-    DataInventory firstInventory;
-    ASSERT_EQ(ANALYSIS_OK, parser.Run(firstInventory, context));
+    DataInventory& firstInventory = Infra::DataInventory::GetInstance();
+    firstInventory.Reset();
+    ASSERT_EQ(ANALYSIS_OK, parser.Run(context));
     ASSERT_EQ(records.size(), parser.halUniData_.size());
     for (size_t i = 0; i < records.size(); ++i) {
         ASSERT_EQ(records[i].count, parser.halUniData_[i].count);
@@ -209,7 +212,8 @@ TEST_P(FreqParserFailureUtest, ShouldClearFailedRecordsAndRecoverOnNextRun)
     const auto original = ParserItemFactory::GetParseItem(FREQ_PARSER, DEFAULT_FREQ_LPM);
     size_t calls = 0;
     const bool failAll = GetParam();
-    DataInventory failedInventory;
+    DataInventory& failedInventory = Infra::DataInventory::GetInstance();
+    failedInventory.Reset();
     std::vector<TestLogMessage> logs;
     uint32_t result;
     {
@@ -221,7 +225,7 @@ TEST_P(FreqParserFailureUtest, ShouldClearFailedRecordsAndRecoverOnNextRun)
             return original(input, reject ? size - 1 : size, output, expandStatus);
         });
         StartTestLogCapture();
-        result = parser.Run(failedInventory, context);
+        result = parser.Run(context);
         logs = StopTestLogCapture();
     }
     ASSERT_EQ(records.size(), calls);
@@ -253,9 +257,10 @@ TEST_P(FreqParserFailureUtest, ShouldClearFailedRecordsAndRecoverOnNextRun)
         return log.level == "[WARN]";
     }));
 
-    DataInventory recoveredInventory;
+    DataInventory& recoveredInventory = Infra::DataInventory::GetInstance();
+    recoveredInventory.Reset();
     StartTestLogCapture();
-    const auto recovered = parser.Run(recoveredInventory, context);
+    const auto recovered = parser.Run(context);
     logs = StopTestLogCapture();
     EXPECT_EQ(ANALYSIS_OK, recovered);
     data = recoveredInventory.GetPtr<std::vector<HalFreqLpmData>>();
@@ -291,7 +296,7 @@ TEST_P(FreqParserTruncationUtest, ShouldContinueAfterOversizedRecord)
     }
     FreqParser parser;
     StartTestLogCapture();
-    const auto result = parser.Run(dataInventory_, context);
+    const auto result = parser.Run(context);
     const auto logs = StopTestLogCapture();
     ASSERT_EQ(ANALYSIS_OK, result);
     auto data = dataInventory_.GetPtr<std::vector<HalFreqLpmData>>();
@@ -322,7 +327,7 @@ TEST_F(FreqParserUtest, ShouldSummarizeOversizedRecordsAndRetainTheirBoundedData
     ASSERT_TRUE(WriteBin(records, File::PathJoin({FREQ_LPM_PATH, "data"}), "lpmFreqConv.data.0.slice_0"));
     FreqParser parser;
     StartTestLogCapture();
-    const auto result = parser.Run(dataInventory_, context);
+    const auto result = parser.Run(context);
     const auto logs = StopTestLogCapture();
     ASSERT_EQ(ANALYSIS_OK, result);
     auto data = dataInventory_.GetPtr<std::vector<HalFreqLpmData>>();
@@ -348,7 +353,7 @@ TEST_F(FreqParserUtest, ShouldEmitOneWarningForManyOversizedRecords)
     ASSERT_TRUE(WriteBin(records, File::PathJoin({FREQ_LPM_PATH, "data"}), "lpmFreqConv.data.0.slice_0"));
     FreqParser parser;
     StartTestLogCapture();
-    const auto result = parser.Run(dataInventory_, context);
+    const auto result = parser.Run(context);
     const auto logs = StopTestLogCapture();
     ASSERT_EQ(ANALYSIS_OK, result);
     auto data = dataInventory_.GetPtr<std::vector<HalFreqLpmData>>();
@@ -379,9 +384,10 @@ TEST_F(FreqParserUtest, ShouldResetSummaryAcrossDevicesAndRepeatedRuns)
         context.deviceContextInfo.deviceFilePath = devicePaths[device];
         context.deviceContextInfo.deviceInfo.aicFrequency = AIC_FREQ;
         context.deviceContextInfo.deviceStart.cntVct = 0;
-        DataInventory inventory;
+        DataInventory& inventory = Infra::DataInventory::GetInstance();
+        inventory.Reset();
         StartTestLogCapture();
-        const auto result = parser.Run(inventory, context);
+        const auto result = parser.Run(context);
         const auto logs = StopTestLogCapture();
         ASSERT_EQ(ANALYSIS_OK, result);
         auto data = inventory.GetPtr<std::vector<HalFreqLpmData>>();
@@ -405,7 +411,7 @@ TEST_F(FreqParserUtest, ShouldReturnFreqLpmDataWhenParserRun)
     context.deviceContextInfo.deviceFilePath = FREQ_LPM_PATH;
     std::vector<FreqData> freqLpm{CreateFreqData(), CreateFreqData()};
     WriteBin(freqLpm, File::PathJoin({FREQ_LPM_PATH, "data"}), "lpmFreqConv.data.0.slice_0");
-    ASSERT_EQ(Analysis::ANALYSIS_OK, freqParser.Run(dataInventory_, context));
+    ASSERT_EQ(Analysis::ANALYSIS_OK, freqParser.Run(context));
     auto data = dataInventory_.GetPtr<std::vector<HalFreqLpmData>>();
     ASSERT_EQ(expectSize, data->size());
     ASSERT_EQ(0, data->data()[0].sysCnt);
@@ -424,7 +430,7 @@ TEST_F(FreqParserUtest, ShouldReturnFreqLpmDataWhenMultiFile)
     std::vector<FreqData> freqLpm{CreateFreqData(), CreateFreqData()};
     WriteBin(freqLpm, File::PathJoin({FREQ_LPM_PATH, "data"}), "lpmFreqConv.data.0.slice_0");
     WriteBin(freqLpm, File::PathJoin({FREQ_LPM_PATH, "data"}), "lpmFreqConv.data.0.slice_1");
-    ASSERT_EQ(Analysis::ANALYSIS_OK, freqParser.Run(dataInventory_, context));
+    ASSERT_EQ(Analysis::ANALYSIS_OK, freqParser.Run(context));
     auto data = dataInventory_.GetPtr<std::vector<HalFreqLpmData>>();
     ASSERT_EQ(expectSize, data->size());
     ASSERT_EQ(0, data->data()[0].sysCnt);
@@ -436,7 +442,7 @@ TEST_F(FreqParserUtest, ShouldReturnNoDataWhenNoFile)
     FreqParser freqParser;
     DeviceContext context;
     context.deviceContextInfo.deviceFilePath = "";
-    ASSERT_EQ(Analysis::ANALYSIS_OK, freqParser.Run(dataInventory_, context));
+    ASSERT_EQ(Analysis::ANALYSIS_OK, freqParser.Run(context));
     auto data = dataInventory_.GetPtr<std::vector<HalFreqLpmData>>();
     ASSERT_EQ(0ul, data->size());
 }
@@ -453,7 +459,7 @@ TEST_F(FreqParserUtest, ShouldParseErrorWhenResizeException)
     std::vector<FreqData> freqLpm{CreateFreqData(), CreateFreqData()};
     WriteBin(freqLpm, File::PathJoin({FREQ_LPM_PATH, "data"}), "lpmFreqConv.data.0.slice_0");
     MOCKER_CPP(&Resize<HalFreqData>).stubs().will(returnValue(false));
-    ASSERT_EQ(Analysis::PARSER_PARSE_DATA_ERROR, freqParser.Run(dataInventory_, context));
+    ASSERT_EQ(Analysis::PARSER_PARSE_DATA_ERROR, freqParser.Run(context));
     MOCKER_CPP(&Resize<HalFreqData>).reset();
 }
 }
@@ -476,9 +482,10 @@ TEST_F(FreqParserUtest, ShouldParseAndPersistV6FrequencyWithStartTimeFiltering)
         std::vector<FreqData> records{record};
         ASSERT_TRUE(WriteBin(records, File::PathJoin({FREQ_LPM_PATH, "data"}),
                              "lpmFreqConv.data.0.slice_0"));
-        DataInventory inventory;
+        DataInventory& inventory = Infra::DataInventory::GetInstance();
+        inventory.Reset();
         FreqParser parser;
-        ASSERT_EQ(ANALYSIS_OK, parser.Run(inventory, context));
+        ASSERT_EQ(ANALYSIS_OK, parser.Run(context));
         const auto data = inventory.GetPtr<std::vector<HalFreqLpmData>>();
         ASSERT_NE(nullptr, data);
         ASSERT_EQ(3UL, data->size());
@@ -491,7 +498,7 @@ TEST_F(FreqParserUtest, ShouldParseAndPersistV6FrequencyWithStartTimeFiltering)
         const auto dbPath = File::PathJoin({FREQ_LPM_PATH, "sqlite", "freq.db"});
         {
             FreqPersistence persistence;
-            ASSERT_EQ(ANALYSIS_OK, persistence.Run(inventory, context));
+            ASSERT_EQ(ANALYSIS_OK, persistence.Run(context));
             DBRunner runner(dbPath);
             std::vector<std::tuple<uint64_t, uint32_t>> rows;
             ASSERT_TRUE(runner.QueryData("SELECT * FROM FreqParse", rows));

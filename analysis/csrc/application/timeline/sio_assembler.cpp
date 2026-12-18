@@ -75,8 +75,10 @@ void GenerateSioTrace(const std::vector<SioData> &sioData, const std::unordered_
     }
 }
 
-uint8_t SioAssembler::AssembleData(DataInventory &dataInventory, const std::string &profPath)
+uint8_t SioAssembler::AssembleData(const std::string &profPath)
 {
+    DataInventory &dataInventory = DataInventory::GetInstance();
+
     auto sioData = dataInventory.GetPtr<std::vector<SioData>>();
     if (sioData == nullptr)
     {

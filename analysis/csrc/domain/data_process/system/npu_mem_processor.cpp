@@ -17,6 +17,7 @@
  */
 #include "analysis/csrc/domain/data_process/system/npu_mem_processor.h"
 
+#include "analysis/csrc/domain/entities/hal/include/hal_npu_mem.h"
 #include "analysis/csrc/domain/services/environment/context.h"
 
 namespace Analysis
@@ -28,7 +29,7 @@ using namespace Analysis::Common;
 
 NpuMemProcessor::NpuMemProcessor(const std::string &profPath) : DataProcessor(profPath) {}
 
-bool NpuMemProcessor::Process(DataInventory &dataInventory)
+bool NpuMemProcessor::Process()
 {
     bool flag = true;
     auto deviceList = File::GetFilesWithPrefix(profPath_, DEVICE_PREFIX);
@@ -37,7 +38,7 @@ bool NpuMemProcessor::Process(DataInventory &dataInventory)
     {
         flag = ProcessSingleDevice(devicePath, allProcessedData) && flag;
     }
-    if (!SaveToDataInventory<NpuMemData>(std::move(allProcessedData), dataInventory, PROCESSOR_NAME_NPU_MEM))
+    if (!SaveToDataInventory<NpuMemData>(std::move(allProcessedData), PROCESSOR_NAME_NPU_MEM))
     {
         flag = false;
         ERROR("Save NpuMem Data To DataInventory failed, profPath is %.", profPath_);
@@ -65,22 +66,27 @@ bool NpuMemProcessor::ProcessSingleDevice(const std::string &devicePath, std::ve
     }
     DBInfo npuMemDB("npu_mem.db", "NpuMem");
     std::string dbPath = File::PathJoin({devicePath, SQLITE, npuMemDB.dbName});
-    if (!npuMemDB.ConstructDBRunner(dbPath) || npuMemDB.dbRunner == nullptr)
+    // 优先取 device 侧已发布到数据中心的数据，避免「刚写完就立刻读回」的中间库 IO。
+    OriNpuMemData oriData = LoadDataFromInventory(localtimeContext.deviceId);
+    if (oriData.empty())
     {
-        ERROR("Create % connection failed.", dbPath);
-        return false;
-    }
-    // 并不是所有场景都有NpuMem数据
-    auto status = CheckPathAndTable(dbPath, npuMemDB);
-    if (status != CHECK_SUCCESS)
-    {
-        if (status == CHECK_FAILED)
+        if (!npuMemDB.ConstructDBRunner(dbPath) || npuMemDB.dbRunner == nullptr)
         {
+            ERROR("Create % connection failed.", dbPath);
             return false;
         }
-        return true;
+        // 并不是所有场景都有NpuMem数据
+        auto status = CheckPathAndTable(dbPath, npuMemDB);
+        if (status != CHECK_SUCCESS)
+        {
+            if (status == CHECK_FAILED)
+            {
+                return false;
+            }
+            return true;
+        }
+        oriData = LoadData(npuMemDB);
     }
-    OriNpuMemData oriData = LoadData(npuMemDB);
     if (oriData.empty())
     {
         ERROR("Get % data failed in %.", npuMemDB.tableName, dbPath);
@@ -106,6 +112,25 @@ OriNpuMemData NpuMemProcessor::LoadData(const DBInfo &npuMemDB)
         ERROR("Failed to obtain data from the % table.", npuMemDB.tableName);
     }
     return oriData;
+}
+
+OriNpuMemData NpuMemProcessor::LoadDataFromInventory(uint16_t deviceId)
+{
+    const DataInventory &dataInventory = DataInventory::GetInstance();
+    OriNpuMemData result;
+    const auto npuMemData = dataInventory.GetPtr<std::vector<HalNpuMemData>>(deviceId);
+    if (npuMemData == nullptr)
+    {
+        return result;
+    }
+    result.reserve(npuMemData->size());
+    for (const auto &item : *npuMemData)
+    {
+        // 与 SQL 读取的列序保持一致：event, ddr, hbm, timestamp, memory
+        result.emplace_back(std::to_string(item.event), item.ddr, item.hbm, static_cast<double>(item.timestamp),
+                            item.ddr + item.hbm);
+    }
+    return result;
 }
 
 std::vector<NpuMemData> NpuMemProcessor::FormatData(const OriNpuMemData &oriData,

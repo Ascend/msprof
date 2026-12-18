@@ -43,6 +43,8 @@ class L2CacheSummaryAssemblerUTest : public testing::Test
    protected:
     void SetUp() override
     {
+        Infra::DataInventory::GetInstance().Reset();
+
         DeliverableConsumer::Instance().ResetOk();
         ASSERT_TRUE(Utils::File::CreateDir(ROOT));
         ASSERT_TRUE(Utils::File::CreateDir(OUTPUT));
@@ -56,10 +58,11 @@ class L2CacheSummaryAssemblerUTest : public testing::Test
 
     void ExpectCsv(const std::vector<Domain::L2CacheSummaryData> &data, const std::vector<std::string> &expected)
     {
-        Infra::DataInventory inventory;
+        Infra::DataInventory& inventory = Infra::DataInventory::GetInstance();
+        inventory.Reset();
         ASSERT_TRUE(inventory.Inject(std::make_shared<std::vector<Domain::L2CacheSummaryData>>(data)));
         L2CacheSummaryAssembler assembler(PROCESSOR_NAME_L2_CACHE, ROOT);
-        ASSERT_TRUE(assembler.Run(inventory));
+        ASSERT_TRUE(assembler.Run());
         const auto files = Utils::File::GetOriginData(OUTPUT, {"l2_cache"}, {});
         ASSERT_EQ(1U, files.size());
         Utils::FileReader reader(files[0]);
@@ -109,11 +112,12 @@ TEST_F(L2CacheSummaryAssemblerUTest, KeepsEveryRowInOrderAcrossCsvBatches)
 TEST_F(L2CacheSummaryAssemblerUTest, MissingAndEmptyInventoryProduceNoCsv)
 {
     L2CacheSummaryAssembler assembler(PROCESSOR_NAME_L2_CACHE, ROOT);
-    Infra::DataInventory inventory;
-    EXPECT_TRUE(assembler.Run(inventory));
+    Infra::DataInventory& inventory = Infra::DataInventory::GetInstance();
+    inventory.Reset();
+    EXPECT_TRUE(assembler.Run());
     EXPECT_TRUE(Utils::File::GetOriginData(OUTPUT, {"l2_cache"}, {}).empty());
     ASSERT_TRUE(inventory.Inject(std::make_shared<std::vector<Domain::L2CacheSummaryData>>()));
-    EXPECT_TRUE(assembler.Run(inventory));
+    EXPECT_TRUE(assembler.Run());
     EXPECT_TRUE(Utils::File::GetOriginData(OUTPUT, {"l2_cache"}, {}).empty());
 }
 
@@ -122,11 +126,12 @@ TEST_F(L2CacheSummaryAssemblerUTest, DeviceWithNoRowsProducesNoCsv)
     Domain::L2CacheSummaryData device;
     device.deviceId = 0;
     device.hasOpName = true;
-    Infra::DataInventory inventory;
+    Infra::DataInventory& inventory = Infra::DataInventory::GetInstance();
+    inventory.Reset();
     const std::vector<Domain::L2CacheSummaryData> data{device};
     ASSERT_TRUE(inventory.Inject(std::make_shared<std::vector<Domain::L2CacheSummaryData>>(data)));
     L2CacheSummaryAssembler assembler(PROCESSOR_NAME_L2_CACHE, ROOT);
-    EXPECT_TRUE(assembler.Run(inventory));
+    EXPECT_TRUE(assembler.Run());
     EXPECT_TRUE(Utils::File::GetOriginData(OUTPUT, {"l2_cache"}, {}).empty());
 }
 }  // namespace

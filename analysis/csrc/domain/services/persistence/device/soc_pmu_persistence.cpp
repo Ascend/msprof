@@ -178,9 +178,11 @@ bool SaveSocPmuRows(const SocPmuRows &rows, std::string path)
 }
 }  // namespace
 
-uint32_t SocPmuPersistence::ProcessEntry(Infra::DataInventory &inventory, const Infra::Context &context)
+uint32_t SocPmuPersistence::ProcessEntry(const Infra::Context &context)
 {
-    const auto parsed = inventory.GetPtr<std::vector<HalSocPmu>>();
+    DataInventory &inventory = DataInventory::GetInstance();
+
+    const auto parsed = inventory.GetPtr<std::vector<HalSocPmu>>(context.GetDeviceId());
     if (!parsed || parsed->empty())
     {
         return ANALYSIS_OK;

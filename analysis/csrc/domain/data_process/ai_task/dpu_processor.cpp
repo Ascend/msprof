@@ -28,9 +28,26 @@ using namespace Analysis::Domain::Environment;
 using namespace Analysis::Utils;
 using namespace Analysis::Common;
 
+namespace
+{
+// 数据中心里本表的全量样本只按 host 全局键发布（host 侧写方没有 device 上下文，读方也是一次读全表）。
+template <typename Row>
+bool LoadHostRows(std::vector<Row> &rows)
+{
+    const DataInventory &dataInventory = DataInventory::GetInstance();
+    const auto hostRows = dataInventory.GetHostPtr<std::vector<Row>>();
+    if (hostRows == nullptr)
+    {
+        return false;
+    }
+    rows = *hostRows;
+    return true;
+}
+}  // namespace
+
 DPUProcessor::DPUProcessor(const std::string &profPath) : DataProcessor(profPath) {}
 
-bool DPUProcessor::Process(DataInventory &dataInventory)
+bool DPUProcessor::Process()
 {
     INFO("Start DPU Processor");
     ProfTimeRecord record;
@@ -46,8 +63,18 @@ bool DPUProcessor::Process(DataInventory &dataInventory)
         return false;
     }
 
-    auto trackData = LoadTrackData();
-    auto hcclTrackData = LoadHcclTrackData();
+    // 数据中心优先：写方（DpuTaskTrackDBDumper / DpuHcclTrackDumper）落库成功后发布了与落库行
+    // 同源同量的全量样本；缺失的表再回退读中间库。
+    std::vector<DpuTaskTrackRow> trackData;
+    std::vector<DpuHcclTrackRow> hcclTrackData;
+    if (!LoadHostRows(trackData))
+    {
+        trackData = ToTrackSamples(LoadTrackData());
+    }
+    if (!LoadHostRows(hcclTrackData))
+    {
+        hcclTrackData = ToHcclTrackSamples(LoadHcclTrackData());
+    }
 
     if (trackData.empty() && hcclTrackData.empty())
     {
@@ -66,7 +93,7 @@ bool DPUProcessor::Process(DataInventory &dataInventory)
     FormatTrackData(trackData, dpuData, record, params);
     FilterDataByStartTime(dpuData, record.startTimeNs, PROCESSOR_NAME_DPU);
 
-    if (!SaveToDataInventory<DPUData>(std::move(dpuData), dataInventory, PROCESSOR_NAME_DPU))
+    if (!SaveToDataInventory<DPUData>(std::move(dpuData), PROCESSOR_NAME_DPU))
     {
         ERROR("Save dpu track data failed");
         return false;
@@ -133,14 +160,53 @@ DPUProcessor::HcclTrackFormat DPUProcessor::LoadHcclTrackData()
     return oriData;
 }
 
-void DPUProcessor::FormatTrackData(const DPUProcessor::TrackFormat &oriData, std::vector<DPUData> &dpuData,
-                                   const ProfTimeRecord &record, const SyscntConversionParams &params)
+std::vector<DpuTaskTrackRow> DPUProcessor::ToTrackSamples(const TrackFormat &oriData)
 {
+    std::vector<DpuTaskTrackRow> samples;
+    samples.reserve(oriData.size());
     for (const auto &row : oriData)
     {
+        // 与 SQL 读取的列序保持一致：
+        // dpu_device_id, thread_id, start_time, end_time, task_type, stream_id, task_id, kernel_name
+        DpuTaskTrackRow sample;
+        std::tie(sample.dpuDeviceId, sample.threadId, sample.startTime, sample.endTime, sample.taskType,
+                 sample.streamId, sample.taskId, sample.kernelName) = row;
+        samples.push_back(sample);
+    }
+    return samples;
+}
+
+std::vector<DpuHcclTrackRow> DPUProcessor::ToHcclTrackSamples(const HcclTrackFormat &oriData)
+{
+    std::vector<DpuHcclTrackRow> samples;
+    samples.reserve(oriData.size());
+    for (const auto &row : oriData)
+    {
+        // 与 SQL 读取的列序保持一致（npu_device_id ... notify_id 共 24 列）
+        samples.push_back(DpuHcclTrackRow{std::get<0>(row),  std::get<1>(row),  std::get<2>(row),  std::get<3>(row),
+                                          std::get<4>(row),  std::get<5>(row),  std::get<6>(row),  std::get<7>(row),
+                                          std::get<8>(row),  std::get<9>(row),  std::get<10>(row), std::get<11>(row),
+                                          std::get<12>(row), std::get<13>(row), std::get<14>(row), std::get<15>(row),
+                                          std::get<16>(row), std::get<17>(row), std::get<18>(row), std::get<19>(row),
+                                          std::get<20>(row), std::get<21>(row), std::get<22>(row), std::get<23>(row)});
+    }
+    return samples;
+}
+
+void DPUProcessor::FormatTrackData(const std::vector<DpuTaskTrackRow> &oriData, std::vector<DPUData> &dpuData,
+                                   const ProfTimeRecord &record, const SyscntConversionParams &params)
+{
+    for (const auto &sample : oriData)
+    {
         DPUData data;
-        std::tie(data.dpuDeviceId, data.threadId, data.timestamp, data.endTime, data.taskType, data.streamId,
-                 data.taskId, data.opName) = row;
+        data.dpuDeviceId = sample.dpuDeviceId;
+        data.threadId = sample.threadId;
+        data.timestamp = sample.startTime;
+        data.endTime = sample.endTime;
+        data.taskType = sample.taskType;
+        data.streamId = sample.streamId;
+        data.taskId = sample.taskId;
+        data.opName = sample.kernelName;
 
         HPFloat startTimestamp = Utils::GetTimeFromHostCnt(data.timestamp, params);
         HPFloat endTimestamp = Utils::GetTimeFromHostCnt(data.endTime, params);
@@ -153,16 +219,36 @@ void DPUProcessor::FormatTrackData(const DPUProcessor::TrackFormat &oriData, std
     }
 }
 
-void DPUProcessor::FormatHcclTrackData(const DPUProcessor::HcclTrackFormat &oriData, std::vector<DPUData> &dpuData,
+void DPUProcessor::FormatHcclTrackData(const std::vector<DpuHcclTrackRow> &oriData, std::vector<DPUData> &dpuData,
                                        const ProfTimeRecord &record, const SyscntConversionParams &params)
 {
-    for (const auto &row : oriData)
+    for (const auto &sample : oriData)
     {
         DPUData data;
-        std::tie(data.npuDeviceId, data.dpuDeviceId, data.threadId, data.timestamp, data.endTime, data.opName,
-                 data.groupName, data.groupNameId, data.localRank, data.remoteRank, data.rankSize, data.srcAddr,
-                 data.dstAddr, data.dataSize, data.streamId, data.taskId, data.aicpuTaskId, data.planeId, data.opType,
-                 data.dataType, data.linkType, data.transportType, data.rdmaType, data.notifyId) = row;
+        data.npuDeviceId = sample.npuDeviceId;
+        data.dpuDeviceId = sample.dpuDeviceId;
+        data.threadId = sample.threadId;
+        data.timestamp = sample.startTime;
+        data.endTime = sample.endTime;
+        data.opName = sample.opName;
+        data.groupName = sample.groupName;
+        data.groupNameId = sample.groupNameId;
+        data.localRank = sample.localRank;
+        data.remoteRank = sample.remoteRank;
+        data.rankSize = sample.rankSize;
+        data.srcAddr = sample.srcAddr;
+        data.dstAddr = sample.dstAddr;
+        data.dataSize = sample.dataSize;
+        data.streamId = sample.streamId;
+        data.taskId = sample.taskId;
+        data.aicpuTaskId = sample.aicpuTaskId;
+        data.planeId = sample.planeId;
+        data.opType = sample.opType;
+        data.dataType = sample.dataType;
+        data.linkType = sample.linkType;
+        data.transportType = sample.transportType;
+        data.rdmaType = sample.rdmaType;
+        data.notifyId = sample.notifyId;
 
         HPFloat startTimestamp = Utils::GetTimeFromHostCnt(data.timestamp, params);
         HPFloat endTimestamp = Utils::GetTimeFromHostCnt(data.endTime, params);

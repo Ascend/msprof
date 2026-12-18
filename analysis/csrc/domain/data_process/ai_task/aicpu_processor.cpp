@@ -47,8 +47,10 @@ double NsToUs(double timeNs) { return timeNs / static_cast<double>(NS_TO_US); }
 
 AicpuProcessor::AicpuProcessor(const std::string &profPath) : DataProcessor(profPath) {}
 
-bool AicpuProcessor::Process(DataInventory &dataInventory)
+bool AicpuProcessor::Process()
 {
+    DataInventory &dataInventory = DataInventory::GetInstance();
+
     bool flag = true;
     std::vector<AicpuSummaryData> summaryData;
     std::vector<AicpuDpData> dpData;
@@ -75,9 +77,9 @@ bool AicpuProcessor::Process(DataInventory &dataInventory)
                      [](const AicpuSummaryData &lhs, const AicpuSummaryData &rhs)
                      { return lhs.timestampNs < rhs.timestampNs; });
 
-    flag = SaveToDataInventory<AicpuSummaryData>(std::move(summaryData), dataInventory, PROCESSOR_NAME_AICPU) && flag;
-    flag = SaveToDataInventory<AicpuDpData>(std::move(dpData), dataInventory, PROCESSOR_NAME_AICPU) && flag;
-    flag = SaveToDataInventory<AicpuMiData>(std::move(miData), dataInventory, PROCESSOR_NAME_AICPU) && flag;
+    flag = SaveToDataInventory<AicpuSummaryData>(std::move(summaryData), PROCESSOR_NAME_AICPU) && flag;
+    flag = SaveToDataInventory<AicpuDpData>(std::move(dpData), PROCESSOR_NAME_AICPU) && flag;
+    flag = SaveToDataInventory<AicpuMiData>(std::move(miData), PROCESSOR_NAME_AICPU) && flag;
     return flag;
 }
 

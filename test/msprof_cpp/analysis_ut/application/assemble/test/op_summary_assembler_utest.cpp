@@ -52,6 +52,8 @@ class OpSummaryAssemblerUTest : public testing::Test
     }
     virtual void SetUp()
     {
+        DataInventory::GetInstance().Reset();
+
         if (File::Check(BASE_PATH))
         {
             File::RemoveDir(BASE_PATH, DEPTH);
@@ -198,8 +200,9 @@ static MetricSummary GenerateMetricSummary()
 TEST_F(OpSummaryAssemblerUTest, ShouldReturnTrueWhenDataNotExist)
 {
     OpSummaryAssembler assembler(PROCESSOR_OP_SUMMARY, PROF_PATH);
-    DataInventory dataInventory;
-    EXPECT_TRUE(assembler.Run(dataInventory));
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
+    EXPECT_TRUE(assembler.Run());
     auto files = File::GetOriginData(RESULT_PATH, {"op_summary"}, {});
     EXPECT_EQ(0ul, files.size());
 }
@@ -207,7 +210,8 @@ TEST_F(OpSummaryAssemblerUTest, ShouldReturnTrueWhenDataNotExist)
 // 非Stars芯片HCCL+Task（L0，L1一样）
 TEST_F(OpSummaryAssemblerUTest, ShouldReturnTrueWhenTaskAndHcclExistWithNoStars)
 {
-    DataInventory dataInventory;
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     std::shared_ptr<AssociatedTaskCollection> associatedTasksPtr;
     std::shared_ptr<std::vector<CommunicationOpData>> opDataS;
     auto associatedTasks = generateAssociatedTaskData();
@@ -217,7 +221,7 @@ TEST_F(OpSummaryAssemblerUTest, ShouldReturnTrueWhenTaskAndHcclExistWithNoStars)
     dataInventory.Inject(std::move(associatedTasksPtr));
     dataInventory.Inject(std::move(opDataS));
     OpSummaryAssembler assembler(PROCESSOR_OP_SUMMARY, PROF_PATH);
-    EXPECT_TRUE(assembler.Run(dataInventory));
+    EXPECT_TRUE(assembler.Run());
     auto files = File::GetOriginData(RESULT_PATH, {"op_summary"}, {});
     EXPECT_EQ(1ul, files.size());
     FileReader reader(files.back());
@@ -235,14 +239,15 @@ TEST_F(OpSummaryAssemblerUTest, ShouldReturnTrueWhenTaskAndHcclExistWithNoStars)
 // Stars芯片HCCL（L0,L1一样）
 TEST_F(OpSummaryAssemblerUTest, ShouldReturnTrueWhenOnlyHcclWithStars)
 {
-    DataInventory dataInventory;
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     std::shared_ptr<std::vector<CommunicationOpData>> opDataS;
     auto opData = GenerateOpData();
     MAKE_SHARED_NO_OPERATION(opDataS, std::vector<CommunicationOpData>, opData);
     dataInventory.Inject(std::move(opDataS));
     OpSummaryAssembler assembler(PROCESSOR_OP_SUMMARY, PROF_PATH);
     MOCKER_CPP(&Context::IsStarsChip).stubs().will(returnValue(true));
-    EXPECT_TRUE(assembler.Run(dataInventory));
+    EXPECT_TRUE(assembler.Run());
     auto files = File::GetOriginData(RESULT_PATH, {"op_summary"}, {});
     EXPECT_EQ(1ul, files.size());
     FileReader reader(files.back());
@@ -258,7 +263,8 @@ TEST_F(OpSummaryAssemblerUTest, ShouldReturnTrueWhenOnlyHcclWithStars)
 // Stars芯片HCCL+Task+Pmu（最长的表头）
 TEST_F(OpSummaryAssemblerUTest, ShouldReturnTrueWhenTaskAndHcclAndPmuExistWithStars)
 {
-    DataInventory dataInventory;
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     std::shared_ptr<AssociatedTaskCollection> associatedTasksPtr;
     std::shared_ptr<std::vector<CommunicationOpData>> opDataS;
     std::shared_ptr<MetricSummary> metricDataS;
@@ -277,7 +283,7 @@ TEST_F(OpSummaryAssemblerUTest, ShouldReturnTrueWhenTaskAndHcclAndPmuExistWithSt
         {"platform_version", "5"},
     };
     MOCKER_CPP(&Context::GetInfoByDeviceId).stubs().will(returnValue(record));
-    EXPECT_TRUE(assembler.Run(dataInventory));
+    EXPECT_TRUE(assembler.Run());
     auto files = File::GetOriginData(RESULT_PATH, {"op_summary"}, {});
     EXPECT_EQ(1ul, files.size());
     FileReader reader(files.back());
@@ -356,10 +362,11 @@ TEST_F(OpSummaryAssemblerUTest, ShouldSortByDeviceIdThenNumericTimestamp)
     }
     std::shared_ptr<AssociatedTaskCollection> associatedTasksPtr;
     MAKE_SHARED_NO_OPERATION(associatedTasksPtr, AssociatedTaskCollection, associatedTasks);
-    DataInventory dataInventory;
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     dataInventory.Inject(std::move(associatedTasksPtr));
     OpSummaryAssembler assembler(PROCESSOR_OP_SUMMARY, PROF_PATH);
-    EXPECT_TRUE(assembler.Run(dataInventory));
+    EXPECT_TRUE(assembler.Run());
     auto files = File::GetOriginData(RESULT_PATH, {"op_summary"}, {});
     ASSERT_EQ(1ul, files.size());
     FileReader reader(files.back());

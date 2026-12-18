@@ -40,8 +40,8 @@ using namespace Analysis::Common;
 namespace
 {
 // InterSoc 表列顺序：l2_buffer_bw_level, mata_bw_level, sys_time
-using InterSocRow = std::tuple<uint32_t, uint32_t, double>;
-using ProcessedData = std::vector<InterSocRow>;
+using InterSocDbRow = std::tuple<uint32_t, uint32_t, double>;
+using ProcessedData = std::vector<InterSocDbRow>;
 
 bool GenerateInterSocData(const std::vector<HalLogData>& source, const DeviceContext& context, ProcessedData& result)
 {
@@ -65,10 +65,12 @@ bool GenerateInterSocData(const std::vector<HalLogData>& source, const DeviceCon
 }
 }  // namespace
 
-uint32_t InterSocPersistence::ProcessEntry(DataInventory& dataInventory, const Context& context)
+uint32_t InterSocPersistence::ProcessEntry(const Context& context)
 {
+    DataInventory& dataInventory = DataInventory::GetInstance();
+
     const auto& deviceContext = static_cast<const DeviceContext&>(context);
-    auto socProfileData = dataInventory.GetPtr<HalSocProfileData>();
+    auto socProfileData = dataInventory.GetPtr<HalSocProfileData>(context.GetDeviceId());
     INFO("start c model inter soc data process");
     if (socProfileData == nullptr)
     {
@@ -100,6 +102,21 @@ uint32_t InterSocPersistence::ProcessEntry(DataInventory& dataInventory, const C
     {
         ERROR("Save InterSoc data failed: %", dbPath);
         return ANALYSIS_ERROR;
+    }
+    // 落库行为不变；额外把结果发布到数据中心，供 export 侧 processor 免去中间库 IO。
+    std::vector<InterSocRow> published;
+    if (!Utils::Reserve(published, data.size()))
+    {
+        ERROR("Reserve for InterSoc published data failed");
+        return ANALYSIS_ERROR;
+    }
+    for (const auto& row : data)
+    {
+        published.push_back({std::get<0>(row), std::get<1>(row), std::get<2>(row)});
+    }
+    if (!dataInventory.Inject(std::make_shared<std::vector<InterSocRow>>(std::move(published)), context.GetDeviceId()))
+    {
+        ERROR("Inject InterSoc data failed, deviceId: %.", context.GetDeviceId());
     }
     return ANALYSIS_OK;
 }

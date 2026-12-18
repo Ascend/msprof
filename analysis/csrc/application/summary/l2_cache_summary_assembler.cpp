@@ -36,8 +36,10 @@ L2CacheSummaryAssembler::L2CacheSummaryAssembler(const std::string &name, const 
     headers_ = {"Device_id", "Stream Id", "Task Id", "Hit Rate", "Victim Rate"};
 }
 
-uint8_t L2CacheSummaryAssembler::AssembleData(Infra::DataInventory &inventory)
+uint8_t L2CacheSummaryAssembler::AssembleData()
 {
+    DataInventory &inventory = DataInventory::GetInstance();
+
     const auto data = inventory.GetPtr<std::vector<Domain::L2CacheSummaryData>>();
     if (!data || data->empty())
     {

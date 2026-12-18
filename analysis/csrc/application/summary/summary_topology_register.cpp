@@ -25,6 +25,8 @@
 #include "analysis/csrc/domain/data_process/system/npu_op_mem_summary_processor.h"
 #include "analysis/csrc/domain/data_process/system/soc_pmu_processor.h"
 #include "analysis/csrc/domain/entities/hal/include/ascend_obj.h"
+#include "analysis/csrc/domain/entities/hal/include/hal_hbm.h"
+#include "analysis/csrc/domain/entities/hal/include/hal_llc_pcie.h"
 #include "analysis/csrc/domain/entities/viewer_data/ai_task/include/aicpu_summary_data.h"
 #include "analysis/csrc/domain/entities/viewer_data/ai_task/include/api_data.h"
 #include "analysis/csrc/domain/entities/viewer_data/ai_task/include/ascend_task_data.h"
@@ -46,7 +48,6 @@
 #include "analysis/csrc/domain/entities/viewer_data/system/include/npu_mem_data.h"
 #include "analysis/csrc/domain/entities/viewer_data/system/include/npu_module_mem_data.h"
 #include "analysis/csrc/domain/entities/viewer_data/system/include/page_fault_data.h"
-#include "analysis/csrc/domain/entities/viewer_data/system/include/pcie_data.h"
 #include "analysis/csrc/domain/entities/viewer_data/system/include/sys_io_data.h"
 #include "analysis/csrc/domain/entities/viewer_data/system/include/ub_data.h"
 
@@ -94,10 +95,10 @@ REGISTER_TOPO_NODE_SEQUENCE(typeid(void), TOPO_NODE(SUMMARY_GENERATION, PROCESSO
                             TOPO_DEPS(TOPO_NODE(DATA_PROCESSING, PROCESSOR_NAME_AICPU)), nullptr);
 REGISTER_TOPO_NODE_DEPENDENT_DATA(TOPO_NODE(SUMMARY_GENERATION, PROCESSOR_NAME_AICPU), std::vector<AicpuSummaryData>,
                                   std::vector<AicpuDpData>, std::vector<AicpuMiData>);
-REGISTER_SIMPLE_SUMMARY_NODE(PROCESSOR_NAME_HBM, std::vector<HbmSummaryData>, PROCESSOR_NAME_HBM);
+REGISTER_SIMPLE_SUMMARY_NODE(PROCESSOR_NAME_HBM, std::vector<HbmBandwidthRow>, PROCESSOR_NAME_HBM);
 REGISTER_SIMPLE_SUMMARY_NODE(PROCESSOR_NAME_DDR, std::vector<DDRData>, PROCESSOR_NAME_DDR);
 REGISTER_SIMPLE_SUMMARY_NODE(PROCESSOR_NAME_HCCS, std::vector<HccsData>, PROCESSOR_NAME_HCCS);
-REGISTER_SIMPLE_SUMMARY_NODE(PROCESSOR_NAME_PCIE, std::vector<PCIeSummaryData>, PROCESSOR_NAME_PCIE);
+REGISTER_SIMPLE_SUMMARY_NODE(PROCESSOR_NAME_PCIE, std::vector<HalPcieData>, PROCESSOR_NAME_PCIE);
 REGISTER_SIMPLE_SUMMARY_NODE(PROCESSOR_NAME_NIC, std::vector<NicReportData>, PROCESSOR_NAME_NIC);
 REGISTER_SIMPLE_SUMMARY_NODE(PROCESSOR_NAME_ROCE, std::vector<RoceReportData>, PROCESSOR_NAME_ROCE);
 REGISTER_SIMPLE_SUMMARY_NODE(PROCESSOR_NAME_DVPP, std::vector<DvppReportData>, PROCESSOR_NAME_DVPP);

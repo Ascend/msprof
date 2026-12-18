@@ -74,8 +74,10 @@ bool ParseLine(const std::string &line, HalNetDevStatsData &data)
 }
 }  // namespace
 
-uint32_t NetDevStatsParser::ProcessEntry(Infra::DataInventory &dataInventory, const Infra::Context &context)
+uint32_t NetDevStatsParser::ProcessEntry(const Infra::Context &context)
 {
+    DataInventory &dataInventory = DataInventory::GetInstance();
+
     const auto &deviceContext = static_cast<const DeviceContext &>(context);
     const std::string dataPath = Utils::File::PathJoin({deviceContext.GetDeviceFilePath(), "data"});
     auto files = Utils::File::GetOriginData(dataPath, {"netdev_stats.data."}, {"done", "complete"});
@@ -105,7 +107,7 @@ uint32_t NetDevStatsParser::ProcessEntry(Infra::DataInventory &dataInventory, co
     }
     std::shared_ptr<std::vector<HalNetDevStatsData>> data;
     MAKE_SHARED_RETURN_VALUE(data, std::vector<HalNetDevStatsData>, ANALYSIS_ERROR, std::move(parsedData));
-    return dataInventory.Inject(std::move(data)) ? ANALYSIS_OK : ANALYSIS_ERROR;
+    return dataInventory.Inject(std::move(data), context.GetDeviceId()) ? ANALYSIS_OK : ANALYSIS_ERROR;
 }
 
 }  // namespace Domain

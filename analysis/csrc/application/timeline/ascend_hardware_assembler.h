@@ -141,11 +141,11 @@ class AscendHardwareAssembler : public StreamTitlesAssembler
     AscendHardwareAssembler();
 
    private:
-    uint8_t AssembleData(DataInventory &dataInventory, const std::string &profPath) override;
+    uint8_t AssembleData(const std::string &profPath) override;
     void GenerateTaskTrace(const std::vector<AscendTaskData> &taskData,
                            const std::vector<BlockDetailData> &blockDetailsData, const std::string &profPath,
                            const LayerInfo &layer, std::unordered_map<uint16_t, uint32_t> &pidMap);
-    void InitData(DataInventory &dataInventory, const std::vector<AscendTaskData> &taskData);
+    void InitData(const std::vector<AscendTaskData> &taskData);
     std::string GetOpName(const AscendTaskData &data);
     std::string GetTaskType(const AscendTaskData &data);
     uint32_t GetPhysicStreamId(const uint32_t streamId);
@@ -153,7 +153,7 @@ class AscendHardwareAssembler : public StreamTitlesAssembler
                                      FlowCategory category = FlowCategory::DEFAULT);
     void GenerateKfcTrace(const std::vector<KfcTurnData> &kfcData, const std::string &profPath, const LayerInfo &layer,
                           std::unordered_map<uint16_t, uint32_t> &pidMap);
-    void GenerateMemcpyAsyncTrace(DataInventory &dataInventory, const std::string &profPath, const LayerInfo &layer,
+    void GenerateMemcpyAsyncTrace(const std::string &profPath, const LayerInfo &layer,
                                   std::unordered_map<uint16_t, uint32_t> &pidMap);
     void GenerateMemcpyAsyncConnectionTrace(const AscendTaskData &data, uint32_t formatPid);
 

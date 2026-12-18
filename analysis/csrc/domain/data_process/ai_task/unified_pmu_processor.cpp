@@ -18,9 +18,11 @@
 #include "analysis/csrc/domain/data_process/ai_task/unified_pmu_processor.h"
 
 #include <algorithm>
+#include <set>
 #include <unordered_set>
 
 #include "analysis/csrc/application/credential/id_pool.h"
+#include "analysis/csrc/domain/entities/hal/include/hal_metric.h"
 #include "analysis/csrc/domain/services/environment/context.h"
 #include "analysis/csrc/infrastructure/dfx/error_code.h"
 #include "analysis/csrc/infrastructure/process/include/process.h"
@@ -75,7 +77,7 @@ struct SampleSummaryData
 
 UnifiedPmuProcessor::UnifiedPmuProcessor(const std::string &profPaths) : DataProcessor(profPaths) {}
 
-bool UnifiedPmuProcessor::Process(DataInventory &dataInventory)
+bool UnifiedPmuProcessor::Process()
 {
     std::string metricMode;
     if (!Context::GetInstance().GetMetricMode(metricMode, profPath_))
@@ -92,13 +94,14 @@ bool UnifiedPmuProcessor::Process(DataInventory &dataInventory)
             WARN("This platformVersion does not support the processing of pmu data.");
             return true;
         }
-        return TaskBasedProcess(dataInventory);
+        return TaskBasedProcess();
     }
-    return SampleBasedProcess(dataInventory);
+    return SampleBasedProcess();
 }
 
-bool UnifiedPmuProcessor::TaskBasedProcess(DataInventory &dataInventory)
+bool UnifiedPmuProcessor::TaskBasedProcess()
 {
+    DataInventory &dataInventory = DataInventory::GetInstance();
     INFO("TaskBasedProcess, dir is %", profPath_);
     auto deviceList = Utils::File::GetFilesWithPrefix(profPath_, DEVICE_PREFIX);
     std::unordered_map<std::string, uint16_t> dbPathAndDeviceIds;
@@ -141,7 +144,9 @@ bool UnifiedPmuProcessor::TaskBasedProcess(DataInventory &dataInventory)
         return false;
     }
 
-    if (!ProcessTaskBasedData(dbPathAndDeviceIds, metricDB, headers, dataInventory))
+    // 数据中心已有的 MetricSummary 交接行在这里一次性取出，设备循环内不再按 deviceId 逐个取。
+    const auto inventory = dataInventory.GetAll<std::vector<MetricSummaryRow>>();
+    if (!ProcessTaskBasedData(dbPathAndDeviceIds, metricDB, headers, inventory))
     {
         ERROR("TaskBasedProcess: process data failed.");
         flag = false;
@@ -180,7 +185,7 @@ std::vector<std::string> UnifiedPmuProcessor::GetAndCheckTableColumns(
 
 bool UnifiedPmuProcessor::ProcessTaskBasedData(const std::unordered_map<std::string, uint16_t> &dbPathAndDeviceIds,
                                                Analysis::Infra::DBInfo &metricDB, std::vector<std::string> &headers,
-                                               DataInventory &dataInventory)
+                                               const std::shared_ptr<const MetricSummaryInventory> &inventory)
 {
     bool flag = true;
     // task-based 场景的 metric_summary 统一带时间列 end_time(C++ chipV4落库与python侧stars落库一致)，
@@ -188,8 +193,65 @@ bool UnifiedPmuProcessor::ProcessTaskBasedData(const std::unordered_map<std::str
     // 按 device 的 ProfTimeRecord 经 GetLocalTime 平移到世界时轴，使每条 metric 行携带所属算子自身的时间，
     // 不按算子四元组单独建表 join。若某张表确实缺 end_time 列，查询会直接失败并报错(符合预期)。
     std::vector<UnifiedTaskPmu> processedData;
+    // 数据中心已有该表行的设备优先用交接数据，其余设备回退读中间库；同一设备只消费一份数据。
+    std::set<uint16_t> servedIds;
+    if (inventory != nullptr)
+    {
+        for (const auto &item : *inventory)
+        {
+            if (item.second == nullptr || item.second->empty())
+            {
+                continue;
+            }
+            const uint16_t deviceId = item.first;
+            Utils::ProfTimeRecord record;
+            if (!Context::GetInstance().GetProfTimeRecordInfo(record, profPath_, deviceId))
+            {
+                ERROR("GetProfTimeRecordInfo failed, profPath is %, device id is %.", profPath_, deviceId);
+                flag = false;
+                continue;
+            }
+            // 交接行的列布局必须与中间库表列一致，否则该设备回退读中间库
+            if (!item.second->front().IsLayoutValid(headers))
+            {
+                WARN("Data center metric summary of deviceId % is not usable, fallback to read DB.", deviceId);
+                continue;
+            }
+            std::vector<UnifiedTaskPmu> devicePmu;
+            bool deviceOk = true;
+            for (const auto &header : headers)
+            {
+                if (INVALID_COLUMN_NAMES.find(header) != INVALID_COLUMN_NAMES.end())
+                {
+                    INFO("This column[%] does not need to be processed.", header);
+                    continue;
+                }
+                OTFormat pmuData;
+                // 与读库路径一致：每个表头各自产出一列，列内按中间库行序（即写方落库顺序）
+                if (!ToOriData(*item.second, headers, header, pmuData) ||
+                    !FormatTaskBasedData(pmuData, devicePmu, header, deviceId, record))
+                {
+                    ERROR("FormatData failed, device id is %, column is %.", deviceId, header);
+                    flag = false;
+                    deviceOk = false;
+                    break;
+                }
+            }
+            if (!deviceOk)
+            {
+                // 该设备交由下面的 DB 回退路径整表重算，避免部分列缺失或同一设备数据被消费两次。
+                continue;
+            }
+            processedData.insert(processedData.end(), devicePmu.begin(), devicePmu.end());
+            servedIds.insert(deviceId);
+        }
+    }
     for (const auto &dbPathAndDeviceId : dbPathAndDeviceIds)
     {
+        if (servedIds.count(dbPathAndDeviceId.second) > 0)
+        {
+            continue;
+        }
         Utils::ProfTimeRecord record;
         if (!Context::GetInstance().GetProfTimeRecordInfo(record, profPath_, dbPathAndDeviceId.second))
         {
@@ -206,7 +268,7 @@ bool UnifiedPmuProcessor::ProcessTaskBasedData(const std::unordered_map<std::str
             }
         }
     }
-    if (!SaveToDataInventory<UnifiedTaskPmu>(std::move(processedData), dataInventory, PROCESSOR_NAME_TASK_PMU_INFO))
+    if (!SaveToDataInventory<UnifiedTaskPmu>(std::move(processedData), PROCESSOR_NAME_TASK_PMU_INFO))
     {
         ERROR("Inject unified task PMU data to data inventory failed");
         return false;
@@ -268,6 +330,29 @@ UnifiedPmuProcessor::OTFormat UnifiedPmuProcessor::GetTaskBasedData(const std::s
         return oriData;
     }
     return oriData;
+}
+
+bool UnifiedPmuProcessor::ToOriData(const std::vector<MetricSummaryRow> &samples,
+                                    const std::vector<std::string> &columnNames, const std::string &columnName,
+                                    OTFormat &oriData)
+{
+    const uint16_t version = Context::GetInstance().GetPlatformVersion(DEFAULT_DEVICE_ID, profPath_);
+    const bool isChipV1 = Context::GetInstance().IsChipV1(version);
+    oriData.reserve(oriData.size() + samples.size());
+    for (const auto &sample : samples)
+    {
+        double value = 0.0;
+        if (!sample.GetColumnValue(columnNames, columnName, value))
+        {
+            ERROR("Data center metric summary can not provide column %.", columnName);
+            return false;
+        }
+        // 列序与 GetTaskBasedData 一致：stream_id, task_id, subtask_id, batch_id, value, end_time；
+        // chipV1 的表里没有 subtask_id 列，原 SQL 用 UINT32_MAX 补齐
+        oriData.emplace_back(sample.streamId, sample.taskId, isChipV1 ? UINT32_MAX : sample.subtaskId, sample.batchId,
+                             value, sample.endTime);
+    }
+    return true;
 }
 
 uint64_t UnifiedPmuProcessor::UpdateColumnName(std::string &columnName)
@@ -339,7 +424,7 @@ bool UnifiedPmuProcessor::FormatTaskBasedData(const OTFormat &oriData, std::vect
     return true;
 }
 
-bool UnifiedPmuProcessor::SampleBasedProcess(DataInventory &dataInventory)
+bool UnifiedPmuProcessor::SampleBasedProcess()
 {
     INFO("SampleBasedProcess, dir is %", profPath_);
     bool flag = true;
@@ -387,12 +472,12 @@ bool UnifiedPmuProcessor::SampleBasedProcess(DataInventory &dataInventory)
         return true;
     }
 
-    if (!SampleBasedTimelineProcess(dbPathTable, dataInventory))
+    if (!SampleBasedTimelineProcess(dbPathTable))
     {
         ERROR("Failed to process sample-based timeline data, fileDir is %.", profPath_);
         flag = false;
     }
-    if (!SampleBasedSummaryProcess(dbPathTable, dataInventory))
+    if (!SampleBasedSummaryProcess(dbPathTable))
     {
         ERROR("Failed to process sample-based summary data, fileDir is %.", profPath_);
         flag = false;
@@ -401,7 +486,7 @@ bool UnifiedPmuProcessor::SampleBasedProcess(DataInventory &dataInventory)
 }
 
 bool UnifiedPmuProcessor::SampleBasedTimelineProcess(
-    const std::unordered_map<std::string, std::tuple<uint16_t, uint64_t>> &dbPathTable, DataInventory &dataInventory)
+    const std::unordered_map<std::string, std::tuple<uint16_t, uint64_t>> &dbPathTable)
 {
     INFO("SampleBasedTimeline");
     bool flag = true;
@@ -437,8 +522,7 @@ bool UnifiedPmuProcessor::SampleBasedTimelineProcess(
                               PROCESSOR_NAME_SAMPLE_PMU_TIMELINE);
     }
 
-    if (!SaveToDataInventory<UnifiedSampleTimelinePmu>(std::move(processedData), dataInventory,
-                                                       PROCESSOR_NAME_SAMPLE_PMU_TIMELINE))
+    if (!SaveToDataInventory<UnifiedSampleTimelinePmu>(std::move(processedData), PROCESSOR_NAME_SAMPLE_PMU_TIMELINE))
     {
         ERROR("SampleBasedTimeline: saveData failed.");
         flag = false;
@@ -521,7 +605,7 @@ bool UnifiedPmuProcessor::FormatSampleBasedTimelineData(const OSTFormat &oriData
 }
 
 bool UnifiedPmuProcessor::SampleBasedSummaryProcess(
-    const std::unordered_map<std::string, std::tuple<uint16_t, uint64_t>> &dbPathTable, DataInventory &dataInventory)
+    const std::unordered_map<std::string, std::tuple<uint16_t, uint64_t>> &dbPathTable)
 {
     INFO("SampleBasedSummary");
     bool flag = true;
@@ -539,8 +623,7 @@ bool UnifiedPmuProcessor::SampleBasedSummaryProcess(
         }
     }
 
-    if (!SaveToDataInventory<UnifiedSampleSummaryPmu>(std::move(processedData), dataInventory,
-                                                      PROCESSOR_NAME_SAMPLE_PMU_SUMMARY))
+    if (!SaveToDataInventory<UnifiedSampleSummaryPmu>(std::move(processedData), PROCESSOR_NAME_SAMPLE_PMU_SUMMARY))
     {
         ERROR("SampleBasedSummary: saveData failed.");
         flag = false;

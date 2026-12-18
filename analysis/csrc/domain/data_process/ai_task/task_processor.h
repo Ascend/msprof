@@ -18,14 +18,15 @@
 #define ANALYSIS_DOMAIN_ASCEND_TASK_PROCESSOR_H
 
 #include "analysis/csrc/domain/data_process/data_processor.h"
+#include "analysis/csrc/domain/entities/hal/include/hal_ai_task.h"
 #include "analysis/csrc/domain/entities/viewer_data/ai_task/include/ascend_task_data.h"
 
 namespace Analysis
 {
 namespace Domain
 {
-// start_time, duration, model_id, index_id, stream_id, task_id, context_id, batch_id, connection_id host_task_type,
-// device_task_type
+// 中间库行（ascend_task.db AscendTask）：start_time, duration, model_id, index_id, stream_id, task_id, context_id,
+// batch_id, connection_id, host_task_type, device_task_type, write_latency
 using OriAscendTaskData = std::vector<std::tuple<double, double, uint32_t, int32_t, uint32_t, uint32_t, uint32_t,
                                                  uint32_t, uint64_t, std::string, std::string, double>>;
 class TaskProcessor : public DataProcessor
@@ -35,11 +36,14 @@ class TaskProcessor : public DataProcessor
     explicit TaskProcessor(const std::string &profPath);
 
    private:
-    bool Process(DataInventory &dataInventory) override;
-    bool ProcessSingleDevice(const std::string &devicePath, std::vector<AscendTaskData> &allProcessedData);
+    bool Process() override;
+    bool ProcessSingleDevice(const std::string &devicePath, bool skipDetailData,
+                             std::vector<AscendTaskData> &allProcessedData);
     OriAscendTaskData LoadData(const DBInfo &ascendTaskDB, const std::string &dbPath);
-    std::vector<AscendTaskData> FormatData(const OriAscendTaskData &oriData, const Utils::ProfTimeRecord &timeRecord,
-                                           const uint16_t deviceId);
+    // 中间库行 -> 数据中心交接结构体：回退读库路径负责转换，与数据中心注入的数据共用同一份 FormatData
+    static std::vector<AscendTaskRow> ToSamples(const OriAscendTaskData &oriData);
+    std::vector<AscendTaskData> FormatData(const std::vector<AscendTaskRow> &samples,
+                                           const Utils::ProfTimeRecord &timeRecord, const uint16_t deviceId);
 
     std::string GetTaskType(const std::string &hostType, const std::string &deviceType, uint16_t platformVersion);
 };

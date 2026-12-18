@@ -17,6 +17,8 @@
  */
 #include "analysis/csrc/domain/data_process/system/sio_processor.h"
 
+#include <set>
+
 #include "analysis/csrc/domain/services/environment/context.h"
 
 namespace Analysis
@@ -36,8 +38,10 @@ const std::unordered_map<uint16_t, std::string> SERIES_V6_MAP{{0, "D-DIE0"}, {2,
 
 SioProcessor::SioProcessor(const std::string &profPath) : DataProcessor(profPath) {}
 
-bool SioProcessor::Process(DataInventory &dataInventory)
+bool SioProcessor::Process()
 {
+    DataInventory &dataInventory = DataInventory::GetInstance();
+
     bool flag = true;
     std::vector<SioData> allProcessedData;
     auto version = Context::GetInstance().GetPlatformVersion(DEFAULT_DEVICE_ID, profPath_);
@@ -55,11 +59,42 @@ bool SioProcessor::Process(DataInventory &dataInventory)
         return true;
     }
     auto deviceList = File::GetFilesWithPrefix(profPath_, DEVICE_PREFIX);
+    // 数据中心已有该类型数据时一次性取出全部设备（不再按 deviceId 逐个查中间库），
+    // 逐设备只做时间对齐与格式化；数据中心没有的设备再回退读中间库。
+    std::set<uint16_t> inventoryDevices;
+    const auto inventoryData = dataInventory.GetAll<std::vector<HalSioBandwidthRow>>();
+    if (inventoryData != nullptr)
+    {
+        for (const auto &item : *inventoryData)
+        {
+            if (item.second == nullptr || item.second->empty())
+            {
+                continue;
+            }
+            LocaltimeContext localtimeContext;
+            localtimeContext.deviceId = item.first;
+            if (!Context::GetInstance().GetProfTimeRecordInfo(localtimeContext.timeRecord, profPath_, item.first))
+            {
+                ERROR("Failed to obtain the time in start_info and end_info, profPath is %, device id is %.", profPath_,
+                      item.first);
+                flag = false;
+                continue;
+            }
+            auto processedData = FormatData(*item.second, localtimeContext);
+            FilterDataByStartTime(processedData, localtimeContext.timeRecord.startTimeNs, PROCESSOR_NAME_SIO);
+            allProcessedData.insert(allProcessedData.end(), processedData.begin(), processedData.end());
+            inventoryDevices.insert(item.first);
+        }
+    }
     for (const auto &devicePath : deviceList)
     {
-        flag = ProcessSingleDevice(devicePath, allProcessedData) && flag;
+        // 解析不出设备号时按「未由数据中心提供」处理，避免与数据中心里的无效键误匹配。
+        const uint16_t inventoryDeviceId = GetDeviceIdByDevicePath(devicePath);
+        const bool servedByInventory =
+            inventoryDeviceId != Analysis::Common::INVALID_DEVICE_ID && inventoryDevices.count(inventoryDeviceId) > 0;
+        flag = ProcessSingleDevice(devicePath, servedByInventory, allProcessedData) && flag;
     }
-    if (!SaveToDataInventory<SioData>(std::move(allProcessedData), dataInventory, PROCESSOR_NAME_SIO))
+    if (!SaveToDataInventory<SioData>(std::move(allProcessedData), PROCESSOR_NAME_SIO))
     {
         flag = false;
         ERROR("Save sio Data To DataInventory failed, profPath is %.", profPath_);
@@ -67,8 +102,14 @@ bool SioProcessor::Process(DataInventory &dataInventory)
     return flag;
 }
 
-bool SioProcessor::ProcessSingleDevice(const std::string &devicePath, std::vector<SioData> &allProcessedData)
+bool SioProcessor::ProcessSingleDevice(const std::string &devicePath, bool skipDetailData,
+                                       std::vector<SioData> &allProcessedData)
 {
+    if (skipDetailData)
+    {
+        // 明细已由数据中心提供，无需再访问中间库。
+        return true;
+    }
     LocaltimeContext localtimeContext;
     localtimeContext.deviceId = GetDeviceIdByDevicePath(devicePath);
     if (localtimeContext.deviceId == INVALID_DEVICE_ID)
@@ -108,7 +149,7 @@ bool SioProcessor::ProcessSingleDevice(const std::string &devicePath, std::vecto
         ERROR("Get % data failed, profPath is %, device is %", sioDB.tableName, profPath_, localtimeContext.deviceId);
         return false;
     }
-    auto processedData = FormatData(oriData, localtimeContext);
+    auto processedData = FormatData(ToSamples(oriData), localtimeContext);
     if (processedData.empty())
     {
         ERROR("Format sio data error, dbPath is %.", dbPath);
@@ -131,11 +172,26 @@ SioProcessor::OriSioData SioProcessor::LoadData(const DBInfo &sioDB)
     return oriData;
 }
 
-std::vector<SioData> SioProcessor::FormatData(const SioProcessor::OriSioData &oriData,
+std::vector<HalSioBandwidthRow> SioProcessor::ToSamples(const SioProcessor::OriSioData &oriData)
+{
+    std::vector<HalSioBandwidthRow> samples;
+    samples.reserve(oriData.size());
+    for (const auto &row : oriData)
+    {
+        HalSioBandwidthRow sample;
+        std::tie(sample.accId, sample.timestamp, sample.bandwidth[0], sample.bandwidth[1], sample.bandwidth[2],
+                 sample.bandwidth[3], sample.bandwidth[4], sample.bandwidth[5], sample.bandwidth[6],
+                 sample.bandwidth[7]) = row;
+        samples.emplace_back(std::move(sample));
+    }
+    return samples;
+}
+
+std::vector<SioData> SioProcessor::FormatData(const std::vector<HalSioBandwidthRow> &samples,
                                               const LocaltimeContext &localtimeContext)
 {
     std::vector<SioData> formatData;
-    if (!Reserve(formatData, oriData.size()))
+    if (!Reserve(formatData, samples.size()))
     {
         ERROR("Reserve for sio data failed, profPath is %, deviceId is %.", profPath_, localtimeContext.deviceId);
         return formatData;
@@ -143,19 +199,18 @@ std::vector<SioData> SioProcessor::FormatData(const SioProcessor::OriSioData &or
     SioData tempData;
     tempData.deviceId = localtimeContext.deviceId;
     std::unordered_map<uint16_t, double> timestampMap;
-    double oriTimestamp;
-    uint32_t reqRxDataSize;
-    uint32_t rspRxDataSize;
-    uint32_t snpRxDataSize;
-    uint32_t datRxDataSize;
-    uint32_t reqTxDataSize;
-    uint32_t rspTxDataSize;
-    uint32_t snpTxDataSize;
-    uint32_t datTxDataSize;
-    for (const auto &row : oriData)
+    for (const auto &sample : samples)
     {
-        std::tie(tempData.dieId, oriTimestamp, reqRxDataSize, rspRxDataSize, snpRxDataSize, datRxDataSize,
-                 reqTxDataSize, rspTxDataSize, snpTxDataSize, datTxDataSize) = row;
+        tempData.dieId = sample.accId;
+        const double oriTimestamp = sample.timestamp;
+        const uint32_t reqRxDataSize = sample.bandwidth[0];
+        const uint32_t rspRxDataSize = sample.bandwidth[1];
+        const uint32_t snpRxDataSize = sample.bandwidth[2];
+        const uint32_t datRxDataSize = sample.bandwidth[3];
+        const uint32_t reqTxDataSize = sample.bandwidth[4];
+        const uint32_t rspTxDataSize = sample.bandwidth[5];
+        const uint32_t snpTxDataSize = sample.bandwidth[6];
+        const uint32_t datTxDataSize = sample.bandwidth[7];
         if (seriesMap_.find(tempData.dieId) != seriesMap_.end())
         {
             tempData.name = seriesMap_[tempData.dieId];

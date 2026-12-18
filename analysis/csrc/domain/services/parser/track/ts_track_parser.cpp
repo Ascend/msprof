@@ -76,12 +76,13 @@ uint32_t TsTrackParser::ParseDataItem(uint8_t *binaryData, uint32_t binaryDataSi
     return ANALYSIS_ERROR;
 }
 
-uint32_t TsTrackParser::ParseData(DataInventory &dataInventory, const Infra::Context &context)
+uint32_t TsTrackParser::ParseData(const Infra::Context &context)
 {
+    DataInventory &dataInventory = DataInventory::GetInstance();
     auto trunkSize = this->GetTrunkSize();
     auto structCount = this->binaryDataSize / trunkSize;
     int stat{ANALYSIS_OK};
-    auto streamExpandSpec = dataInventory.GetPtr<StreamExpandSpec>();
+    auto streamExpandSpec = dataInventory.GetPtr<StreamExpandSpec>(Common::HOST_ID);
     uint16_t expandStatus =
         streamExpandSpec != nullptr && streamExpandSpec->expandStatus ? streamExpandSpec->expandStatus : 0;
     const auto &deviceContext = static_cast<const DeviceContext &>(context);
@@ -111,7 +112,7 @@ uint32_t TsTrackParser::ParseData(DataInventory &dataInventory, const Infra::Con
     }
     std::shared_ptr<std::vector<HalTrackData>> data;
     MAKE_SHARED_RETURN_VALUE(data, std::vector<HalTrackData>, ANALYSIS_ERROR, std::move(halUniData_));
-    dataInventory.Inject(std::move(data));
+    dataInventory.Inject(std::move(data), DeviceId());
     return stat;
 }
 

@@ -17,6 +17,7 @@
 #define ANALYSIS_DOMAIN_SIO_PROCESSOR_H
 
 #include "analysis/csrc/domain/data_process/data_processor.h"
+#include "analysis/csrc/domain/entities/hal/include/hal_log.h"
 #include "analysis/csrc/domain/entities/viewer_data/system/include/sio_data.h"
 
 namespace Analysis
@@ -37,10 +38,14 @@ class SioProcessor : public DataProcessor
     explicit SioProcessor(const std::string &profPath);
 
    private:
-    bool Process(DataInventory &dataInventory) override;
-    bool ProcessSingleDevice(const std::string &devicePath, std::vector<SioData> &allProcessedData);
+    bool Process() override;
+    bool ProcessSingleDevice(const std::string &devicePath, bool skipDetailData,
+                             std::vector<SioData> &allProcessedData);
     OriSioData LoadData(const DBInfo &sioDB);
-    std::vector<SioData> FormatData(const OriSioData &oriData, const LocaltimeContext &localtimeContext);
+    // 中间库行 -> 业务结构体，供 DB 回退路径复用同一份 FormatData
+    static std::vector<HalSioBandwidthRow> ToSamples(const OriSioData &oriData);
+    std::vector<SioData> FormatData(const std::vector<HalSioBandwidthRow> &samples,
+                                    const LocaltimeContext &localtimeContext);
 
    private:
     std::unordered_map<uint16_t, std::string> seriesMap_;

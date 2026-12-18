@@ -43,6 +43,48 @@ const LLcDataFormat LLC_DATA = {{0, 3, 1746926653520, 0.24780535338553, 46125.86
                                 {0, 3, 1746965912520, 0.17953667953668, 108.06976900349181},
                                 {0, 3, 1746984498520, 0.19827586206897, 97.30946680296998},
                                 {0, 3, 1747003061520, 0.18028169014085, 74.70337499326618}};
+
+// 数据中心命中用例自己建立 device_info 的 mock，保证每个用例可单独运行、不依赖其它用例残留的 mock
+nlohmann::json MakeLlcDeviceInfo()
+{
+    nlohmann::json record = {
+        {"startCollectionTimeBegin", "1701069323851824"},
+        {"endCollectionTimeEnd", "1701069338041681"},
+        {"startClockMonotonicRaw", "36470610791630"},
+        {"hostMonotonic", "36471130547330"},
+        {"devMonotonic", "36471130547330"},
+        {"CPU", {{{"Frequency", "100.000000"}}}},
+        {"llc_profiling", "read"},
+        {"platform_version", "5"},
+    };
+    return record;
+}
+
+void StubLlcDeviceInfo()
+{
+    nlohmann::json record = MakeLlcDeviceInfo();
+    MOCKER_CPP(&Context::GetInfoByDeviceId).reset();
+    MOCKER_CPP(&Context::GetInfoByDeviceId).stubs().will(returnValue(record));
+}
+
+// 中间库行(device_id, l3tid, timestamp, hitrate, throughput) -> 数据中心交接结构体；
+// 与 LoadData 的读法保持一致，保证两条路径拿到完全相同的输入。
+std::vector<LlcMetricData> ToLlcSamples(const LLcDataFormat &rows, uint32_t deviceId)
+{
+    std::vector<LlcMetricData> samples;
+    samples.reserve(rows.size());
+    for (const auto &row : rows)
+    {
+        LlcMetricData sample;
+        sample.deviceId = deviceId;
+        sample.l3tid = std::get<1>(row);
+        sample.timestamp = std::get<2>(row);
+        sample.hitRate = std::get<3>(row);
+        sample.throughput = std::get<4>(row);
+        samples.emplace_back(sample);
+    }
+    return samples;
+}
 }  // namespace
 class LLcProcessorUTest : public testing::Test
 {
@@ -88,13 +130,16 @@ class LLcProcessorUTest : public testing::Test
 
 TEST_F(LLcProcessorUTest, TestRunShouldReturnTrueWhenRunSuccess)
 {
+    DataInventory::GetInstance().Reset();
     auto processor = LLcProcessor(PROF_DIR);
-    DataInventory dataInventory;
-    EXPECT_TRUE(processor.Run(dataInventory, PROCESSOR_NAME_LLC));
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
+    EXPECT_TRUE(processor.Run(PROCESSOR_NAME_LLC));
 }
 
 TEST_F(LLcProcessorUTest, SummaryAverageUsesOneVotePerLlcId)
 {
+    DataInventory::GetInstance().Reset();
     const std::string profPath = File::PathJoin({LLC_DIR, "PROF_summary_average"});
     const std::string devicePath = File::PathJoin({profPath, DEVICE_SUFFIX});
     const std::string sqlitePath = File::PathJoin({devicePath, SQLITE});
@@ -112,8 +157,9 @@ TEST_F(LLcProcessorUTest, SummaryAverageUsesOneVotePerLlcId)
     ASSERT_TRUE(runner.InsertData(TABLE_NAME, rows));
 
     LLcProcessor processor(profPath);
-    DataInventory inventory;
-    ASSERT_TRUE(processor.Run(inventory, PROCESSOR_NAME_LLC));
+    DataInventory& inventory = DataInventory::GetInstance();
+    inventory.Reset();
+    ASSERT_TRUE(processor.Run(PROCESSOR_NAME_LLC));
     const auto summary = inventory.GetPtr<std::vector<LLcSummaryData>>();
     ASSERT_NE(nullptr, summary);
     ASSERT_EQ(4UL, summary->size());
@@ -132,6 +178,7 @@ TEST_F(LLcProcessorUTest, SummaryAverageUsesOneVotePerLlcId)
 
 TEST_F(LLcProcessorUTest, ShouldPreserveLlcIdsAcrossUint8Boundary)
 {
+    DataInventory::GetInstance().Reset();
     const std::string profPath = File::PathJoin({LLC_DIR, "PROF_llc_id_boundary"});
     const std::string devicePath = File::PathJoin({profPath, DEVICE_SUFFIX});
     const std::string sqlitePath = File::PathJoin({devicePath, SQLITE});
@@ -147,8 +194,9 @@ TEST_F(LLcProcessorUTest, ShouldPreserveLlcIdsAcrossUint8Boundary)
                                               }));
 
     LLcProcessor processor(profPath);
-    DataInventory inventory;
-    ASSERT_TRUE(processor.Run(inventory, PROCESSOR_NAME_LLC));
+    DataInventory& inventory = DataInventory::GetInstance();
+    inventory.Reset();
+    ASSERT_TRUE(processor.Run(PROCESSOR_NAME_LLC));
     const auto summary = inventory.GetPtr<std::vector<LLcSummaryData>>();
     ASSERT_NE(nullptr, summary);
     ASSERT_EQ(3UL, summary->size());
@@ -160,6 +208,7 @@ TEST_F(LLcProcessorUTest, ShouldPreserveLlcIdsAcrossUint8Boundary)
 
 TEST_F(LLcProcessorUTest, ShouldNotGenerateSummaryWhenOnlyAnotherDeviceHasMetrics)
 {
+    DataInventory::GetInstance().Reset();
     const std::string profPath = File::PathJoin({LLC_DIR, "PROF_other_device_only"});
     const std::string devicePath = File::PathJoin({profPath, DEVICE_SUFFIX});
     const std::string sqlitePath = File::PathJoin({devicePath, SQLITE});
@@ -172,14 +221,16 @@ TEST_F(LLcProcessorUTest, ShouldNotGenerateSummaryWhenOnlyAnotherDeviceHasMetric
     ASSERT_TRUE(runner.InsertData(TABLE_NAME, LLcDataFormat{{1, 0, 1746926653520, 0.5, 100}}));
 
     LLcProcessor processor(profPath);
-    DataInventory inventory;
-    EXPECT_FALSE(processor.Run(inventory, PROCESSOR_NAME_LLC));
+    DataInventory& inventory = DataInventory::GetInstance();
+    inventory.Reset();
+    EXPECT_FALSE(processor.Run(PROCESSOR_NAME_LLC));
     EXPECT_EQ(nullptr, inventory.GetPtr<std::vector<LLcSummaryData>>());
     EXPECT_TRUE(File::RemoveDir(profPath, 0));
 }
 
 TEST_F(LLcProcessorUTest, ShouldFailWhenLlcMetricsQueryFails)
 {
+    DataInventory::GetInstance().Reset();
     const std::string profPath = File::PathJoin({LLC_DIR, "PROF_invalid_metrics"});
     const std::string devicePath = File::PathJoin({profPath, DEVICE_SUFFIX});
     const std::string sqlitePath = File::PathJoin({devicePath, SQLITE});
@@ -190,62 +241,71 @@ TEST_F(LLcProcessorUTest, ShouldFailWhenLlcMetricsQueryFails)
     ASSERT_TRUE(runner.UpdateData("CREATE TABLE LLCMetrics (device_id INTEGER)"));
 
     LLcProcessor processor(profPath);
-    DataInventory inventory;
-    EXPECT_FALSE(processor.Run(inventory, PROCESSOR_NAME_LLC));
+    DataInventory& inventory = DataInventory::GetInstance();
+    inventory.Reset();
+    EXPECT_FALSE(processor.Run(PROCESSOR_NAME_LLC));
     EXPECT_EQ(nullptr, inventory.GetPtr<std::vector<LLcSummaryData>>());
     EXPECT_TRUE(File::RemoveDir(profPath, 0));
 }
 
 TEST_F(LLcProcessorUTest, TestRunShouldReturnFalseWhenProcessorFail)
 {
+    DataInventory::GetInstance().Reset();
     auto processor = LLcProcessor(PROF_DIR);
-    DataInventory dataInventory;
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     MOCKER_CPP(&Context::GetProfTimeRecordInfo).stubs().will(returnValue(false));
-    EXPECT_FALSE(processor.Run(dataInventory, PROCESSOR_NAME_LLC));
+    EXPECT_FALSE(processor.Run(PROCESSOR_NAME_LLC));
     MOCKER_CPP(&Context::GetProfTimeRecordInfo).reset();
     // make DBRunner shared ptr failed
     MOCKER_CPP(&DBInfo::ConstructDBRunner).stubs().will(returnValue(false));
-    EXPECT_FALSE(processor.Run(dataInventory, PROCESSOR_NAME_LLC));
+    EXPECT_FALSE(processor.Run(PROCESSOR_NAME_LLC));
     MOCKER_CPP(&DBInfo::ConstructDBRunner).reset();
     // db里面表不存在
     MOCKER_CPP(&DataProcessor::CheckPathAndTable).stubs().will(returnValue(CHECK_FAILED));
-    EXPECT_FALSE(processor.Run(dataInventory, PROCESSOR_NAME_LLC));
+    EXPECT_FALSE(processor.Run(PROCESSOR_NAME_LLC));
     MOCKER_CPP(&DataProcessor::CheckPathAndTable).reset();
 
     MOCKER_CPP(&DataProcessor::SaveToDataInventory<LLcData>).stubs().will(returnValue(false));
-    EXPECT_FALSE(processor.Run(dataInventory, PROCESSOR_NAME_LLC));
+    EXPECT_FALSE(processor.Run(PROCESSOR_NAME_LLC));
     MOCKER_CPP(&DataProcessor::SaveToDataInventory<LLcData>).reset();
 }
 
 TEST_F(LLcProcessorUTest, TestRunShouldReturnFalseWhenProcessSingleDeviceFailed)
 {
+    DataInventory::GetInstance().Reset();
     auto processor = LLcProcessor(PROF_DIR);
-    DataInventory dataInventory;
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
 
     MOCKER_CPP(&Utils::GetDeviceIdByDevicePath).stubs().will(returnValue(static_cast<uint16_t>(UINT16_MAX)));
-    EXPECT_FALSE(processor.Run(dataInventory, PROCESSOR_NAME_LLC));
+    EXPECT_FALSE(processor.Run(PROCESSOR_NAME_LLC));
     MOCKER_CPP(&Utils::GetDeviceIdByDevicePath).reset();
 }
 
 TEST_F(LLcProcessorUTest, TestFormatDataShouldReturnFalseWhenProcessDataFailed)
 {
+    DataInventory::GetInstance().Reset();
     auto processor = LLcProcessor(PROF_DIR);
-    DataInventory dataInventory;
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     // LoadData failed
     MOCKER_CPP(&OriLLcData::empty).stubs().will(returnValue(true));
-    EXPECT_FALSE(processor.Run(dataInventory, PROCESSOR_NAME_LLC));
+    EXPECT_FALSE(processor.Run(PROCESSOR_NAME_LLC));
     MOCKER_CPP(&OriLLcData::empty).reset();
     // Reserve failed
     Analysis::Test::StubReserveFailureForVector<std::vector<LLcData>>();
-    EXPECT_FALSE(processor.Run(dataInventory, PROCESSOR_NAME_LLC));
+    EXPECT_FALSE(processor.Run(PROCESSOR_NAME_LLC));
     Analysis::Test::ResetReserveFailureForVector<std::vector<LLcData>>();
 }
 
 TEST_F(LLcProcessorUTest, TestRunShouldScaleSummaryHitRateByPercentagePerLlcId)
 {
+    DataInventory::GetInstance().Reset();
     auto processor = LLcProcessor(PROF_DIR);
-    DataInventory dataInventory;
-    ASSERT_TRUE(processor.Run(dataInventory, PROCESSOR_NAME_LLC));
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
+    ASSERT_TRUE(processor.Run(PROCESSOR_NAME_LLC));
     auto res = dataInventory.GetPtr<std::vector<LLcSummaryData>>();
     ASSERT_NE(res, nullptr);
     // 第一行为全表均值，其后每个 l3tid 一行
@@ -273,6 +333,7 @@ TEST_F(LLcProcessorUTest, TestRunShouldScaleSummaryHitRateByPercentagePerLlcId)
 
 TEST_F(LLcProcessorUTest, TestRunShouldScaleDetailHitRateByPercentage)
 {
+    DataInventory::GetInstance().Reset();
     const auto profile = File::PathJoin({LLC_DIR, "PROF_detail"});
     const auto device = File::PathJoin({profile, DEVICE_SUFFIX});
     const auto sqliteDir = File::PathJoin({device, SQLITE});
@@ -292,8 +353,9 @@ TEST_F(LLcProcessorUTest, TestRunShouldScaleDetailHitRateByPercentage)
     ASSERT_TRUE(dbRunner->InsertData(TABLE_NAME, detailData));
 
     auto processor = LLcProcessor(profile);
-    DataInventory dataInventory;
-    ASSERT_TRUE(processor.Run(dataInventory, PROCESSOR_NAME_LLC));
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
+    ASSERT_TRUE(processor.Run(PROCESSOR_NAME_LLC));
     auto res = dataInventory.GetPtr<std::vector<LLcData>>();
     ASSERT_NE(res, nullptr);
     ASSERT_EQ(res->size(), detailData.size());
@@ -308,4 +370,111 @@ TEST_F(LLcProcessorUTest, TestRunShouldScaleDetailHitRateByPercentage)
     // 明细时间戳应落在采集开始时间之后，否则会被过滤丢弃
     EXPECT_GT((*res)[0].timestamp, 1701069323851824000ULL);
     EXPECT_TRUE(File::RemoveDir(profile, 0));
+}
+
+// P0：数据中心命中路径与中间库回退路径的输出必须逐字段一致（明细 + 汇总）
+TEST_F(LLcProcessorUTest, InventoryHitMatchesDbPath)
+{
+    DataInventory::GetInstance().Reset();
+    StubLlcDeviceInfo();
+    const std::string profPath = File::PathJoin({LLC_DIR, "PROF_inventory_hit"});
+    const std::string devicePath = File::PathJoin({profPath, DEVICE_SUFFIX});
+    const std::string sqlitePath = File::PathJoin({devicePath, SQLITE});
+    ASSERT_TRUE(File::CreateDir(profPath));
+    ASSERT_TRUE(File::CreateDir(devicePath));
+    ASSERT_TRUE(File::CreateDir(sqlitePath));
+    auto database = std::make_shared<LLCDB>();
+    DBRunner runner(File::PathJoin({sqlitePath, DB_SUFFIX}));
+    ASSERT_TRUE(runner.CreateTable(TABLE_NAME, database->GetTableCols(TABLE_NAME)));
+    // timestamp 需晚于采集开始时间(1701069323851824000ns)，否则会被 FilterDataByStartTime 全部过滤掉
+    const double baseTs = 1701069400000000000.0;
+    const LLcDataFormat rows = {{0, 3, baseTs, 0.25, 100.0},
+                                {0, 3, baseTs + 1024, 0.5, 200.0},
+                                {0, 4, baseTs + 2048, 0.125, 300.0}};
+    ASSERT_TRUE(runner.InsertData(TABLE_NAME, rows));
+
+    // 1) 中间库回退路径基线
+    LLcProcessor dbProcessor(profPath);
+    DataInventory& dbInventory = DataInventory::GetInstance();
+    dbInventory.Reset();
+    ASSERT_TRUE(dbProcessor.Run(PROCESSOR_NAME_LLC));
+    const auto dbDetail = dbInventory.GetPtr<std::vector<LLcData>>();
+    const auto dbSummary = dbInventory.GetPtr<std::vector<LLcSummaryData>>();
+    ASSERT_NE(nullptr, dbDetail);
+    ASSERT_NE(nullptr, dbSummary);
+    ASSERT_EQ(rows.size(), dbDetail->size());
+    ASSERT_FALSE(dbSummary->empty());
+
+    // 2) 数据中心命中路径：注入与中间库完全相同的数据
+    const uint16_t deviceId = GetDeviceIdByDevicePath(devicePath);
+    ASSERT_EQ(static_cast<uint16_t>(0), deviceId);
+    auto samples = std::make_shared<std::vector<LlcMetricData>>(ToLlcSamples(rows, deviceId));
+    DataInventory& dcInventory = DataInventory::GetInstance();
+    dcInventory.Reset();
+    ASSERT_TRUE(dcInventory.Inject(std::move(samples), deviceId));
+    LLcProcessor dcProcessor(profPath);
+    ASSERT_TRUE(dcProcessor.Run(PROCESSOR_NAME_LLC));
+    const auto dcDetail = dcInventory.GetPtr<std::vector<LLcData>>();
+    const auto dcSummary = dcInventory.GetPtr<std::vector<LLcSummaryData>>();
+    ASSERT_NE(nullptr, dcDetail);
+    ASSERT_NE(nullptr, dcSummary);
+
+    ASSERT_EQ(dbDetail->size(), dcDetail->size());
+    for (std::size_t i = 0; i < dbDetail->size(); ++i)
+    {
+        const auto &expected = dbDetail->at(i);
+        const auto &actual = dcDetail->at(i);
+        EXPECT_EQ(expected.timestamp, actual.timestamp);
+        EXPECT_EQ(expected.deviceId, actual.deviceId);
+        EXPECT_EQ(expected.llcID, actual.llcID);
+        EXPECT_DOUBLE_EQ(expected.hitRate, actual.hitRate);
+        EXPECT_DOUBLE_EQ(expected.throughput, actual.throughput);
+        EXPECT_EQ(expected.mode, actual.mode);
+    }
+
+    ASSERT_EQ(dbSummary->size(), dcSummary->size());
+    for (std::size_t i = 0; i < dbSummary->size(); ++i)
+    {
+        const auto &expected = dbSummary->at(i);
+        const auto &actual = dcSummary->at(i);
+        EXPECT_EQ(expected.isAverage, actual.isAverage);
+        EXPECT_EQ(expected.llcId, actual.llcId);
+        EXPECT_EQ(expected.deviceId, actual.deviceId);
+        EXPECT_DOUBLE_EQ(expected.hitRate, actual.hitRate);
+        EXPECT_DOUBLE_EQ(expected.throughput, actual.throughput);
+        EXPECT_EQ(expected.mode, actual.mode);
+    }
+    EXPECT_TRUE(File::RemoveDir(profPath, 0));
+}
+
+// P1：注入命中后即使中间库文件不存在，Run 仍应成功且输出非空（证明没有依赖 DB）
+TEST_F(LLcProcessorUTest, InventoryHitOmitsDbRead)
+{
+    DataInventory::GetInstance().Reset();
+    StubLlcDeviceInfo();
+    const std::string profPath = File::PathJoin({LLC_DIR, "PROF_inventory_hit_no_db"});
+    const std::string devicePath = File::PathJoin({profPath, DEVICE_SUFFIX});
+    ASSERT_TRUE(File::CreateDir(profPath));
+    ASSERT_TRUE(File::CreateDir(devicePath));
+    // 故意不建 sqlite/llc.db
+    const std::string dbPath = File::PathJoin({devicePath, SQLITE, DB_SUFFIX});
+    ASSERT_FALSE(File::Exist(dbPath));
+
+    const uint16_t deviceId = GetDeviceIdByDevicePath(devicePath);
+    const double baseTs = 1701069400000000000.0;
+    const LLcDataFormat rows = {{0, 3, baseTs, 0.25, 100.0}, {0, 3, baseTs + 1024, 0.5, 200.0}};
+    auto samples = std::make_shared<std::vector<LlcMetricData>>(ToLlcSamples(rows, deviceId));
+    DataInventory& inventory = DataInventory::GetInstance();
+    inventory.Reset();
+    ASSERT_TRUE(inventory.Inject(std::move(samples), deviceId));
+
+    LLcProcessor processor(profPath);
+    EXPECT_TRUE(processor.Run(PROCESSOR_NAME_LLC));
+    const auto detail = inventory.GetPtr<std::vector<LLcData>>();
+    const auto summary = inventory.GetPtr<std::vector<LLcSummaryData>>();
+    ASSERT_NE(nullptr, detail);
+    ASSERT_NE(nullptr, summary);
+    EXPECT_EQ(rows.size(), detail->size());
+    EXPECT_FALSE(summary->empty());
+    EXPECT_TRUE(File::RemoveDir(profPath, 0));
 }

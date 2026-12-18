@@ -43,6 +43,8 @@ class SocPmuProcessorUTest : public testing::Test
 
     void SetUp() override
     {
+        Infra::DataInventory::GetInstance().Reset();
+
         ASSERT_TRUE(Utils::File::CreateDir(root));
         ASSERT_TRUE(Utils::File::CreateDir(root + "/device_0"));
         ASSERT_TRUE(Utils::File::CreateDir(root + "/device_0/sqlite"));
@@ -75,8 +77,9 @@ class SocPmuProcessorUTest : public testing::Test
     void ExpectRows(const std::vector<std::vector<std::string>> &rows, bool hasNames)
     {
         SocPmuProcessor processor(root);
-        Infra::DataInventory inventory;
-        ASSERT_TRUE(processor.Run(inventory, Application::PROCESSOR_NAME_SOC_PMU));
+        Infra::DataInventory& inventory = Infra::DataInventory::GetInstance();
+        inventory.Reset();
+        ASSERT_TRUE(processor.Run(Application::PROCESSOR_NAME_SOC_PMU));
         const auto data = inventory.GetPtr<std::vector<SocPmuSummaryData>>();
         ASSERT_NE(nullptr, data);
         ASSERT_EQ(1U, data->size());
@@ -88,8 +91,9 @@ class SocPmuProcessorUTest : public testing::Test
     void ExpectNoData()
     {
         SocPmuProcessor processor(root);
-        Infra::DataInventory inventory;
-        EXPECT_TRUE(processor.Run(inventory, Application::PROCESSOR_NAME_SOC_PMU));
+        Infra::DataInventory& inventory = Infra::DataInventory::GetInstance();
+        inventory.Reset();
+        EXPECT_TRUE(processor.Run(Application::PROCESSOR_NAME_SOC_PMU));
         EXPECT_EQ(nullptr, inventory.GetPtr<std::vector<SocPmuSummaryData>>());
     }
 };
@@ -129,8 +133,9 @@ TEST_F(SocPmuProcessorUTest, KeepsRowsAndOpNamesSeparatedAcrossDevices)
     ASSERT_TRUE(WriteSummary("device_1", {{1, 2, 0.6, 0.4}}));
     ASSERT_TRUE(WriteOps("host", {{"device_zero", 2, 1, 0}, {"device_one", 2, 1, 1}}));
     SocPmuProcessor processor(root);
-    Infra::DataInventory inventory;
-    ASSERT_TRUE(processor.Run(inventory, Application::PROCESSOR_NAME_SOC_PMU));
+    Infra::DataInventory& inventory = Infra::DataInventory::GetInstance();
+    inventory.Reset();
+    ASSERT_TRUE(processor.Run(Application::PROCESSOR_NAME_SOC_PMU));
     const auto data = inventory.GetPtr<std::vector<SocPmuSummaryData>>();
     ASSERT_NE(nullptr, data);
     ASSERT_EQ(2U, data->size());
@@ -170,8 +175,9 @@ TEST_F(SocPmuProcessorUTest, InvalidSummarySchemaFailsWithoutInjectingData)
                                       {"hit_rate", Infra::SQL_NUMERIC_TYPE}};
     ASSERT_TRUE(db.CreateTable("SocPmuSummary", columns));
     SocPmuProcessor processor(root);
-    Infra::DataInventory inventory;
-    EXPECT_FALSE(processor.Run(inventory, Application::PROCESSOR_NAME_SOC_PMU));
+    Infra::DataInventory& inventory = Infra::DataInventory::GetInstance();
+    inventory.Reset();
+    EXPECT_FALSE(processor.Run(Application::PROCESSOR_NAME_SOC_PMU));
     EXPECT_EQ(nullptr, inventory.GetPtr<std::vector<SocPmuSummaryData>>());
 }
 }  // namespace

@@ -44,7 +44,7 @@ class AicpuProcessor : public DataProcessor
     explicit AicpuProcessor(const std::string &profPath);
 
    private:
-    bool Process(DataInventory &dataInventory) override;
+    bool Process() override;
     bool ProcessSingleDevice(const std::string &devicePath, std::vector<AicpuSummaryData> &summaryData,
                              std::vector<AicpuDpData> &dpData, std::vector<AicpuMiData> &miData);
     bool LoadAiCpuData(const std::string &devicePath, uint16_t deviceId, const Utils::ProfTimeRecord &timeRecord,

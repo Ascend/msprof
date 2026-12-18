@@ -16,6 +16,7 @@
 #ifndef ANALYSIS_CSRC_VIEWER_DATABASE_MODEL_NAME_DB_DUMPER_H
 #define ANALYSIS_CSRC_VIEWER_DATABASE_MODEL_NAME_DB_DUMPER_H
 
+#include "analysis/csrc/domain/entities/hal/include/hal_host_ge.h"
 #include "analysis/csrc/domain/services/persistence/host/base_dumper.h"
 #include "analysis/csrc/infrastructure/utils/parser_struct.h"
 
@@ -29,8 +30,17 @@ class ModelNameDBDumper : public BaseDumper<ModelNameDBDumper>
     using GraphIdMaps = std::vector<std::shared_ptr<ParserAdditionalInfo>>;
 
    public:
-    explicit ModelNameDBDumper(const std::string &hostFilePath);
+    // publishInventory 为是否把落库行同步发布到数据中心（false：仅解析不分析、单测等场景不发布）；
+    // ge_model_info.db ModelName 整个 profile 只有一份，发布键固定为 Common::HOST_ID。
+    explicit ModelNameDBDumper(const std::string &hostFilePath, bool publishInventory = false);
+    // 落库（INSERT 语句与 BaseDumper 完全一致）并在落库成功后把同一批行发布到数据中心。
+    bool DumpData(const GraphIdMaps &graphIdMaps);
     ModelNameData GenerateData(const GraphIdMaps &graphIdMaps);
+
+   private:
+    bool publishInventory_ = false;
+    // GenerateData 与落库行同源同量生成的样本，落库成功后由 DumpData 发布并清空。
+    std::vector<HostGeModelNameRow> pendingSamples_;
 };
 }  // namespace Domain
 }  // namespace Analysis

@@ -75,8 +75,10 @@ std::unordered_map<uint16_t, uint32_t> PCIeAssembler::GeneratePCIeTrace(const st
     return pidMap;
 }
 
-uint8_t PCIeAssembler::AssembleData(DataInventory &dataInventory, const std::string &profPath)
+uint8_t PCIeAssembler::AssembleData(const std::string &profPath)
 {
+    DataInventory &dataInventory = DataInventory::GetInstance();
+
     INFO("Begin to assemble % data.", PROCESS_PCIE);
     auto pcieData = dataInventory.GetPtr<std::vector<PCIeData>>();
     if (pcieData == nullptr)

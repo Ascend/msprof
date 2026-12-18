@@ -51,7 +51,7 @@ class OpSummaryAssembler : public SummaryAssembler
         bool pad = false;
     };
 
-    uint8_t AssembleData(DataInventory &dataInventory);
+    uint8_t AssembleData();
     void GenerateOpBody(const AssociatedTaskCollection &associatedTasks,
                         const std::shared_ptr<const MetricSummary> &pmu, std::vector<SortedOpRow> &rows);
     void GenerateHcclBody(const std::vector<CommunicationOpData> &opData, std::vector<SortedOpRow> &rows);

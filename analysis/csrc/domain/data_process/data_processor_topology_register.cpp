@@ -29,6 +29,7 @@
 #include "analysis/csrc/domain/data_process/ai_task/hccl_statistic_processor.h"
 #include "analysis/csrc/domain/data_process/ai_task/host_task_processor.h"
 #include "analysis/csrc/domain/data_process/ai_task/kfc_task_processor.h"
+#include "analysis/csrc/domain/data_process/ai_task/mc2_comm_info_processor.h"
 #include "analysis/csrc/domain/data_process/ai_task/memcpy_info_processor.h"
 #include "analysis/csrc/domain/data_process/ai_task/metric_processor.h"
 #include "analysis/csrc/domain/data_process/ai_task/model_name_processor.h"
@@ -72,7 +73,25 @@
 #include "analysis/csrc/domain/data_process/system/soc_pmu_processor.h"
 #include "analysis/csrc/domain/data_process/system/sys_io_processor.h"
 #include "analysis/csrc/domain/data_process/system/ub_processor.h"
+#include "analysis/csrc/domain/entities/hal/include/hal_ai_task.h"
+#include "analysis/csrc/domain/entities/hal/include/hal_ccu.h"
 #include "analysis/csrc/domain/entities/hal/include/hal_dvpp_data.h"
+#include "analysis/csrc/domain/entities/hal/include/hal_freq.h"
+#include "analysis/csrc/domain/entities/hal/include/hal_hbm.h"
+#include "analysis/csrc/domain/entities/hal/include/hal_hccl.h"
+#include "analysis/csrc/domain/entities/hal/include/hal_host_ge.h"
+#include "analysis/csrc/domain/entities/hal/include/hal_host_hash.h"
+#include "analysis/csrc/domain/entities/hal/include/hal_host_runtime.h"
+#include "analysis/csrc/domain/entities/hal/include/hal_llc_pcie.h"
+#include "analysis/csrc/domain/entities/hal/include/hal_log.h"
+#include "analysis/csrc/domain/entities/hal/include/hal_metric.h"
+#include "analysis/csrc/domain/entities/hal/include/hal_netdev_stats.h"
+#include "analysis/csrc/domain/entities/hal/include/hal_npu_mem.h"
+#include "analysis/csrc/domain/entities/hal/include/hal_npu_module_mem.h"
+#include "analysis/csrc/domain/entities/hal/include/hal_pmu.h"
+#include "analysis/csrc/domain/entities/hal/include/hal_qos.h"
+#include "analysis/csrc/domain/entities/hal/include/hal_trace.h"
+#include "analysis/csrc/domain/entities/hal/include/hal_ub.h"
 #include "analysis/csrc/domain/entities/viewer_data/system/include/dvpp_data.h"
 
 using namespace Analysis::Common;
@@ -90,61 +109,80 @@ namespace Domain
     REGISTER_TOPO_NODE_DEPENDENT_DATA(TOPO_NODE(DATA_PROCESSING, Name), __VA_ARGS__)
 
 REGISTER_PROCESSOR(HashInitProcessor, PROCESSOR_NAME_HASH, true, TOPO_DEPS());
+// hash_init 优先消费 host dumper 发布的样本（GeHashInfo / GeLogicStreamInfo 行数据），
+// 缺失时才回退读中间库；此处声明以保住样本不被 ReleaseUnused 提前释放。
+REGISTER_TOPO_NODE_DEPENDENT_DATA(TOPO_NODE(DATA_PROCESSING, PROCESSOR_NAME_HASH), std::vector<HostGeHashRow>,
+                                  std::vector<HostGeLogicStreamRow>);
 
-REGISTER_PROCESSOR(ApiProcessor, PROCESSOR_NAME_API, true, TOPO_DEPS());
+REGISTER_PROCESSOR_WITH_DATA(ApiProcessor, PROCESSOR_NAME_API, true, TOPO_DEPS(), std::vector<HostApiEventRow>);
 
-REGISTER_PROCESSOR(DPUProcessor, PROCESSOR_NAME_DPU, true, TOPO_DEPS());
+REGISTER_PROCESSOR_WITH_DATA(DPUProcessor, PROCESSOR_NAME_DPU, true, TOPO_DEPS(), std::vector<DpuTaskTrackRow>,
+                             std::vector<DpuHcclTrackRow>);
 
 REGISTER_PROCESSOR_WITH_DATA(CommunicationInfoProcessor, PROCESSOR_NAME_COMMUNICATION, true,
                              TOPO_DEPS(TOPO_NODE(DATA_PROCESSING, PROCESSOR_NAME_HASH),
                                        TOPO_NODE(DEVICE_PERSISTENCE, "DeviceHcclPersistence")),
-                             GeHashMap);
+                             GeHashMap, std::vector<HcclOpRow>, std::vector<HcclTaskRow>, std::vector<KfcTaskRow>,
+                             std::vector<KfcOpRow>);
 
-REGISTER_PROCESSOR(CCUMissionProcessor, PROCESSOR_NAME_CCU_MISSION, true,
-                   TOPO_DEPS(TOPO_NODE(DEVICE_PERSISTENCE, "CcuPersistence")));
+REGISTER_PROCESSOR_WITH_DATA(CCUMissionProcessor, PROCESSOR_NAME_CCU_MISSION, true,
+                             TOPO_DEPS(TOPO_NODE(DEVICE_PERSISTENCE, "CcuPersistence")), std::vector<CcuMissionRow>,
+                             std::vector<CcuChannelRow>, std::vector<CcuWaitSignalRow>, std::vector<CcuGroupInfoRow>);
 
-REGISTER_PROCESSOR(CCUMissionV62Processor, PROCESSOR_NAME_CCU_MISSION_V62, true, TOPO_DEPS());
+REGISTER_PROCESSOR_WITH_DATA(CCUMissionV62Processor, PROCESSOR_NAME_CCU_MISSION_V62, true, TOPO_DEPS(),
+                             std::vector<CcuWaitSignalRow>, std::vector<CcuGroupInfoRow>);
 
 REGISTER_PROCESSOR_WITH_DATA(ComputeTaskInfoProcessor, PROCESSOR_NAME_COMPUTE_TASK_INFO, true,
-                             TOPO_DEPS(TOPO_NODE(DATA_PROCESSING, PROCESSOR_NAME_HASH)), GeHashMap);
+                             TOPO_DEPS(TOPO_NODE(DATA_PROCESSING, PROCESSOR_NAME_HASH)), GeHashMap,
+                             std::vector<HostGeTaskInfoRow>);
 
-REGISTER_PROCESSOR(KfcTaskProcessor, PROCESSOR_NAME_KFC_TASK, true,
-                   TOPO_DEPS(TOPO_NODE(DEVICE_PERSISTENCE, "AicpuPersistence")));
+REGISTER_PROCESSOR_WITH_DATA(KfcTaskProcessor, PROCESSOR_NAME_KFC_TASK, true,
+                             TOPO_DEPS(TOPO_NODE(DEVICE_PERSISTENCE, "AicpuPersistence")), std::vector<KfcCommTurnRow>,
+                             std::vector<KfcComputeTurnRow>);
 
-REGISTER_PROCESSOR(MsprofTxDeviceProcessor, PROCESSOR_NAME_DEVICE_TX, true,
-                   TOPO_DEPS(TOPO_NODE(DEVICE_PERSISTENCE, "TsTrackPersistence"),
-                             TOPO_NODE(DEVICE_PERSISTENCE, "StepTracePersistence"),
-                             TOPO_NODE(DEVICE_PERSISTENCE, "AicpuPersistence")));
+REGISTER_PROCESSOR_WITH_DATA(MsprofTxDeviceProcessor, PROCESSOR_NAME_DEVICE_TX, true,
+                             TOPO_DEPS(TOPO_NODE(DEVICE_PERSISTENCE, "TsTrackPersistence"),
+                                       TOPO_NODE(DEVICE_PERSISTENCE, "StepTracePersistence"),
+                                       TOPO_NODE(DEVICE_PERSISTENCE, "AicpuPersistence")),
+                             std::vector<StepTraceRow>);
 
 REGISTER_PROCESSOR(MsprofTxHostProcessor, PROCESSOR_NAME_MSTX, true, TOPO_DEPS());
 
 REGISTER_PROCESSOR_WITH_DATA(MstxResourceNameProcessor, PROCESSOR_NAME_MSTX_RESOURCE_NAME, false,
                              TOPO_DEPS(TOPO_NODE(DATA_PROCESSING, PROCESSOR_NAME_HASH)), StreamMap);
 
-REGISTER_PROCESSOR(StepTraceProcessor, PROCESSOR_NAME_STEP_TRACE, true,
-                   TOPO_DEPS(TOPO_NODE(DEVICE_PERSISTENCE, "TracePersistence")));
+REGISTER_PROCESSOR_WITH_DATA(StepTraceProcessor, PROCESSOR_NAME_STEP_TRACE, true,
+                             TOPO_DEPS(TOPO_NODE(DEVICE_PERSISTENCE, "TracePersistence")),
+                             std::vector<TraceAllReduceRow>, std::vector<TraceGetNextRow>,
+                             std::vector<TraceTrainingRow>);
 
-REGISTER_PROCESSOR(TaskProcessor, PROCESSOR_NAME_TASK, true,
-                   TOPO_DEPS(TOPO_NODE(DEVICE_PERSISTENCE, "AscendTaskPersistence")));
+REGISTER_PROCESSOR_WITH_DATA(TaskProcessor, PROCESSOR_NAME_TASK, true,
+                             TOPO_DEPS(TOPO_NODE(DEVICE_PERSISTENCE, "AscendTaskPersistence")),
+                             std::vector<AscendTaskRow>);
 
-REGISTER_PROCESSOR(AccPmuProcessor, PROCESSOR_NAME_ACC_PMU, true,
-                   TOPO_DEPS(TOPO_NODE(DEVICE_PERSISTENCE, "AccPmuPersistence")));
+REGISTER_PROCESSOR_WITH_DATA(AccPmuProcessor, PROCESSOR_NAME_ACC_PMU, true,
+                             TOPO_DEPS(TOPO_NODE(DEVICE_PERSISTENCE, "AccPmuPersistence")), std::vector<AccPmuRow>);
 
-REGISTER_PROCESSOR(AicoreFreqProcessor, PROCESSOR_NAME_AICORE_FREQ, true,
-                   TOPO_DEPS(TOPO_NODE(DEVICE_PERSISTENCE, "FreqPersistence"),
-                             TOPO_NODE(DEVICE_PERSISTENCE, "LpmInfoPersistence")));
+REGISTER_PROCESSOR_WITH_DATA(AicoreFreqProcessor, PROCESSOR_NAME_AICORE_FREQ, true,
+                             TOPO_DEPS(TOPO_NODE(DEVICE_PERSISTENCE, "FreqPersistence"),
+                                       TOPO_NODE(DEVICE_PERSISTENCE, "LpmInfoPersistence")),
+                             std::vector<FreqRow>, std::vector<FreqLpmRow>);
 
-REGISTER_PROCESSOR(ChipTransProcessor, PROCESSOR_NAME_CHIP_TRAINS, true,
-                   TOPO_DEPS(TOPO_NODE(DEVICE_PERSISTENCE, "ChipTransPersistence")));
+REGISTER_PROCESSOR_WITH_DATA(ChipTransProcessor, PROCESSOR_NAME_CHIP_TRAINS, true,
+                             TOPO_DEPS(TOPO_NODE(DEVICE_PERSISTENCE, "ChipTransPersistence")),
+                             std::vector<ChipTransPaLinkRow>, std::vector<ChipTransPcieRow>,
+                             std::vector<ChipTransPcieV6Row>);
 
 REGISTER_PROCESSOR(DDRProcessor, PROCESSOR_NAME_DDR, true, TOPO_DEPS());
 
-REGISTER_PROCESSOR(HBMProcessor, PROCESSOR_NAME_HBM, true, TOPO_DEPS(TOPO_NODE(DEVICE_PERSISTENCE, "HbmPersistence")));
+REGISTER_PROCESSOR_WITH_DATA(HBMProcessor, PROCESSOR_NAME_HBM, true,
+                             TOPO_DEPS(TOPO_NODE(DEVICE_PERSISTENCE, "HbmPersistence")), std::vector<HbmBandwidthRow>);
 
 REGISTER_PROCESSOR(HCCSProcessor, PROCESSOR_NAME_HCCS, true, TOPO_DEPS());
 
-REGISTER_PROCESSOR(NetDevStatsProcessor, PROCESSOR_NAME_NETDEV_STATS, false,
-                   TOPO_DEPS(TOPO_NODE(DEVICE_PERSISTENCE, "NetDevStatsPersistence")));
+REGISTER_PROCESSOR_WITH_DATA(NetDevStatsProcessor, PROCESSOR_NAME_NETDEV_STATS, false,
+                             TOPO_DEPS(TOPO_NODE(DEVICE_PERSISTENCE, "NetDevStatsPersistence")),
+                             std::vector<HalNetDevStatsData>);
 
 REGISTER_PROCESSOR(HostCpuUsageProcessor, PROCESSOR_NAME_CPU_USAGE, true, TOPO_DEPS());
 
@@ -164,24 +202,28 @@ REGISTER_PROCESSOR_WITH_DATA(HostPlatformProcessor, PROCESSOR_NAME_HOST_PLATFORM
                              std::vector<HostCoreThreadData>, std::vector<HostCoreProcessData>,
                              std::vector<HostCoreMetricDescData>, std::vector<HostCoreMetricData>);
 
-REGISTER_PROCESSOR(LLcProcessor, PROCESSOR_NAME_LLC, true, TOPO_DEPS(TOPO_NODE(DEVICE_PERSISTENCE, "LlcPersistence")));
+REGISTER_PROCESSOR_WITH_DATA(LLcProcessor, PROCESSOR_NAME_LLC, true,
+                             TOPO_DEPS(TOPO_NODE(DEVICE_PERSISTENCE, "LlcPersistence")), std::vector<LlcMetricData>);
 
-REGISTER_PROCESSOR(NpuMemProcessor, PROCESSOR_NAME_NPU_MEM, true,
-                   TOPO_DEPS(TOPO_NODE(DEVICE_PERSISTENCE, "NpuMemPersistence")));
+REGISTER_PROCESSOR_WITH_DATA(NpuMemProcessor, PROCESSOR_NAME_NPU_MEM, true,
+                             TOPO_DEPS(TOPO_NODE(DEVICE_PERSISTENCE, "NpuMemPersistence")), std::vector<HalNpuMemData>);
 
-REGISTER_PROCESSOR(PCIeProcessor, PROCESSOR_NAME_PCIE, true,
-                   TOPO_DEPS(TOPO_NODE(DEVICE_PERSISTENCE, "PciePersistence")));
+REGISTER_PROCESSOR_WITH_DATA(PCIeProcessor, PROCESSOR_NAME_PCIE, true,
+                             TOPO_DEPS(TOPO_NODE(DEVICE_PERSISTENCE, "PciePersistence")), std::vector<HalPcieData>);
 REGISTER_PROCESSOR_WITH_DATA(DvppProcessor, PROCESSOR_NAME_DVPP, true,
                              TOPO_DEPS(TOPO_NODE(DEVICE_PERSISTENCE, "DvppPersistence")), std::vector<DvppReportData>,
                              std::vector<HalDvppData>);
 
-REGISTER_PROCESSOR(SioProcessor, PROCESSOR_NAME_SIO, true, TOPO_DEPS(TOPO_NODE(DEVICE_PERSISTENCE, "SioPersistence")));
+REGISTER_PROCESSOR_WITH_DATA(SioProcessor, PROCESSOR_NAME_SIO, true,
+                             TOPO_DEPS(TOPO_NODE(DEVICE_PERSISTENCE, "SioPersistence")),
+                             std::vector<HalSioBandwidthRow>);
 
-REGISTER_PROCESSOR(SocBandwidthProcessor, PROCESSOR_NAME_SOC, true,
-                   TOPO_DEPS(TOPO_NODE(DEVICE_PERSISTENCE, "InterSocPersistence")));
+REGISTER_PROCESSOR_WITH_DATA(SocBandwidthProcessor, PROCESSOR_NAME_SOC, true,
+                             TOPO_DEPS(TOPO_NODE(DEVICE_PERSISTENCE, "InterSocPersistence")), std::vector<InterSocRow>);
 
-REGISTER_PROCESSOR(PageFaultProcessor, PROCESSOR_NAME_PAGE_FAULT, true,
-                   TOPO_DEPS(TOPO_NODE(DEVICE_PERSISTENCE, "SocPmuPersistence")));
+REGISTER_PROCESSOR_WITH_DATA(PageFaultProcessor, PROCESSOR_NAME_PAGE_FAULT, true,
+                             TOPO_DEPS(TOPO_NODE(DEVICE_PERSISTENCE, "SocPmuPersistence")),
+                             std::vector<HostGeTaskInfoRow>);
 REGISTER_PROCESSOR(L2CacheProcessor, PROCESSOR_NAME_L2_CACHE, true,
                    TOPO_DEPS(TOPO_NODE(DEVICE_PERSISTENCE, "L2CachePersistence")));
 REGISTER_PROCESSOR(SocPmuProcessor, PROCESSOR_NAME_SOC_PMU, true,
@@ -201,33 +243,48 @@ REGISTER_PROCESSOR(NicProcessor, PROCESSOR_NAME_NIC, true, TOPO_DEPS());
 
 REGISTER_PROCESSOR(RoCEProcessor, PROCESSOR_NAME_ROCE, true, TOPO_DEPS());
 
-REGISTER_PROCESSOR(QosProcessor, PROCESSOR_NAME_QOS, true, TOPO_DEPS(TOPO_NODE(DEVICE_PERSISTENCE, "QosPersistence")));
+REGISTER_PROCESSOR_WITH_DATA(QosProcessor, PROCESSOR_NAME_QOS, true,
+                             TOPO_DEPS(TOPO_NODE(DEVICE_PERSISTENCE, "QosPersistence")), std::vector<HalQosBwData>,
+                             std::vector<QosProfileBwData>);
 
-REGISTER_PROCESSOR(MetricProcessor, PROCESSOR_PMU, true,
-                   TOPO_DEPS(TOPO_NODE(DEVICE_PERSISTENCE, "MetricSummaryPersistence")));
+REGISTER_PROCESSOR_WITH_DATA(MetricProcessor, PROCESSOR_PMU, true,
+                             TOPO_DEPS(TOPO_NODE(DEVICE_PERSISTENCE, "MetricSummaryPersistence")),
+                             std::vector<MetricSummaryRow>);
 
-REGISTER_PROCESSOR(MemcpyInfoProcessor, PROCESSOR_NAME_MEMCPY_INFO, true, TOPO_DEPS());
+REGISTER_PROCESSOR_WITH_DATA(MemcpyInfoProcessor, PROCESSOR_NAME_MEMCPY_INFO, true, TOPO_DEPS(),
+                             std::vector<MemcpyInfoRow>);
+// MC2 通信信息：上游 PR !398 只做了 Parser/Dumper C 化，未把 processor 纳入拓扑，导致
+// db_assembler（KFC schedule 过滤）与 overlap_analysis_processor（卡/通信重叠）永远拿不到
+// std::vector<MC2CommInfoData>，行为与 Python 实现（op_summary_model 用 aicpu_kfc_stream_id
+// 过滤 KFC stream）不一致。此处补注册，恢复该能力。
+REGISTER_PROCESSOR_WITH_DATA(Mc2CommInfoProcessor, PROCESSOR_MC2_COMM_INFO, true, TOPO_DEPS(),
+                             std::vector<Mc2CommInfoRow>);
 REGISTER_PROCESSOR(FtraceGenericEventProcessor, PROCESSOR_NAME_FTRACE_GENERIC_EVENT, true, TOPO_DEPS());
 REGISTER_PROCESSOR(HostPmuCounterProcessor, PROCESSOR_NAME_HOST_PMU_COUNTER, true, TOPO_DEPS());
 
 REGISTER_PROCESSOR_WITH_DATA(NpuOpMemProcessor, PROCESSOR_NAME_NPU_OP_MEM, true,
-                             TOPO_DEPS(TOPO_NODE(DATA_PROCESSING, PROCESSOR_NAME_HASH)), GeHashMap);
+                             TOPO_DEPS(TOPO_NODE(DATA_PROCESSING, PROCESSOR_NAME_HASH)), GeHashMap,
+                             std::vector<NpuOpMemRawRow>);
 
 REGISTER_PROCESSOR(NpuOpMemSummaryProcessor, PROCESSOR_NAME_NPU_OP_MEM_SUMMARY, true, TOPO_DEPS());
 
 REGISTER_PROCESSOR(NpuOpMemRecSummaryProcessor, PROCESSOR_NAME_NPU_OP_MEM_REC_SUMMARY, true, TOPO_DEPS());
 
-REGISTER_PROCESSOR(NpuModuleMemProcessor, PROCESSOR_NAME_NPU_MODULE_MEM, true,
-                   TOPO_DEPS(TOPO_NODE(DEVICE_PERSISTENCE, "NpuModuleMemPersistence")));
+REGISTER_PROCESSOR_WITH_DATA(NpuModuleMemProcessor, PROCESSOR_NAME_NPU_MODULE_MEM, true,
+                             TOPO_DEPS(TOPO_NODE(DEVICE_PERSISTENCE, "NpuModuleMemPersistence")),
+                             std::vector<HalNpuModuleMemData>);
 
-REGISTER_PROCESSOR(UnifiedPmuProcessor, PROCESSOR_NAME_UNIFIED_PMU, true,
-                   TOPO_DEPS(TOPO_NODE(DEVICE_PERSISTENCE, "MetricSummaryPersistence")));
+REGISTER_PROCESSOR_WITH_DATA(UnifiedPmuProcessor, PROCESSOR_NAME_UNIFIED_PMU, true,
+                             TOPO_DEPS(TOPO_NODE(DEVICE_PERSISTENCE, "MetricSummaryPersistence")),
+                             std::vector<MetricSummaryRow>);
 
-REGISTER_PROCESSOR(FusionOpProcessor, PROCESSOR_NAME_FUSION_OP, true, TOPO_DEPS());
+REGISTER_PROCESSOR_WITH_DATA(FusionOpProcessor, PROCESSOR_NAME_FUSION_OP, true, TOPO_DEPS(),
+                             std::vector<HostGeFusionOpRow>);
 
 REGISTER_PROCESSOR(FusionTaskProcessor, PROCESSOR_NAME_FUSION_TASK, true, TOPO_DEPS());
 
-REGISTER_PROCESSOR(ModelNameProcessor, PROCESSOR_NAME_MODEL_NAME, true, TOPO_DEPS());
+REGISTER_PROCESSOR_WITH_DATA(ModelNameProcessor, PROCESSOR_NAME_MODEL_NAME, true, TOPO_DEPS(),
+                             std::vector<HostGeModelNameRow>);
 
 REGISTER_PROCESSOR(HcclStatisticProcessor, PROCESSOR_NAME_COMM_STATISTIC, true,
                    TOPO_DEPS(TOPO_NODE(DEVICE_PERSISTENCE, "DeviceHcclPersistence")));
@@ -241,23 +298,28 @@ REGISTER_PROCESSOR_WITH_DATA(OpStatisticProcessor, PROCESSOR_NAME_OP_STATISTIC, 
                              TOPO_DEPS(TOPO_NODE(DATA_PROCESSING, PROCESSOR_NAME_TASK_ASSOCIATION)),
                              AssociatedTaskCollection);
 
-REGISTER_PROCESSOR(HostTaskProcessor, PROCESSOR_HOST_TASK, true, TOPO_DEPS());
+REGISTER_PROCESSOR_WITH_DATA(HostTaskProcessor, PROCESSOR_HOST_TASK, true, TOPO_DEPS(),
+                             std::vector<HostRuntimeTaskRow>);
 
 REGISTER_PROCESSOR_WITH_DATA(OverlapAnalysisProcessor, PROCESSOR_NAME_OVERLAP_ANALYSIS, true,
                              TOPO_DEPS(TOPO_NODE(DATA_PROCESSING, PROCESSOR_NAME_TASK),
                                        TOPO_NODE(DATA_PROCESSING, PROCESSOR_NAME_COMPUTE_TASK_INFO),
-                                       TOPO_NODE(DATA_PROCESSING, PROCESSOR_NAME_COMMUNICATION)),
-                             std::vector<AscendTaskData>, std::vector<TaskInfoData>, std::vector<CommunicationOpData>);
+                                       TOPO_NODE(DATA_PROCESSING, PROCESSOR_NAME_COMMUNICATION),
+                                       TOPO_NODE(DATA_PROCESSING, PROCESSOR_MC2_COMM_INFO)),
+                             std::vector<AscendTaskData>, std::vector<TaskInfoData>, std::vector<CommunicationOpData>,
+                             std::vector<MC2CommInfoData>);
 
-REGISTER_PROCESSOR(LowPowerProcessor, PROCESSOR_NAME_LOW_POWER, true,
-                   TOPO_DEPS(TOPO_NODE(DEVICE_PERSISTENCE, "LowPowerPersistence")));
+REGISTER_PROCESSOR_WITH_DATA(LowPowerProcessor, PROCESSOR_NAME_LOW_POWER, true,
+                             TOPO_DEPS(TOPO_NODE(DEVICE_PERSISTENCE, "LowPowerPersistence")), std::vector<LowPowerRow>);
 
 REGISTER_PROCESSOR(BiuPerfProcessor, PROCESSOR_NAME_BIU_PERF, true, TOPO_DEPS());
 
-REGISTER_PROCESSOR(UbProcessor, PROCESSOR_NAME_UB, true, TOPO_DEPS(TOPO_NODE(DEVICE_PERSISTENCE, "UbPersistence")));
+REGISTER_PROCESSOR_WITH_DATA(UbProcessor, PROCESSOR_NAME_UB, true,
+                             TOPO_DEPS(TOPO_NODE(DEVICE_PERSISTENCE, "UbPersistence")), std::vector<HalUbBwData>);
 
-REGISTER_PROCESSOR(BlockDetailProcessor, PROCESSOR_NAME_BLOCK_DETAIL, true,
-                   TOPO_DEPS(TOPO_NODE(DEVICE_PERSISTENCE, "MetricSummaryPersistence")));
+REGISTER_PROCESSOR_WITH_DATA(BlockDetailProcessor, PROCESSOR_NAME_BLOCK_DETAIL, true,
+                             TOPO_DEPS(TOPO_NODE(DEVICE_PERSISTENCE, "MetricSummaryPersistence")),
+                             std::vector<V6BlockPmuRow>);
 
 #undef REGISTER_PROCESSOR_WITH_DATA
 #undef REGISTER_PROCESSOR

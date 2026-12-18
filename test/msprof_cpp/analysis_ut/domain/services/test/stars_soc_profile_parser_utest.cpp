@@ -110,6 +110,8 @@ class StarsSocProfileParserUTest : public testing::Test {
 protected:
     void SetUp() override
     {
+        DataInventory::GetInstance().Reset();
+
         ASSERT_TRUE(File::CreateDir(PROFILE_PATH));
         ASSERT_TRUE(File::CreateDir(File::PathJoin({PROFILE_PATH, "data"})));
         context_.deviceContextInfo.deviceFilePath = PROFILE_PATH;
@@ -122,7 +124,7 @@ protected:
         ASSERT_TRUE(File::RemoveDir(PROFILE_PATH, 0));
     }
 
-    DataInventory dataInventory_;
+    DataInventory& dataInventory_ = DataInventory::GetInstance();
     DeviceContext context_;
 };
 
@@ -134,7 +136,7 @@ TEST_F(StarsSocProfileParserUTest, ShouldReadOnlyProfileFileAndKeepRegisteredRec
                               CreateRecord(PARSER_ITEM_LOW_POWER, 120, 0)}));
 
     StarsSocProfileParser parser;
-    ASSERT_EQ(ANALYSIS_OK, parser.Run(dataInventory_, context_));
+    ASSERT_EQ(ANALYSIS_OK, parser.Run(context_));
     auto result = dataInventory_.GetPtr<HalSocProfileData>();
     ASSERT_NE(nullptr, result);
     ASSERT_EQ(2UL, result->items.size());
@@ -153,7 +155,7 @@ TEST_F(StarsSocProfileParserUTest, ShouldAcceptSingleRecordAndPreserveSliceOrder
     ASSERT_TRUE(WriteRecords("stars_soc_profile.data.0.slice_0", {CreateRecord(PARSER_ITEM_LOW_POWER, 100)}));
 
     StarsSocProfileParser parser;
-    ASSERT_EQ(ANALYSIS_OK, parser.Run(dataInventory_, context_));
+    ASSERT_EQ(ANALYSIS_OK, parser.Run(context_));
     auto result = dataInventory_.GetPtr<HalSocProfileData>();
     ASSERT_NE(nullptr, result);
     ASSERT_EQ(2UL, result->items.size());
@@ -166,7 +168,7 @@ TEST_F(StarsSocProfileParserUTest, ShouldDispatchRegisteredParserItemByFuncType)
     ASSERT_TRUE(WriteRecords("stars_soc_profile.data.0.slice_0", {CreateRecord(TEST_PROFILE_FUNC_TYPE, 100)}));
 
     StarsSocProfileParser parser;
-    ASSERT_EQ(ANALYSIS_OK, parser.Run(dataInventory_, context_));
+    ASSERT_EQ(ANALYSIS_OK, parser.Run(context_));
     auto result = dataInventory_.GetPtr<HalSocProfileData>();
     ASSERT_NE(nullptr, result);
     ASSERT_EQ(1UL, result->items.size());
@@ -176,7 +178,7 @@ TEST_F(StarsSocProfileParserUTest, ShouldDispatchRegisteredParserItemByFuncType)
 TEST_F(StarsSocProfileParserUTest, ShouldReturnEmptyDataWhenProfileFileDoesNotExist)
 {
     StarsSocProfileParser parser;
-    ASSERT_EQ(ANALYSIS_OK, parser.Run(dataInventory_, context_));
+    ASSERT_EQ(ANALYSIS_OK, parser.Run(context_));
     auto result = dataInventory_.GetPtr<HalSocProfileData>();
     ASSERT_NE(nullptr, result);
     ASSERT_TRUE(result->items.empty());
@@ -189,7 +191,7 @@ TEST_F(StarsSocProfileParserUTest, ShouldReturnEmptyDataWhenAllRecordsHaveInvali
                               CreateRecord(PARSER_ITEM_LOW_POWER, 200, 0)}));
 
     StarsSocProfileParser parser;
-    ASSERT_EQ(ANALYSIS_OK, parser.Run(dataInventory_, context_));
+    ASSERT_EQ(ANALYSIS_OK, parser.Run(context_));
     auto result = dataInventory_.GetPtr<HalSocProfileData>();
     ASSERT_NE(nullptr, result);
     ASSERT_TRUE(result->items.empty());
@@ -203,7 +205,7 @@ TEST_F(StarsSocProfileParserUTest, ShouldKeepValidRecordsWhenOneParserItemFails)
                               CreateRecord(PARSER_ITEM_LOW_POWER, 300)}));
 
     StarsSocProfileParser parser;
-    ASSERT_EQ(ANALYSIS_OK, parser.Run(dataInventory_, context_));
+    ASSERT_EQ(ANALYSIS_OK, parser.Run(context_));
     auto result = dataInventory_.GetPtr<HalSocProfileData>();
     ASSERT_NE(nullptr, result);
     ASSERT_EQ(2UL, result->items.size());

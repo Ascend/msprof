@@ -82,8 +82,10 @@ void GenerateSysIOTrace(const std::vector<SysIOReceiveSendData> &sysIOReceiveSen
     }
 }
 
-uint8_t SysIOAssembler::AssembleData(DataInventory &dataInventory, const std::string &profPath)
+uint8_t SysIOAssembler::AssembleData(const std::string &profPath)
 {
+    DataInventory &dataInventory = DataInventory::GetInstance();
+
     std::vector<SysIOReceiveSendData> sysIOReceiveSendData;
     if (processorName_ == PROCESSOR_NAME_NIC)
     {

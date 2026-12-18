@@ -42,26 +42,6 @@ struct PCIeData : public BasicData
     BandwidthData rxNonpost;
     BandwidthData rxCpl;
 };
-
-// Summary averages can be fractional; Timeline keeps its existing integer representation.
-struct PCIeSummaryMetric
-{
-    double min = 0;
-    double max = 0;
-    double avg = 0;
-};
-
-struct PCIeSummaryData
-{
-    uint16_t deviceId = UINT16_MAX;
-    PCIeSummaryMetric txPost;
-    PCIeSummaryMetric txNonpost;
-    PCIeSummaryMetric txCpl;
-    PCIeSummaryMetric txNonpostLatency;
-    PCIeSummaryMetric rxPost;
-    PCIeSummaryMetric rxNonpost;
-    PCIeSummaryMetric rxCpl;
-};
 }  // namespace Domain
 }  // namespace Analysis
 #endif  // ANALYSIS_DOMAIN_PCIE_DATA_H

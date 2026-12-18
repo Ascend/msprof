@@ -83,8 +83,10 @@ std::vector<NpuOpMemRecSummaryData> NpuOpMemRecSummaryProcessor::FormatData(
     return formatData;
 }
 
-bool NpuOpMemRecSummaryProcessor::Process(DataInventory &dataInventory)
+bool NpuOpMemRecSummaryProcessor::Process()
 {
+    DataInventory &dataInventory = DataInventory::GetInstance();
+
     Utils::ProfTimeRecord timeRecord;
     Utils::SyscntConversionParams params;
     DBInfo npuOpMemRecDB("task_memory.db", "NpuOpMemRec");
@@ -122,8 +124,7 @@ bool NpuOpMemRecSummaryProcessor::Process(DataInventory &dataInventory)
         ERROR("Format NpuOpMemRec summary data failed, profPath is %.", profPath_);
         return false;
     }
-    if (!SaveToDataInventory<NpuOpMemRecSummaryData>(std::move(processedData), dataInventory,
-                                                     PROCESSOR_NAME_NPU_OP_MEM_REC_SUMMARY))
+    if (!SaveToDataInventory<NpuOpMemRecSummaryData>(std::move(processedData), PROCESSOR_NAME_NPU_OP_MEM_REC_SUMMARY))
     {
         ERROR("Save NpuOpMemRec summary data to DataInventory failed, profPath is %.", profPath_);
         return false;

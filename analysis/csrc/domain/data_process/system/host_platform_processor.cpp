@@ -145,8 +145,10 @@ bool ReadHostCoreData(Infra::DBRunner& dbRunner, std::vector<HostCoreThreadData>
 }
 }  // namespace
 
-bool HostPlatformProcessor::Process(Infra::DataInventory& dataInventory)
+bool HostPlatformProcessor::Process()
 {
+    DataInventory& dataInventory = DataInventory::GetInstance();
+
     const Infra::HostNuma hostNuma;
     const Infra::HostCore hostCore;
     std::vector<NumaLevelsHierarchyData> hierarchies;
@@ -180,14 +182,14 @@ bool HostPlatformProcessor::Process(Infra::DataInventory& dataInventory)
             return false;
         }
     }
-    return SaveToDataInventory(std::move(hierarchies), dataInventory, PROCESSOR_NAME_HOST_PLATFORM) &&
-           SaveToDataInventory(std::move(numaMetrics), dataInventory, PROCESSOR_NAME_HOST_PLATFORM) &&
-           SaveToDataInventory(std::move(scalingValues), dataInventory, PROCESSOR_NAME_HOST_PLATFORM) &&
-           SaveToDataInventory(std::move(titlesNames), dataInventory, PROCESSOR_NAME_HOST_PLATFORM) &&
-           SaveToDataInventory(std::move(threads), dataInventory, PROCESSOR_NAME_HOST_PLATFORM) &&
-           SaveToDataInventory(std::move(processes), dataInventory, PROCESSOR_NAME_HOST_PLATFORM) &&
-           SaveToDataInventory(std::move(metricDescs), dataInventory, PROCESSOR_NAME_HOST_PLATFORM) &&
-           SaveToDataInventory(std::move(metrics), dataInventory, PROCESSOR_NAME_HOST_PLATFORM);
+    return SaveToDataInventory(std::move(hierarchies), PROCESSOR_NAME_HOST_PLATFORM, Analysis::Common::HOST_ID) &&
+           SaveToDataInventory(std::move(numaMetrics), PROCESSOR_NAME_HOST_PLATFORM, Analysis::Common::HOST_ID) &&
+           SaveToDataInventory(std::move(scalingValues), PROCESSOR_NAME_HOST_PLATFORM, Analysis::Common::HOST_ID) &&
+           SaveToDataInventory(std::move(titlesNames), PROCESSOR_NAME_HOST_PLATFORM, Analysis::Common::HOST_ID) &&
+           SaveToDataInventory(std::move(threads), PROCESSOR_NAME_HOST_PLATFORM, Analysis::Common::HOST_ID) &&
+           SaveToDataInventory(std::move(processes), PROCESSOR_NAME_HOST_PLATFORM, Analysis::Common::HOST_ID) &&
+           SaveToDataInventory(std::move(metricDescs), PROCESSOR_NAME_HOST_PLATFORM, Analysis::Common::HOST_ID) &&
+           SaveToDataInventory(std::move(metrics), PROCESSOR_NAME_HOST_PLATFORM, Analysis::Common::HOST_ID);
 }
 }  // namespace Domain
 }  // namespace Analysis

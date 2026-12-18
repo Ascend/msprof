@@ -18,6 +18,8 @@
 
 #include "analysis/csrc/domain/data_process/ai_task/msproftx_device_processor.h"
 
+#include <set>
+
 #include "analysis/csrc/domain/services/environment/context.h"
 
 namespace Analysis
@@ -27,15 +29,28 @@ namespace Domain
 using namespace Analysis::Domain::Environment;
 using namespace Analysis::Utils;
 using namespace Analysis::Common;
+namespace
+{
+// StepTrace 表中的 msprofTx 行：11 为 mark 数据、12 为 range 数据，
+// 与 LoadData 的 SQL 条件 tag_id = 11 or tag_id = 12 保持一致（SQL 不改，数据中心路径按同一条件过滤）。
+const uint32_t MSTX_MARK_TAG_ID = 11;
+const uint32_t MSTX_RANGE_TAG_ID = 12;
+}  // namespace
 MsprofTxDeviceProcessor::MsprofTxDeviceProcessor(const std::string &profPath) : DataProcessor(profPath) {}
 
-bool MsprofTxDeviceProcessor::ProcessOneDevice(std::vector<MsprofTxDeviceData> &res, const std::string &devPath)
+bool MsprofTxDeviceProcessor::ProcessOneDevice(std::vector<MsprofTxDeviceData> &res, const std::string &devPath,
+                                               bool skipDetailData)
 {
     uint16_t deviceId = GetDeviceIdByDevicePath(devPath);
     if (deviceId == INVALID_DEVICE_ID)
     {
         ERROR("the invalid deviceId cannot to be identified.");
         return false;
+    }
+    // 该设备的 StepTrace 行已由数据中心提供，这里不再读中间库，避免同一份数据被消费两次。
+    if (skipDetailData)
+    {
+        return true;
     }
     ProfTimeRecord record;
     if (!Context::GetInstance().GetProfTimeRecordInfo(record, profPath_, deviceId))
@@ -70,7 +85,7 @@ bool MsprofTxDeviceProcessor::ProcessOneDevice(std::vector<MsprofTxDeviceData> &
         WARN("StepTrace for msprofTx original data is empty. DBPath is %", dbPath);
         return true;
     }
-    auto formatData = FormatData(oriData, record, deviceId, params);
+    auto formatData = FormatData(ToSamples(oriData), record, deviceId, params);
     if (formatData.empty())
     {
         ERROR("StepTrace for msprofTx data format failed, DBPath is %", dbPath);
@@ -81,16 +96,75 @@ bool MsprofTxDeviceProcessor::ProcessOneDevice(std::vector<MsprofTxDeviceData> &
     return true;
 }
 
-bool MsprofTxDeviceProcessor::Process(DataInventory &dataInventory)
+bool MsprofTxDeviceProcessor::Process()
 {
+    DataInventory &dataInventory = DataInventory::GetInstance();
+
     bool flag = true;
-    auto deviceList = Utils::File::GetFilesWithPrefix(profPath_, DEVICE_PREFIX);
     std::vector<MsprofTxDeviceData> res;
+    // 数据中心已持有 StepTrace 行时一次性取出全部设备（不再按 deviceId 逐个查中间库），
+    // 逐设备只做 syscnt 换算与格式化；数据中心没有该设备数据的再回退读中间库。
+    std::set<uint16_t> servedIds;
+    const auto inventoryData = dataInventory.GetAll<std::vector<StepTraceRow>>();
+    if (inventoryData != nullptr)
+    {
+        for (const auto &item : *inventoryData)
+        {
+            if (item.second == nullptr || item.second->empty())
+            {
+                continue;
+            }
+            servedIds.insert(item.first);
+            ProfTimeRecord record;
+            if (!Context::GetInstance().GetProfTimeRecordInfo(record, profPath_, item.first))
+            {
+                ERROR("GetProfTimeRecordInfo failed, profPath is %, device id is %.", profPath_, item.first);
+                flag = false;
+                continue;
+            }
+            Utils::SyscntConversionParams params;
+            if (!Context::GetInstance().GetSyscntConversionParams(params, item.first, profPath_))
+            {
+                ERROR("GetSyscntConversionParams failed, profPath is %.", profPath_);
+                flag = false;
+                continue;
+            }
+            // 数据中心存全量行，这里按读库 SQL 的 WHERE 条件过滤，保证与中间库路径的输入一致。
+            std::vector<StepTraceRow> samples;
+            samples.reserve(item.second->size());
+            for (const auto &sample : *item.second)
+            {
+                if (sample.tagId == MSTX_MARK_TAG_ID || sample.tagId == MSTX_RANGE_TAG_ID)
+                {
+                    samples.push_back(sample);
+                }
+            }
+            if (samples.empty())
+            {
+                WARN("StepTrace for msprofTx original data is empty. device id is %.", item.first);
+                continue;
+            }
+            auto formatData = FormatData(samples, record, item.first, params);
+            if (formatData.empty())
+            {
+                ERROR("StepTrace for msprofTx data format failed, device id is %.", item.first);
+                flag = false;
+                continue;
+            }
+            FilterDataByStartTime(formatData, record.startTimeNs, PROCESSOR_NAME_TASK);
+            res.insert(res.end(), formatData.begin(), formatData.end());
+        }
+    }
+    auto deviceList = Utils::File::GetFilesWithPrefix(profPath_, DEVICE_PREFIX);
     for (const auto &devicePath : deviceList)
     {
-        flag = ProcessOneDevice(res, devicePath) && flag;
+        // 解析不出设备号时按「未由数据中心提供」处理，避免与数据中心里的无效键误匹配。
+        const uint16_t inventoryDeviceId = GetDeviceIdByDevicePath(devicePath);
+        const bool servedByInventory =
+            inventoryDeviceId != Analysis::Common::INVALID_DEVICE_ID && servedIds.count(inventoryDeviceId) > 0;
+        flag = ProcessOneDevice(res, devicePath, servedByInventory) && flag;
     }
-    if (!SaveToDataInventory<MsprofTxDeviceData>(std::move(res), dataInventory, PROCESSOR_NAME_TASK))
+    if (!SaveToDataInventory<MsprofTxDeviceData>(std::move(res), PROCESSOR_NAME_TASK))
     {
         ERROR("Save data failed, %.", PROCESSOR_NAME_TASK);
         flag = false;
@@ -115,11 +189,33 @@ OriMsprofTxDeviceData MsprofTxDeviceProcessor::LoadData(const DBInfo &stepTraceD
     return oriData;
 }
 
-std::vector<MsprofTxDeviceData> MsprofTxDeviceProcessor::FormatData(OriMsprofTxDeviceData &oriData,
+std::vector<StepTraceRow> MsprofTxDeviceProcessor::ToSamples(const OriMsprofTxDeviceData &oriData)
+{
+    std::vector<StepTraceRow> samples;
+    samples.reserve(oriData.size());
+    for (const auto &row : oriData)
+    {
+        // 与读库 SQL 的列序保持一致：model_id, index_id, stream_id, task_id, timestamp, tag_id
+        StepTraceRow sample;
+        std::tie(sample.modelId, sample.indexId, sample.streamId, sample.taskId, sample.timestamp, sample.tagId) = row;
+        samples.push_back(sample);
+    }
+    return samples;
+}
+
+std::vector<MsprofTxDeviceData> MsprofTxDeviceProcessor::FormatData(const std::vector<StepTraceRow> &samples,
                                                                     const ProfTimeRecord &record,
                                                                     const uint16_t deviceId,
                                                                     const SyscntConversionParams &params)
 {
+    // 既有排序/配对逻辑以中间库行元组为输入，这里按列序做一次等价转换，保持 FormatData 只有一份实现。
+    OriMsprofTxDeviceData oriData;
+    oriData.reserve(samples.size());
+    for (const auto &sample : samples)
+    {
+        oriData.emplace_back(sample.modelId, sample.indexId, sample.streamId, sample.taskId, sample.timestamp,
+                             sample.tagId);
+    }
     std::vector<MsprofTxDeviceData> processedData;
     if (!Utils::Reserve(processedData, oriData.size()))
     {

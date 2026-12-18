@@ -51,6 +51,15 @@ struct HalSioData
     std::array<uint32_t, SIO_BANDWIDTH_COUNT> bandwidth{{0}};
 };
 
+// SIO 带宽采样：device 侧落库（sio.db Sio）与数据中心交接共用的业务结构。
+// 与落库行同源，timestamp 为 sysCnt 换算后的本地时间。
+struct HalSioBandwidthRow
+{
+    uint32_t accId = 0;
+    double timestamp = 0.0;
+    std::array<uint32_t, SIO_BANDWIDTH_COUNT> bandwidth{{0}};
+};
+
 enum HalChipTransType
 {
     CHIP_TRANS_INVALID = 0,
@@ -80,6 +89,24 @@ struct HalLowPowerData
     uint64_t sysCnt = 0;
     int16_t dieId = -1;
     std::array<uint16_t, LOW_POWER_SAMPLE_COUNT> sampleData{{0}};
+};
+
+// LowPower 采样落库行（lowpower.db LowPower 表）的业务结构体：由 device 侧落库产出，
+// 同时作为数据中心交接的结构，供 export 侧 processor 免去「写完立即读回中间库」的 IO。
+// 落库行是 (timestamp, die_id, data0_hard..data9_hard, data0_soft..data9_soft) 共 22 列，
+// 读方只消费 timestamp / die_id / data0_soft 三列（SQL 列序不变），故这里只保留这三项：
+//   timestamp  : 采样点的本地时间，取值口径与读方 SQL 的整型读取一致（REAL 列按整型截断）；
+//   dieId      : die_id 列；
+//   data0Soft  : data0_soft 列，读方把它当作 freq（MHz）使用。
+// HalLowPowerData 只有 sysCnt/dieId/sampleData，缺少换算后的本地时间戳，
+// 而时间换算依赖 context 的 SyscntConversionParams、V6.2.0 的 data0_soft 也不能直接用原始值，
+// 因此交接结构体必须是换算后的行，而不是 HalLowPowerData 本身。
+// C++11 下不加默认成员初始化，保持聚合类型，便于聚合初始化构造。
+struct LowPowerRow
+{
+    uint64_t timestamp;
+    int32_t dieId;
+    double data0Soft;
 };
 
 struct HalAcsqLog
@@ -137,6 +164,41 @@ struct HalSocProfileData
     std::vector<HalLogData> items;
     HalSocProfileData() = default;
     explicit HalSocProfileData(std::vector<HalLogData> data) : items(std::move(data)) {}
+};
+
+// InterSoc 带宽档位：由 device 侧落库（soc_profiler.db InterSoc）产出，
+// 同时作为数据中心交接的业务结构体，供 export 侧 processor 免去中间库 IO。
+struct InterSocRow
+{
+    uint32_t l2BufferBwLevel;
+    uint32_t mataBwLevel;
+    double sysTime;
+};
+
+// ChipTrans 三类投影（同源于 HalSocProfileData，形状不同故各自独立），
+// 由 device 侧落库（chip_trans.db）产出，同时作为数据中心交接的业务结构体。
+struct ChipTransPaLinkRow
+{
+    int32_t paLinkId;
+    std::string trafficMonitRx;
+    std::string trafficMonitTx;
+    double sysTime;
+};
+
+struct ChipTransPcieRow
+{
+    int32_t pcieId;
+    uint64_t writeBandwidth;
+    uint64_t readBandwidth;
+    double sysTime;
+};
+
+struct ChipTransPcieV6Row
+{
+    int32_t dieId;
+    double sysTime;
+    uint64_t writeBandwidth;
+    uint64_t readBandwidth;
 };
 }  // namespace Domain
 }  // namespace Analysis

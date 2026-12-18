@@ -34,8 +34,10 @@ PageFaultAssembler::PageFaultAssembler(const std::string& name, const std::strin
     headers_ = {"Device Id", "Stream Id", "Task Id", "Page Fault Num", "Op Name"};
 }
 
-uint8_t PageFaultAssembler::AssembleData(DataInventory& dataInventory)
+uint8_t PageFaultAssembler::AssembleData()
 {
+    DataInventory& dataInventory = DataInventory::GetInstance();
+
     auto pageFaultData = dataInventory.GetPtr<std::vector<PageFaultData>>();
     if (pageFaultData == nullptr)
     {

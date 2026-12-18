@@ -25,8 +25,10 @@ namespace Analysis
 {
 namespace Domain
 {
-bool L2CacheProcessor::Process(DataInventory &inventory)
+bool L2CacheProcessor::Process()
 {
+    DataInventory &inventory = DataInventory::GetInstance();
+
     std::vector<L2CacheSummaryData> all;
     for (const auto &devicePath : Utils::File::GetFilesWithPrefix(profPath_, DEVICE_PREFIX))
     {
@@ -41,7 +43,7 @@ bool L2CacheProcessor::Process(DataInventory &inventory)
             all.emplace_back(std::move(result));
         }
     }
-    return SaveToDataInventory(std::move(all), inventory, PROCESSOR_NAME_L2_CACHE);
+    return SaveToDataInventory(std::move(all), PROCESSOR_NAME_L2_CACHE);
 }
 
 bool L2CacheProcessor::ProcessSingleDevice(const std::string &devicePath, L2CacheSummaryData &result)

@@ -38,13 +38,14 @@ class SummaryAssembler
     SummaryAssembler(const std::string &name, const std::string &profPath) : processorName_(name), profPath_(profPath)
     {
     }
-    bool Run(DataInventory &dataInventory)
+    bool Run()
     {
+        DataInventory &dataInventory = DataInventory::GetInstance();
         INFO("Begin to Assemble % data", processorName_);
         // The consumer status is process wide. Only a failure that appears while this assembler runs
         // belongs to this deliverable; an earlier one was already reported by its own assembler.
         const bool okBeforeWrite = DeliverableConsumer::Instance().Ok();
-        auto res = AssembleData(dataInventory);
+        auto res = AssembleData();
         if (res == ASSEMBLE_SUCCESS)
         {
             if (!DeliverableConsumer::Instance().Ok())
@@ -93,7 +94,7 @@ class SummaryAssembler
     }
 
    private:
-    virtual uint8_t AssembleData(DataInventory &dataInventory) = 0;
+    virtual uint8_t AssembleData() = 0;
 };
 }  // namespace Application
 }  // namespace Analysis

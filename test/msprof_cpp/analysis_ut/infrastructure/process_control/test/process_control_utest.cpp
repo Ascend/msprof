@@ -41,15 +41,15 @@ namespace
 class CallbackProcess final : public Process
 {
    public:
-    explicit CallbackProcess(std::function<uint32_t(DataInventory&)> callback) : callback_(std::move(callback)) {}
+    explicit CallbackProcess(std::function<uint32_t()> callback) : callback_(std::move(callback)) {}
 
    private:
-    uint32_t ProcessEntry(DataInventory& dataInventory, const Infra::Context&) override
+    uint32_t ProcessEntry(const Infra::Context&) override
     {
-        return callback_(dataInventory);
+        return callback_();
     }
 
-    std::function<uint32_t(DataInventory&)> callback_;
+    std::function<uint32_t()> callback_;
 };
 
 struct DynamicSchedulingState
@@ -64,25 +64,28 @@ struct DynamicSchedulingState
 ProcessCreator Returning(uint32_t code)
 {
     return [code]() -> std::unique_ptr<Process>
-    { return std::unique_ptr<Process>(new CallbackProcess([code](DataInventory&) { return code; })); };
+    { return std::unique_ptr<Process>(new CallbackProcess([code]() { return code; })); };
 }
 }  // namespace
 
 class ProcessControlUTest : public Test
 {
    protected:
-    void SetUp() override { context->deviceContextInfo.deviceInfo.chipID = CHIP_V3_2_0; }
+    void SetUp() override
+    {
+        context->deviceContextInfo.deviceInfo.chipID = CHIP_V3_2_0;
+        DataInventory::GetInstance().Reset();
+    }
 
     void Bind(RuntimeProcessCollection& processes)
     {
         for (auto& process : processes)
         {
             process.second.context = context;
-            process.second.inventory = inventory;
         }
     }
 
-    std::shared_ptr<DataInventory> inventory = std::make_shared<DataInventory>();
+    DataInventory& inventory = DataInventory::GetInstance();
     std::shared_ptr<Infra::DeviceContext> context = std::make_shared<Infra::DeviceContext>();
 };
 
@@ -92,15 +95,17 @@ TEST_F(ProcessControlUTest, ShouldKeepDataUntilLastConsumerFinishes)
     bool lastConsumerSawData = false;
     auto producer = []() -> std::unique_ptr<Process>
     {
-        return std::unique_ptr<Process>(new CallbackProcess([](DataInventory& dataInventory)
+        return std::unique_ptr<Process>(new CallbackProcess([]()
         {
+            DataInventory& dataInventory = DataInventory::GetInstance();
             return dataInventory.Inject(std::make_shared<int>(7)) ? ANALYSIS_OK : ANALYSIS_ERROR;
         }));
     };
     auto firstConsumer = [&firstConsumerSawData]() -> std::unique_ptr<Process>
     {
-        return std::unique_ptr<Process>(new CallbackProcess([&firstConsumerSawData](DataInventory& dataInventory)
+        return std::unique_ptr<Process>(new CallbackProcess([&firstConsumerSawData]()
         {
+            DataInventory& dataInventory = DataInventory::GetInstance();
             auto value = dataInventory.GetPtr<int>();
             firstConsumerSawData = value != nullptr && *value == 7;
             if (!firstConsumerSawData || !dataInventory.Inject(std::make_shared<std::string>("ready")))
@@ -112,8 +117,9 @@ TEST_F(ProcessControlUTest, ShouldKeepDataUntilLastConsumerFinishes)
     };
     auto lastConsumer = [&lastConsumerSawData]() -> std::unique_ptr<Process>
     {
-        return std::unique_ptr<Process>(new CallbackProcess([&lastConsumerSawData](DataInventory& dataInventory)
+        return std::unique_ptr<Process>(new CallbackProcess([&lastConsumerSawData]()
         {
+            DataInventory& dataInventory = DataInventory::GetInstance();
             auto value = dataInventory.GetPtr<int>();
             auto marker = dataInventory.GetPtr<std::string>();
             lastConsumerSawData = value != nullptr && *value == 7 && marker != nullptr && *marker == "ready";
@@ -139,7 +145,7 @@ TEST_F(ProcessControlUTest, ShouldKeepDataUntilLastConsumerFinishes)
     EXPECT_TRUE(processControl.ExecuteProcess());
     EXPECT_TRUE(firstConsumerSawData);
     EXPECT_TRUE(lastConsumerSawData);
-    EXPECT_EQ(inventory->Size(), 0UL);
+    EXPECT_EQ(inventory.Size(), 0UL);
 }
 
 TEST_F(ProcessControlUTest, ShouldScheduleReadyDependentWithoutWaitingForUnrelatedProcess)
@@ -147,7 +153,7 @@ TEST_F(ProcessControlUTest, ShouldScheduleReadyDependentWithoutWaitingForUnrelat
     auto state = std::make_shared<DynamicSchedulingState>();
     auto slowRoot = [state]() -> std::unique_ptr<Process>
     {
-        return std::unique_ptr<Process>(new CallbackProcess([state](DataInventory&)
+        return std::unique_ptr<Process>(new CallbackProcess([state]()
         {
             std::unique_lock<std::mutex> lock(state->mutex);
             state->slowRootStarted = true;
@@ -158,11 +164,11 @@ TEST_F(ProcessControlUTest, ShouldScheduleReadyDependentWithoutWaitingForUnrelat
     };
     auto fastRoot = []() -> std::unique_ptr<Process>
     {
-        return std::unique_ptr<Process>(new CallbackProcess([](DataInventory&) { return ANALYSIS_OK; }));
+        return std::unique_ptr<Process>(new CallbackProcess([]() { return ANALYSIS_OK; }));
     };
     auto fastChild = [state]() -> std::unique_ptr<Process>
     {
-        return std::unique_ptr<Process>(new CallbackProcess([state](DataInventory&)
+        return std::unique_ptr<Process>(new CallbackProcess([state]()
         {
             std::lock_guard<std::mutex> lock(state->mutex);
             state->fastChildRan = true;
@@ -203,7 +209,7 @@ TEST_F(ProcessControlUTest, ShouldScheduleReadyDependentWithoutWaitingForUnrelat
 TEST_F(ProcessControlUTest, ShouldReportOptionalFailureWithoutStoppingScheduling)
 {
     auto creator = []() -> std::unique_ptr<Process>
-    { return std::unique_ptr<Process>(new CallbackProcess([](DataInventory&) { return 0x2aU; })); };
+    { return std::unique_ptr<Process>(new CallbackProcess([]() { return 0x2aU; })); };
     RuntimeProcessCollection processes = {
         {1, {creator, {}, {}, {CHIP_ID_ALL}, "optional_parser", false}},
     };
@@ -227,7 +233,7 @@ TEST_F(ProcessControlUTest, ShouldReportOptionalFailureWithoutStoppingScheduling
 TEST_F(ProcessControlUTest, ShouldPrioritizeMandatoryFailureOverDfxStopInConsole)
 {
     auto creator = []() -> std::unique_ptr<Process>
-    { return std::unique_ptr<Process>(new CallbackProcess([](DataInventory&) { return 0x2aU; })); };
+    { return std::unique_ptr<Process>(new CallbackProcess([]() { return 0x2aU; })); };
     RuntimeProcessCollection processes = {
         {1, {creator, {}, {}, {CHIP_ID_ALL}, "failing_parser", true}},
     };
@@ -249,11 +255,11 @@ TEST_F(ProcessControlUTest, ShouldBlockFailedDependenciesAndRunIndependentBranch
     bool dependentRan = false;
     bool independentRan = false;
     auto fail = []() -> std::unique_ptr<Process>
-    { return std::unique_ptr<Process>(new CallbackProcess([](DataInventory&) { return ANALYSIS_ERROR; })); };
+    { return std::unique_ptr<Process>(new CallbackProcess([]() { return ANALYSIS_ERROR; })); };
     auto dependent = [&]() -> std::unique_ptr<Process>
     {
         return std::unique_ptr<Process>(new CallbackProcess(
-            [&](DataInventory&)
+            [&]()
             {
                 dependentRan = true;
                 return ANALYSIS_OK;
@@ -262,7 +268,7 @@ TEST_F(ProcessControlUTest, ShouldBlockFailedDependenciesAndRunIndependentBranch
     auto independent = [&]() -> std::unique_ptr<Process>
     {
         return std::unique_ptr<Process>(new CallbackProcess(
-            [&](DataInventory&)
+            [&]()
             {
                 independentRan = true;
                 return ANALYSIS_OK;
@@ -305,10 +311,11 @@ TEST_F(ProcessControlUTest, ShouldHonorDataReleaseOption)
 {
     for (bool release : {false, true})
     {
-        inventory = std::make_shared<DataInventory>();
+        inventory.Reset();
         RuntimeProcessCollection processes = {
             {1, {[]() -> std::unique_ptr<Process> {
-                return std::unique_ptr<Process>(new CallbackProcess([](DataInventory& data) {
+                return std::unique_ptr<Process>(new CallbackProcess([]() {
+                    DataInventory& data = DataInventory::GetInstance();
                     return data.Inject(std::make_shared<int>(7)) ? ANALYSIS_OK : ANALYSIS_ERROR;
                 }));
             }, {}, {}, {}, "producer", true}},
@@ -318,7 +325,7 @@ TEST_F(ProcessControlUTest, ShouldHonorDataReleaseOption)
         options.releaseUnusedData = release;
         ProcessControl executor(processes, options);
         ASSERT_TRUE(executor.ExecuteProcess());
-        EXPECT_EQ(inventory->GetPtr<int>() == nullptr, release);
+        EXPECT_EQ(inventory.GetPtr<int>() == nullptr, release);
     }
 }
 
@@ -400,8 +407,10 @@ TEST_F(ProcessControlUTest, ShouldKeepOwnedBindingsAndResultSnapshotsAfterCaller
 {
     class BindingProcess final : public Process
     {
-        uint32_t ProcessEntry(DataInventory& data, const Context& ctx) override
+        uint32_t ProcessEntry(const Context& ctx) override
         {
+    DataInventory& data = DataInventory::GetInstance();
+
             return data.Inject(std::make_shared<uint32_t>(ctx.GetChipID())) ? ANALYSIS_OK : ANALYSIS_ERROR;
         }
     };
@@ -410,17 +419,15 @@ TEST_F(ProcessControlUTest, ShouldKeepOwnedBindingsAndResultSnapshotsAfterCaller
              {}, {}, {}, "binding", true}},
     };
     Bind(processes);
-    std::weak_ptr<DataInventory> ownedInventory = inventory;
     std::weak_ptr<const Context> ownedContext = context;
     ProcessControlOptions options;
     options.releaseUnusedData = false;
     ProcessControl executor(processes, options);
-    inventory.reset();
     context.reset();
     ASSERT_TRUE(executor.ExecuteProcess());
-    ASSERT_FALSE(ownedInventory.expired());
     ASSERT_FALSE(ownedContext.expired());
-    const auto value = ownedInventory.lock()->GetPtr<uint32_t>();
+    // 数据中心为进程级单例，不再有“调用方释放后仍由绑定持有”的生命周期语义。
+    const auto value = DataInventory::GetInstance().GetPtr<uint32_t>();
     ASSERT_NE(value, nullptr);
     EXPECT_EQ(*value, CHIP_V3_2_0);
     EXPECT_EQ(executor.GetRuntimeResults().at(1).statistics.chipId, CHIP_V3_2_0);

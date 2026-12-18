@@ -51,6 +51,8 @@ class AscendHardwareAssemblerUTest : public testing::Test
     }
     virtual void SetUp()
     {
+        DataInventory::GetInstance().Reset();
+
         if (File::Check(BASE_PATH))
         {
             File::RemoveDir(BASE_PATH, DEPTH);
@@ -61,7 +63,7 @@ class AscendHardwareAssemblerUTest : public testing::Test
     }
 
    protected:
-    DataInventory dataInventory_;
+    DataInventory& dataInventory_ = DataInventory::GetInstance();
 };
 
 static std::vector<AscendTaskData> GenerateTaskData()
@@ -227,7 +229,7 @@ static std::vector<TaskInfoData> GenerateSimtTaskInfoData()
 TEST_F(AscendHardwareAssemblerUTest, ShouldReturnTrueWhenDataNotExists)
 {
     AscendHardwareAssembler assembler;
-    EXPECT_TRUE(assembler.Run(dataInventory_, PROF_PATH));
+    EXPECT_TRUE(assembler.Run(PROF_PATH));
 }
 
 TEST_F(AscendHardwareAssemblerUTest, ShouldReturnTrueWhenDataAssembleSuccess)
@@ -252,10 +254,10 @@ TEST_F(AscendHardwareAssemblerUTest, ShouldReturnTrueWhenDataAssembleSuccess)
     dataInventory_.Inject(std::move(taskS));
     dataInventory_.Inject(std::move(infoS));
     dataInventory_.Inject(std::move(kfcDatas));
-    dataInventory_.Inject(std::move(apiS));
+    dataInventory_.Inject(std::move(apiS), Analysis::Common::HOST_ID);
     dataInventory_.Inject(std::move(memcpyS));
     MOCKER_CPP(&Context::GetPidFromInfoJson).stubs().will(returnValue(10086));  // pid 10086
-    EXPECT_TRUE(assembler.Run(dataInventory_, PROF_PATH));
+    EXPECT_TRUE(assembler.Run(PROF_PATH));
     auto files = File::GetOriginData(RESULT_PATH, {"msprof"}, {});
     EXPECT_EQ(1ul, files.size());
     FileReader reader(files.back());
@@ -332,7 +334,7 @@ TEST_F(AscendHardwareAssemblerUTest, ShouldReturnFalseWhenDataAssembleFail)
     dataInventory_.Inject(std::move(kfcDatas));
     MOCKER_CPP(&Context::GetPidFromInfoJson).stubs().will(returnValue(10087));  // pid 10087
     MOCKER_CPP(&JsonEventSink::empty).stubs().will(returnValue(true));
-    EXPECT_FALSE(assembler.Run(dataInventory_, PROF_PATH));
+    EXPECT_FALSE(assembler.Run(PROF_PATH));
 }
 
 TEST_F(AscendHardwareAssemblerUTest, ShouldReturnTrueWhenDataAssembleWithoutApi)
@@ -352,7 +354,7 @@ TEST_F(AscendHardwareAssemblerUTest, ShouldReturnTrueWhenDataAssembleWithoutApi)
     dataInventory_.Inject(std::move(infoS));
     dataInventory_.Inject(std::move(kfcDatas));
     MOCKER_CPP(&Context::GetPidFromInfoJson).stubs().will(returnValue(10086));  // pid 10086
-    EXPECT_TRUE(assembler.Run(dataInventory_, PROF_PATH));
+    EXPECT_TRUE(assembler.Run(PROF_PATH));
     auto files = File::GetOriginData(RESULT_PATH, {"msprof"}, {});
     EXPECT_EQ(1ul, files.size());
     FileReader reader(files.back());
@@ -428,11 +430,11 @@ TEST_F(AscendHardwareAssemblerUTest, ShouldReturnTrueWhenDataAssembleWithLogicSt
     dataInventory_.Inject(std::move(taskS));
     dataInventory_.Inject(std::move(infoS));
     dataInventory_.Inject(std::move(kfcDatas));
-    dataInventory_.Inject(std::move(apiS));
+    dataInventory_.Inject(std::move(apiS), Analysis::Common::HOST_ID);
     dataInventory_.Inject(std::move(memcpyS));
-    dataInventory_.Inject(std::move(logicStreamS));
+    dataInventory_.Inject(std::move(logicStreamS), Analysis::Common::HOST_ID);
     MOCKER_CPP(&Context::GetPidFromInfoJson).stubs().will(returnValue(10086));  // pid 10086
-    EXPECT_TRUE(assembler.Run(dataInventory_, PROF_PATH));
+    EXPECT_TRUE(assembler.Run(PROF_PATH));
     auto files = File::GetOriginData(RESULT_PATH, {"msprof"}, {});
     EXPECT_EQ(1ul, files.size());
     FileReader reader(files.back());
@@ -504,7 +506,7 @@ TEST_F(AscendHardwareAssemblerUTest, ShouldReturnTrueWhenDataAssembleWithSimtTas
     dataInventory_.Inject(std::move(taskS));
     dataInventory_.Inject(std::move(infoS));
     MOCKER_CPP(&Context::GetPidFromInfoJson).stubs().will(returnValue(10086));  // pid 10086
-    EXPECT_TRUE(assembler.Run(dataInventory_, PROF_PATH));
+    EXPECT_TRUE(assembler.Run(PROF_PATH));
     auto files = File::GetOriginData(RESULT_PATH, {"msprof"}, {});
     EXPECT_EQ(1ul, files.size());
     FileReader reader(files.back());
@@ -554,7 +556,7 @@ TEST_F(AscendHardwareAssemblerUTest, ShouldGenerateModelExecuteFlowWhenTaskTypeI
     MAKE_SHARED_NO_OPERATION(taskS, std::vector<AscendTaskData>, task);
     dataInventory_.Inject(std::move(taskS));
     MOCKER_CPP(&Context::GetPidFromInfoJson).stubs().will(returnValue(10086));  // pid 10086
-    EXPECT_TRUE(assembler.Run(dataInventory_, PROF_PATH));
+    EXPECT_TRUE(assembler.Run(PROF_PATH));
     auto files = File::GetOriginData(RESULT_PATH, {"msprof"}, {});
     EXPECT_EQ(1ul, files.size());
     FileReader reader(files.back());
@@ -582,7 +584,7 @@ TEST_F(AscendHardwareAssemblerUTest, ShouldNotGenerateModelExecuteFlowWhenConnec
     MAKE_SHARED_NO_OPERATION(taskS, std::vector<AscendTaskData>, task);
     dataInventory_.Inject(std::move(taskS));
     MOCKER_CPP(&Context::GetPidFromInfoJson).stubs().will(returnValue(10086));
-    EXPECT_TRUE(assembler.Run(dataInventory_, PROF_PATH));
+    EXPECT_TRUE(assembler.Run(PROF_PATH));
     auto files = File::GetOriginData(RESULT_PATH, {"msprof"}, {});
     EXPECT_EQ(1ul, files.size());
     FileReader reader(files.back());
@@ -632,7 +634,7 @@ TEST_F(AscendHardwareAssemblerUTest, ShouldMatchPmuStagesByDeviceAndTaskIdentity
     dataInventory_.Inject(std::make_shared<std::vector<BlockDetailData>>(blocks));
     MOCKER_CPP(&Context::GetPidFromInfoJson).stubs().will(returnValue(10086));
     AscendHardwareAssembler assembler;
-    ASSERT_TRUE(assembler.Run(dataInventory_, PROF_PATH));
+    ASSERT_TRUE(assembler.Run(PROF_PATH));
     const auto files = File::GetOriginData(RESULT_PATH, {"msprof"}, {});
     ASSERT_EQ(1ul, files.size());
     FileReader reader(files.front());
@@ -665,7 +667,7 @@ TEST_F(AscendHardwareAssemblerUTest, ShouldNotReplaceEarliestBlockWithMissingFak
     dataInventory_.Inject(std::make_shared<std::vector<BlockDetailData>>(blocks));
     MOCKER_CPP(&Context::GetPidFromInfoJson).stubs().will(returnValue(10086));
     AscendHardwareAssembler assembler;
-    ASSERT_TRUE(assembler.Run(dataInventory_, PROF_PATH));
+    ASSERT_TRUE(assembler.Run(PROF_PATH));
     const auto files = File::GetOriginData(RESULT_PATH, {"msprof"}, {});
     ASSERT_EQ(1ul, files.size());
     FileReader reader(files.front());
@@ -716,7 +718,7 @@ TEST_F(AscendHardwareAssemblerUTest, ShouldMatchRepeatedExecutionsToTheirOwnPmuB
     dataInventory_.Inject(std::make_shared<std::vector<BlockDetailData>>(blocks));
     MOCKER_CPP(&Context::GetPidFromInfoJson).stubs().will(returnValue(10086));
     AscendHardwareAssembler assembler;
-    ASSERT_TRUE(assembler.Run(dataInventory_, PROF_PATH));
+    ASSERT_TRUE(assembler.Run(PROF_PATH));
     DeliverableConsumer::Instance().FinishTimeline();
     const auto files = File::GetOriginData(RESULT_PATH, {"msprof"}, {});
     ASSERT_EQ(1ul, files.size());
@@ -783,7 +785,7 @@ TEST_F(AscendHardwareAssemblerUTest, ShouldValidatePmuStagesBeforeUnsignedConver
     dataInventory_.Inject(std::make_shared<std::vector<BlockDetailData>>(blocks));
     MOCKER_CPP(&Context::GetPidFromInfoJson).stubs().will(returnValue(10086));
     AscendHardwareAssembler assembler;
-    ASSERT_TRUE(assembler.Run(dataInventory_, PROF_PATH));
+    ASSERT_TRUE(assembler.Run(PROF_PATH));
     DeliverableConsumer::Instance().FinishTimeline();
     const auto files = File::GetOriginData(RESULT_PATH, {"msprof"}, {});
     ASSERT_EQ(1ul, files.size());

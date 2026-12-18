@@ -17,6 +17,9 @@
  */
 #include "analysis/csrc/domain/data_process/system/npu_module_mem_processor.h"
 
+#include <limits>
+
+#include "analysis/csrc/domain/entities/hal/include/hal_npu_module_mem.h"
 #include "analysis/csrc/domain/services/environment/context.h"
 
 namespace Analysis
@@ -29,7 +32,7 @@ using namespace Analysis::Common;
 
 NpuModuleMemProcessor::NpuModuleMemProcessor(const std::string& profPath) : DataProcessor(profPath) {}
 
-bool NpuModuleMemProcessor::Process(DataInventory& dataInventory)
+bool NpuModuleMemProcessor::Process()
 {
     LocaltimeContext localtimeContext;
     bool flag = true;
@@ -46,8 +49,7 @@ bool NpuModuleMemProcessor::Process(DataInventory& dataInventory)
         }
         flag = ProcessSingleDevice(devicePath, localtimeContext, allProcessedData, params) && flag;
     }
-    if (!SaveToDataInventory<NpuModuleMemData>(std::move(allProcessedData), dataInventory,
-                                               PROCESSOR_NAME_NPU_MODULE_MEM))
+    if (!SaveToDataInventory<NpuModuleMemData>(std::move(allProcessedData), PROCESSOR_NAME_NPU_MODULE_MEM))
     {
         flag = false;
         ERROR("Save NpuModuleMem Data To DataInventory failed, profPath is %.", profPath_);
@@ -72,18 +74,23 @@ bool NpuModuleMemProcessor::ProcessSingleDevice(const std::string& devicePath, L
         return false;
     }
     std::string dbPath = File::PathJoin({devicePath, SQLITE, npuModuleMemDB.dbName});
-    if (!npuModuleMemDB.ConstructDBRunner(dbPath) || npuModuleMemDB.dbRunner == nullptr)
+    // 优先取 device 侧已发布到数据中心的数据，避免「刚写完就立刻读回」的中间库 IO。
+    OriNpuModuleFormat oriData = LoadDataFromInventory(localtimeContext.deviceId);
+    if (oriData.empty())
     {
-        ERROR("Create % connection failed.", dbPath);
-        return false;
+        if (!npuModuleMemDB.ConstructDBRunner(dbPath) || npuModuleMemDB.dbRunner == nullptr)
+        {
+            ERROR("Create % connection failed.", dbPath);
+            return false;
+        }
+        // 并不是所有场景都有NpuModuleMem数据
+        auto status = CheckPathAndTable(dbPath, npuModuleMemDB);
+        if (status != CHECK_SUCCESS)
+        {
+            return status != CHECK_FAILED;
+        }
+        oriData = LoadData(npuModuleMemDB);
     }
-    // 并不是所有场景都有NpuModuleMem数据
-    auto status = CheckPathAndTable(dbPath, npuModuleMemDB);
-    if (status != CHECK_SUCCESS)
-    {
-        return status != CHECK_FAILED;
-    }
-    OriNpuModuleFormat oriData = LoadData(npuModuleMemDB);
     if (oriData.empty())
     {
         ERROR("Get % data failed in %.", npuModuleMemDB.tableName, dbPath);
@@ -109,6 +116,28 @@ OriNpuModuleFormat NpuModuleMemProcessor::LoadData(const DBInfo& npuModuleMemDB)
         ERROR("Failed to obtain data from the % table.", npuModuleMemDB.tableName);
     }
     return oriData;
+}
+
+OriNpuModuleFormat NpuModuleMemProcessor::LoadDataFromInventory(uint16_t deviceId)
+{
+    const DataInventory& dataInventory = DataInventory::GetInstance();
+    OriNpuModuleFormat result;
+    const auto moduleMemData = dataInventory.GetPtr<std::vector<HalNpuModuleMemData>>(deviceId);
+    if (moduleMemData == nullptr)
+    {
+        return result;
+    }
+    result.reserve(moduleMemData->size());
+    for (const auto& item : *moduleMemData)
+    {
+        // 与落库侧保持一致：超过 int64 上限的 total_size 落库为 -1，读库后得到 UINT64_MAX。
+        const uint64_t totalSize = item.totalSize > static_cast<uint64_t>(std::numeric_limits<int64_t>::max())
+                                       ? std::numeric_limits<uint64_t>::max()
+                                       : item.totalSize;
+        // 与 SQL 读取的列序保持一致：module_id, syscnt, total_size, device_type
+        result.emplace_back(item.moduleId, static_cast<double>(item.syscnt), totalSize, item.deviceType);
+    }
+    return result;
 }
 
 std::vector<NpuModuleMemData> NpuModuleMemProcessor::FormatData(const OriNpuModuleFormat& oriData,

@@ -29,7 +29,7 @@ class L2CacheSummaryAssembler : public SummaryAssembler
     L2CacheSummaryAssembler(const std::string &name, const std::string &path);
 
    private:
-    uint8_t AssembleData(Infra::DataInventory &inventory) override;
+    uint8_t AssembleData() override;
 };
 }  // namespace Application
 }  // namespace Analysis

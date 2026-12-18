@@ -81,9 +81,11 @@ std::vector<DvppTreeRow> MakeTreeRows(const std::vector<HalDvppData> &raw, uint1
 }
 }  // namespace
 
-uint32_t DvppPersistence::ProcessEntry(Infra::DataInventory &dataInventory, const Infra::Context &context)
+uint32_t DvppPersistence::ProcessEntry(const Infra::Context &context)
 {
-    const auto data = dataInventory.GetPtr<std::vector<HalDvppData>>();
+    DataInventory &dataInventory = DataInventory::GetInstance();
+
+    const auto data = dataInventory.GetPtr<std::vector<HalDvppData>>(context.GetDeviceId());
     if (data == nullptr)
     {
         ERROR("DVPP raw data is null.");

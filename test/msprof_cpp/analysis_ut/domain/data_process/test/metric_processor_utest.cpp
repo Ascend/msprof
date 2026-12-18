@@ -139,7 +139,9 @@ class MetricProcessorUTest : public testing::Test
 
     static void TearDownTestCase() { EXPECT_TRUE(File::RemoveDir(METRIC_DIR, 0)); }
 
-    virtual void SetUp() {}
+    virtual void SetUp() {
+        DataInventory::GetInstance().Reset();
+}
 
     virtual void TearDown() { GlobalMockObject::verify(); }
 };
@@ -155,9 +157,10 @@ TEST_F(MetricProcessorUTest, TestTaskRunShouldReturnTrueWhenRunA1SuccessToOnlyCh
         {"platform_version", "1"},
     };
     MOCKER_CPP(&Context::GetInfoByDeviceId).stubs().will(returnValue(record));
-    DataInventory dataInventory;
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     auto processor = MetricProcessor(PROF_PATH_A1);
-    EXPECT_TRUE(processor.Run(dataInventory, PROCESSOR_NAME_METRIC_SUMMARY));
+    EXPECT_TRUE(processor.Run(PROCESSOR_NAME_METRIC_SUMMARY));
     MOCKER_CPP(&Context::GetInfoByDeviceId).reset();
     auto metricSummary = dataInventory.GetPtr<MetricSummary>();
     EXPECT_NE(metricSummary, nullptr);
@@ -197,9 +200,10 @@ TEST_F(MetricProcessorUTest, TestTaskRunShouldReturnTrueWhenRunA2Success)
         {"platform_version", "5"},
     };
     MOCKER_CPP(&Context::GetInfoByDeviceId).stubs().will(returnValue(record));
-    DataInventory dataInventory;
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     auto processor = MetricProcessor(PROF_PATH_A2);
-    EXPECT_TRUE(processor.Run(dataInventory, PROCESSOR_NAME_METRIC_SUMMARY));
+    EXPECT_TRUE(processor.Run(PROCESSOR_NAME_METRIC_SUMMARY));
     MOCKER_CPP(&Context::GetInfoByDeviceId).reset();
     auto metricSummary = dataInventory.GetPtr<MetricSummary>();
     EXPECT_NE(metricSummary, nullptr);
@@ -238,9 +242,10 @@ TEST_F(MetricProcessorUTest, TestTaskRunShouldReturnTrueWhenSampleBased)
         {"ai_core_profiling_mode", SAMPLE_BASED},         {"platform_version", "5"},
     };
     MOCKER_CPP(&Context::GetInfoByDeviceId).stubs().will(returnValue(record));
-    DataInventory dataInventory;
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     auto processor = MetricProcessor(PROF_PATH_A2);
-    EXPECT_TRUE(processor.Run(dataInventory, PROCESSOR_NAME_METRIC_SUMMARY));
+    EXPECT_TRUE(processor.Run(PROCESSOR_NAME_METRIC_SUMMARY));
     MOCKER_CPP(&Context::GetInfoByDeviceId).reset();
 }
 
@@ -253,9 +258,10 @@ TEST_F(MetricProcessorUTest, TestTaskRunShouldReturnFALSEWhenGetMetricModeFailed
     };
     MOCKER_CPP(&Context::GetInfoByDeviceId).stubs().will(returnValue(record));
     MOCKER_CPP(&Context::GetMetricMode).stubs().will(returnValue(false));
-    DataInventory dataInventory;
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     auto processor = MetricProcessor(PROF_PATH_A2);
-    EXPECT_FALSE(processor.Run(dataInventory, PROCESSOR_NAME_METRIC_SUMMARY));
+    EXPECT_FALSE(processor.Run(PROCESSOR_NAME_METRIC_SUMMARY));
 
     MOCKER_CPP(&Context::GetMetricMode).reset();
     MOCKER_CPP(&Context::GetInfoByDeviceId).reset();
@@ -274,8 +280,9 @@ TEST_F(MetricProcessorUTest, TestTaskRunShouldReturnFalseWhenCheckColumnsFailed)
     std::vector<std::string> emptyHeaders;
     MOCKER_CPP(&MetricProcessor::GetAndCheckTableColumns).stubs().will(returnValue(emptyHeaders));
     auto processor1 = MetricProcessor(PROF_PATH_A2);
-    DataInventory dataInventory;
-    EXPECT_FALSE(processor1.Run(dataInventory, PROCESSOR_NAME_METRIC_SUMMARY));
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
+    EXPECT_FALSE(processor1.Run(PROCESSOR_NAME_METRIC_SUMMARY));
 
     MOCKER_CPP(&MetricProcessor::GetAndCheckTableColumns).reset();
     MOCKER_CPP(&Context::GetInfoByDeviceId).reset();
@@ -294,8 +301,9 @@ TEST_F(MetricProcessorUTest, TestTaskRunShouldReturnFalseWhenUpdateColumnsFailed
     std::vector<std::string> emptyHeaders;
     MOCKER_CPP(&MetricProcessor::ModifySummaryHeaders).stubs().will(returnValue(emptyHeaders));
     auto processor1 = MetricProcessor(PROF_PATH_A2);
-    DataInventory dataInventory;
-    EXPECT_FALSE(processor1.Run(dataInventory, PROCESSOR_NAME_METRIC_SUMMARY));
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
+    EXPECT_FALSE(processor1.Run(PROCESSOR_NAME_METRIC_SUMMARY));
 
     MOCKER_CPP(&MetricProcessor::ModifySummaryHeaders).reset();
     MOCKER_CPP(&Context::GetInfoByDeviceId).reset();
@@ -312,8 +320,9 @@ TEST_F(MetricProcessorUTest, TestTaskRunShouldReturnFalseWhenDeviceIDInvalid)
 
     MOCKER_CPP(&Utils::GetDeviceIdByDevicePath).stubs().will(returnValue(static_cast<uint16_t>(UINT16_MAX)));
     auto processor1 = MetricProcessor(PROF_PATH_A2);
-    DataInventory dataInventory;
-    EXPECT_FALSE(processor1.Run(dataInventory, PROCESSOR_NAME_METRIC_SUMMARY));
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
+    EXPECT_FALSE(processor1.Run(PROCESSOR_NAME_METRIC_SUMMARY));
 
     MOCKER_CPP(&Utils::GetDeviceIdByDevicePath).reset();
     MOCKER_CPP(&Context::GetInfoByDeviceId).reset();
@@ -327,11 +336,12 @@ TEST_F(MetricProcessorUTest, TestTaskRunShouldReturnFalseWhenCheckPathAndTableNo
     };
     MOCKER_CPP(&Context::GetInfoByDeviceId).stubs().will(returnValue(record));
 
-    DataInventory dataInventory;
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     MOCKER_CPP(&MetricProcessor::CheckPathAndTable).stubs().will(returnValue(1));
 
     auto processor1 = MetricProcessor(PROF_PATH_A2);
-    EXPECT_TRUE(processor1.Run(dataInventory, PROCESSOR_NAME_METRIC_SUMMARY));
+    EXPECT_TRUE(processor1.Run(PROCESSOR_NAME_METRIC_SUMMARY));
 
     MOCKER_CPP(&MetricProcessor::CheckPathAndTable).reset();
     MOCKER_CPP(&Context::GetInfoByDeviceId).reset();
@@ -346,12 +356,13 @@ TEST_F(MetricProcessorUTest, TestTaskRunShouldReturnFalseWhenCheckPathAndTableFa
     };
     MOCKER_CPP(&Context::GetInfoByDeviceId).stubs().will(returnValue(record));
 
-    DataInventory dataInventory;
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     const uint8_t CHECK_FAILED = 2;
     MOCKER_CPP(&MetricProcessor::CheckPathAndTable).stubs().will(returnValue(CHECK_FAILED));
 
     auto processor1 = MetricProcessor(PROF_PATH_A2);
-    EXPECT_FALSE(processor1.Run(dataInventory, PROCESSOR_NAME_METRIC_SUMMARY));
+    EXPECT_FALSE(processor1.Run(PROCESSOR_NAME_METRIC_SUMMARY));
 
     MOCKER_CPP(&MetricProcessor::CheckPathAndTable).reset();
     MOCKER_CPP(&Context::GetInfoByDeviceId).reset();
@@ -367,9 +378,10 @@ TEST_F(MetricProcessorUTest, TestTaskRunShouldReturnTrueWhenNoMetricSummaryDB)
     EXPECT_TRUE(File::RemoveDir(File::PathJoin({PROF_PATH_A2, DEVICE_PREFIX + "0"}), 0));
 
     MOCKER_CPP(&Context::GetInfoByDeviceId).stubs().will(returnValue(record));
-    DataInventory dataInventory;
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     auto processor = MetricProcessor(PROF_PATH_A2);
-    EXPECT_TRUE(processor.Run(dataInventory, PROCESSOR_NAME_METRIC_SUMMARY));
+    EXPECT_TRUE(processor.Run(PROCESSOR_NAME_METRIC_SUMMARY));
     MOCKER_CPP(&Context::GetInfoByDeviceId).reset();
 }
 
@@ -496,9 +508,10 @@ TEST_F(MetricProcessorUTest, TestTaskRunShouldReturnTrueWhenRunMemoryAccessSucce
     EXPECT_TRUE(metricRunner->CreateTable("MetricSummary", MEMORY_ACCESS_METRIC_SUMMARY));
     EXPECT_TRUE(metricRunner->InsertData("MetricSummary", MS_DATA));
     MOCKER_CPP(&Context::GetInfoByDeviceId).stubs().will(returnValue(record));
-    DataInventory dataInventory;
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     auto processor = MetricProcessor(PROF_PATH_A2);
-    EXPECT_TRUE(processor.Run(dataInventory, PROCESSOR_NAME_METRIC_SUMMARY));
+    EXPECT_TRUE(processor.Run(PROCESSOR_NAME_METRIC_SUMMARY));
     auto metricSummary = dataInventory.GetPtr<MetricSummary>();
     ASSERT_NE(metricSummary, nullptr);
     size_t rowCount = 0;
@@ -509,22 +522,24 @@ TEST_F(MetricProcessorUTest, TestTaskRunShouldReturnTrueWhenRunMemoryAccessSucce
     EXPECT_EQ(2u, rowCount);
     MOCKER_CPP(&Context::GetInfoByDeviceId).reset();
     MOCKER_CPP(&Context::IsChipV1).stubs().will(returnValue(true));
-    EXPECT_FALSE(processor.Run(dataInventory, PROCESSOR_NAME_METRIC_SUMMARY));
+    EXPECT_FALSE(processor.Run(PROCESSOR_NAME_METRIC_SUMMARY));
     MOCKER_CPP(&Context::IsChipV1).reset();
 }
 
 TEST_F(MetricProcessorUTest, TestRunShouldReturnFalseWhenConstructDBRunnerFailed)
 {
-    DataInventory dataInventory;
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     auto processor = MetricProcessor(PROF_PATH_A2);
     MOCKER_CPP(&DBInfo::ConstructDBRunner).stubs().will(returnValue(false));
-    EXPECT_FALSE(processor.Run(dataInventory, PROCESSOR_NAME_METRIC_SUMMARY));
+    EXPECT_FALSE(processor.Run(PROCESSOR_NAME_METRIC_SUMMARY));
     MOCKER_CPP(&DBInfo::ConstructDBRunner).reset();
 }
 
 TEST_F(MetricProcessorUTest, TestRemoveNeedlessColumnsShouldReturnEmptyWhenDataIsEmpty)
 {
-    DataInventory dataInventory;
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     auto processor = MetricProcessor(PROF_PATH_A2);
     std::vector<TableColumn> tableColumns;
     ASSERT_EQ(processor.RemoveNeedlessColumns(tableColumns).size(), 0ul);
@@ -532,7 +547,8 @@ TEST_F(MetricProcessorUTest, TestRemoveNeedlessColumnsShouldReturnEmptyWhenDataI
 
 TEST_F(MetricProcessorUTest, TestFormatTaskBasedDataShouldReturnFalseWhenDataIsEmpty)
 {
-    DataInventory dataInventory;
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     auto processor = MetricProcessor(PROF_PATH_A2);
     std::vector<std::vector<std::string>> oriData;
     std::map<TaskId, std::vector<std::vector<std::string>>> processedData;
@@ -542,19 +558,21 @@ TEST_F(MetricProcessorUTest, TestFormatTaskBasedDataShouldReturnFalseWhenDataIsE
 
 TEST_F(MetricProcessorUTest, TestRunShouldReturnFalseWhenTaskBasedProcessByDeviceFailed)
 {
-    DataInventory dataInventory;
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     auto processor = MetricProcessor(PROF_PATH_A2);
     MOCKER_CPP(&MetricProcessor::TaskBasedProcessByDevice).stubs().will(returnValue(false));
-    EXPECT_FALSE(processor.Run(dataInventory, PROCESSOR_NAME_METRIC_SUMMARY));
+    EXPECT_FALSE(processor.Run(PROCESSOR_NAME_METRIC_SUMMARY));
     MOCKER_CPP(&MetricProcessor::TaskBasedProcessByDevice).reset();
 }
 
 TEST_F(MetricProcessorUTest, TestRunShouldReturnFalseWhenFormatTaskBasedDataFailed)
 {
-    DataInventory dataInventory;
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     auto processor = MetricProcessor(PROF_PATH_A2);
     MOCKER_CPP(&MetricProcessor::FormatTaskBasedData).stubs().will(returnValue(false));
-    EXPECT_FALSE(processor.Run(dataInventory, PROCESSOR_NAME_METRIC_SUMMARY));
+    EXPECT_FALSE(processor.Run(PROCESSOR_NAME_METRIC_SUMMARY));
     MOCKER_CPP(&MetricProcessor::FormatTaskBasedData).reset();
 }
 
@@ -623,9 +641,10 @@ TEST_F(MetricProcessorUTest, TestTaskRunShouldReturnTrueWhenMetricSummaryHasNoEn
     metricRunner.reset();
 
     MOCKER_CPP(&Context::GetInfoByDeviceId).stubs().will(returnValue(record));
-    DataInventory dataInventory;
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     auto processor = MetricProcessor(PROF_PATH_NO_END_TIME);
-    EXPECT_TRUE(processor.Run(dataInventory, PROCESSOR_NAME_METRIC_SUMMARY));
+    EXPECT_TRUE(processor.Run(PROCESSOR_NAME_METRIC_SUMMARY));
     MOCKER_CPP(&Context::GetInfoByDeviceId).reset();
 
     auto metricSummary = dataInventory.GetPtr<MetricSummary>();
@@ -657,15 +676,217 @@ TEST_F(MetricProcessorUTest, TestTaskRunShouldReturnTrueWhenAllRowsAreWarmup)
     metricRunner.reset();
 
     MOCKER_CPP(&Context::GetInfoByDeviceId).stubs().will(returnValue(record));
-    DataInventory dataInventory;
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     auto processor = MetricProcessor(PROF_PATH_ALL_WARMUP);
     // 行全被 end_time 条件过滤掉属于正常情况(采集开始前的 warmup)，不应按失败处理
-    EXPECT_TRUE(processor.Run(dataInventory, PROCESSOR_NAME_METRIC_SUMMARY));
+    EXPECT_TRUE(processor.Run(PROCESSOR_NAME_METRIC_SUMMARY));
     MOCKER_CPP(&Context::GetInfoByDeviceId).reset();
 
     auto metricSummary = dataInventory.GetPtr<MetricSummary>();
     ASSERT_NE(metricSummary, nullptr);
     EXPECT_EQ(0u, CountMetricRows(metricSummary));
+}
+
+namespace
+{
+// 数据中心命中的 MetricSummary 表列序按写方(hal_metric.h 注释)生成：
+// 算子 id 列在前，AIC 的 PMU 列夹在 aic_total_cycles 与 aiv_total_time 之间，
+// AIV 的 PMU 列夹在 aiv_total_cycles 与 end_time 之间。
+const TableColumns INVENTORY_HIT_METRIC_COLUMNS = {
+    {"task_id", SQL_INTEGER_TYPE},
+    {"stream_id", SQL_INTEGER_TYPE},
+    {"subtask_id", SQL_INTEGER_TYPE},
+    {"batch_id", SQL_INTEGER_TYPE},
+    {"aic_total_time", SQL_NUMERIC_TYPE},
+    {"aic_total_cycles", SQL_INTEGER_TYPE},
+    {"aic_mac_time", SQL_NUMERIC_TYPE},
+    {"aic_mte1_time", SQL_NUMERIC_TYPE},
+    {"aiv_total_time", SQL_NUMERIC_TYPE},
+    {"aiv_total_cycles", SQL_INTEGER_TYPE},
+    {"aiv_vec_time", SQL_NUMERIC_TYPE},
+    {"aiv_mte2_time", SQL_NUMERIC_TYPE},
+    {"end_time", SQL_INTEGER_TYPE},
+};
+
+// 与 INVENTORY_HIT_METRIC_COLUMNS 同序：task_id, stream_id, subtask_id, batch_id,
+// aic_total_time, aic_total_cycles, aic_mac_time, aic_mte1_time,
+// aiv_total_time, aiv_total_cycles, aiv_vec_time, aiv_mte2_time, end_time
+// 取值都取二进制精确的短小数，保证 SELECT ROUND(col, 3) 的文本与交接行文本化结果逐格一致。
+using InventoryHitMetricRow =
+    std::tuple<uint32_t, uint32_t, uint32_t, uint32_t, double, uint64_t, double, double, double, uint64_t, double,
+               double, uint64_t>;
+using InventoryHitMetricRows = std::vector<InventoryHitMetricRow>;
+
+const InventoryHitMetricRows INVENTORY_HIT_METRIC_ROWS = {
+    {22, 68, 2344, 0, 1.5, 14135332, 2.25, 0.5, 3.0, 6668981, 0.75, 0.25, 36470610891630ULL},
+    {23, 68, 2356, 0, 2.5, 14527061, 3.25, 0.75, 4.0, 6785309, 0.5, 0.125, 36470610991630ULL},
+    {24, 68, 2357, 0, 3.5, 13939056, 4.25, 0.25, 1.0, 5497563, 0.25, 0.5, 36470611091630ULL},
+};
+
+// 数据中心命中用例自己建立 device info 的 mock，保证每个用例可单独运行、不依赖其它用例残留的 mock
+nlohmann::json MakeInventoryHitDeviceInfo()
+{
+    return nlohmann::json{
+        {"startCollectionTimeBegin", "1701069323851824"},
+        {"endCollectionTimeEnd", "1701069338041681"},
+        {"startClockMonotonicRaw", "36470610791630"},
+        {"DeviceInfo", {{{"aic_frequency", "1000"}, {"ai_core_num", 24}}}},
+        {"ai_core_profiling_mode", TASK_BASED},
+        {"platform_version", "5"},
+    };
+}
+
+void StubInventoryHitDeviceInfo()
+{
+    nlohmann::json record = MakeInventoryHitDeviceInfo();
+    MOCKER_CPP(&Context::GetInfoByDeviceId).reset();
+    MOCKER_CPP(&Context::GetInfoByDeviceId).stubs().will(returnValue(record));
+}
+
+// 中间库行 -> 数据中心交接结构体；与写方落库口径一致，保证两条路径拿到完全相同的输入。
+std::vector<MetricSummaryRow> ToInventoryHitSamples(const InventoryHitMetricRows &rows, uint16_t deviceId)
+{
+    std::vector<MetricSummaryRow> samples;
+    samples.reserve(rows.size());
+    for (const auto &row : rows)
+    {
+        MetricSummaryRow sample;
+        sample.deviceId = deviceId;
+        sample.taskId = std::get<0>(row);
+        sample.streamId = std::get<1>(row);
+        sample.subtaskId = std::get<2>(row);
+        sample.batchId = std::get<3>(row);
+        sample.aicTotalTime = std::get<4>(row);
+        sample.aicTotalCycles = std::get<5>(row);
+        sample.aicPmuResult = {std::get<6>(row), std::get<7>(row)};
+        sample.aivTotalTime = std::get<8>(row);
+        sample.aivTotalCycles = std::get<9>(row);
+        sample.aivPmuResult = {std::get<10>(row), std::get<11>(row)};
+        sample.endTime = std::get<12>(row);
+        samples.push_back(sample);
+    }
+    return samples;
+}
+
+bool CreateInventoryHitMetricDb(const std::string &sqlitePath, const InventoryHitMetricRows &rows)
+{
+    std::shared_ptr<DBRunner> metricRunner =
+        std::make_shared<DBRunner>(File::PathJoin({sqlitePath, METRIC_SUMMARY_DB}));
+    if (!metricRunner->CreateTable("MetricSummary", INVENTORY_HIT_METRIC_COLUMNS))
+    {
+        return false;
+    }
+    // 只建表、不落数据行时用于验证数据中心命中不再读中间库数据
+    return rows.empty() ? true : metricRunner->InsertData("MetricSummary", rows);
+}
+
+void PrepareInventoryHitProfPath(const std::string &profPath)
+{
+    ASSERT_TRUE(File::CreateDir(METRIC_DIR));
+    if (File::Exist(profPath))
+    {
+        ASSERT_TRUE(File::RemoveDir(profPath, 0));
+    }
+    ASSERT_TRUE(File::CreateDir(profPath));
+    ASSERT_TRUE(File::CreateDir(File::PathJoin({profPath, DEVICE_PREFIX + "0"})));
+}
+
+void ExpectMetricSummaryEqual(const MetricSummary &expected, const MetricSummary &actual)
+{
+    EXPECT_EQ(expected.labels, actual.labels);
+    ASSERT_EQ(expected.data.size(), actual.data.size());
+    auto expectedIt = expected.data.begin();
+    auto actualIt = actual.data.begin();
+    for (; expectedIt != expected.data.end(); ++expectedIt, ++actualIt)
+    {
+        EXPECT_EQ(expectedIt->first.deviceId, actualIt->first.deviceId);
+        EXPECT_EQ(expectedIt->first.streamId, actualIt->first.streamId);
+        EXPECT_EQ(expectedIt->first.taskId, actualIt->first.taskId);
+        EXPECT_EQ(expectedIt->first.contextId, actualIt->first.contextId);
+        EXPECT_EQ(expectedIt->first.batchId, actualIt->first.batchId);
+        ASSERT_EQ(expectedIt->second.size(), actualIt->second.size());
+        for (std::size_t line = 0; line < expectedIt->second.size(); ++line)
+        {
+            EXPECT_EQ(expectedIt->second[line], actualIt->second[line]);
+        }
+    }
+}
+}  // namespace
+
+// P0：数据中心命中路径与中间库回退路径的输出必须逐字段一致
+TEST_F(MetricProcessorUTest, InventoryHitMatchesDbPath)
+{
+    StubInventoryHitDeviceInfo();
+    const std::string profPath = File::PathJoin({METRIC_DIR, "PROF_inventory_hit"});
+    const std::string devicePath = File::PathJoin({profPath, DEVICE_PREFIX + "0"});
+    const std::string sqlitePath = File::PathJoin({devicePath, SQLITE});
+    PrepareInventoryHitProfPath(profPath);
+    ASSERT_TRUE(File::CreateDir(sqlitePath));
+    ASSERT_TRUE(CreateInventoryHitMetricDb(sqlitePath, INVENTORY_HIT_METRIC_ROWS));
+    // deviceId 由采集目录名解析，不硬编码
+    const uint16_t deviceId = Utils::GetDeviceIdByDevicePath(devicePath);
+    ASSERT_NE(INVALID_DEVICE_ID, deviceId);
+
+    // 1) 中间库回退路径基线
+    DataInventory& dbInventory = DataInventory::GetInstance();
+    dbInventory.Reset();
+    MetricProcessor dbProcessor(profPath);
+    ASSERT_TRUE(dbProcessor.Run(PROCESSOR_NAME_METRIC_SUMMARY));
+    const auto dbSummary = dbInventory.GetPtr<MetricSummary>();
+    ASSERT_NE(nullptr, dbSummary);
+    // 先对基线条数硬断言，避免两条路径都为空时"逐字段一致"假通过
+    ASSERT_EQ(INVENTORY_HIT_METRIC_ROWS.size(), CountMetricRows(dbSummary));
+
+    // 2) 数据中心命中路径：中间库只保留表结构、不留数据行（证明取数不依赖中间库数据行），
+    //    再注入与中间库完全同内容的交接行
+    ASSERT_TRUE(File::RemoveDir(sqlitePath, 0));
+    ASSERT_TRUE(File::CreateDir(sqlitePath));
+    ASSERT_TRUE(CreateInventoryHitMetricDb(sqlitePath, InventoryHitMetricRows{}));
+    auto samples =
+        std::make_shared<std::vector<MetricSummaryRow>>(ToInventoryHitSamples(INVENTORY_HIT_METRIC_ROWS, deviceId));
+    DataInventory& dcInventory = DataInventory::GetInstance();
+    dcInventory.Reset();
+    ASSERT_TRUE(dcInventory.Inject(std::move(samples), deviceId));
+    MetricProcessor dcProcessor(profPath);
+    ASSERT_TRUE(dcProcessor.Run(PROCESSOR_NAME_METRIC_SUMMARY));
+    const auto dcSummary = dcInventory.GetPtr<MetricSummary>();
+    ASSERT_NE(nullptr, dcSummary);
+
+    ExpectMetricSummaryEqual(*dbSummary, *dcSummary);
+    MOCKER_CPP(&Context::GetInfoByDeviceId).reset();
+    EXPECT_TRUE(File::RemoveDir(profPath, 0));
+}
+
+// P1：注入命中后不再读中间库数据行，Run 仍应成功且输出非空、条数与注入行数一致
+// 说明：MetricProcessor 的表头与 PMU 列区间来自中间库表结构（交接行本身不带列序），
+// 因此这里保留空表结构、一行不落，验证取数完全不依赖中间库数据行。
+TEST_F(MetricProcessorUTest, InventoryHitOmitsDbRead)
+{
+    StubInventoryHitDeviceInfo();
+    const std::string profPath = File::PathJoin({METRIC_DIR, "PROF_inventory_hit_no_db"});
+    const std::string devicePath = File::PathJoin({profPath, DEVICE_PREFIX + "0"});
+    const std::string sqlitePath = File::PathJoin({devicePath, SQLITE});
+    PrepareInventoryHitProfPath(profPath);
+    ASSERT_TRUE(File::CreateDir(sqlitePath));
+    ASSERT_TRUE(CreateInventoryHitMetricDb(sqlitePath, InventoryHitMetricRows{}));
+    const uint16_t deviceId = Utils::GetDeviceIdByDevicePath(devicePath);
+    ASSERT_NE(INVALID_DEVICE_ID, deviceId);
+
+    auto samples =
+        std::make_shared<std::vector<MetricSummaryRow>>(ToInventoryHitSamples(INVENTORY_HIT_METRIC_ROWS, deviceId));
+    DataInventory& inventory = DataInventory::GetInstance();
+    inventory.Reset();
+    ASSERT_TRUE(inventory.Inject(std::move(samples), deviceId));
+
+    MetricProcessor processor(profPath);
+    EXPECT_TRUE(processor.Run(PROCESSOR_NAME_METRIC_SUMMARY));
+    const auto metricSummary = inventory.GetPtr<MetricSummary>();
+    ASSERT_NE(nullptr, metricSummary);
+    EXPECT_FALSE(metricSummary->data.empty());
+    EXPECT_EQ(INVENTORY_HIT_METRIC_ROWS.size(), CountMetricRows(metricSummary));
+    MOCKER_CPP(&Context::GetInfoByDeviceId).reset();
+    EXPECT_TRUE(File::RemoveDir(profPath, 0));
 }
 
 TEST_F(MetricProcessorUTest, TestTaskRunShouldPreserveCustomPmuHeadersAndValues)
@@ -708,9 +929,10 @@ TEST_F(MetricProcessorUTest, TestTaskRunShouldPreserveCustomPmuHeadersAndValues)
     }
 
     MOCKER_CPP(&Context::GetInfoByDeviceId).stubs().will(returnValue(record));
-    DataInventory dataInventory;
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     auto processor = MetricProcessor(profPath);
-    EXPECT_TRUE(processor.Run(dataInventory, PROCESSOR_NAME_METRIC_SUMMARY));
+    EXPECT_TRUE(processor.Run(PROCESSOR_NAME_METRIC_SUMMARY));
     MOCKER_CPP(&Context::GetInfoByDeviceId).reset();
 
     auto metricSummary = dataInventory.GetPtr<MetricSummary>();

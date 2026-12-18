@@ -54,8 +54,10 @@ void SepOneTask(std::vector<TimeDuration> &times, const std::set<uint32_t> &mc2S
 
 OverlapAnalysisProcessor::OverlapAnalysisProcessor(const std::string &profPath) : DataProcessor(profPath) {}
 
-bool OverlapAnalysisProcessor::Process(DataInventory &dataInventory)
+bool OverlapAnalysisProcessor::Process()
 {
+    DataInventory &dataInventory = DataInventory::GetInstance();
+
     auto taskData = dataInventory.GetPtr<std::vector<AscendTaskData>>();
     if (!taskData)
     {
@@ -85,8 +87,7 @@ bool OverlapAnalysisProcessor::Process(DataInventory &dataInventory)
         WARN("No overlap analysis data generated.");
         return true;
     }
-    return SaveToDataInventory<OverlapAnalysisData>(std::move(overlapData), dataInventory,
-                                                    PROCESSOR_NAME_OVERLAP_ANALYSIS);
+    return SaveToDataInventory<OverlapAnalysisData>(std::move(overlapData), PROCESSOR_NAME_OVERLAP_ANALYSIS);
 }
 
 void OverlapAnalysisProcessor::RecordCompAndCommTaskTime(

@@ -94,8 +94,10 @@ void GenerateAccPmuTrace(const std::vector<AccPmuData> &accPmuData,
     InjectAccPmuTraceToRes(resultDataList, prevTime, res);
 }
 
-uint8_t AccPmuAssembler::AssembleData(DataInventory &dataInventory, const std::string &profPath)
+uint8_t AccPmuAssembler::AssembleData(const std::string &profPath)
 {
+    DataInventory &dataInventory = DataInventory::GetInstance();
+
     auto accPmuData = dataInventory.GetPtr<std::vector<AccPmuData>>();
     if (accPmuData == nullptr)
     {

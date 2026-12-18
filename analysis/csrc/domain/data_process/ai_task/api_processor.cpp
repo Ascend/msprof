@@ -45,8 +45,31 @@ bool isContainedInRange(const std::vector<ApiData> &modelLoadDatas, const ApiDat
 
 ApiProcessor::ApiProcessor(const std::string &profPath) : DataProcessor(profPath) {}
 
-bool ApiProcessor::Process(DataInventory &dataInventory)
+bool ApiProcessor::Process()
 {
+    DataInventory &dataInventory = DataInventory::GetInstance();
+
+    // host 侧整表只有一份（键 HOST_ID）：指针非空即表示数据中心有该类型数据（即便表为空），
+    // 不再以「数据是否为空」判断是否走数据中心，避免「数据中心命中但无数据」被误判为未命中而回退读库。
+    const auto inventoryRows = dataInventory.GetHostPtr<std::vector<HostApiEventRow>>();
+    if (inventoryRows != nullptr)
+    {
+        return ProcessFromInventory(*inventoryRows);
+    }
+    return ProcessFromSqlite();
+}
+
+bool ApiProcessor::ProcessFromInventory(const std::vector<HostApiEventRow> &rows)
+{
+    DataInventory &dataInventory = DataInventory::GetInstance();
+
+    return FormatAndSave(rows);
+}
+
+bool ApiProcessor::ProcessFromSqlite()
+{
+    DataInventory &dataInventory = DataInventory::GetInstance();
+
     DBInfo apiDB("api_event.db", "ApiData");
     std::string dbPath = Utils::File::PathJoin({profPath_, HOST, SQLITE, apiDB.dbName});
     if (!apiDB.ConstructDBRunner(dbPath))
@@ -63,11 +86,23 @@ bool ApiProcessor::Process(DataInventory &dataInventory)
     {
         return true;
     }
-    auto apiData = LoadData(apiDB, dbPath);
-    if (apiData.empty())
+    auto rows = LoadData(apiDB, dbPath);
+    if (rows.empty())
     {
         ERROR("Api original data is empty. DBPath is %", dbPath);
         return false;
+    }
+    return FormatAndSave(rows);
+}
+
+bool ApiProcessor::FormatAndSave(const std::vector<HostApiEventRow> &apiData)
+{
+    DataInventory &dataInventory = DataInventory::GetInstance();
+
+    if (apiData.empty())
+    {
+        WARN("No api data to format.");
+        return true;
     }
     ProfTimeRecord record;
     if (!Context::GetInstance().GetProfTimeRecordInfo(record, profPath_))
@@ -102,7 +137,7 @@ bool ApiProcessor::Process(DataInventory &dataInventory)
                                        bool isFiltered = data.end >= startTimeNs;
                                        return !(inRange || isFiltered);
                                    });
-    if (!SaveToDataInventory<ApiData>(std::move(processedData), dataInventory, PROCESSOR_NAME_API))
+    if (!SaveToDataInventory<ApiData>(std::move(processedData), PROCESSOR_NAME_API, Analysis::Common::HOST_ID))
     {
         ERROR("Save data failed, %.", PROCESSOR_NAME_API);
         return false;
@@ -110,13 +145,14 @@ bool ApiProcessor::Process(DataInventory &dataInventory)
     return true;
 }
 
-OriApiDataFormat ApiProcessor::LoadData(const DBInfo &apiDB, const std::string &dbPath)
+std::vector<HostApiEventRow> ApiProcessor::LoadData(const DBInfo &apiDB, const std::string &dbPath)
 {
     OriApiDataFormat oriData;
+    std::vector<HostApiEventRow> samples;
     if (apiDB.dbRunner == nullptr)
     {
         ERROR("Create % connection failed.", dbPath);
-        return oriData;
+        return samples;
     }
     auto tableColumns = apiDB.dbRunner->GetTableColumns(apiDB.tableName);
     bool hasKey = std::any_of(tableColumns.begin(), tableColumns.end(),
@@ -129,26 +165,45 @@ OriApiDataFormat ApiProcessor::LoadData(const DBInfo &apiDB, const std::string &
     if (!apiDB.dbRunner->QueryData(sql, oriData))
     {
         ERROR("Query api data failed, db path is %.", dbPath);
-        return oriData;
+        return samples;
     }
-    return oriData;
+    if (!Reserve(samples, oriData.size()))
+    {
+        ERROR("Reserve for api samples failed.");
+        return samples;
+    }
+    for (const auto &row : oriData)
+    {
+        // 读库 SQL 列序与交接结构体字段序一致，逐列平移
+        HostApiEventRow sample;
+        std::tie(sample.structType, sample.id, sample.level, sample.threadId, sample.itemId, sample.timestamp,
+                 sample.end, sample.connectionId, sample.eventId) = row;
+        samples.push_back(sample);
+    }
+    return samples;
 }
 
-std::vector<ApiData> ApiProcessor::FormatData(const OriApiDataFormat &oriData, const ProfTimeRecord &record,
+std::vector<ApiData> ApiProcessor::FormatData(const std::vector<HostApiEventRow> &samples, const ProfTimeRecord &record,
                                               const SyscntConversionParams &params)
 {
     std::vector<ApiData> formatData;
-    if (!Reserve(formatData, oriData.size()))
+    if (!Reserve(formatData, samples.size()))
     {
         ERROR("Reserved for api data failed.");
         return formatData;
     }
     ApiData data;
-    std::string level;
-    for (const auto &row : oriData)
+    for (const auto &sample : samples)
     {
-        std::tie(data.structType, data.id, level, data.threadId, data.itemId, data.timestamp, data.end,
-                 data.connectionId, data.event_id) = row;
+        data.structType = sample.structType;
+        data.id = sample.id;
+        const std::string &level = sample.level;
+        data.threadId = sample.threadId;
+        data.itemId = sample.itemId;
+        data.timestamp = sample.timestamp;
+        data.end = sample.end;
+        data.connectionId = sample.connectionId;
+        data.event_id = sample.eventId;
         HPFloat startTimestamp = Utils::GetTimeFromHostCnt(data.timestamp, params);
         HPFloat endTimestamp = Utils::GetTimeFromHostCnt(data.end, params);
         data.level = GetEnumTypeValue(level, NAME_STR(API_LEVEL_TABLE), API_LEVEL_TABLE);

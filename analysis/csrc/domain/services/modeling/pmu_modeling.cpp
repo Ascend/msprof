@@ -62,9 +62,11 @@ void PmuModeling::GenerateBatchId()
     INFO("PMU modeling has done!");
 }
 
-uint32_t PmuModeling::ProcessEntry(Infra::DataInventory& dataInventory, const Infra::Context& context)
+uint32_t PmuModeling::ProcessEntry(const Infra::Context& context)
 {
-    auto originPmuData = dataInventory.GetCopy<std::vector<HalPmuData>>();
+    DataInventory& dataInventory = DataInventory::GetInstance();
+
+    auto originPmuData = dataInventory.GetCopy<std::vector<HalPmuData>>(context.GetDeviceId());
     if (originPmuData == nullptr)
     {
         INFO("There is no PMU data, can't supplement batchId");
@@ -76,10 +78,10 @@ uint32_t PmuModeling::ProcessEntry(Infra::DataInventory& dataInventory, const In
         return Analysis::ANALYSIS_OK;
     }
     // flip 只用于查批次边界，不需要修改也不需要写回
-    auto flipTrack = dataInventory.GetPtr<std::vector<HalTrackData>>();
+    auto flipTrack = dataInventory.GetPtr<std::vector<HalTrackData>>(context.GetDeviceId());
     GroupDataByStream(*originPmuData, flipTrack.get());
     GenerateBatchId();
-    if (!dataInventory.Replace(std::move(originPmuData)))
+    if (!dataInventory.Replace(std::move(originPmuData), context.GetDeviceId()))
     {
         ERROR("Write back PMU data failed.");
         return Analysis::ANALYSIS_ERROR;

@@ -43,6 +43,8 @@ class LpmInfoPersistenceUTest : public testing::Test {
 protected:
     void SetUp() override
     {
+        DataInventory::GetInstance().Reset();
+
         ASSERT_TRUE(File::CreateDir(DEVICE_PATH));
         ASSERT_TRUE(File::CreateDir(SQLITE_PATH));
         context_.deviceContextInfo.deviceFilePath = DEVICE_PATH;
@@ -54,7 +56,7 @@ protected:
         ASSERT_TRUE(File::RemoveDir(DEVICE_PATH, 0));
     }
 
-    DataInventory dataInventory_;
+    DataInventory& dataInventory_ = DataInventory::GetInstance();
     DeviceContext context_;
 };
 
@@ -68,7 +70,7 @@ TEST_F(LpmInfoPersistenceUTest, ShouldSaveFreqAndVoltageData)
     ASSERT_TRUE(dataInventory_.Inject(std::move(data)));
 
     LpmInfoPersistence persistence;
-    ASSERT_EQ(ANALYSIS_OK, persistence.Run(dataInventory_, context_));
+    ASSERT_EQ(ANALYSIS_OK, persistence.Run(context_));
 
     QueryData freqResult;
     DBRunner freqRunner(File::PathJoin({SQLITE_PATH, "freq.db"}));
@@ -105,8 +107,8 @@ TEST_F(LpmInfoPersistenceUTest, ShouldAppendLpmFrequencyToExistingFrequencyData)
 
     FreqPersistence freqPersistence;
     LpmInfoPersistence lpmInfoPersistence;
-    ASSERT_EQ(ANALYSIS_OK, freqPersistence.Run(dataInventory_, context_));
-    ASSERT_EQ(ANALYSIS_OK, lpmInfoPersistence.Run(dataInventory_, context_));
+    ASSERT_EQ(ANALYSIS_OK, freqPersistence.Run(context_));
+    ASSERT_EQ(ANALYSIS_OK, lpmInfoPersistence.Run(context_));
 
     QueryData freqResult;
     DBRunner freqRunner(File::PathJoin({SQLITE_PATH, "freq.db"}));
@@ -126,7 +128,7 @@ TEST_F(LpmInfoPersistenceUTest, ShouldNotCreateDatabaseWhenDataIsEmpty)
     ASSERT_TRUE(dataInventory_.Inject(std::move(data)));
 
     LpmInfoPersistence persistence;
-    ASSERT_EQ(ANALYSIS_OK, persistence.Run(dataInventory_, context_));
+    ASSERT_EQ(ANALYSIS_OK, persistence.Run(context_));
     EXPECT_FALSE(File::Exist(File::PathJoin({SQLITE_PATH, "freq.db"})));
     EXPECT_FALSE(File::Exist(File::PathJoin({SQLITE_PATH, "voltage.db"})));
 }
@@ -138,7 +140,7 @@ TEST_F(LpmInfoPersistenceUTest, ShouldCreateOnlyFreqDbWhenVoltageIsEmpty)
     ASSERT_TRUE(dataInventory_.Inject(std::move(data)));
 
     LpmInfoPersistence persistence;
-    ASSERT_EQ(ANALYSIS_OK, persistence.Run(dataInventory_, context_));
+    ASSERT_EQ(ANALYSIS_OK, persistence.Run(context_));
     EXPECT_TRUE(File::Exist(File::PathJoin({SQLITE_PATH, "freq.db"})));
     EXPECT_FALSE(File::Exist(File::PathJoin({SQLITE_PATH, "voltage.db"})));
 }
@@ -150,7 +152,7 @@ TEST_F(LpmInfoPersistenceUTest, ShouldCreateOnlyVoltageDbWhenFreqIsEmpty)
     ASSERT_TRUE(dataInventory_.Inject(std::move(data)));
 
     LpmInfoPersistence persistence;
-    ASSERT_EQ(ANALYSIS_OK, persistence.Run(dataInventory_, context_));
+    ASSERT_EQ(ANALYSIS_OK, persistence.Run(context_));
     EXPECT_FALSE(File::Exist(File::PathJoin({SQLITE_PATH, "freq.db"})));
     EXPECT_TRUE(File::Exist(File::PathJoin({SQLITE_PATH, "voltage.db"})));
 }
@@ -158,7 +160,7 @@ TEST_F(LpmInfoPersistenceUTest, ShouldCreateOnlyVoltageDbWhenFreqIsEmpty)
 TEST_F(LpmInfoPersistenceUTest, ShouldReturnErrorWhenDataIsMissing)
 {
     LpmInfoPersistence persistence;
-    EXPECT_EQ(ANALYSIS_ERROR, persistence.Run(dataInventory_, context_));
+    EXPECT_EQ(ANALYSIS_ERROR, persistence.Run(context_));
 }
 }  // namespace Domain
 }  // namespace Analysis

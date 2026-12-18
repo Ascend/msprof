@@ -38,6 +38,8 @@ class DdrSummaryExportUTest : public testing::Test
     nlohmann::json info_;
     void SetUp() override
     {
+        DataInventory::GetInstance().Reset();
+
         ASSERT_TRUE(File::CreateDir(PROF));
         info_ = {{"startCollectionTimeBegin", "0"},
                  {"endCollectionTimeEnd", "1000000"},
@@ -75,12 +77,13 @@ TEST_F(DdrSummaryExportUTest, ShouldWriteCsvFromSharedProcessor)
     auto second = Db("device_1", "ddr.db");
     ASSERT_TRUE(second.UpdateData(CREATE_DDR_TABLE));
     ASSERT_TRUE(second.UpdateData("INSERT INTO DDRMetricData VALUES (1,100,2.25,7.5)"));
-    DataInventory inventory;
-    ASSERT_TRUE(DDRProcessor(PROF).Run(inventory, PROCESSOR_NAME_DDR));
+    DataInventory& inventory = DataInventory::GetInstance();
+    inventory.Reset();
+    ASSERT_TRUE(DDRProcessor(PROF).Run(PROCESSOR_NAME_DDR));
     ASSERT_TRUE(File::CreateDir(File::PathJoin({PROF, Analysis::Common::OUTPUT_PATH})));
     auto assembler = SummaryFactory::GetAssemblerByName(PROCESSOR_NAME_DDR, PROF);
     ASSERT_NE(nullptr, assembler);
-    ASSERT_TRUE(assembler->Run(inventory));
+    ASSERT_TRUE(assembler->Run());
     std::vector<std::string> lines;
     auto files = File::GetOriginData(File::PathJoin({PROF, Analysis::Common::OUTPUT_PATH}), {"ddr"}, {});
     ASSERT_EQ(1UL, files.size());
@@ -100,8 +103,9 @@ TEST_F(DdrSummaryExportUTest, ShouldAverageOnlySamplesAtOrAfterCollectionStart)
     auto db = Db("device_0", "ddr.db");
     ASSERT_TRUE(db.UpdateData(CREATE_DDR_TABLE));
     ASSERT_TRUE(db.UpdateData("INSERT INTO DDRMetricData VALUES (0,0,1.125,8.75),(0,200,3.625,0)"));
-    DataInventory inventory;
-    ASSERT_TRUE(DDRProcessor(PROF).Run(inventory, PROCESSOR_NAME_DDR));
+    DataInventory& inventory = DataInventory::GetInstance();
+    inventory.Reset();
+    ASSERT_TRUE(DDRProcessor(PROF).Run(PROCESSOR_NAME_DDR));
     const auto detail = inventory.GetPtr<std::vector<DDRData>>();
     ASSERT_NE(nullptr, detail);
     ASSERT_EQ(1UL, detail->size());
@@ -110,7 +114,7 @@ TEST_F(DdrSummaryExportUTest, ShouldAverageOnlySamplesAtOrAfterCollectionStart)
     EXPECT_EQ(0, detail->front().deviceId);
     const auto output = File::PathJoin({PROF, Analysis::Common::OUTPUT_PATH});
     ASSERT_TRUE(File::CreateDir(output));
-    ASSERT_TRUE(SummaryFactory::GetAssemblerByName(PROCESSOR_NAME_DDR, PROF)->Run(inventory));
+    ASSERT_TRUE(SummaryFactory::GetAssemblerByName(PROCESSOR_NAME_DDR, PROF)->Run());
     const auto files = File::GetOriginData(output, {DDR_SUMMARY_NAME}, {});
     ASSERT_EQ(1UL, files.size());
     std::vector<std::string> lines;
@@ -124,22 +128,25 @@ TEST_F(DdrSummaryExportUTest, SharedProcessorReportsMissingClockWithNonemptyMetr
     ASSERT_TRUE(db.UpdateData(CREATE_DDR_TABLE));
     ASSERT_TRUE(db.UpdateData("INSERT INTO DDRMetricData VALUES (0,100,1.125,8.75)"));
     MOCKER_CPP(&Context::GetProfTimeRecordInfo).stubs().will(returnValue(false));
-    DataInventory inventory;
-    EXPECT_FALSE(DDRProcessor(PROF).Run(inventory, PROCESSOR_NAME_DDR));
+    DataInventory& inventory = DataInventory::GetInstance();
+    inventory.Reset();
+    EXPECT_FALSE(DDRProcessor(PROF).Run(PROCESSOR_NAME_DDR));
 }
 
 TEST_F(DdrSummaryExportUTest, DdrConsumersRejectMissingMetricColumn)
 {
     auto db = Db("device_0", "ddr.db");
     ASSERT_TRUE(db.UpdateData("CREATE TABLE DDRMetricData(device_id INT, timestamp REAL, flux_read REAL)"));
-    DataInventory inventory;
-    EXPECT_FALSE(DDRProcessor(PROF).Run(inventory, PROCESSOR_NAME_DDR));
+    DataInventory& inventory = DataInventory::GetInstance();
+    inventory.Reset();
+    EXPECT_FALSE(DDRProcessor(PROF).Run(PROCESSOR_NAME_DDR));
     EXPECT_EQ(nullptr, inventory.GetPtr<std::vector<DDRData>>());
 }
 
 TEST_F(DdrSummaryExportUTest, ShouldKeepDeviceOrderAcrossBatches)
 {
-    DataInventory inventory;
+    DataInventory& inventory = DataInventory::GetInstance();
+    inventory.Reset();
     const size_t count = CSV_ROW_BATCH + 1;
     auto ddr = std::make_shared<std::vector<DDRData>>(count);
     for (size_t i = 0; i < count; ++i)
@@ -149,7 +156,7 @@ TEST_F(DdrSummaryExportUTest, ShouldKeepDeviceOrderAcrossBatches)
     }
     ASSERT_TRUE(inventory.Inject(std::move(ddr)));
     ASSERT_TRUE(File::CreateDir(File::PathJoin({PROF, Analysis::Common::OUTPUT_PATH})));
-    ASSERT_TRUE(SummaryFactory::GetAssemblerByName(PROCESSOR_NAME_DDR, PROF)->Run(inventory));
+    ASSERT_TRUE(SummaryFactory::GetAssemblerByName(PROCESSOR_NAME_DDR, PROF)->Run());
     const auto files = File::GetOriginData(File::PathJoin({PROF, Analysis::Common::OUTPUT_PATH}), {DDR_SUMMARY_NAME}, {});
     ASSERT_EQ(1UL, files.size());
     std::vector<std::string> ddrLines;

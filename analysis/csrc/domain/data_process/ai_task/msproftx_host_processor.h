@@ -41,7 +41,7 @@ class MsprofTxHostProcessor : public DataProcessor
     explicit MsprofTxHostProcessor(const std::string &profPath);
 
    private:
-    bool Process(DataInventory &dataInventory) override;
+    bool Process() override;
     void FormatTxData(const OriMsprofTxHostData &oriTxData, std::vector<MsprofTxHostData> &processedData,
                       Utils::SyscntConversionParams &params, Utils::ProfTimeRecord &record);
     void FormatTxExData(const OriMsprofTxExHostData &oriTxExData, std::vector<MsprofTxHostData> &processedData,

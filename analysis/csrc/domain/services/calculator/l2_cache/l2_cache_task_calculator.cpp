@@ -312,8 +312,10 @@ bool CalculateSocHaMetrics(uint32_t chipId, const std::vector<std::string> &even
     return true;
 }
 
-uint32_t L2CacheTaskCalculator::ProcessEntry(Infra::DataInventory &inventory, const Infra::Context &context)
+uint32_t L2CacheTaskCalculator::ProcessEntry(const Infra::Context &context)
 {
+    DataInventory &inventory = DataInventory::GetInstance();
+
     const auto &device = static_cast<const DeviceContext &>(context);
     SampleInfo sampleInfo;
     device.Getter(sampleInfo);
@@ -331,8 +333,8 @@ uint32_t L2CacheTaskCalculator::ProcessEntry(Infra::DataInventory &inventory, co
         return ANALYSIS_OK;
     }
 
-    const auto parsed = inventory.GetPtr<std::vector<HalL2CacheRaw>>();
-    const auto soc = inventory.GetPtr<std::vector<HalSocPmu>>();
+    const auto parsed = inventory.GetPtr<std::vector<HalL2CacheRaw>>(context.GetDeviceId());
+    const auto soc = inventory.GetPtr<std::vector<HalSocPmu>>(context.GetDeviceId());
     if (!HasL2CacheInput(parsed.get(), soc.get()))
     {
         return ANALYSIS_OK;
@@ -347,7 +349,7 @@ uint32_t L2CacheTaskCalculator::ProcessEntry(Infra::DataInventory &inventory, co
     }
     std::shared_ptr<std::vector<L2CacheSummaryRow>> data;
     MAKE_SHARED_RETURN_VALUE(data, std::vector<L2CacheSummaryRow>, ANALYSIS_ERROR, std::move(summary));
-    return inventory.Inject(std::move(data)) ? ANALYSIS_OK : ANALYSIS_ERROR;
+    return inventory.Inject(std::move(data), context.GetDeviceId()) ? ANALYSIS_OK : ANALYSIS_ERROR;
 }
 
 }  // namespace Domain

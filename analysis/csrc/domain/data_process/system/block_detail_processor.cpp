@@ -17,6 +17,8 @@
  */
 #include "analysis/csrc/domain/data_process/system/block_detail_processor.h"
 
+#include <set>
+
 #include "analysis/csrc/domain/services/environment/context.h"
 
 namespace Analysis
@@ -28,42 +30,83 @@ using namespace Analysis::Common;
 
 BlockDetailProcessor::BlockDetailProcessor(const std::string& profPath) : DataProcessor(profPath) {}
 
-bool BlockDetailProcessor::Process(DataInventory& dataInventory)
+bool BlockDetailProcessor::Process()
 {
+    DataInventory& dataInventory = DataInventory::GetInstance();
+
     bool flag = true;
     std::vector<BlockDetailData> blockDetailRes;
+    // 数据中心已有该类型数据时一次性取出全部设备（不再按 deviceId 逐个查中间库），
+    // 逐设备只做时间对齐与格式化；数据中心没有的设备再回退读中间库。
+    std::set<uint16_t> servedIds;
+    const auto inventoryData = dataInventory.GetAll<std::vector<V6BlockPmuRow>>();
+    if (inventoryData != nullptr)
+    {
+        for (const auto& item : *inventoryData)
+        {
+            if (item.second == nullptr || item.second->empty())
+            {
+                continue;
+            }
+            LocaltimeContext localtimeContext;
+            localtimeContext.deviceId = item.first;
+            if (!Context::GetInstance().GetProfTimeRecordInfo(localtimeContext.timeRecord, profPath_, item.first))
+            {
+                ERROR(
+                    "Failed to obtain the time in start_info and end_info, "
+                    "profPath is %, device id is %.",
+                    profPath_, item.first);
+                flag = false;
+                continue;
+            }
+            auto processedData = FormatData(*item.second, localtimeContext);
+            if (processedData.empty())
+            {
+                ERROR("Format block detail data error, device id is %.", item.first);
+                flag = false;
+                continue;
+            }
+            blockDetailRes.insert(blockDetailRes.end(), processedData.begin(), processedData.end());
+            servedIds.insert(item.first);
+        }
+    }
     auto deviceList = File::GetFilesWithPrefix(profPath_, DEVICE_PREFIX);
     for (const auto& devicePath : deviceList)
     {
-        LocaltimeContext localtimeContext;
-        localtimeContext.deviceId = GetDeviceIdByDevicePath(devicePath);
-        if (localtimeContext.deviceId == INVALID_DEVICE_ID)
+        const uint16_t deviceId = GetDeviceIdByDevicePath(devicePath);
+        if (deviceId == INVALID_DEVICE_ID)
         {
             ERROR("the invalid deviceId cannot to be identified, profPath is %.", profPath_);
             return false;
         }
-        if (!Context::GetInstance().GetProfTimeRecordInfo(localtimeContext.timeRecord, profPath_,
-                                                          localtimeContext.deviceId))
+        // 该设备的 V6BlockPmu 行已由数据中心提供，这里不再重复读库，避免同一份数据被消费两次。
+        if (servedIds.count(deviceId) > 0)
+        {
+            continue;
+        }
+        LocaltimeContext localtimeContext;
+        localtimeContext.deviceId = deviceId;
+        if (!Context::GetInstance().GetProfTimeRecordInfo(localtimeContext.timeRecord, profPath_, deviceId))
         {
             ERROR(
                 "Failed to obtain the time in start_info and end_info, "
                 "profPath is %, device id is %.",
-                profPath_, localtimeContext.deviceId);
+                profPath_, deviceId);
             return false;
         }
-        OriBlockDetailDataFormat oriBlockDetailData;
-        uint8_t status = ProcessData(devicePath, oriBlockDetailData);
+        std::vector<V6BlockPmuRow> samples;
+        uint8_t status = ProcessData(devicePath, samples);
         if (status == CHECK_FAILED)
         {
             ERROR("Get original data failed.");
             flag = false;
             continue;
         }
-        else if (status == NOT_EXIST || oriBlockDetailData.empty())
+        else if (status == NOT_EXIST || samples.empty())
         {
             continue;
         }
-        auto processedData = FormatData(oriBlockDetailData, localtimeContext);
+        auto processedData = FormatData(samples, localtimeContext);
         if (processedData.empty())
         {
             ERROR("Format block detail data error.");
@@ -71,7 +114,7 @@ bool BlockDetailProcessor::Process(DataInventory& dataInventory)
         }
         blockDetailRes.insert(blockDetailRes.end(), processedData.begin(), processedData.end());
     }
-    if (!SaveToDataInventory<BlockDetailData>(std::move(blockDetailRes), dataInventory, PROCESSOR_NAME_BLOCK_DETAIL))
+    if (!SaveToDataInventory<BlockDetailData>(std::move(blockDetailRes), PROCESSOR_NAME_BLOCK_DETAIL))
     {
         flag = false;
         ERROR("Save data failed, %.", PROCESSOR_NAME_BLOCK_DETAIL);
@@ -79,7 +122,7 @@ bool BlockDetailProcessor::Process(DataInventory& dataInventory)
     return flag;
 }
 
-uint8_t BlockDetailProcessor::ProcessData(const std::string& devicePath, OriBlockDetailDataFormat& oriData)
+uint8_t BlockDetailProcessor::ProcessData(const std::string& devicePath, std::vector<V6BlockPmuRow>& samples)
 {
     DBInfo dbInfo("metric_summary.db", "V6BlockPmu");
     std::string dbPath = File::PathJoin({devicePath, SQLITE, dbInfo.dbName});
@@ -90,11 +133,12 @@ uint8_t BlockDetailProcessor::ProcessData(const std::string& devicePath, OriBloc
     auto status = CheckPathAndTable(dbPath, dbInfo, false);
     if (status == CHECK_SUCCESS)
     {
-        oriData = LoadData(dbPath, dbInfo);
+        auto oriData = LoadData(dbPath, dbInfo);
         if (oriData.empty())
         {
             WARN("Original data is empty. DBPath is %.", dbPath);
         }
+        samples = ToBlockPmuSamples(GetDeviceIdByDevicePath(devicePath), oriData);
     }
     return status;
 }
@@ -122,11 +166,29 @@ OriBlockDetailDataFormat BlockDetailProcessor::LoadData(const std::string& dbPat
     return oriData;
 }
 
-std::vector<BlockDetailData> BlockDetailProcessor::FormatData(const OriBlockDetailDataFormat& oriData,
+std::vector<V6BlockPmuRow> BlockDetailProcessor::ToBlockPmuSamples(uint16_t deviceId,
+                                                                   const OriBlockDetailDataFormat& oriData)
+{
+    std::vector<V6BlockPmuRow> samples;
+    samples.reserve(oriData.size());
+    for (const auto& row : oriData)
+    {
+        // 与 LoadData 的列序保持一致：stream_id, task_id, subtask_id, batch_id, start_time, duration,
+        // core_type, core_id, fake_end_time
+        V6BlockPmuRow sample;
+        sample.deviceId = deviceId;
+        std::tie(sample.streamId, sample.taskId, sample.subtaskId, sample.batchId, sample.startTime, sample.duration,
+                 sample.coreType, sample.coreId, sample.fakeEndTime) = row;
+        samples.push_back(sample);
+    }
+    return samples;
+}
+
+std::vector<BlockDetailData> BlockDetailProcessor::FormatData(const std::vector<V6BlockPmuRow>& samples,
                                                               const LocaltimeContext& localtimeContext)
 {
     std::vector<BlockDetailData> formatData;
-    if (!Reserve(formatData, oriData.size()))
+    if (!Reserve(formatData, samples.size()))
     {
         ERROR("Reserve for block detail data failed, profPath is %, deviceId is %.", profPath_,
               localtimeContext.deviceId);
@@ -136,10 +198,17 @@ std::vector<BlockDetailData> BlockDetailProcessor::FormatData(const OriBlockDeta
     tempData.deviceId = localtimeContext.deviceId;
     double oriTimestamp;
     uint64_t oriFakeEndTime;
-    for (const auto& row : oriData)
+    for (const auto& sample : samples)
     {
-        std::tie(tempData.streamId, tempData.taskId, tempData.subtaskId, tempData.batchId, oriTimestamp,
-                 tempData.duration, tempData.coreType, tempData.coreId, oriFakeEndTime) = row;
+        oriTimestamp = static_cast<double>(sample.startTime);
+        oriFakeEndTime = sample.fakeEndTime;
+        tempData.streamId = sample.streamId;
+        tempData.taskId = sample.taskId;
+        tempData.subtaskId = sample.subtaskId;
+        tempData.batchId = sample.batchId;
+        tempData.duration = sample.duration;
+        tempData.coreType = sample.coreType;
+        tempData.coreId = sample.coreId;
         HPFloat timestamp{oriTimestamp};
         HPFloat fakeEndTime{oriFakeEndTime};
         tempData.timestamp = GetLocalTime(timestamp, localtimeContext.timeRecord).Uint64();

@@ -46,7 +46,7 @@ bool CalculateSocHaMetrics(uint32_t chipId, const std::vector<std::string> &even
 class L2CacheTaskCalculator : public Infra::Process
 {
    private:
-    uint32_t ProcessEntry(Infra::DataInventory &dataInventory, const Infra::Context &context) override;
+    uint32_t ProcessEntry(const Infra::Context &context) override;
 };
 }  // namespace Domain
 }  // namespace Analysis

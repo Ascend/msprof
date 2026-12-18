@@ -43,6 +43,8 @@ class SocPmuSummaryAssemblerUTest : public testing::Test
    protected:
     void SetUp() override
     {
+        Infra::DataInventory::GetInstance().Reset();
+
         DeliverableConsumer::Instance().ResetOk();
         ASSERT_TRUE(Utils::File::CreateDir(ROOT));
         ASSERT_TRUE(Utils::File::CreateDir(OUTPUT));
@@ -56,10 +58,11 @@ class SocPmuSummaryAssemblerUTest : public testing::Test
 
     void ExpectCsv(const std::vector<Domain::SocPmuSummaryData> &data, const std::vector<std::string> &expected)
     {
-        Infra::DataInventory inventory;
+        Infra::DataInventory& inventory = Infra::DataInventory::GetInstance();
+        inventory.Reset();
         ASSERT_TRUE(inventory.Inject(std::make_shared<std::vector<Domain::SocPmuSummaryData>>(data)));
         SocPmuSummaryAssembler assembler(PROCESSOR_NAME_SOC_PMU, ROOT);
-        ASSERT_TRUE(assembler.Run(inventory));
+        ASSERT_TRUE(assembler.Run());
         const auto files = Utils::File::GetOriginData(OUTPUT, {"soc_pmu"}, {});
         ASSERT_EQ(1U, files.size());
         Utils::FileReader reader(files[0]);
@@ -109,11 +112,12 @@ TEST_F(SocPmuSummaryAssemblerUTest, KeepsEveryRowInOrderAcrossCsvBatches)
 TEST_F(SocPmuSummaryAssemblerUTest, MissingAndEmptyInventoryProduceNoCsv)
 {
     SocPmuSummaryAssembler assembler(PROCESSOR_NAME_SOC_PMU, ROOT);
-    Infra::DataInventory inventory;
-    EXPECT_TRUE(assembler.Run(inventory));
+    Infra::DataInventory& inventory = Infra::DataInventory::GetInstance();
+    inventory.Reset();
+    EXPECT_TRUE(assembler.Run());
     EXPECT_TRUE(Utils::File::GetOriginData(OUTPUT, {"soc_pmu"}, {}).empty());
     ASSERT_TRUE(inventory.Inject(std::make_shared<std::vector<Domain::SocPmuSummaryData>>()));
-    EXPECT_TRUE(assembler.Run(inventory));
+    EXPECT_TRUE(assembler.Run());
     EXPECT_TRUE(Utils::File::GetOriginData(OUTPUT, {"soc_pmu"}, {}).empty());
 }
 
@@ -122,11 +126,12 @@ TEST_F(SocPmuSummaryAssemblerUTest, DeviceWithNoRowsProducesNoCsv)
     Domain::SocPmuSummaryData device;
     device.deviceId = 0;
     device.hasOpName = true;
-    Infra::DataInventory inventory;
+    Infra::DataInventory& inventory = Infra::DataInventory::GetInstance();
+    inventory.Reset();
     const std::vector<Domain::SocPmuSummaryData> data{device};
     ASSERT_TRUE(inventory.Inject(std::make_shared<std::vector<Domain::SocPmuSummaryData>>(data)));
     SocPmuSummaryAssembler assembler(PROCESSOR_NAME_SOC_PMU, ROOT);
-    EXPECT_TRUE(assembler.Run(inventory));
+    EXPECT_TRUE(assembler.Run());
     EXPECT_TRUE(Utils::File::GetOriginData(OUTPUT, {"soc_pmu"}, {}).empty());
 }
 }  // namespace

@@ -34,7 +34,7 @@ namespace Application
 {
 using namespace Analysis::Infra;
 
-using DBSaveDataFunc = std::function<bool(DataInventory &dataInventory, DBInfo &msprofDB, const std::string &profPath)>;
+using DBSaveDataFunc = std::function<bool(DBInfo &msprofDB, const std::string &profPath)>;
 
 // Kept across the DB saver and the final STRING_IDS node by the topology.
 struct FtraceTablesSaved

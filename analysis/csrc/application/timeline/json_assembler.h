@@ -36,7 +36,7 @@ class JsonAssembler
     JsonAssembler() = default;
     JsonAssembler(const std::string &name, std::unordered_map<std::string, FileCategory> &&files);
     virtual ~JsonAssembler() = default;
-    bool Run(DataInventory &dataInventory, const std::string &profPath);
+    bool Run(const std::string &profPath);
 
    protected:
     uint32_t GetDevicePid(std::unordered_map<uint16_t, uint32_t> &pidMap, uint16_t deviceId,
@@ -54,7 +54,7 @@ class JsonAssembler
     JsonEventSink events_;
 
    private:
-    virtual uint8_t AssembleData(DataInventory &dataInventory, const std::string &profPath) = 0;
+    virtual uint8_t AssembleData(const std::string &profPath) = 0;
 };
 }  // namespace Application
 }  // namespace Analysis

@@ -36,6 +36,8 @@ class FreqPersistenceUTest : public Test {
 protected:
     void SetUp()
     {
+        DataInventory::GetInstance().Reset();
+
         EXPECT_TRUE(File::CreateDir(DEVICE_PATH));
         EXPECT_TRUE(File::CreateDir(File::PathJoin({DEVICE_PATH, "sqlite"})));
         auto data = std::make_shared<std::vector<HalFreqLpmData>>();
@@ -49,7 +51,7 @@ protected:
     }
 
 protected:
-    DataInventory dataInventory_;
+    DataInventory& dataInventory_ = DataInventory::GetInstance();
 };
 
 static std::vector<HalFreqLpmData> CreateFreqData(uint64_t sysCnt, uint32_t freq)
@@ -72,7 +74,7 @@ TEST_F(FreqPersistenceUTest, ShouldSaveFreqDataSuccess)
     auto freqData = CreateFreqData(1000, 1800);
     freqDataS->swap(freqData);
     dataInventory_.Replace(std::move(freqDataS));
-    ASSERT_EQ(ANALYSIS_OK, persistence.Run(dataInventory_, context));
+    ASSERT_EQ(ANALYSIS_OK, persistence.Run(context));
 }
 
 TEST_F(FreqPersistenceUTest, ShouldReturnErrorWhenDataIsNullPtr)
@@ -81,7 +83,7 @@ TEST_F(FreqPersistenceUTest, ShouldReturnErrorWhenDataIsNullPtr)
     DeviceContext context;
     context.deviceContextInfo.deviceFilePath = DEVICE_PATH;
     dataInventory_.RemoveRestData({});
-    ASSERT_EQ(ANALYSIS_ERROR, persistence.Run(dataInventory_, context));
+    ASSERT_EQ(ANALYSIS_ERROR, persistence.Run(context));
 }
 
 TEST_F(FreqPersistenceUTest, ShouldReturnOKWhenDataIsEmpty)
@@ -89,7 +91,7 @@ TEST_F(FreqPersistenceUTest, ShouldReturnOKWhenDataIsEmpty)
     FreqPersistence persistence;
     DeviceContext context;
     context.deviceContextInfo.deviceFilePath = DEVICE_PATH;
-    ASSERT_EQ(ANALYSIS_OK, persistence.Run(dataInventory_, context));
+    ASSERT_EQ(ANALYSIS_OK, persistence.Run(context));
 }
 }
 }

@@ -82,7 +82,7 @@ TopoNodeCreatorFactory TimelineManager::CreateTimelineAssembler(const std::strin
         return [name, profPath]() -> std::unique_ptr<Infra::Process>
         {
             return std::unique_ptr<Infra::Process>(new (std::nothrow) TopoCallbackProcess(
-                [name, profPath](DataInventory& dataInventory) -> bool
+                [name, profPath]() -> bool
                 {
                     const auto assembler = TimelineFactory::GetAssemblerByName(name);
                     if (assembler == nullptr)
@@ -90,7 +90,7 @@ TopoNodeCreatorFactory TimelineManager::CreateTimelineAssembler(const std::strin
                         ERROR("% is not defined", name);
                         return false;
                     }
-                    return assembler->Run(dataInventory, profPath);
+                    return assembler->Run(profPath);
                 }));
         };
     };
@@ -103,7 +103,7 @@ TopoNodeCreatorFactory TimelineManager::CreateTimelinePreDump()
         return []() -> std::unique_ptr<Infra::Process>
         {
             return std::unique_ptr<Infra::Process>(new (std::nothrow) TopoCallbackProcess(
-                [](DataInventory&) -> bool
+                []() -> bool
                 {
                     INFO("Start exporting timeline!");
                     PRINT_INFO("Start exporting the timeline!");
@@ -120,7 +120,7 @@ TopoNodeCreatorFactory TimelineManager::CreateTimelinePostDump()
         return []() -> std::unique_ptr<Infra::Process>
         {
             return std::unique_ptr<Infra::Process>(new (std::nothrow) TopoCallbackProcess(
-                [](DataInventory&) -> bool
+                []() -> bool
                 {
                     if (!TimelineManager::PostDumpJson())
                     {

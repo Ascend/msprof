@@ -31,8 +31,10 @@ using namespace Analysis::Common;
 
 FusionTaskProcessor::FusionTaskProcessor(const std::string &profPath) : DataProcessor(profPath) {}
 
-bool FusionTaskProcessor::Process(DataInventory &dataInventory)
+bool FusionTaskProcessor::Process()
 {
+    DataInventory &dataInventory = DataInventory::GetInstance();
+
     auto deviceList = Utils::File::GetFilesWithPrefix(profPath_, DEVICE_PREFIX);
     if (deviceList.empty())
     {
@@ -82,7 +84,7 @@ bool FusionTaskProcessor::Process(DataInventory &dataInventory)
         auto oneDeviceData = FormatData(oriData, deviceId, record);
         result.insert(result.end(), oneDeviceData.begin(), oneDeviceData.end());
     }
-    if (!SaveToDataInventory<FusionTaskTimelineData>(std::move(result), dataInventory, PROCESSOR_NAME_FUSION_TASK))
+    if (!SaveToDataInventory<FusionTaskTimelineData>(std::move(result), PROCESSOR_NAME_FUSION_TASK))
     {
         ERROR("Save data failed, %.", PROCESSOR_NAME_FUSION_TASK);
         return false;

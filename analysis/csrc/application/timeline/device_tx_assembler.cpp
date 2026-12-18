@@ -80,15 +80,17 @@ void DeviceTxAssembler::GenerateTxConnectionTrace(const MsprofTxDeviceData &data
     events_.push_back(end);
 }
 
-uint8_t DeviceTxAssembler::AssembleData(DataInventory &dataInventory, const std::string &profPath)
+uint8_t DeviceTxAssembler::AssembleData(const std::string &profPath)
 {
+    DataInventory &dataInventory = DataInventory::GetInstance();
+
     auto deviceTxData = dataInventory.GetPtr<std::vector<MsprofTxDeviceData>>();
     if (deviceTxData == nullptr)
     {
         WARN("Can't get device_tx data from dataInventory");
         return DATA_NOT_EXIST;
     }
-    auto txData = dataInventory.GetPtr<std::vector<MsprofTxHostData>>();
+    auto txData = dataInventory.GetPtr<std::vector<MsprofTxHostData>>(Analysis::Common::HOST_ID);
     if (txData != nullptr)
     {
         for (const auto &data : *txData)
@@ -104,7 +106,7 @@ uint8_t DeviceTxAssembler::AssembleData(DataInventory &dataInventory, const std:
     auto deviceLayer = GetLayerInfo(PROCESS_TASK);
     GenerateDeviceTxTrace(*deviceTxData, profPath, deviceLayer, devicePid);
     GenerateHWMetaData(devicePid, deviceLayer, events_);
-    if (!WriteStreamTitles(dataInventory))
+    if (!WriteStreamTitles())
     {
         return ASSEMBLE_FAILED;
     }

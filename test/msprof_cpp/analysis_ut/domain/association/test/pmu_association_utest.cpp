@@ -48,6 +48,8 @@ class PmuAssociationUTest : public Test {
 protected:
     void SetUp()
     {
+        DataInventory::GetInstance().Reset();
+
         auto data = std::make_shared<std::vector<HalPmuData>>();
         dataInventory_.Inject(std::move(data));
         auto deviceTask = std::make_shared<std::map<TaskId, std::vector<DeviceTask>>>();
@@ -60,7 +62,7 @@ protected:
     }
 
 protected:
-    DataInventory dataInventory_;
+    DataInventory& dataInventory_ = DataInventory::GetInstance();
 };
 
 static std::vector<HalPmuData> GenerateHalPmuData()
@@ -234,7 +236,7 @@ TEST_F(PmuAssociationUTest, ShouldAssociateRightWhenProcessRun)
     auto deviceTaskS = dataInventory_.GetCopy<std::map<TaskId, std::vector<Domain::DeviceTask>>>();
     deviceTaskS->swap(deviceTask);
     dataInventory_.Replace(std::move(deviceTaskS));
-    ASSERT_EQ(ANALYSIS_OK, pmuAssociation.Run(dataInventory_, context));
+    ASSERT_EQ(ANALYSIS_OK, pmuAssociation.Run(context));
     auto result = dataInventory_.GetPtr<std::map<TaskId, std::vector<Domain::DeviceTask>>>();
     ASSERT_EQ(4ul, result->size());
     const uint64_t EXCEPT_AIC_TOTAL_CYCLE[4]{100, 300, 100};
@@ -263,7 +265,7 @@ TEST_F(PmuAssociationUTest, ShouldReturnOKWhenDeviceTaskIsNull)
 {
     PmuAssociation pmuAssociation;
     DeviceContext context;
-    ASSERT_EQ(ANALYSIS_OK, pmuAssociation.Run(dataInventory_, context));
+    ASSERT_EQ(ANALYSIS_OK, pmuAssociation.Run(context));
 }
 
 TEST_F(PmuAssociationUTest, ShouldReturnErrorWhenPMUEventsNotAsExpected)
@@ -290,7 +292,7 @@ TEST_F(PmuAssociationUTest, ShouldReturnErrorWhenPMUEventsNotAsExpected)
     for (size_t i = 0; i < aivEvents.size(); ++i) {
         context.deviceContextInfo.sampleInfo.aiCoreMetrics = aicEvents[i];
         context.deviceContextInfo.sampleInfo.aivMetrics = aivEvents[i];
-        ASSERT_EQ(ANALYSIS_ERROR, pmuAssociation.Run(dataInventory_, context));
+        ASSERT_EQ(ANALYSIS_ERROR, pmuAssociation.Run(context));
     }
 }
 
@@ -316,7 +318,7 @@ TEST_F(PmuAssociationUTest, ShouldReturnOKWhenPMUISMemory)
     auto deviceTaskS = dataInventory_.GetCopy<std::map<TaskId, std::vector<Domain::DeviceTask>>>();
     deviceTaskS->swap(deviceTask);
     dataInventory_.Replace(std::move(deviceTaskS));
-    ASSERT_EQ(ANALYSIS_OK, pmuAssociation.Run(dataInventory_, context));
+    ASSERT_EQ(ANALYSIS_OK, pmuAssociation.Run(context));
 }
 
 TEST_F(PmuAssociationUTest, ShouldReturnERRORWhenMetricsInvalid)
@@ -341,7 +343,7 @@ TEST_F(PmuAssociationUTest, ShouldReturnERRORWhenMetricsInvalid)
     auto deviceTaskS = dataInventory_.GetCopy<std::map<TaskId, std::vector<Domain::DeviceTask>>>();
     deviceTaskS->swap(deviceTask);
     dataInventory_.Replace(std::move(deviceTaskS));
-    ASSERT_EQ(ANALYSIS_ERROR, pmuAssociation.Run(dataInventory_, context));
+    ASSERT_EQ(ANALYSIS_ERROR, pmuAssociation.Run(context));
 }
 
 TEST_F(PmuAssociationUTest, ShouldReturnErrorWhenEventSizeNotEqualWithPmuSize)
@@ -364,7 +366,7 @@ TEST_F(PmuAssociationUTest, ShouldReturnErrorWhenEventSizeNotEqualWithPmuSize)
     auto deviceTaskS = dataInventory_.GetCopy<std::map<TaskId, std::vector<Domain::DeviceTask>>>();
     deviceTaskS->swap(deviceTask);
     dataInventory_.Replace(std::move(deviceTaskS));
-    ASSERT_EQ(ANALYSIS_ERROR, pmuAssociation.Run(dataInventory_, context));
+    ASSERT_EQ(ANALYSIS_ERROR, pmuAssociation.Run(context));
 }
 
 /*
@@ -427,7 +429,7 @@ TEST_F(PmuAssociationUTest, ShouldMergeRightPmuWhenPmuMoreThanTask)
     auto deviceTaskS = dataInventory_.GetCopy<std::map<TaskId, std::vector<Domain::DeviceTask>>>();
     deviceTaskS->swap(deviceTask);
     dataInventory_.Replace(std::move(deviceTaskS));
-    ASSERT_EQ(ANALYSIS_OK, pmuAssociation.Run(dataInventory_, context));
+    ASSERT_EQ(ANALYSIS_OK, pmuAssociation.Run(context));
     auto result = dataInventory_.GetPtr<std::map<TaskId, std::vector<Domain::DeviceTask>>>();
     ASSERT_EQ(1ul, result->size());
     std::vector<uint64_t> expectCycle{200, 300};
@@ -480,7 +482,7 @@ TEST_F(PmuAssociationUTest, ShouldGetDeviceTaskWithPmuTheSameAsPmuCount)
     auto deviceTaskS = dataInventory_.GetCopy<std::map<TaskId, std::vector<Domain::DeviceTask>>>();
     deviceTaskS->swap(deviceTask);
     dataInventory_.Replace(std::move(deviceTaskS));
-    ASSERT_EQ(ANALYSIS_OK, pmuAssociation.Run(dataInventory_, context));
+    ASSERT_EQ(ANALYSIS_OK, pmuAssociation.Run(context));
     auto result = dataInventory_.GetPtr<std::map<TaskId, std::vector<Domain::DeviceTask>>>();
     ASSERT_EQ(1ul, result->size());
     for (const auto& it : *result) {
@@ -518,7 +520,7 @@ TEST_F(PmuAssociationUTest, ShouldReturnOKWhenPMUISMemoryAccess)
     auto deviceTaskS = dataInventory_.GetCopy<std::map<TaskId, std::vector<Domain::DeviceTask>>>();
     deviceTaskS->swap(deviceTask);
     dataInventory_.Replace(std::move(deviceTaskS));
-    ASSERT_EQ(ANALYSIS_OK, pmuAssociation.Run(dataInventory_, context));
+    ASSERT_EQ(ANALYSIS_OK, pmuAssociation.Run(context));
 }
 
 /**
@@ -703,7 +705,7 @@ TEST_F(PmuAssociationUTest, ShouldReplaceStreamIdByHostStreamInfoWhenChipV6)
     hostStreamInfo->streamIdMap[TEST_ID] = V6_TEST_STREAM_ID;
     dataInventory_.Inject(std::move(hostStreamInfo));
 
-    ASSERT_EQ(ANALYSIS_OK, pmuAssociation.Run(dataInventory_, context));
+    ASSERT_EQ(ANALYSIS_OK, pmuAssociation.Run(context));
     auto result = dataInventory_.GetPtr<std::map<TaskId, std::vector<Domain::DeviceTask>>>();
     ASSERT_EQ(1ul, result->size());
     const auto& task = result->begin()->second.at(0);
@@ -733,7 +735,7 @@ TEST_F(PmuAssociationUTest, ShouldReturnErrorWhenV6EventSizeExceedsPmuList)
     auto deviceTaskS = dataInventory_.GetCopy<std::map<TaskId, std::vector<Domain::DeviceTask>>>();
     deviceTaskS->swap(deviceTask);
     dataInventory_.Replace(std::move(deviceTaskS));
-    ASSERT_EQ(ANALYSIS_ERROR, pmuAssociation.Run(dataInventory_, context));
+    ASSERT_EQ(ANALYSIS_ERROR, pmuAssociation.Run(context));
 }
 
 /*
@@ -753,7 +755,7 @@ TEST_F(PmuAssociationUTest, ShouldUseSyscntTimeWhenV6TimeListValid)
     auto deviceTaskS = dataInventory_.GetCopy<std::map<TaskId, std::vector<Domain::DeviceTask>>>();
     deviceTaskS->swap(deviceTask);
     dataInventory_.Replace(std::move(deviceTaskS));
-    ASSERT_EQ(ANALYSIS_OK, pmuAssociation.Run(dataInventory_, context));
+    ASSERT_EQ(ANALYSIS_OK, pmuAssociation.Run(context));
     auto result = dataInventory_.GetPtr<std::map<TaskId, std::vector<Domain::DeviceTask>>>();
     auto res = dynamic_cast<PmuInfoSingleAccelerator *>(result->begin()->second.at(0).pmuInfo.get());
     ASSERT_NE(nullptr, res);
@@ -778,7 +780,7 @@ TEST_F(PmuAssociationUTest, ShouldFallBackToCycleFormulaWhenV6TimeListWarp)
     auto deviceTaskS = dataInventory_.GetCopy<std::map<TaskId, std::vector<Domain::DeviceTask>>>();
     deviceTaskS->swap(deviceTask);
     dataInventory_.Replace(std::move(deviceTaskS));
-    ASSERT_EQ(ANALYSIS_OK, pmuAssociation.Run(dataInventory_, context));
+    ASSERT_EQ(ANALYSIS_OK, pmuAssociation.Run(context));
     auto result = dataInventory_.GetPtr<std::map<TaskId, std::vector<Domain::DeviceTask>>>();
     auto res = dynamic_cast<PmuInfoSingleAccelerator *>(result->begin()->second.at(0).pmuInfo.get());
     ASSERT_NE(nullptr, res);
@@ -806,7 +808,7 @@ TEST_F(PmuAssociationUTest, ShouldOnlyFillAicResultWhenV6MixTaskReceiveSinglePmu
     auto deviceTaskS = dataInventory_.GetCopy<std::map<TaskId, std::vector<Domain::DeviceTask>>>();
     deviceTaskS->swap(deviceTask);
     dataInventory_.Replace(std::move(deviceTaskS));
-    ASSERT_EQ(ANALYSIS_OK, pmuAssociation.Run(dataInventory_, context));
+    ASSERT_EQ(ANALYSIS_OK, pmuAssociation.Run(context));
     auto result = dataInventory_.GetPtr<std::map<TaskId, std::vector<Domain::DeviceTask>>>();
     const auto& task = result->begin()->second.at(0);
     // mix分支内合成任务类型：AIC主核上报 → MIX_AIC
@@ -848,7 +850,7 @@ TEST_F(PmuAssociationUTest, ShouldMergeAicAndAivPmuToSameTaskWhenV6Mix)
     auto deviceTaskS = dataInventory_.GetCopy<std::map<TaskId, std::vector<Domain::DeviceTask>>>();
     deviceTaskS->swap(deviceTask);
     dataInventory_.Replace(std::move(deviceTaskS));
-    ASSERT_EQ(ANALYSIS_OK, pmuAssociation.Run(dataInventory_, context));
+    ASSERT_EQ(ANALYSIS_OK, pmuAssociation.Run(context));
     auto result = dataInventory_.GetPtr<std::map<TaskId, std::vector<Domain::DeviceTask>>>();
     ASSERT_EQ(1ul, result->size());
     const auto& tasks = result->begin()->second;
@@ -888,7 +890,7 @@ TEST_F(PmuAssociationUTest, ShouldUseSyscntTimeForAicMainCoreWhenV6Mix)
     auto deviceTaskS = dataInventory_.GetCopy<std::map<TaskId, std::vector<Domain::DeviceTask>>>();
     deviceTaskS->swap(deviceTask);
     dataInventory_.Replace(std::move(deviceTaskS));
-    ASSERT_EQ(ANALYSIS_OK, pmuAssociation.Run(dataInventory_, context));
+    ASSERT_EQ(ANALYSIS_OK, pmuAssociation.Run(context));
     auto result = dataInventory_.GetPtr<std::map<TaskId, std::vector<Domain::DeviceTask>>>();
     auto res = dynamic_cast<PmuInfoMixAccelerator *>(result->begin()->second.at(0).pmuInfo.get());
     ASSERT_NE(nullptr, res);
@@ -917,7 +919,7 @@ TEST_F(PmuAssociationUTest, ShouldUseSyscntTimeForAivMainCoreWhenV6Mix)
     auto deviceTaskS = dataInventory_.GetCopy<std::map<TaskId, std::vector<Domain::DeviceTask>>>();
     deviceTaskS->swap(deviceTask);
     dataInventory_.Replace(std::move(deviceTaskS));
-    ASSERT_EQ(ANALYSIS_OK, pmuAssociation.Run(dataInventory_, context));
+    ASSERT_EQ(ANALYSIS_OK, pmuAssociation.Run(context));
     auto result = dataInventory_.GetPtr<std::map<TaskId, std::vector<Domain::DeviceTask>>>();
     auto res = dynamic_cast<PmuInfoMixAccelerator *>(result->begin()->second.at(0).pmuInfo.get());
     ASSERT_NE(nullptr, res);
@@ -947,7 +949,7 @@ TEST_F(PmuAssociationUTest, ShouldUseCycleFormulaForSlaveCoreWhenV6Mix)
     auto deviceTaskS = dataInventory_.GetCopy<std::map<TaskId, std::vector<Domain::DeviceTask>>>();
     deviceTaskS->swap(deviceTask);
     dataInventory_.Replace(std::move(deviceTaskS));
-    ASSERT_EQ(ANALYSIS_OK, pmuAssociation.Run(dataInventory_, context));
+    ASSERT_EQ(ANALYSIS_OK, pmuAssociation.Run(context));
     auto result = dataInventory_.GetPtr<std::map<TaskId, std::vector<Domain::DeviceTask>>>();
     auto res = dynamic_cast<PmuInfoMixAccelerator *>(result->begin()->second.at(0).pmuInfo.get());
     ASSERT_NE(nullptr, res);
@@ -1079,7 +1081,7 @@ TEST_F(PmuAssociationUTest, ShouldHandleUnequalAicAndAivEventLengthsInCalculateP
     deviceTaskS->swap(deviceTask);
     dataInventory_.Replace(std::move(deviceTaskS));
 
-    ASSERT_EQ(ANALYSIS_OK, pmuAssociation.Run(dataInventory_, context));
+    ASSERT_EQ(ANALYSIS_OK, pmuAssociation.Run(context));
     auto result = dataInventory_.GetPtr<std::map<TaskId, std::vector<Domain::DeviceTask>>>();
     ASSERT_NE(nullptr, result);
 
@@ -1118,7 +1120,7 @@ TEST_F(PmuAssociationUTest, ShouldAssociateCustomPmuOnChipV4MixAndSingle)
     deviceTaskS->swap(deviceTask);
     dataInventory_.Replace(std::move(deviceTaskS));
 
-    ASSERT_EQ(ANALYSIS_OK, pmuAssociation.Run(dataInventory_, context));
+    ASSERT_EQ(ANALYSIS_OK, pmuAssociation.Run(context));
     auto result = dataInventory_.GetPtr<std::map<TaskId, std::vector<Domain::DeviceTask>>>();
     ASSERT_NE(nullptr, result);
 
@@ -1155,7 +1157,7 @@ TEST_F(PmuAssociationUTest, ShouldAssociateCustomPmuOnChipV6)
     deviceTaskS->swap(deviceTask);
     dataInventory_.Replace(std::move(deviceTaskS));
 
-    ASSERT_EQ(ANALYSIS_OK, pmuAssociation.Run(dataInventory_, context));
+    ASSERT_EQ(ANALYSIS_OK, pmuAssociation.Run(context));
     auto result = dataInventory_.GetPtr<std::map<TaskId, std::vector<Domain::DeviceTask>>>();
     auto res = dynamic_cast<PmuInfoSingleAccelerator*>(result->begin()->second.at(0).pmuInfo.get());
     ASSERT_NE(nullptr, res);
@@ -1184,12 +1186,12 @@ TEST_F(PmuAssociationUTest, ShouldReturnErrorWhenCustomPmuConfigIsInvalidOrMisma
     deviceTaskS->swap(deviceTask);
     dataInventory_.Replace(std::move(deviceTaskS));
 
-    ASSERT_EQ(ANALYSIS_ERROR, pmuAssociation.Run(dataInventory_, context));
+    ASSERT_EQ(ANALYSIS_ERROR, pmuAssociation.Run(context));
 
     // 有效事件串但与 aiCoreProfilingEvents 数组不匹配时同样应报错
     context.deviceContextInfo.sampleInfo.aiCoreProfilingEventsStr = "0x49,0x4a";
     context.deviceContextInfo.sampleInfo.aiCoreProfilingEvents = {0x49, 0x4b, 0, 0, 0, 0, 0, 0};
-    ASSERT_EQ(ANALYSIS_ERROR, pmuAssociation.Run(dataInventory_, context));
+    ASSERT_EQ(ANALYSIS_ERROR, pmuAssociation.Run(context));
 }
 }
 }

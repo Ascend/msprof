@@ -72,7 +72,7 @@ class BlockDetailAssembler : public JsonAssembler
     BlockDetailAssembler();
 
    private:
-    uint8_t AssembleData(DataInventory &dataInventory, const std::string &profPath) override;
+    uint8_t AssembleData(const std::string &profPath) override;
     void FormatTaskInfoData(const std::vector<TaskInfoData> &taskInfoData);
     std::unordered_map<uint16_t, uint32_t> GenerateBlockDetailTrace(
         const std::vector<AscendTaskData> &ascendTaskData,

@@ -17,10 +17,12 @@
 #ifndef ANALYSIS_INFRASTRUCTURE_PROCESS_TOPO_GRAPH_H
 #define ANALYSIS_INFRASTRUCTURE_PROCESS_TOPO_GRAPH_H
 
+#include <atomic>
 #include <cstddef>
 #include <cstdint>
 #include <functional>
 #include <memory>
+#include <mutex>
 #include <set>
 #include <string>
 #include <typeindex>
@@ -68,6 +70,14 @@ struct TopoNodeIdHash
     }
 };
 
+// 一次性装载门：host 侧数据全设备只有一份，由首个执行到的设备节点装载一次，其余设备节点直接跳过。
+struct TopoOnceGate
+{
+    std::once_flag flag;
+    // 一次性装载的结果码（0 表示成功），所有等待同一装载门的节点共享该结果。
+    std::atomic<int> status{0};
+};
+
 struct TopoBuildContext
 {
     std::string profPath;
@@ -76,7 +86,23 @@ struct TopoBuildContext
     std::string currentScope;
     // Init nodes may initialize these owned contexts before business processes receive const bindings.
     std::unordered_map<std::string, std::shared_ptr<Infra::Context>> scopeContexts;
-    std::unordered_map<std::string, std::shared_ptr<Infra::DataInventory>> scopeInventories;
+    // host 侧一次性装载门：同一个 profile 的 host 库只读一次，结果按 deviceId / HOST_ID 注册。
+    // gate 表用 shared_ptr 持有：TopoBuildContext 在构建期会按节点拷贝，拷贝必须共享同一张表，
+    // 否则 creatorFactory 在拷贝上建的门会随拷贝销毁，每个设备都会新建门并重复装载 host 库。
+    // 注意：拷贝 TopoBuildContext 即共享这些门；需要独立一轮构建时请新建 context。
+    std::shared_ptr<std::unordered_map<std::string, std::shared_ptr<TopoOnceGate>>> onceGates =
+        std::make_shared<std::unordered_map<std::string, std::shared_ptr<TopoOnceGate>>>();
+
+    std::shared_ptr<TopoOnceGate> OnceGate(const std::string& key) const
+    {
+        auto& gate = (*onceGates)[key];
+        if (gate == nullptr)
+        {
+            gate = std::make_shared<TopoOnceGate>();
+        }
+        return gate;
+    }
+
     std::unordered_map<std::string, uint32_t> scopeChips;
     std::unordered_map<std::string, std::string> scopePaths;
     std::unordered_map<std::string, bool> scopeReuse;

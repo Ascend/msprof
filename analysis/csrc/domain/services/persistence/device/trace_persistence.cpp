@@ -19,7 +19,11 @@
 #include "analysis/csrc/domain/services/persistence/device/trace_persistence.h"
 
 #include <algorithm>
+#include <memory>
+#include <utility>
+#include <vector>
 
+#include "analysis/csrc/domain/entities/hal/include/hal_trace.h"
 #include "analysis/csrc/domain/services/modeling/step_trace/include/step_trace_process.h"
 #include "analysis/csrc/domain/services/parser/track/include/ts_track_parser.h"
 #include "analysis/csrc/infrastructure/dfx/error_code.h"
@@ -241,9 +245,97 @@ TrainingTraceFormat GenerateTrainingTraceFromStepTrace(
     return processedData;
 }
 
-uint32_t ProcessAllReduceEntry(DataInventory &dataInventory, const DeviceContext &context, DBInfo &stepTraceDB)
+// 与落库行同源同量：all_reduce 表先落 completed 行、再落 incomplete 行（无 ORDER BY，读方按插入序返回），
+// 这里按同样顺序把同一份行转成交接结构体；incomplete 行的 end 落库为 NULL，读方取值等价 0。
+std::vector<TraceAllReduceRow> GenerateAllReduceSamples(const AllReduceData &data)
 {
-    auto stepTraceTask = dataInventory.GetPtr<std::map<uint32_t, std::vector<StepTraceTasks>>>();
+    std::vector<TraceAllReduceRow> samples;
+    samples.reserve(data.completed.size() + data.incomplete.size());
+    for (const auto &row : data.completed)
+    {
+        // 落库列序：device_id, model_id, index_id, iteration_end, start, end
+        TraceAllReduceRow sample;
+        sample.modelId = static_cast<uint32_t>(std::get<1>(row));
+        sample.indexId = std::get<2>(row);
+        sample.iterEnd = std::get<3>(row);
+        sample.start = std::get<4>(row);
+        sample.end = std::get<5>(row);
+        samples.push_back(sample);
+    }
+    for (const auto &row : data.incomplete)
+    {
+        TraceAllReduceRow sample;
+        sample.modelId = static_cast<uint32_t>(std::get<1>(row));
+        sample.indexId = std::get<2>(row);
+        sample.iterEnd = std::get<3>(row);
+        sample.start = std::get<4>(row);
+        sample.end = 0;
+        samples.push_back(sample);
+    }
+    return samples;
+}
+
+// 与落库行同源同量：get_next 表行序即落库顺序（无 ORDER BY）。
+std::vector<TraceGetNextRow> GenerateGetNextSamples(const GetNextFormat &data)
+{
+    std::vector<TraceGetNextRow> samples;
+    samples.reserve(data.size());
+    for (const auto &row : data)
+    {
+        // 落库列序：model_id, index_id, start_time, end_time
+        TraceGetNextRow sample;
+        sample.modelId = static_cast<uint32_t>(std::get<0>(row));
+        sample.indexId = std::get<1>(row);
+        sample.startTime = std::get<2>(row);
+        sample.endTime = std::get<3>(row);
+        samples.push_back(sample);
+    }
+    return samples;
+}
+
+// 与落库行同源同量：training_trace 表行序即 data_aug_bound 更新后的落库顺序（无 ORDER BY）。
+std::vector<TraceTrainingRow> GenerateTrainingTraceSamples(const TrainingTraceFormat &data)
+{
+    std::vector<TraceTrainingRow> samples;
+    samples.reserve(data.size());
+    for (const auto &row : data)
+    {
+        // 落库列序：device_id, model_id, iteration_id, FP_start, BP_end, iteration_end, iteration_time,
+        // fp_bp_time, grad_refresh_bound, data_aug_bound
+        TraceTrainingRow sample;
+        sample.modelId = static_cast<uint32_t>(std::get<1>(row));
+        sample.indexId = std::get<2>(row);
+        sample.fpStart = std::get<3>(row);
+        sample.bpEnd = std::get<4>(row);
+        sample.iterEnd = std::get<5>(row);
+        sample.iterTime = std::get<6>(row);
+        sample.fpBpTime = std::get<7>(row);
+        sample.gradRefreshBound = std::get<8>(row);
+        sample.dataAugBound = std::get<9>(row);
+        samples.push_back(sample);
+    }
+    return samples;
+}
+
+template <typename Sample>
+void InjectTraceSamples(std::vector<Sample> samples, const DeviceContext &context, const std::string &tableName)
+{
+    DataInventory &dataInventory = DataInventory::GetInstance();
+    if (samples.empty())
+    {
+        return;
+    }
+    // 落库行为不变；额外把同源行发布到数据中心，供 export 侧 step_trace processor 免去中间库读回。
+    if (!dataInventory.Inject(std::make_shared<std::vector<Sample>>(std::move(samples)), context.GetDeviceId()))
+    {
+        ERROR("Inject % data failed, deviceId: %.", tableName, static_cast<uint32_t>(context.GetDeviceId()));
+    }
+}
+
+uint32_t ProcessAllReduceEntry(const DeviceContext &context, DBInfo &stepTraceDB)
+{
+    DataInventory &dataInventory = DataInventory::GetInstance();
+    auto stepTraceTask = dataInventory.GetPtr<std::map<uint32_t, std::vector<StepTraceTasks>>>(context.GetDeviceId());
     if (!stepTraceTask || stepTraceTask->empty())
     {
         WARN("StepTraceTasks is empty.");
@@ -279,13 +371,15 @@ uint32_t ProcessAllReduceEntry(DataInventory &dataInventory, const DeviceContext
         ERROR("Process % failed!", stepTraceDB.tableName);
         return ANALYSIS_ERROR;
     }
+    InjectTraceSamples(GenerateAllReduceSamples(data), context, stepTraceDB.tableName);
     INFO("Process % done!", stepTraceDB.tableName);
     return ANALYSIS_OK;
 }
 
-uint32_t ProcessGetNextEntry(DataInventory &dataInventory, const DeviceContext &context, DBInfo &stepTraceDB)
+uint32_t ProcessGetNextEntry(const DeviceContext &context, DBInfo &stepTraceDB)
 {
-    auto stepTraceTask = dataInventory.GetPtr<std::map<uint32_t, std::vector<StepTraceTasks>>>();
+    DataInventory &dataInventory = DataInventory::GetInstance();
+    auto stepTraceTask = dataInventory.GetPtr<std::map<uint32_t, std::vector<StepTraceTasks>>>(context.GetDeviceId());
     if (!stepTraceTask || stepTraceTask->empty())
     {
         WARN("StepTraceTasks is empty.");
@@ -310,14 +404,16 @@ uint32_t ProcessGetNextEntry(DataInventory &dataInventory, const DeviceContext &
         ERROR("Process % failed!", stepTraceDB.tableName);
         return ANALYSIS_ERROR;
     }
+    InjectTraceSamples(GenerateGetNextSamples(data), context, stepTraceDB.tableName);
     INFO("Process % done!", stepTraceDB.tableName);
     return ANALYSIS_OK;
 }
 
-uint32_t ProcessTrainingTraceEntry(DataInventory &dataInventory, const DeviceContext &context, DBInfo &stepTraceDB)
+uint32_t ProcessTrainingTraceEntry(const DeviceContext &context, DBInfo &stepTraceDB)
 {
-    auto stepTraceTask = dataInventory.GetPtr<std::map<uint32_t, std::vector<StepTraceTasks>>>();
-    auto halTrackData = dataInventory.GetPtr<std::vector<HalTrackData>>();
+    DataInventory &dataInventory = DataInventory::GetInstance();
+    auto stepTraceTask = dataInventory.GetPtr<std::map<uint32_t, std::vector<StepTraceTasks>>>(context.GetDeviceId());
+    auto halTrackData = dataInventory.GetPtr<std::vector<HalTrackData>>(context.GetDeviceId());
     if (!halTrackData || halTrackData->empty())
     {
         WARN("halTrackData is empty.");
@@ -350,11 +446,12 @@ uint32_t ProcessTrainingTraceEntry(DataInventory &dataInventory, const DeviceCon
         ERROR("Process % failed!", stepTraceDB.tableName);
         return ANALYSIS_ERROR;
     }
+    InjectTraceSamples(GenerateTrainingTraceSamples(processedData), context, stepTraceDB.tableName);
     INFO("Process % done!", stepTraceDB.tableName);
     return ANALYSIS_OK;
 }
 
-uint32_t TracePersistence::ProcessEntry(DataInventory &dataInventory, const Context &context)
+uint32_t TracePersistence::ProcessEntry(const Context &context)
 {
     const auto &deviceContext = static_cast<const DeviceContext &>(context);
     DBInfo stepTraceInfo("trace.db", "all_reduce");
@@ -363,11 +460,11 @@ uint32_t TracePersistence::ProcessEntry(DataInventory &dataInventory, const Cont
     INFO("Start to process %.", dbPath);
     MAKE_SHARED_RETURN_VALUE(stepTraceInfo.dbRunner, DBRunner, ANALYSIS_ERROR, dbPath);
     bool res = ANALYSIS_OK;
-    res |= ProcessAllReduceEntry(dataInventory, deviceContext, stepTraceInfo);
+    res |= ProcessAllReduceEntry(deviceContext, stepTraceInfo);
     stepTraceInfo.tableName = "get_next";
-    res |= ProcessGetNextEntry(dataInventory, deviceContext, stepTraceInfo);
+    res |= ProcessGetNextEntry(deviceContext, stepTraceInfo);
     stepTraceInfo.tableName = "training_trace";
-    res |= ProcessTrainingTraceEntry(dataInventory, deviceContext, stepTraceInfo);
+    res |= ProcessTrainingTraceEntry(deviceContext, stepTraceInfo);
     return res;
 }
 }  // namespace Domain

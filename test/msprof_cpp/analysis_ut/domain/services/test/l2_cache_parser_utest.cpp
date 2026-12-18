@@ -191,7 +191,7 @@ class DefaultLayoutParser final : public Parser
    private:
     std::vector<std::string> GetFilePattern() override { return {"default_layout.data"}; }
     uint32_t GetTrunkSize() override { return L2_CACHE_RECORD_SIZE; }
-    uint32_t ParseData(Infra::DataInventory &, const Infra::Context &) override { return ANALYSIS_OK; }
+    uint32_t ParseData(const Infra::Context &) override { return ANALYSIS_OK; }
 };
 
 class ZeroTrunkParser final : public Parser
@@ -199,7 +199,7 @@ class ZeroTrunkParser final : public Parser
    private:
     std::vector<std::string> GetFilePattern() override { return {"default_layout.data"}; }
     uint32_t GetTrunkSize() override { return 0; }
-    uint32_t ParseData(Infra::DataInventory &, const Infra::Context &) override { return ANALYSIS_OK; }
+    uint32_t ParseData(const Infra::Context &) override { return ANALYSIS_OK; }
 };
 
 class OverflowOffsetParser final : public Parser
@@ -212,7 +212,7 @@ class OverflowOffsetParser final : public Parser
         (void)trunkSize;
         return fileSize + 1U;
     }
-    uint32_t ParseData(Infra::DataInventory &, const Infra::Context &) override { return ANALYSIS_OK; }
+    uint32_t ParseData(const Infra::Context &) override { return ANALYSIS_OK; }
 };
 
 class L2CacheParserUTest : public testing::Test
@@ -220,6 +220,8 @@ class L2CacheParserUTest : public testing::Test
    protected:
     void SetUp() override
     {
+        Infra::DataInventory::GetInstance().Reset();
+
         ASSERT_TRUE(Utils::File::CreateDir(ROOT_DIR));
         ASSERT_TRUE(Utils::File::CreateDir(DATA_DIR));
         ASSERT_TRUE(Utils::File::CreateDir(SQLITE_DIR));
@@ -247,8 +249,9 @@ TEST_F(L2CacheParserUTest, DecodesEightCountsAndKeepsReserveOutOfEventLists)
     std::vector<uint8_t> record = CreateL2Record(1, 2, 3, 0xabcd, {10, 20, 30, 40, 50, 60, 70, 80});
     ASSERT_TRUE(WriteBin(record, DATA_DIR, "l2_cache.data.0.slice_0"));
     L2CacheParser parser;
-    Infra::DataInventory inventory;
-    ASSERT_EQ(ANALYSIS_OK, parser.Run(inventory, CreateContext()));
+    Infra::DataInventory& inventory = Infra::DataInventory::GetInstance();
+    inventory.Reset();
+    ASSERT_EQ(ANALYSIS_OK, parser.Run(CreateContext()));
     const auto parsed = inventory.GetPtr<std::vector<HalL2CacheRaw>>();
     ASSERT_NE(nullptr, parsed);
     ASSERT_EQ(1UL, parsed->size());
@@ -264,8 +267,9 @@ TEST_F(L2CacheParserUTest, DirectConstructionStillParsesWithoutProcessRegistrati
 {
     ASSERT_TRUE(WriteTwoRecordFile());
     L2CacheParser parser;
-    Infra::DataInventory inventory;
-    ASSERT_EQ(ANALYSIS_OK, parser.Run(inventory, CreateContext()));
+    Infra::DataInventory& inventory = Infra::DataInventory::GetInstance();
+    inventory.Reset();
+    ASSERT_EQ(ANALYSIS_OK, parser.Run(CreateContext()));
     const auto parsed = inventory.GetPtr<std::vector<HalL2CacheRaw>>();
     ASSERT_NE(nullptr, parsed);
     ASSERT_EQ(2UL, parsed->size());
@@ -309,8 +313,9 @@ TEST_F(L2CacheParserUTest, FilePatternCoversL2Prefixes)
     std::vector<uint8_t> record = CreateL2Record(2, 3, 4, 0, {1, 2, 3, 4, 5, 6, 7, 8});
     ASSERT_TRUE(WriteBin(record, DATA_DIR, "l2_cache.data.0.host.profiler_default_tag.0.slice_0"));
     L2CacheParser parser;
-    Infra::DataInventory inventory;
-    ASSERT_EQ(ANALYSIS_OK, parser.Run(inventory, CreateContext()));
+    Infra::DataInventory& inventory = Infra::DataInventory::GetInstance();
+    inventory.Reset();
+    ASSERT_EQ(ANALYSIS_OK, parser.Run(CreateContext()));
     const auto parsed = inventory.GetPtr<std::vector<HalL2CacheRaw>>();
     ASSERT_NE(nullptr, parsed);
     ASSERT_EQ(1UL, parsed->size());
@@ -321,8 +326,9 @@ TEST_F(L2CacheParserUTest, FilePatternCoversL2Prefixes)
 TEST_F(L2CacheParserUTest, EmptyFileListDoesNotInject)
 {
     L2CacheParser parser;
-    Infra::DataInventory inventory;
-    ASSERT_EQ(ANALYSIS_OK, parser.Run(inventory, CreateContext()));
+    Infra::DataInventory& inventory = Infra::DataInventory::GetInstance();
+    inventory.Reset();
+    ASSERT_EQ(ANALYSIS_OK, parser.Run(CreateContext()));
     EXPECT_EQ(nullptr, inventory.GetPtr<std::vector<HalL2CacheRaw>>());
 }
 
@@ -331,8 +337,9 @@ TEST_F(L2CacheParserUTest, MissingMatchingFileReturnsError)
     std::vector<std::string> files = {Utils::File::PathJoin({DATA_DIR, "l2_cache.data.0.slice_0"})};
     MOCKER_CPP(&Utils::File::GetOriginData).stubs().will(returnValue(files));
     L2CacheParser parser;
-    Infra::DataInventory inventory;
-    EXPECT_NE(ANALYSIS_OK, parser.Run(inventory, CreateContext()));
+    Infra::DataInventory& inventory = Infra::DataInventory::GetInstance();
+    inventory.Reset();
+    EXPECT_NE(ANALYSIS_OK, parser.Run(CreateContext()));
     EXPECT_EQ(nullptr, inventory.GetPtr<std::vector<HalL2CacheRaw>>());
 }
 
@@ -344,8 +351,9 @@ TEST_F(L2CacheParserUTest, OpenOrReadFailureOnExistingPathIsAnError)
     ASSERT_TRUE(Utils::File::DeleteFile(files.front()));
     MOCKER_CPP(&Utils::File::GetOriginData).stubs().will(returnValue(files));
     L2CacheParser parser;
-    Infra::DataInventory inventory;
-    EXPECT_NE(ANALYSIS_OK, parser.Run(inventory, CreateContext()));
+    Infra::DataInventory& inventory = Infra::DataInventory::GetInstance();
+    inventory.Reset();
+    EXPECT_NE(ANALYSIS_OK, parser.Run(CreateContext()));
     EXPECT_EQ(nullptr, inventory.GetPtr<std::vector<HalL2CacheRaw>>());
     GlobalMockObject::verify();
 }
@@ -358,8 +366,9 @@ TEST_F(L2CacheParserUTest, SampleInfoEventsComeFromContextNotDiskJson)
     writer.Close();
     ASSERT_TRUE(WriteTwoRecordFile());
     L2CacheParser parser;
-    Infra::DataInventory inventory;
-    ASSERT_EQ(ANALYSIS_OK, parser.Run(inventory, CreateContext("0x59,0x5b,0x5c")));
+    Infra::DataInventory& inventory = Infra::DataInventory::GetInstance();
+    inventory.Reset();
+    ASSERT_EQ(ANALYSIS_OK, parser.Run(CreateContext("0x59,0x5b,0x5c")));
     ASSERT_NE(nullptr, inventory.GetPtr<std::vector<HalL2CacheRaw>>());
 }
 
@@ -374,17 +383,18 @@ TEST_F(L2CacheParserUTest, ParserItemRejectsWrongLength)
 TEST_F(L2CacheParserUTest, FullChainDecodeCalculatePersist)
 {
     ASSERT_TRUE(WriteTwoRecordFile());
-    Infra::DataInventory inventory;
+    Infra::DataInventory& inventory = Infra::DataInventory::GetInstance();
+    inventory.Reset();
     const auto context = CreateContext();
     L2CacheParser parser;
     L2CacheTaskCalculator calculator;
     L2CachePersistence persistence;
-    ASSERT_EQ(ANALYSIS_OK, parser.Run(inventory, context));
+    ASSERT_EQ(ANALYSIS_OK, parser.Run(context));
     ASSERT_NE(nullptr, inventory.GetPtr<std::vector<HalL2CacheRaw>>());
     ASSERT_EQ(2UL, inventory.GetPtr<std::vector<HalL2CacheRaw>>()->size());
-    ASSERT_EQ(ANALYSIS_OK, calculator.Run(inventory, context));
+    ASSERT_EQ(ANALYSIS_OK, calculator.Run(context));
     ASSERT_NE(nullptr, inventory.GetPtr<std::vector<L2CacheSummaryRow>>());
-    ASSERT_EQ(ANALYSIS_OK, persistence.Run(inventory, context));
+    ASSERT_EQ(ANALYSIS_OK, persistence.Run(context));
 
     Infra::DBRunner runner(DB_PATH);
     std::vector<L2CacheParseDbRow> parseDb;
@@ -408,8 +418,9 @@ TEST_F(L2CacheParserUTest, FopenFailureDoesNotLeakFd)
     ASSERT_TRUE(Utils::File::DeleteFile(files.front()));
     MOCKER_CPP(&Utils::File::GetOriginData).stubs().will(returnValue(files));
     L2CacheParser parser;
-    Infra::DataInventory inventory;
-    EXPECT_NE(ANALYSIS_OK, parser.Run(inventory, CreateContext()));
+    Infra::DataInventory& inventory = Infra::DataInventory::GetInstance();
+    inventory.Reset();
+    EXPECT_NE(ANALYSIS_OK, parser.Run(CreateContext()));
     EXPECT_EQ(fdCountBefore, CountOpenFileDescriptors());
     GlobalMockObject::verify();
 }
@@ -421,8 +432,9 @@ TEST_F(L2CacheParserUTest, FreadShortReadDoesNotLeakFd)
     const size_t fdCountBefore = CountOpenFileDescriptors();
     MOCKER_CPP(&fread).stubs().will(returnValue(static_cast<size_t>(1)));
     L2CacheParser parser;
-    Infra::DataInventory inventory;
-    EXPECT_NE(ANALYSIS_OK, parser.Run(inventory, CreateContext()));
+    Infra::DataInventory& inventory = Infra::DataInventory::GetInstance();
+    inventory.Reset();
+    EXPECT_NE(ANALYSIS_OK, parser.Run(CreateContext()));
     EXPECT_EQ(nullptr, inventory.GetPtr<std::vector<HalL2CacheRaw>>());
     EXPECT_EQ(fdCountBefore, CountOpenFileDescriptors());
     GlobalMockObject::verify();
@@ -440,9 +452,10 @@ TEST_F(L2CacheParserUTest, TwoRecordsPlusOneTrailingByteKeepsFieldsAligned)
     ASSERT_TRUE(WriteRecordsWithTail({first, second}, {0x7f}, "l2_cache.data.0.slice_0"));
 
     L2CacheParser parser;
-    Infra::DataInventory inventory;
+    Infra::DataInventory& inventory = Infra::DataInventory::GetInstance();
+    inventory.Reset();
     StartTestLogCapture();
-    const uint32_t status = parser.Run(inventory, CreateContext());
+    const uint32_t status = parser.Run(CreateContext());
     const auto logs = StopTestLogCapture();
     ASSERT_EQ(ANALYSIS_OK, status);
     EXPECT_TRUE(HasLogMessage(logs, "[WARN]", "remaining bytes"));
@@ -461,9 +474,10 @@ TEST_F(L2CacheParserUTest, TwoRecordsPlus71TrailingBytesParseCompletePrefix)
     std::vector<uint8_t> tail(71, 0xaa);
     ASSERT_TRUE(WriteRecordsWithTail({first, second}, tail, "l2_cache.data.0.slice_0"));
     L2CacheParser parser;
-    Infra::DataInventory inventory;
+    Infra::DataInventory& inventory = Infra::DataInventory::GetInstance();
+    inventory.Reset();
     StartTestLogCapture();
-    const uint32_t status = parser.Run(inventory, CreateContext());
+    const uint32_t status = parser.Run(CreateContext());
     const auto logs = StopTestLogCapture();
     ASSERT_EQ(ANALYSIS_OK, status);
     EXPECT_TRUE(HasLogMessage(logs, "[WARN]", "remaining bytes"));
@@ -480,17 +494,19 @@ TEST_F(L2CacheParserUTest, Exact72And144ByteFilesSucceedWithoutRemainderWarn)
     const auto first = CreateL2Record(1, 2, 3, 0, {1, 2, 3, 4, 5, 6, 7, 8});
     ASSERT_TRUE(WriteBytes(first, "l2_cache.data.0.slice_0"));
     L2CacheParser parser;
-    Infra::DataInventory inventory;
+    Infra::DataInventory& inventory = Infra::DataInventory::GetInstance();
+    inventory.Reset();
     StartTestLogCapture();
-    const uint32_t status = parser.Run(inventory, CreateContext());
+    const uint32_t status = parser.Run(CreateContext());
     const auto logs = StopTestLogCapture();
     ASSERT_EQ(ANALYSIS_OK, status);
     EXPECT_FALSE(HasLogMessage(logs, "[WARN]", "remaining bytes"));
     ASSERT_EQ(1UL, inventory.GetPtr<std::vector<HalL2CacheRaw>>()->size());
 
     ASSERT_TRUE(WriteBytes(CreateL2Record(9, 8, 7, 0, {8, 7, 6, 5, 4, 3, 2, 1}), "l2_cache.data.0.slice_0"));
-    Infra::DataInventory inventory2;
-    ASSERT_EQ(ANALYSIS_OK, parser.Run(inventory2, CreateContext()));
+    Infra::DataInventory& inventory2 = Infra::DataInventory::GetInstance();
+    inventory2.Reset();
+    ASSERT_EQ(ANALYSIS_OK, parser.Run(CreateContext()));
     ASSERT_EQ(2UL, inventory2.GetPtr<std::vector<HalL2CacheRaw>>()->size());
 }
 
@@ -498,9 +514,10 @@ TEST_F(L2CacheParserUTest, RealEmptyFileSucceedsWithoutInject)
 {
     ASSERT_TRUE(WriteBytes({}, "l2_cache.data.0.slice_0"));
     L2CacheParser parser;
-    Infra::DataInventory inventory;
+    Infra::DataInventory& inventory = Infra::DataInventory::GetInstance();
+    inventory.Reset();
     StartTestLogCapture();
-    const uint32_t status = parser.Run(inventory, CreateContext());
+    const uint32_t status = parser.Run(CreateContext());
     const auto logs = StopTestLogCapture();
     ASSERT_EQ(ANALYSIS_OK, status);
     EXPECT_EQ(nullptr, inventory.GetPtr<std::vector<HalL2CacheRaw>>());
@@ -515,9 +532,10 @@ TEST_F(L2CacheParserUTest, OnlyOneOr71BytesFailsWithoutInject)
         ASSERT_TRUE(Utils::File::CreateDir(DATA_DIR));
         ASSERT_TRUE(WriteBytes(std::vector<uint8_t>(length, 0x11), "l2_cache.data.0.slice_0"));
         L2CacheParser parser;
-        Infra::DataInventory inventory;
+        Infra::DataInventory& inventory = Infra::DataInventory::GetInstance();
+        inventory.Reset();
         StartTestLogCapture();
-        const uint32_t status = parser.Run(inventory, CreateContext());
+        const uint32_t status = parser.Run(CreateContext());
         const auto logs = StopTestLogCapture();
         EXPECT_NE(ANALYSIS_OK, status) << "length " << length;
         EXPECT_EQ(nullptr, inventory.GetPtr<std::vector<HalL2CacheRaw>>());
@@ -532,9 +550,10 @@ TEST_F(L2CacheParserUTest, CrossSliceRecordWithOneByteFirstSlice)
     ASSERT_TRUE(WriteBytes(std::vector<uint8_t>(record.begin(), record.begin() + 1), "l2_cache.data.0.slice_0"));
     ASSERT_TRUE(WriteBytes(std::vector<uint8_t>(record.begin() + 1, record.end()), "l2_cache.data.0.slice_1"));
     L2CacheParser parser;
-    Infra::DataInventory inventory;
+    Infra::DataInventory& inventory = Infra::DataInventory::GetInstance();
+    inventory.Reset();
     StartTestLogCapture();
-    const uint32_t status = parser.Run(inventory, CreateContext());
+    const uint32_t status = parser.Run(CreateContext());
     const auto logs = StopTestLogCapture();
     ASSERT_EQ(ANALYSIS_OK, status);
     EXPECT_FALSE(HasLogLevel(logs, "[ERROR]"));
@@ -551,8 +570,9 @@ TEST_F(L2CacheParserUTest, Slice2AndSlice10UseNumericOrder)
     ASSERT_TRUE(WriteBytes(recTen, "l2_cache.data.0.slice_10"));
     ASSERT_TRUE(WriteBytes(recTwo, "l2_cache.data.0.slice_2"));
     L2CacheParser parser;
-    Infra::DataInventory inventory;
-    ASSERT_EQ(ANALYSIS_OK, parser.Run(inventory, CreateContext()));
+    Infra::DataInventory& inventory = Infra::DataInventory::GetInstance();
+    inventory.Reset();
+    ASSERT_EQ(ANALYSIS_OK, parser.Run(CreateContext()));
     const auto parsed = inventory.GetPtr<std::vector<HalL2CacheRaw>>();
     ASSERT_NE(nullptr, parsed);
     ASSERT_EQ(2UL, parsed->size());
@@ -567,14 +587,16 @@ TEST_F(L2CacheParserUTest, MultiSliceWithAndWithoutTrailingFrame)
     ASSERT_TRUE(WriteBytes(recA, "l2_cache.data.0.slice_0"));
     ASSERT_TRUE(WriteBytes(recB, "l2_cache.data.0.slice_1"));
     L2CacheParser parser;
-    Infra::DataInventory inventory;
-    ASSERT_EQ(ANALYSIS_OK, parser.Run(inventory, CreateContext()));
+    Infra::DataInventory& inventory = Infra::DataInventory::GetInstance();
+    inventory.Reset();
+    ASSERT_EQ(ANALYSIS_OK, parser.Run(CreateContext()));
     ASSERT_EQ(2UL, inventory.GetPtr<std::vector<HalL2CacheRaw>>()->size());
 
     ASSERT_TRUE(WriteBytes({0x3c}, "l2_cache.data.0.slice_1"));
-    Infra::DataInventory inventoryTail;
+    Infra::DataInventory& inventoryTail = Infra::DataInventory::GetInstance();
+    inventoryTail.Reset();
     StartTestLogCapture();
-    const uint32_t status = parser.Run(inventoryTail, CreateContext());
+    const uint32_t status = parser.Run(CreateContext());
     const auto logs = StopTestLogCapture();
     ASSERT_EQ(ANALYSIS_OK, status);
     EXPECT_TRUE(HasLogMessage(logs, "[WARN]", "remaining bytes"));
@@ -599,9 +621,10 @@ TEST_F(L2CacheParserUTest, OneByteFirstSliceThenSlice2And10WithTwoRecordsAndTail
     ASSERT_TRUE(WriteBytes(slice10, "l2_cache.data.0.slice_10"));
 
     L2CacheParser parser;
-    Infra::DataInventory inventory;
+    Infra::DataInventory& inventory = Infra::DataInventory::GetInstance();
+    inventory.Reset();
     StartTestLogCapture();
-    const uint32_t status = parser.Run(inventory, CreateContext());
+    const uint32_t status = parser.Run(CreateContext());
     const auto logs = StopTestLogCapture();
     ASSERT_EQ(ANALYSIS_OK, status);
     EXPECT_TRUE(HasLogMessage(logs, "[WARN]", "remaining bytes"));
@@ -622,9 +645,10 @@ TEST_F(L2CacheParserUTest, ReadDataRejectsWhenLengthExceedsBinaryCapacity)
     MOCKER_CPP(&ftell).stubs().will(returnValue(static_cast<long>(L2_CACHE_RECORD_SIZE))).then(
         returnValue(static_cast<long>(L2_CACHE_RECORD_SIZE * 2)));
     L2CacheParser parser;
-    Infra::DataInventory inventory;
+    Infra::DataInventory& inventory = Infra::DataInventory::GetInstance();
+    inventory.Reset();
     StartTestLogCapture();
-    const uint32_t status = parser.Run(inventory, CreateContext());
+    const uint32_t status = parser.Run(CreateContext());
     const auto logs = StopTestLogCapture();
     EXPECT_NE(ANALYSIS_OK, status);
     EXPECT_EQ(nullptr, inventory.GetPtr<std::vector<HalL2CacheRaw>>());
@@ -643,9 +667,10 @@ TEST_F(L2CacheParserUTest, ReadDataRejectsWhenAccumulatedLengthMismatchesCapacit
     MOCKER_CPP(&ftell).stubs().will(returnValue(static_cast<long>(L2_CACHE_RECORD_SIZE * 2))).then(
         returnValue(static_cast<long>(L2_CACHE_RECORD_SIZE)));
     L2CacheParser parser;
-    Infra::DataInventory inventory;
+    Infra::DataInventory& inventory = Infra::DataInventory::GetInstance();
+    inventory.Reset();
     StartTestLogCapture();
-    const uint32_t status = parser.Run(inventory, CreateContext());
+    const uint32_t status = parser.Run(CreateContext());
     const auto logs = StopTestLogCapture();
     EXPECT_NE(ANALYSIS_OK, status);
     EXPECT_EQ(nullptr, inventory.GetPtr<std::vector<HalL2CacheRaw>>());
@@ -668,8 +693,9 @@ TEST_F(L2CacheParserUTest, DefaultLayoutSkipsPrefixRemainderAndMatchesConcatenat
     ASSERT_TRUE(WriteBytes(recB, "default_layout.data.0.slice_0"));
 
     DefaultLayoutParser parser;
-    Infra::DataInventory inventory;
-    ASSERT_EQ(ANALYSIS_OK, parser.Run(inventory, CreateContext()));
+    Infra::DataInventory& inventory = Infra::DataInventory::GetInstance();
+    inventory.Reset();
+    ASSERT_EQ(ANALYSIS_OK, parser.Run(CreateContext()));
     ASSERT_EQ(expected.size(), parser.Size());
     ASSERT_NE(nullptr, parser.Bytes());
     EXPECT_EQ(0, std::memcmp(parser.Bytes(), expected.data(), expected.size()));
@@ -679,8 +705,9 @@ TEST_F(L2CacheParserUTest, DefaultLayoutSkipsPrefixRemainderAndMatchesConcatenat
     ASSERT_TRUE(WriteBytes(recA, "default_layout.data.0.slice_0"));
     ASSERT_TRUE(WriteBytes(recB, "default_layout.data.0.slice_1"));
     DefaultLayoutParser multi;
-    Infra::DataInventory inventory2;
-    ASSERT_EQ(ANALYSIS_OK, multi.Run(inventory2, CreateContext()));
+    Infra::DataInventory& inventory2 = Infra::DataInventory::GetInstance();
+    inventory2.Reset();
+    ASSERT_EQ(ANALYSIS_OK, multi.Run(CreateContext()));
     ASSERT_EQ(expected.size(), multi.Size());
     EXPECT_EQ(0, std::memcmp(multi.Bytes(), expected.data(), expected.size()));
 }
@@ -691,9 +718,10 @@ TEST_F(L2CacheParserUTest, DefaultLayoutRejectsOffsetPastFirstFile)
     ASSERT_TRUE(WriteBytes({0x11}, "default_layout.data.0.slice_0"));
     ASSERT_TRUE(WriteBytes(std::vector<uint8_t>(70, 0x22), "default_layout.data.0.slice_1"));
     DefaultLayoutParser parser;
-    Infra::DataInventory inventory;
+    Infra::DataInventory& inventory = Infra::DataInventory::GetInstance();
+    inventory.Reset();
     StartTestLogCapture();
-    const uint32_t status = parser.Run(inventory, CreateContext());
+    const uint32_t status = parser.Run(CreateContext());
     const auto logs = StopTestLogCapture();
     EXPECT_NE(ANALYSIS_OK, status);
     EXPECT_TRUE(HasLogLevel(logs, "[ERROR]"));
@@ -703,17 +731,19 @@ TEST_F(L2CacheParserUTest, ZeroTrunkAndOverflowOffsetFailWithoutCrashing)
 {
     ASSERT_TRUE(WriteBytes(CreateL2Record(1, 2, 3, 0, {1, 2, 3, 4, 5, 6, 7, 8}), "default_layout.data.0.slice_0"));
     ZeroTrunkParser zeroTrunk;
-    Infra::DataInventory inventory;
+    Infra::DataInventory& inventory = Infra::DataInventory::GetInstance();
+    inventory.Reset();
     StartTestLogCapture();
-    const uint32_t zeroStatus = zeroTrunk.Run(inventory, CreateContext());
+    const uint32_t zeroStatus = zeroTrunk.Run(CreateContext());
     const auto zeroLogs = StopTestLogCapture();
     EXPECT_NE(ANALYSIS_OK, zeroStatus);
     EXPECT_TRUE(HasLogLevel(zeroLogs, "[ERROR]"));
 
     OverflowOffsetParser overflow;
-    Infra::DataInventory inventory2;
+    Infra::DataInventory& inventory2 = Infra::DataInventory::GetInstance();
+    inventory2.Reset();
     StartTestLogCapture();
-    const uint32_t overflowStatus = overflow.Run(inventory2, CreateContext());
+    const uint32_t overflowStatus = overflow.Run(CreateContext());
     const auto overflowLogs = StopTestLogCapture();
     EXPECT_NE(ANALYSIS_OK, overflowStatus);
     EXPECT_TRUE(HasLogLevel(overflowLogs, "[ERROR]"));

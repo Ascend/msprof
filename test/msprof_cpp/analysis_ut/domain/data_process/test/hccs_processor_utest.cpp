@@ -88,9 +88,11 @@ class HCCSProcessorUTest : public testing::Test
 
 TEST_F(HCCSProcessorUTest, TestRunShouldReturnTrueWhenRunSuccess)
 {
+    DataInventory::GetInstance().Reset();
     auto processor = HCCSProcessor(PROF_DIR);
-    DataInventory dataInventory;
-    ASSERT_TRUE(processor.Run(dataInventory, PROCESSOR_NAME_HCCS));
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
+    ASSERT_TRUE(processor.Run(PROCESSOR_NAME_HCCS));
     const auto data = dataInventory.GetPtr<std::vector<HccsData>>();
     ASSERT_NE(nullptr, data);
     ASSERT_EQ(HCCS_DATA.size(), data->size());
@@ -100,43 +102,47 @@ TEST_F(HCCSProcessorUTest, TestRunShouldReturnTrueWhenRunSuccess)
 
 TEST_F(HCCSProcessorUTest, TestRunShouldReturnFalseWhenProcessorFail)
 {
+    DataInventory::GetInstance().Reset();
     auto processor = HCCSProcessor(PROF_DIR);
-    DataInventory dataInventory;
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     MOCKER_CPP(&Context::GetProfTimeRecordInfo).stubs().will(returnValue(false));
-    EXPECT_FALSE(processor.Run(dataInventory, PROCESSOR_NAME_HCCS));
+    EXPECT_FALSE(processor.Run(PROCESSOR_NAME_HCCS));
     MOCKER_CPP(&Context::GetProfTimeRecordInfo).reset();
     // make DBRunner shared ptr failed
     MOCKER_CPP(&DBInfo::ConstructDBRunner).stubs().will(returnValue(false));
-    EXPECT_FALSE(processor.Run(dataInventory, PROCESSOR_NAME_HCCS));
+    EXPECT_FALSE(processor.Run(PROCESSOR_NAME_HCCS));
     MOCKER_CPP(&DBInfo::ConstructDBRunner).reset();
     // db里面表不存在
     MOCKER_CPP(&DataProcessor::CheckPathAndTable).stubs().will(returnValue(CHECK_FAILED));
-    EXPECT_FALSE(processor.Run(dataInventory, PROCESSOR_NAME_HCCS));
+    EXPECT_FALSE(processor.Run(PROCESSOR_NAME_HCCS));
     MOCKER_CPP(&DataProcessor::CheckPathAndTable).reset();
 }
 
 TEST_F(HCCSProcessorUTest, TestFormatDataShouldReturnFalseWhenProcessDataFailed)
 {
+    DataInventory::GetInstance().Reset();
     auto processor = HCCSProcessor(PROF_DIR);
-    DataInventory dataInventory;
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     // 时间相关信息不存在
     MOCKER_CPP(&Context::GetClockMonotonicRaw).stubs().will(returnValue(false));
-    EXPECT_FALSE(processor.Run(dataInventory, PROCESSOR_NAME_HCCS));
+    EXPECT_FALSE(processor.Run(PROCESSOR_NAME_HCCS));
     MOCKER_CPP(&Context::GetClockMonotonicRaw).reset();
     // LoadData failed
     MOCKER_CPP(&OriHccsData::empty).stubs().will(returnValue(true));
-    EXPECT_FALSE(processor.Run(dataInventory, PROCESSOR_NAME_HCCS));
+    EXPECT_FALSE(processor.Run(PROCESSOR_NAME_HCCS));
     MOCKER_CPP(&OriHccsData::empty).reset();
     // Reserve failed
     StubReserveFailureForVector<std::vector<HccsData>>();
-    EXPECT_FALSE(processor.Run(dataInventory, PROCESSOR_NAME_HCCS));
+    EXPECT_FALSE(processor.Run(PROCESSOR_NAME_HCCS));
     ResetReserveFailureForVector<std::vector<HccsData>>();
 
     MOCKER_CPP(&DataProcessor::SaveToDataInventory<HccsData>).stubs().will(returnValue(false));
-    EXPECT_FALSE(processor.Run(dataInventory, PROCESSOR_NAME_HCCS));
+    EXPECT_FALSE(processor.Run(PROCESSOR_NAME_HCCS));
     MOCKER_CPP(&DataProcessor::SaveToDataInventory<HccsData>).reset();
 
     MOCKER_CPP(&Utils::GetDeviceIdByDevicePath).stubs().will(returnValue(static_cast<uint16_t>(UINT16_MAX)));
-    EXPECT_FALSE(processor.Run(dataInventory, PROCESSOR_NAME_HCCS));
+    EXPECT_FALSE(processor.Run(PROCESSOR_NAME_HCCS));
     MOCKER_CPP(&Utils::GetDeviceIdByDevicePath).reset();
 }

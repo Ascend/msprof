@@ -95,13 +95,15 @@ void GeneratePcieInfoTrace(const std::vector<PcieInfoData> &pcieInfoData,
     }
 }
 
-uint8_t ChipTransAssembler::AssembleData(DataInventory &dataInventory, const std::string &profPath)
+uint8_t ChipTransAssembler::AssembleData(const std::string &profPath)
 {
+    DataInventory &dataInventory = DataInventory::GetInstance();
+
     auto version = Context::GetInstance().GetPlatformVersion(DEFAULT_DEVICE_ID, profPath);
     if (Context::GetInstance().IsChipV6(version))
     {
         ChipTransV6Assembler chipTransV6Assembler;
-        return chipTransV6Assembler.AssembleInto(dataInventory, profPath, events_);
+        return chipTransV6Assembler.AssembleInto(profPath, events_);
     }
     auto paLinkInfoData = dataInventory.GetPtr<std::vector<PaLinkInfoData>>();
     if (paLinkInfoData == nullptr)

@@ -19,9 +19,12 @@
 #include "analysis/csrc/domain/services/persistence/device/aicpu_persistence.h"
 
 #include <algorithm>
+#include <memory>
 #include <unordered_map>
+#include <vector>
 
 #include "analysis/csrc/application/database/db_constant.h"
+#include "analysis/csrc/domain/entities/hal/include/hal_ai_task.h"
 #include "analysis/csrc/domain/services/device_context/load_host_data.h"
 #include "analysis/csrc/domain/services/modeling/batch_id/batch_id.h"
 #include "analysis/csrc/domain/services/parser/track/include/ts_track_parser.h"
@@ -767,14 +770,64 @@ std::vector<MasterStreamTaskData> AicpuPersistence::BuildMasterStreamTaskData() 
     return data;
 }
 
-uint32_t AicpuPersistence::ProcessEntry(DataInventory& dataInventory, const Context& context)
+std::vector<KfcCommTurnRow> AicpuPersistence::BuildCommTurnData() const
 {
+    // 与 GenerateAndSaveCommTurn 的 KfcCommTurn 落盘行同源同量：遍历顺序、字段取值、截断宽度均一致。
+    // 落盘时 streamId 会先被 host 侧 taskId->streamId 映射覆盖，再按落库列宽（INTEGER，读方按 uint16 读取）
+    // 截断，这里做同样的映射与截断，保证数据中心数据与「读库回读」的结果逐字段一致。
+    std::vector<KfcCommTurnRow> data;
+    if (!Utils::Reserve(data, commTurnData_.size()))
+    {
+        ERROR("Reserve for aicpu comm turn sample data failed.");
+        return data;
+    }
+    for (const auto& commTurn : commTurnData_)
+    {
+        const auto it = hostStreamInfo_.streamIdMap.find(commTurn.taskId.taskId);
+        const uint32_t streamId = (it != hostStreamInfo_.streamIdMap.end()) ? it->second : commTurn.taskId.streamId;
+        data.push_back({static_cast<uint16_t>(commTurn.commTurn.deviceId), static_cast<uint16_t>(streamId),
+                        commTurn.taskId.taskId, static_cast<uint16_t>(commTurn.commTurn.commTurn),
+                        static_cast<uint16_t>(commTurn.commTurn.currentTurn), commTurn.commTurn.serverStartTime,
+                        commTurn.commTurn.waitMsgStartTime, commTurn.commTurn.kfcAlgExeStartTime,
+                        commTurn.commTurn.sendTaskStartTime, commTurn.commTurn.sendSqeFinishTime,
+                        commTurn.commTurn.rtsqExeEndTime, commTurn.commTurn.serverEndTime});
+    }
+    return data;
+}
+
+std::vector<KfcComputeTurnRow> AicpuPersistence::BuildComputeTurnData() const
+{
+    // 与 GenerateAndSaveComputeTurn 的 KfcComputeTurn 落盘行同源同量：
+    // 同样按 host 侧 taskId->streamId 映射覆盖并截断，字段取值与落盘行一致。
+    std::vector<KfcComputeTurnRow> data;
+    if (!Utils::Reserve(data, computeTurnData_.size()))
+    {
+        ERROR("Reserve for aicpu compute turn sample data failed.");
+        return data;
+    }
+    for (const auto& computeTurn : computeTurnData_)
+    {
+        const auto it = hostStreamInfo_.streamIdMap.find(computeTurn.taskId.taskId);
+        const uint32_t streamId = (it != hostStreamInfo_.streamIdMap.end()) ? it->second : computeTurn.taskId.streamId;
+        data.push_back({static_cast<uint16_t>(computeTurn.computeTurn.deviceId), static_cast<uint16_t>(streamId),
+                        computeTurn.taskId.taskId, static_cast<uint16_t>(computeTurn.computeTurn.computeTurn),
+                        static_cast<uint16_t>(computeTurn.computeTurn.currentTurn),
+                        computeTurn.computeTurn.waitComputeStartTime, computeTurn.computeTurn.computeStartTime,
+                        computeTurn.computeTurn.computeExeEndTime});
+    }
+    return data;
+}
+
+uint32_t AicpuPersistence::ProcessEntry(const Context& context)
+{
+    DataInventory& dataInventory = DataInventory::GetInstance();
+
     const DeviceContext& deviceContext = static_cast<const DeviceContext&>(context);
     INFO("Start to process aicpu data for device, path %.", deviceContext.GetDeviceFilePath());
-    auto aicpuData = dataInventory.GetPtr<std::vector<AicpuData>>();
-    auto deviceStreamInfo = dataInventory.GetPtr<DeviceStreamInfo>();
-    auto hostStreamInfo = dataInventory.GetPtr<HostStreamInfo>();
-    auto geHashMap = dataInventory.GetPtr<GeHashMap>();
+    auto aicpuData = dataInventory.GetPtr<std::vector<AicpuData>>(context.GetDeviceId());
+    auto deviceStreamInfo = dataInventory.GetPtr<DeviceStreamInfo>(context.GetDeviceId());
+    auto hostStreamInfo = dataInventory.GetPtr<HostStreamInfo>(context.GetDeviceId());
+    auto geHashMap = dataInventory.GetPtr<GeHashMap>(Common::HOST_ID);
     if (aicpuData == nullptr || deviceStreamInfo == nullptr || hostStreamInfo == nullptr || geHashMap == nullptr)
     {
         ERROR("There is no aicpu data, don't need to persistence");
@@ -791,7 +844,7 @@ uint32_t AicpuPersistence::ProcessEntry(DataInventory& dataInventory, const Cont
     }
     // device flip(TS_TASK_FLIP) 由 TsTrackParser 注入，用于计算 aicpuStreamId/aicpuTaskId 的 aicpuBatchId；
     // 未注入时为空指针，ComputeAicpuBatchId 内部跳过 aicpu 侧
-    auto halTrackData = dataInventory.GetPtr<std::vector<HalTrackData>>();
+    auto halTrackData = dataInventory.GetPtr<std::vector<HalTrackData>>(context.GetDeviceId());
     ComputeAicpuBatchId(halTrackData.get());
 
     // batchId 计算依赖 flip 的原始 stream 空间，因此 host/device 侧的 streamId 刷新必须放在其后；
@@ -803,7 +856,7 @@ uint32_t AicpuPersistence::ProcessEntry(DataInventory& dataInventory, const Cont
     std::vector<KfcInfoData> kfcInfoData = BuildKfcInfoData();
     std::shared_ptr<std::vector<KfcInfoData>> kfcInfoDataPtr;
     MAKE_SHARED0_NO_OPERATION(kfcInfoDataPtr, std::vector<KfcInfoData>, std::move(kfcInfoData));
-    if (kfcInfoDataPtr == nullptr || !dataInventory.Inject(std::move(kfcInfoDataPtr)))
+    if (kfcInfoDataPtr == nullptr || !dataInventory.Inject(std::move(kfcInfoDataPtr), context.GetDeviceId()))
     {
         ERROR("Inject kfc info data failed.");
     }
@@ -811,11 +864,33 @@ uint32_t AicpuPersistence::ProcessEntry(DataInventory& dataInventory, const Cont
     std::shared_ptr<std::vector<MasterStreamTaskData>> masterStreamTaskDataPtr;
     MAKE_SHARED0_NO_OPERATION(masterStreamTaskDataPtr, std::vector<MasterStreamTaskData>,
                               std::move(masterStreamTaskData));
-    if (masterStreamTaskDataPtr == nullptr || !dataInventory.Inject(std::move(masterStreamTaskDataPtr)))
+    if (masterStreamTaskDataPtr == nullptr ||
+        !dataInventory.Inject(std::move(masterStreamTaskDataPtr), context.GetDeviceId()))
     {
         ERROR("Inject master stream task data failed.");
     }
-    return GenerateAndSaveData(deviceContext.GetDeviceFilePath());
+    const uint32_t result = GenerateAndSaveData(deviceContext.GetDeviceFilePath());
+    if (result != ANALYSIS_OK)
+    {
+        return result;
+    }
+    // 落库成功后额外把 KfcCommTurn / KfcComputeTurn 的落库行发布到数据中心：
+    // 与落盘行同源同量（同序、不过滤、不抽样），供 export 侧 KfcTaskProcessor 免去中间库 IO。
+    std::vector<KfcCommTurnRow> commTurnSamples = BuildCommTurnData();
+    if (!commTurnSamples.empty() &&
+        !dataInventory.Inject(std::make_shared<std::vector<KfcCommTurnRow>>(std::move(commTurnSamples)),
+                              context.GetDeviceId()))
+    {
+        ERROR("Inject kfc comm turn data failed, deviceId: %.", context.GetDeviceId());
+    }
+    std::vector<KfcComputeTurnRow> computeTurnSamples = BuildComputeTurnData();
+    if (!computeTurnSamples.empty() &&
+        !dataInventory.Inject(std::make_shared<std::vector<KfcComputeTurnRow>>(std::move(computeTurnSamples)),
+                              context.GetDeviceId()))
+    {
+        ERROR("Inject kfc compute turn data failed, deviceId: %.", context.GetDeviceId());
+    }
+    return ANALYSIS_OK;
 }
 }  // namespace Domain
 }  // namespace Analysis

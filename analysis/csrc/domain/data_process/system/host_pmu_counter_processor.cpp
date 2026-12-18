@@ -193,8 +193,10 @@ bool ReadSamples(DBRunner &runner, std::map<int64_t, PmuCounterBundle> &bundles)
 
 HostPmuCounterProcessor::HostPmuCounterProcessor(const std::string &profPath) : DataProcessor(profPath) {}
 
-bool HostPmuCounterProcessor::Process(DataInventory &dataInventory)
+bool HostPmuCounterProcessor::Process()
 {
+    DataInventory &dataInventory = DataInventory::GetInstance();
+
     // The parsing stage already consumed <prof>/host/data/pmu and stored the result; read it back instead of
     // re-parsing, so a reused host intermediate stays cheap.
     const std::string dbPath = Utils::File::PathJoin({profPath_, Common::HOST, Common::SQLITE, PMU_COUNTER_DB_NAME});
@@ -270,7 +272,7 @@ bool HostPmuCounterProcessor::Process(DataInventory &dataInventory)
         WARN("Host PMU counter database under % has no usable bundle, skip.", dbPath);
         return true;
     }
-    if (!SaveToDataInventory(std::move(bundles), dataInventory, PROCESSOR_NAME_HOST_PMU_COUNTER))
+    if (!SaveToDataInventory(std::move(bundles), PROCESSOR_NAME_HOST_PMU_COUNTER, Analysis::Common::HOST_ID))
     {
         ERROR("Save host PMU counter data to inventory failed.");
         return false;

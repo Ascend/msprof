@@ -96,8 +96,9 @@ std::vector<std::string> PcieParser::GetFilePattern() { return filePrefix_; }
 
 uint32_t PcieParser::GetTrunkSize() { return PCIE_RECORD_SIZE; }
 
-uint32_t PcieParser::ParseData(Infra::DataInventory &dataInventory, const Infra::Context &context)
+uint32_t PcieParser::ParseData(const Infra::Context &context)
 {
+    Infra::DataInventory &dataInventory = Infra::DataInventory::GetInstance();
     const auto *deviceContext = dynamic_cast<const DeviceContext *>(&context);
     if (deviceContext == nullptr)
     {
@@ -141,7 +142,7 @@ uint32_t PcieParser::ParseData(Infra::DataInventory &dataInventory, const Infra:
 
     std::shared_ptr<std::vector<HalPcieData>> data;
     MAKE_SHARED_RETURN_VALUE(data, std::vector<HalPcieData>, ANALYSIS_ERROR, std::move(records));
-    dataInventory.Inject(std::move(data));
+    dataInventory.Inject(std::move(data), DeviceId());
     return ANALYSIS_OK;
 }
 

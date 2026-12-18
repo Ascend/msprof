@@ -17,6 +17,7 @@
  */
 #include "analysis/csrc/application/database/db_constant.h"
 #include "analysis/csrc/domain/data_process/system/pcie_processor.h"
+#include "analysis/csrc/domain/entities/hal/include/hal_llc_pcie.h"
 #include "analysis/csrc/domain/services/environment/context.h"
 #include "gtest/gtest.h"
 #include "mockcpp/mockcpp.hpp"
@@ -63,6 +64,8 @@ class PCIeProcessorUTest : public testing::Test
 
     virtual void SetUp()
     {
+        DataInventory::GetInstance().Reset();
+
         ASSERT_TRUE(File::CreateDir(PCIE_DIR));
         ASSERT_TRUE(File::CreateDir(PROF));
         ASSERT_TRUE(File::CreateDir(File::PathJoin({PROF, DEVICE_PREFIX + "0"})));
@@ -89,8 +92,9 @@ class PCIeProcessorUTest : public testing::Test
 TEST_F(PCIeProcessorUTest, TestRunShouldReturnTrueWhenRunSuccess)
 {
     auto processor = PCIeProcessor(PROF);
-    DataInventory dataInventory = DataInventory();
-    EXPECT_TRUE(processor.Run(dataInventory, PROCESSOR_NAME_PCIE));
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
+    EXPECT_TRUE(processor.Run(PROCESSOR_NAME_PCIE));
     std::shared_ptr<DBRunner> dbRunner;
     MAKE_SHARED_NO_OPERATION(dbRunner, DBRunner, DB_PATH);
     uint16_t expectNum = PCIE_DATA.size();
@@ -100,69 +104,74 @@ TEST_F(PCIeProcessorUTest, TestRunShouldReturnTrueWhenRunSuccess)
 
 TEST_F(PCIeProcessorUTest, TestProcessShouldReturnFalseWhenGetRecordOrCheckPathFailed)
 {
-    DataInventory dataInventory = DataInventory();
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     // CheckPathAndTable failed
     MOCKER_CPP(&DataProcessor::CheckPathAndTable).stubs().will(returnValue(CHECK_FAILED));
     auto processor1 = PCIeProcessor(PROF);
-    EXPECT_FALSE(processor1.Run(dataInventory, PROCESSOR_NAME_PCIE));
+    EXPECT_FALSE(processor1.Run(PROCESSOR_NAME_PCIE));
     MOCKER_CPP(&DataProcessor::CheckPathAndTable).reset();
 
     // GetProfTimeRecordInfo failed
     MOCKER_CPP(&Context::GetProfTimeRecordInfo).stubs().will(returnValue(false));
     auto processor2 = PCIeProcessor(PROF);
-    EXPECT_FALSE(processor2.Run(dataInventory, PROCESSOR_NAME_PCIE));
+    EXPECT_FALSE(processor2.Run(PROCESSOR_NAME_PCIE));
     MOCKER_CPP(&Context::GetProfTimeRecordInfo).reset();
 }
 
 TEST_F(PCIeProcessorUTest, TestFormatDataShouldReturnFalseWhenFormatDataFailed)
 {
-    DataInventory dataInventory = DataInventory();
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     // No eligible Timeline samples is a valid empty result.
-    MOCKER_CPP(&PCIeDataFormat::empty).stubs().will(returnValue(true));
+    MOCKER_CPP(&std::vector<HalPcieData>::empty).stubs().will(returnValue(true));
     auto processor1 = PCIeProcessor(PROF);
-    EXPECT_TRUE(processor1.Run(dataInventory, PROCESSOR_NAME_PCIE));
-    MOCKER_CPP(&PCIeDataFormat::empty).reset();
+    EXPECT_TRUE(processor1.Run(PROCESSOR_NAME_PCIE));
+    MOCKER_CPP(&std::vector<HalPcieData>::empty).reset();
 
     // Reserve failed
     Analysis::Test::StubReserveFailureForVector<ProcessedDataFormat>();
     auto processor2 = PCIeProcessor(PROF);
-    EXPECT_FALSE(processor2.Run(dataInventory, PROCESSOR_NAME_PCIE));
+    EXPECT_FALSE(processor2.Run(PROCESSOR_NAME_PCIE));
     Analysis::Test::ResetReserveFailureForVector<ProcessedDataFormat>();
 
     // ProcessedDataFormat empty
     MOCKER_CPP(&ProcessedDataFormat::empty).stubs().will(returnValue(true));
     auto processor3 = PCIeProcessor(PROF);
-    EXPECT_FALSE(processor3.Run(dataInventory, PROCESSOR_NAME_PCIE));
+    EXPECT_FALSE(processor3.Run(PROCESSOR_NAME_PCIE));
     MOCKER_CPP(&ProcessedDataFormat::empty).reset();
 }
 
 TEST_F(PCIeProcessorUTest, TestFormatDataShouldReturnFalseWhenGetDeviceIdByDevicePathFailed)
 {
-    DataInventory dataInventory = DataInventory();
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     // GetDeviceIdByDevicePath get HOST_ID
     MOCKER_CPP(&Utils::GetDeviceIdByDevicePath).stubs().will(returnValue(static_cast<uint16_t>(HOST_ID)));
     auto processor = PCIeProcessor(PROF);
-    EXPECT_FALSE(processor.Run(dataInventory, PROCESSOR_NAME_PCIE));
+    EXPECT_FALSE(processor.Run(PROCESSOR_NAME_PCIE));
     MOCKER_CPP(&ProcessedDataFormat::empty).reset();
 }
 
 TEST_F(PCIeProcessorUTest, TestRunShouldReturnFalseWhenProcessFailed)
 {
-    DataInventory dataInventory;
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     auto processor = PCIeProcessor(PROF);
     // GetDeviceIdByDevicePath get HOST_ID
     MOCKER_CPP(&DataProcessor::SaveToDataInventory<PCIeData>).stubs().will(returnValue(false));
-    EXPECT_FALSE(processor.Run(dataInventory, PROCESSOR_NAME_PCIE));
+    EXPECT_FALSE(processor.Run(PROCESSOR_NAME_PCIE));
     MOCKER_CPP(&DataProcessor::SaveToDataInventory<PCIeData>).reset();
 }
 
 TEST_F(PCIeProcessorUTest, TestRunShouldReturnFalseWhenProcessOneDeviceFailed)
 {
-    DataInventory dataInventory;
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
     auto processor = PCIeProcessor(PROF);
 
     MOCKER_CPP(&Utils::GetDeviceIdByDevicePath).stubs().will(returnValue(static_cast<uint16_t>(INVALID_DEVICE_ID)));
-    EXPECT_FALSE(processor.Run(dataInventory, PROCESSOR_NAME_PCIE));
+    EXPECT_FALSE(processor.Run(PROCESSOR_NAME_PCIE));
     MOCKER_CPP(&Utils::GetDeviceIdByDevicePath).reset();
 }
 
@@ -171,124 +180,68 @@ TEST_F(PCIeProcessorUTest, TestLoadDataShouldReturnOriDataWhenDbIsNull)
     auto processor = PCIeProcessor(PROF);
     DBInfo pcieDB("pcie.db", "PcieOriginalData");
     pcieDB.dbRunner = nullptr;
-    PCIeDataFormat data;
+    std::vector<HalPcieData> data;
     EXPECT_FALSE(processor.LoadData("", pcieDB, data));
     EXPECT_TRUE(data.empty());
 }
 
-TEST_F(PCIeProcessorUTest, SummaryKeepsFractionalAveragesBeforeTimelineConversion)
-{
-    MOCKER_CPP(&Context::IsChipV4).stubs().will(returnValue(false));
-    PCIeProcessor processor(PROF);
-    DataInventory inventory;
-    ASSERT_TRUE(processor.Run(inventory, PROCESSOR_NAME_PCIE));
-    const auto summary = inventory.GetPtr<std::vector<PCIeSummaryData>>();
-    const auto timeline = inventory.GetPtr<std::vector<PCIeData>>();
-    ASSERT_NE(summary, nullptr);
-    ASSERT_EQ(summary->size(), 1UL);
-    ASSERT_NE(timeline, nullptr);
-    EXPECT_EQ(timeline->size(), PCIE_DATA.size());
-    EXPECT_DOUBLE_EQ(summary->front().txCpl.avg, 13.6);
-    EXPECT_DOUBLE_EQ(summary->front().txPost.avg, 1236);
-    EXPECT_EQ(timeline->front().txPost.avg, 1236 * MICRO_SECOND);
-}
-
-TEST_F(PCIeProcessorUTest, LatestSummaryKeepsSentinelRecordExcludedFromTimeline)
-{
-    MOCKER_CPP(&Context::GetPlatformVersion).stubs().will(returnValue(static_cast<uint16_t>(5)));
-    MOCKER_CPP(&Context::IsChipV4).stubs().will(returnValue(true));
-    DBInfo db("pcie.db", "PcieOriginalData");
-    auto dbPath = File::PathJoin({PROF, DEVICE_PREFIX + "0", SQLITE, db.dbName});
-    ASSERT_TRUE(db.ConstructDBRunner(dbPath));
-    // Give the invalid sample the newest timestamp without changing its metric values.
-    ASSERT_TRUE(
-        db.dbRunner->UpdateData("UPDATE PcieOriginalData SET timestamp=999999 WHERE tx_p_bandwidth_min=1048575"));
-    PCIeProcessor processor(PROF);
-    std::vector<PCIeSummaryData> summary;
-    EXPECT_TRUE(processor.ProcessSummaryData(0, db, summary));
-    ASSERT_EQ(summary.size(), 1UL);
-    EXPECT_DOUBLE_EQ(summary.front().txPost.min, 0);
-    EXPECT_DOUBLE_EQ(summary.front().txPost.avg, 0);
-}
-
-TEST_F(PCIeProcessorUTest, SummaryDeviceOrderMatchesPythonDirectoryOrder)
+// 明细的设备行序与 Python 的 sorted(sub_dirs) 一致：device_10 排在 device_2 之前。
+TEST_F(PCIeProcessorUTest, TimelineDeviceOrderMatchesPythonDirectoryOrder)
 {
     for (const auto device : {2, 10})
     {
         const auto devicePath = File::PathJoin({PROF, DEVICE_PREFIX + std::to_string(device)});
         ASSERT_TRUE(File::CreateDir(devicePath));
         ASSERT_TRUE(CreatePCIeDB(File::PathJoin({devicePath, SQLITE})));
+        DBInfo db("pcie.db", "PcieOriginalData");
+        std::string devDbPath = File::PathJoin({devicePath, SQLITE, db.dbName});
+        ASSERT_TRUE(db.ConstructDBRunner(devDbPath));
+        std::string updateSql = "UPDATE PcieOriginalData SET device_id=" + std::to_string(device);
+        ASSERT_TRUE(db.dbRunner->UpdateData(updateSql));
     }
     PCIeProcessor processor(PROF);
-    DataInventory inventory;
-    ASSERT_TRUE(processor.Run(inventory, PROCESSOR_NAME_PCIE));
-    const auto summary = inventory.GetPtr<std::vector<PCIeSummaryData>>();
-    ASSERT_NE(summary, nullptr);
-    ASSERT_EQ(summary->size(), 3UL);
-    EXPECT_EQ(summary->at(0).deviceId, 0);
-    EXPECT_EQ(summary->at(1).deviceId, 10);
-    EXPECT_EQ(summary->at(2).deviceId, 2);
-}
-
-TEST_F(PCIeProcessorUTest, SummarySentinelConversionOnlyChangesExactMinimum)
-{
-    MOCKER_CPP(&Context::IsChipV4).stubs().will(returnValue(false));
-    DBInfo db("pcie.db", "PcieOriginalData");
-    auto dbPath = File::PathJoin({PROF, DEVICE_PREFIX + "0", SQLITE, db.dbName});
-    ASSERT_TRUE(db.ConstructDBRunner(dbPath));
-    ASSERT_TRUE(db.dbRunner->UpdateData(
-        "UPDATE PcieOriginalData SET tx_np_bandwidth_min=1048575.5, tx_np_bandwidth_max=1048575, "
-        "tx_np_bandwidth_avg=1048575, rx_np_bandwidth_min=1048575"));
-    PCIeProcessor processor(PROF);
-    std::vector<PCIeSummaryData> summary;
-    ASSERT_TRUE(processor.ProcessSummaryData(0, db, summary));
-    ASSERT_EQ(summary.size(), 1UL);
-    EXPECT_DOUBLE_EQ(summary.front().txNonpost.min, 1048575.5);
-    EXPECT_DOUBLE_EQ(summary.front().txNonpost.max, 1048575);
-    EXPECT_DOUBLE_EQ(summary.front().txNonpost.avg, 1048575);
-    EXPECT_DOUBLE_EQ(summary.front().rxNonpost.min, 0);
-}
-
-TEST_F(PCIeProcessorUTest, TimelineBandwidthConversionPreservesLargeSamples)
-{
-    DBInfo db("pcie.db", "PcieOriginalData");
-    auto dbPath = File::PathJoin({PROF, DEVICE_PREFIX + "0", SQLITE, db.dbName});
-    ASSERT_TRUE(db.ConstructDBRunner(dbPath));
-    for (const uint32_t value : {4294U, 4295U, 4325U, 15754U, 32000U, UINT32_MAX})
+    DataInventory& inventory = DataInventory::GetInstance();
+    inventory.Reset();
+    ASSERT_TRUE(processor.Run(PROCESSOR_NAME_PCIE));
+    const auto details = inventory.GetPtr<std::vector<PCIeData>>();
+    ASSERT_NE(details, nullptr);
+    std::vector<uint16_t> order;
+    for (const auto& item : *details)
     {
-        for (const std::string field : {"tx_p_bandwidth", "tx_np_bandwidth", "tx_cpl_bandwidth", "rx_p_bandwidth",
-                                        "rx_np_bandwidth", "rx_cpl_bandwidth"})
+        if (order.empty() || order.back() != item.deviceId)
         {
-            ASSERT_TRUE(db.dbRunner->UpdateData(
-                "UPDATE PcieOriginalData SET " + field + "_min=" + std::to_string(value) + ", " + field +
-                "_max=" + std::to_string(value) + ", " + field + "_avg=" + std::to_string(value)));
-        }
-        PCIeProcessor processor(PROF);
-        DataInventory inventory;
-        ASSERT_TRUE(processor.Run(inventory, PROCESSOR_NAME_PCIE));
-        const auto data = inventory.GetPtr<std::vector<PCIeData>>();
-        ASSERT_NE(data, nullptr);
-        ASSERT_FALSE(data->empty());
-        const auto& item = data->front();
-        for (const auto* metric :
-             {&item.txPost, &item.txNonpost, &item.txCpl, &item.rxPost, &item.rxNonpost, &item.rxCpl})
-        {
-            EXPECT_EQ(metric->min, static_cast<uint64_t>(value) * MICRO_SECOND);
-            EXPECT_EQ(metric->max, static_cast<uint64_t>(value) * MICRO_SECOND);
-            EXPECT_EQ(metric->avg, static_cast<uint64_t>(value) * MICRO_SECOND);
+            order.push_back(item.deviceId);
         }
     }
+    EXPECT_EQ(order, (std::vector<uint16_t>{0, 10, 2}));
 }
 
-TEST_F(PCIeProcessorUTest, SummaryQueryFailureIsReported)
+// 交接层已有全部原始样本、中间库缺失时，明细仍由交接层产生（不依赖打印库）。
+TEST_F(PCIeProcessorUTest, TimelineComesFromInventoryWhenDbMissing)
 {
-    DBInfo db("pcie.db", "MissingTable");
-    auto dbPath = File::PathJoin({PROF, DEVICE_PREFIX + "0", SQLITE, db.dbName});
-    ASSERT_TRUE(db.ConstructDBRunner(dbPath));
-    PCIeProcessor processor(PROF);
-    std::vector<PCIeSummaryData> summary;
-    EXPECT_FALSE(processor.ProcessSummaryData(0, db, summary));
-    EXPECT_TRUE(summary.empty());
+    const auto profile = File::PathJoin({PCIE_DIR, "PROF_inventory"});
+    const auto device = File::PathJoin({profile, DEVICE_PREFIX + "0"});
+    ASSERT_TRUE(File::CreateDir(profile));
+    ASSERT_TRUE(File::CreateDir(device));
+    const uint16_t deviceId = GetDeviceIdByDevicePath(device);
+    ASSERT_EQ(deviceId, 0);
+    const std::vector<HalPcieData> samples = {
+        {88698147865670, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21},
+        {88698167865210, 0, 31, 32, 33, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
+    };
+    DataInventory& inventory = DataInventory::GetInstance();
+    inventory.Reset();
+    ASSERT_TRUE(inventory.Inject(std::make_shared<std::vector<HalPcieData>>(samples), deviceId));
+    PCIeProcessor processor(profile);
+    ASSERT_TRUE(processor.Run(PROCESSOR_NAME_PCIE));
+    const auto details = inventory.GetPtr<std::vector<PCIeData>>();
+    ASSERT_NE(details, nullptr);
+    ASSERT_EQ(details->size(), 2UL);
+    // 带宽换算成 B/s，时延保持 ns
+    EXPECT_EQ(details->front().txPost.min, 1 * MICRO_SECOND);
+    EXPECT_EQ(details->front().txNonpostLatency.min, 10U);
+    EXPECT_EQ(details->at(1).txPost.max, 32 * MICRO_SECOND);
+    EXPECT_TRUE(File::RemoveDir(profile, 0));
 }
 
 TEST_F(PCIeProcessorUTest, MissingRequiredColumnFailsEvenWithUnchangedColumnCount)
@@ -296,15 +249,16 @@ TEST_F(PCIeProcessorUTest, MissingRequiredColumnFailsEvenWithUnchangedColumnCoun
     DBInfo db("pcie.db", "PcieOriginalData");
     auto dbPath = File::PathJoin({PROF, DEVICE_PREFIX + "0", SQLITE, db.dbName});
     ASSERT_TRUE(db.ConstructDBRunner(dbPath));
-    ASSERT_TRUE(
-        db.dbRunner->UpdateData("ALTER TABLE PcieOriginalData RENAME COLUMN tx_p_bandwidth_avg TO unsupported_metric"));
+    std::string renameSql = "ALTER TABLE PcieOriginalData RENAME COLUMN tx_p_bandwidth_avg TO unsupported_metric";
+    ASSERT_TRUE(db.dbRunner->UpdateData(renameSql));
     PCIeProcessor processor(PROF);
-    PCIeDataFormat data;
+    std::vector<HalPcieData> data;
     EXPECT_FALSE(processor.LoadData(dbPath, db, data));
     EXPECT_TRUE(data.empty());
-    DataInventory inventory;
-    EXPECT_FALSE(processor.Run(inventory, PROCESSOR_NAME_PCIE));
-    EXPECT_EQ(inventory.GetPtr<std::vector<PCIeSummaryData>>(), nullptr);
+    DataInventory& inventory = DataInventory::GetInstance();
+    inventory.Reset();
+    EXPECT_FALSE(processor.Run(PROCESSOR_NAME_PCIE));
+    EXPECT_EQ(inventory.GetPtr<std::vector<PCIeData>>(), nullptr);
 }
 
 TEST_F(PCIeProcessorUTest, TestFormatDataShouldScaleBandwidthToBytePerSecond)
@@ -314,9 +268,9 @@ TEST_F(PCIeProcessorUTest, TestFormatDataShouldScaleBandwidthToBytePerSecond)
     context.hostMonotonic = 100;
     context.deviceMonotonic = 100;
     context.timeRecord = ProfTimeRecord(0, 0, 0);
-    // device_id, timestamp, 之后依次是 tx_p/tx_np/tx_cpl/tx_np_latency/rx_p/rx_np/rx_cpl 各 min/max/avg
-    const PCIeDataFormat pcieData = {
-        {7, 1000, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21}};
+    // timestamp, device_id, 之后依次是 tx_p/tx_np/tx_cpl/tx_np_latency/rx_p/rx_np/rx_cpl 各 min/max/avg
+    const std::vector<HalPcieData> pcieData = {
+        {1000, 7, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21}};
 
     std::vector<PCIeData> processedData;
     ASSERT_TRUE(processor.FormatData(context, pcieData, processedData));
@@ -339,11 +293,45 @@ TEST_F(PCIeProcessorUTest, TestFormatDataShouldScaleBandwidthToBytePerSecond)
     EXPECT_EQ(data.txNonpostLatency.avg, 12U);
 }
 
+TEST_F(PCIeProcessorUTest, TimelineBandwidthConversionPreservesLargeSamples)
+{
+    DBInfo db("pcie.db", "PcieOriginalData");
+    auto dbPath = File::PathJoin({PROF, DEVICE_PREFIX + "0", SQLITE, db.dbName});
+    ASSERT_TRUE(db.ConstructDBRunner(dbPath));
+    for (const uint32_t value : {4294U, 4295U, 4325U, 15754U, 32000U, UINT32_MAX})
+    {
+        for (const std::string field : {"tx_p_bandwidth", "tx_np_bandwidth", "tx_cpl_bandwidth", "rx_p_bandwidth",
+                                        "rx_np_bandwidth", "rx_cpl_bandwidth"})
+        {
+            std::string fieldSql = "UPDATE PcieOriginalData SET " + field + "_min=" + std::to_string(value) + ", " +
+                                   field + "_max=" + std::to_string(value) + ", " + field +
+                                   "_avg=" + std::to_string(value);
+            ASSERT_TRUE(db.dbRunner->UpdateData(fieldSql));
+        }
+        PCIeProcessor processor(PROF);
+        DataInventory& inventory = DataInventory::GetInstance();
+        inventory.Reset();
+        ASSERT_TRUE(processor.Run(PROCESSOR_NAME_PCIE));
+        const auto data = inventory.GetPtr<std::vector<PCIeData>>();
+        ASSERT_NE(data, nullptr);
+        ASSERT_FALSE(data->empty());
+        const auto& item = data->front();
+        for (const auto* metric :
+             {&item.txPost, &item.txNonpost, &item.txCpl, &item.rxPost, &item.rxNonpost, &item.rxCpl})
+        {
+            EXPECT_EQ(metric->min, static_cast<uint64_t>(value) * MICRO_SECOND);
+            EXPECT_EQ(metric->max, static_cast<uint64_t>(value) * MICRO_SECOND);
+            EXPECT_EQ(metric->avg, static_cast<uint64_t>(value) * MICRO_SECOND);
+        }
+    }
+}
+
 TEST_F(PCIeProcessorUTest, TestRunShouldScaleFixtureBandwidthAndDropInvalidRow)
 {
     auto processor = PCIeProcessor(PROF);
-    DataInventory dataInventory;
-    ASSERT_TRUE(processor.Run(dataInventory, PROCESSOR_NAME_PCIE));
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
+    ASSERT_TRUE(processor.Run(PROCESSOR_NAME_PCIE));
     auto res = dataInventory.GetPtr<std::vector<PCIeData>>();
     ASSERT_NE(res, nullptr);
     // WHERE tx_p_bandwidth_max >= tx_p_bandwidth_min 丢弃异常行后只剩 PCIE_DATA

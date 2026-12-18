@@ -63,8 +63,10 @@ void CommStatisticAssembler::GenerateCommStatistic(const std::vector<HcclStatist
     }
 }
 
-uint8_t CommStatisticAssembler::AssembleData(DataInventory& dataInventory)
+uint8_t CommStatisticAssembler::AssembleData()
 {
+    DataInventory& dataInventory = DataInventory::GetInstance();
+
     auto commStatisticData = dataInventory.GetPtr<std::vector<HcclStatisticData>>();
     auto isLevel0 = Context::GetInstance().IsLevel0(profPath_);
     if (commStatisticData == nullptr || isLevel0)

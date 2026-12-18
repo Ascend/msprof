@@ -17,6 +17,8 @@
  */
 #include "analysis/csrc/domain/data_process/system/soc_bandwidth_processor.h"
 
+#include <set>
+
 #include "analysis/csrc/domain/services/environment/context.h"
 
 namespace Analysis
@@ -48,7 +50,7 @@ OriSocDataFormat SocBandwidthProcessor::LoadData(const DBInfo& socProfilerDB, co
     return oriData;
 }
 
-std::vector<SocBandwidthData> SocBandwidthProcessor::FormatData(const OriSocDataFormat& oriData,
+std::vector<SocBandwidthData> SocBandwidthProcessor::FormatData(const std::vector<InterSocRow>& oriData,
                                                                 const Utils::ProfTimeRecord& timeRecord,
                                                                 const uint16_t deviceId)
 {
@@ -59,28 +61,60 @@ std::vector<SocBandwidthData> SocBandwidthProcessor::FormatData(const OriSocData
         ERROR("Reserve for SocBandwidthData data failed.");
         return processedData;
     }
-    double oriTimestamp;
     data.deviceId = deviceId;
     for (auto& row : oriData)
     {
-        std::tie(data.l2BufferBwLevel, data.mataBwLevel, oriTimestamp) = row;
-        HPFloat timestamp{oriTimestamp};
+        data.l2BufferBwLevel = row.l2BufferBwLevel;
+        data.mataBwLevel = row.mataBwLevel;
+        HPFloat timestamp{row.sysTime};
         data.timestamp = GetLocalTime(timestamp, timeRecord).Uint64();
         processedData.push_back(data);
     }
     return processedData;
 }
 
-bool SocBandwidthProcessor::Process(DataInventory& dataInventory)
+bool SocBandwidthProcessor::Process()
 {
+    DataInventory& dataInventory = DataInventory::GetInstance();
+
     bool flag = true;
     std::vector<SocBandwidthData> res;
+    // 数据中心已有该类型数据时一次性取出全部设备，逐设备只做时间对齐与格式化；
+    // 数据中心没有的设备再回退读中间库。
+    std::set<uint16_t> inventoryDevices;
+    const auto inventoryData = dataInventory.GetAll<std::vector<InterSocRow>>();
+    if (inventoryData != nullptr)
+    {
+        for (const auto& item : *inventoryData)
+        {
+            if (item.second == nullptr || item.second->empty())
+            {
+                continue;
+            }
+            ProfTimeRecord timeRecord;
+            if (!Context::GetInstance().GetProfTimeRecordInfo(timeRecord, profPath_, item.first))
+            {
+                ERROR("Failed to obtain the time in start_info and end_info. Prof path is %, device id is %.",
+                      profPath_, item.first);
+                flag = false;
+                continue;
+            }
+            auto formatData = FormatData(*item.second, timeRecord, item.first);
+            FilterDataByStartTime(formatData, timeRecord.startTimeNs, PROCESSOR_NAME_SOC);
+            res.insert(res.end(), formatData.begin(), formatData.end());
+            inventoryDevices.insert(item.first);
+        }
+    }
     auto deviceList = Utils::File::GetFilesWithPrefix(profPath_, DEVICE_PREFIX);
     for (const auto& devicePath : deviceList)
     {
-        flag = ProcessSingleDevice(devicePath, res) && flag;
+        // 解析不出设备号时按「未由数据中心提供」处理，避免与数据中心里的无效键误匹配。
+        const uint16_t inventoryDeviceId = GetDeviceIdByDevicePath(devicePath);
+        const bool servedByInventory =
+            inventoryDeviceId != Analysis::Common::INVALID_DEVICE_ID && inventoryDevices.count(inventoryDeviceId) > 0;
+        flag = ProcessSingleDevice(devicePath, servedByInventory, res) && flag;
     }
-    if (!SaveToDataInventory(std::move(res), dataInventory, PROCESSOR_NAME_SOC))
+    if (!SaveToDataInventory(std::move(res), PROCESSOR_NAME_SOC))
     {
         ERROR("Save data failed, %.", PROCESSOR_NAME_SOC);
         flag = false;
@@ -88,13 +122,19 @@ bool SocBandwidthProcessor::Process(DataInventory& dataInventory)
     return flag;
 }
 
-bool SocBandwidthProcessor::ProcessSingleDevice(const std::string& devicePath, std::vector<SocBandwidthData>& res)
+bool SocBandwidthProcessor::ProcessSingleDevice(const std::string& devicePath, bool skipDetailData,
+                                                std::vector<SocBandwidthData>& res)
 {
     uint16_t deviceId = GetDeviceIdByDevicePath(devicePath);
     if (deviceId == INVALID_DEVICE_ID)
     {
         ERROR("the invalid deviceId cannot to be identified.");
         return false;
+    }
+    // 该设备的采样已由数据中心提供，直接返回，避免重复取时间记录与读中间库。
+    if (skipDetailData)
+    {
+        return true;
     }
     ProfTimeRecord timeRecord;
     if (!Context::GetInstance().GetProfTimeRecordInfo(timeRecord, profPath_, deviceId))
@@ -120,11 +160,22 @@ bool SocBandwidthProcessor::ProcessSingleDevice(const std::string& devicePath, s
         }
         return true;
     }
-    auto oriData = LoadData(socProfilerDB, dbPath);
-    if (oriData.empty())
+    auto dbRows = LoadData(socProfilerDB, dbPath);
+    if (dbRows.empty())
     {
         ERROR("Get % data failed in %.", socProfilerDB.tableName, dbPath);
         return false;
+    }
+    // 回退路径：把中间库行填成业务结构体，deviceId 由当前设备路径解析得到。
+    std::vector<InterSocRow> oriData;
+    oriData.reserve(dbRows.size());
+    for (const auto& row : dbRows)
+    {
+        InterSocRow sample;
+        sample.l2BufferBwLevel = std::get<0>(row);
+        sample.mataBwLevel = std::get<1>(row);
+        sample.sysTime = std::get<2>(row);
+        oriData.push_back(std::move(sample));
     }
     auto formatData = FormatData(oriData, timeRecord, deviceId);
     if (formatData.empty())

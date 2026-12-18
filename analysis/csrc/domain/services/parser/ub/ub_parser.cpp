@@ -44,8 +44,9 @@ bool UbParser::ParseDataItem(uint8_t *binaryData,
            ANALYSIS_OK;
 }
 
-uint32_t UbParser::ParseData(Infra::DataInventory &dataInventory, const Infra::Context &context)
+uint32_t UbParser::ParseData(const Infra::Context &context)
 {
+    Infra::DataInventory &dataInventory = Infra::DataInventory::GetInstance();
     const DeviceContext &deviceContext = static_cast<const DeviceContext &>(context);
     DeviceInfo deviceInfo;
     deviceContext.Getter(deviceInfo);
@@ -78,7 +79,7 @@ uint32_t UbParser::ParseData(Infra::DataInventory &dataInventory, const Infra::C
     }
     std::shared_ptr<std::vector<HalUbBwData>> data;
     MAKE_SHARED_RETURN_VALUE(data, std::vector<HalUbBwData>, ANALYSIS_ERROR, std::move(parsedData));
-    dataInventory.Inject(std::move(data));
+    dataInventory.Inject(std::move(data), DeviceId());
     return ANALYSIS_OK;
 }
 

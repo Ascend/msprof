@@ -30,7 +30,7 @@ class DPUAssembler : public JsonAssembler
     DPUAssembler();
 
    private:
-    uint8_t AssembleData(DataInventory &dataInventory, const std::string &profPath) override;
+    uint8_t AssembleData(const std::string &profPath) override;
     void GenerateMetaData(const std::vector<DPUData> &dpuData, uint32_t pid);
     void GenerateDPUTrace(const std::vector<DPUData> &dpuData, uint32_t pid);
 

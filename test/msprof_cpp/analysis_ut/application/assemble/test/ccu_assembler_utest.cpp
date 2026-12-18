@@ -120,6 +120,8 @@ class CcuAssemblerUTest : public testing::Test
    protected:
     void SetUp() override
     {
+        DataInventory::GetInstance().Reset();
+
         if (File::Check(BASE_PATH))
         {
             File::RemoveDir(BASE_PATH, DEPTH);
@@ -138,13 +140,13 @@ class CcuAssemblerUTest : public testing::Test
     }
 
    protected:
-    DataInventory dataInventory_;
+    DataInventory& dataInventory_ = DataInventory::GetInstance();
 };
 
 TEST_F(CcuAssemblerUTest, ShouldReturnTrueWhenDataNotExist)
 {
     CCUAssembler assembler;
-    EXPECT_TRUE(assembler.Run(dataInventory_, PROF_PATH));
+    EXPECT_TRUE(assembler.Run(PROF_PATH));
 
     auto files = File::GetOriginData(RESULT_PATH, {"msprof"}, {});
     EXPECT_EQ(0ul, files.size());
@@ -160,7 +162,7 @@ TEST_F(CcuAssemblerUTest, ShouldAssembleSuccessWhenDataValid)
     MOCKER_CPP(&Context::GetPidFromInfoJson).stubs().will(returnValue(10089));
 
     CCUAssembler assembler;
-    EXPECT_TRUE(assembler.Run(dataInventory_, PROF_PATH));
+    EXPECT_TRUE(assembler.Run(PROF_PATH));
 
     auto files = File::GetOriginData(RESULT_PATH, {"msprof"}, {});
     ASSERT_EQ(1ul, files.size());
@@ -200,7 +202,7 @@ TEST_F(CcuAssemblerUTest, ShouldNotDumpOptionalFieldsWhenFlagsAreFalse)
     MOCKER_CPP(&Context::GetPidFromInfoJson).stubs().will(returnValue(10089));
 
     CCUAssembler assembler;
-    EXPECT_TRUE(assembler.Run(dataInventory_, PROF_PATH));
+    EXPECT_TRUE(assembler.Run(PROF_PATH));
 
     auto files = File::GetOriginData(RESULT_PATH, {"msprof"}, {});
     ASSERT_EQ(1ul, files.size());
@@ -236,7 +238,7 @@ TEST_F(CcuAssemblerUTest, ShouldOutputMetadataForEachDevice)
     MOCKER_CPP(&Context::GetPidFromInfoJson).stubs().will(returnValue(10089));
 
     CCUAssembler assembler;
-    EXPECT_TRUE(assembler.Run(dataInventory_, PROF_PATH));
+    EXPECT_TRUE(assembler.Run(PROF_PATH));
 
     auto files = File::GetOriginData(RESULT_PATH, {"msprof"}, {});
     ASSERT_EQ(1ul, files.size());

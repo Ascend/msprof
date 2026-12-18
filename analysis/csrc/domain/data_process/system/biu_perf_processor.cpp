@@ -110,8 +110,10 @@ bool BiuPerfProcessor::ProcessSingleDevice(const std::string& devicePath, std::v
     return true;
 }
 
-bool BiuPerfProcessor::Process(DataInventory& dataInventory)
+bool BiuPerfProcessor::Process()
 {
+    DataInventory& dataInventory = DataInventory::GetInstance();
+
     LocaltimeContext localtimeContext;
     bool flag = true;
     auto deviceList = File::GetFilesWithPrefix(profPath_, DEVICE_PREFIX);
@@ -126,7 +128,7 @@ bool BiuPerfProcessor::Process(DataInventory& dataInventory)
         }
         flag = ProcessSingleDevice(devicePath, allProcessedData, localtimeContext, params) && flag;
     }
-    if (!SaveToDataInventory<BiuPerfData>(std::move(allProcessedData), dataInventory, PROCESSOR_NAME_NPU_MEM))
+    if (!SaveToDataInventory<BiuPerfData>(std::move(allProcessedData), PROCESSOR_NAME_NPU_MEM))
     {
         flag = false;
         ERROR("Save BiuPerf Data To DataInventory failed, profPath is %.", profPath_);

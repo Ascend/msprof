@@ -18,13 +18,14 @@
 #define ANALYSIS_DOMAIN_API_PROCESSOR_H
 
 #include "analysis/csrc/domain/data_process/data_processor.h"
+#include "analysis/csrc/domain/entities/hal/include/hal_host_ge.h"
 #include "analysis/csrc/domain/entities/viewer_data/ai_task/include/api_data.h"
 
 namespace Analysis
 {
 namespace Domain
 {
-// struct_type, id, level, thread_id, item_id, start, end, connection_id, event_id
+// 中间库行（读库 SQL 列序）：struct_type, id, level, thread_id, item_id, start, end, connection_id, key
 using OriApiDataFormat = std::vector<
     std::tuple<std::string, std::string, std::string, uint32_t, std::string, uint64_t, uint64_t, uint64_t, uint64_t>>;
 class ApiProcessor : public DataProcessor
@@ -34,9 +35,17 @@ class ApiProcessor : public DataProcessor
     explicit ApiProcessor(const std::string &profPath);
 
    private:
-    bool Process(DataInventory &dataInventory) override;
-    OriApiDataFormat LoadData(const DBInfo &apiDB, const std::string &dbPath);
-    std::vector<ApiData> FormatData(const OriApiDataFormat &oriData, const Utils::ProfTimeRecord &record,
+    bool Process() override;
+    // 数据中心路径：直接消费交接行（host 侧整表一份，键 HOST_ID）。
+    bool ProcessFromInventory(const std::vector<HostApiEventRow> &rows);
+    // 读库路径：独立实现，后续数据中心全覆盖后可直接删除本方法与 LoadData。
+    bool ProcessFromSqlite();
+    // 两条路径共用的格式化与落数收尾。
+    bool FormatAndSave(const std::vector<HostApiEventRow> &rows);
+    // 回退读库路径：行 tuple 平移为交接结构体
+    std::vector<HostApiEventRow> LoadData(const DBInfo &apiDB, const std::string &dbPath);
+    // 唯一的数据格式化入口：两条路径都走这里
+    std::vector<ApiData> FormatData(const std::vector<HostApiEventRow> &samples, const Utils::ProfTimeRecord &record,
                                     const Utils::SyscntConversionParams &params);
 };
 }  // namespace Domain
