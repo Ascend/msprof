@@ -42,22 +42,14 @@ uint8_t PcieSummaryAssembler::AssembleData(Infra::DataInventory& dataInventory)
         return DATA_NOT_EXIST;
     }
     const std::string fileName = Utils::File::PathJoin({profPath_, Analysis::Common::OUTPUT_PATH, PCIE_SUMMARY_NAME});
-    auto& consumer = DeliverableConsumer::Instance();
-    consumer.StartCsv(fileName, headers_, {}, "", data->size() * 7);
-    std::vector<std::vector<std::string>> batch;
-    batch.reserve(std::min(CSV_ROW_BATCH, data->size() * 7));
+    res_.clear();
+    res_.reserve(data->size() * 7);
     for (const auto& item : *data)
     {
-        const auto append = [&batch, &consumer, &fileName, &item](const std::string& mode,
-                                                                  const PCIeSummaryMetric& metric, double divisor)
+        const auto append = [this, &item](const std::string& mode, const PCIeSummaryMetric& metric, double divisor)
         {
-            batch.push_back({std::to_string(item.deviceId), mode, FormatFloatForCsv(metric.min / divisor),
-                             FormatFloatForCsv(metric.max / divisor), FormatFloatForCsv(metric.avg / divisor)});
-            if (batch.size() >= CSV_ROW_BATCH)
-            {
-                consumer.AppendCsv(fileName, batch);
-                batch.clear();
-            }
+            res_.push_back({std::to_string(item.deviceId), mode, FormatFloatForCsv(metric.min / divisor),
+                            FormatFloatForCsv(metric.max / divisor), FormatFloatForCsv(metric.avg / divisor)});
         };
         // B/us and decimal MB/s have the same numeric value; latency is stored in ns.
         append("Tx_p_avg(MB/s)", item.txPost, 1);
@@ -68,11 +60,7 @@ uint8_t PcieSummaryAssembler::AssembleData(Infra::DataInventory& dataInventory)
         append("Rx_np_avg(MB/s)", item.rxNonpost, 1);
         append("Rx_cpl_avg(MB/s)", item.rxCpl, 1);
     }
-    if (!batch.empty())
-    {
-        consumer.AppendCsv(fileName, batch);
-    }
-    consumer.FinishCsv(fileName);
+    WriteToFile(fileName, {});
     return ASSEMBLE_SUCCESS;
 }
 }  // namespace Application

@@ -57,12 +57,11 @@ uint8_t NpuOpMemSummaryAssembler::AssembleData(Infra::DataInventory &dataInvento
         return DATA_NOT_EXIST;
     }
     const auto base = File::PathJoin({profPath_, Analysis::Common::OUTPUT_PATH, OPERATOR_MEMORY_NAME});
-    auto &consumer = DeliverableConsumer::Instance();
-    consumer.StartCsv(base, headers_, {}, "", 0);
-    std::vector<std::vector<std::string>> batch;
+    res_.clear();
+    res_.reserve(data->size());
     for (const auto &item : *data)
     {
-        batch.emplace_back(std::vector<std::string>{
+        res_.emplace_back(std::vector<std::string>{
             std::to_string(item.deviceId), item.name, DoubleToStr(static_cast<double>(item.size) / BYTE_SIZE),
             DivideByPowersOfTenWithPrecision(item.allocationTime, true),
             DoubleToStr(static_cast<double>(item.duration) / NS_TO_US),
@@ -70,17 +69,8 @@ uint8_t NpuOpMemSummaryAssembler::AssembleData(Infra::DataInventory &dataInvento
             DoubleToStr(static_cast<double>(item.allocationTotalReserved) / BYTE_SIZE),
             DoubleToStr(static_cast<double>(item.releaseTotalAllocated) / BYTE_SIZE),
             DoubleToStr(static_cast<double>(item.releaseTotalReserved) / BYTE_SIZE), item.deviceType});
-        if (batch.size() >= CSV_ROW_BATCH)
-        {
-            consumer.AppendCsv(base, batch);
-            batch.clear();
-        }
     }
-    if (!batch.empty())
-    {
-        consumer.AppendCsv(base, batch);
-    }
-    consumer.FinishCsv(base);
+    WriteToFile(base, {});
     return ASSEMBLE_SUCCESS;
 }
 }  // namespace Application

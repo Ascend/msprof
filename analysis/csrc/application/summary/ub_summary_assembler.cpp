@@ -52,26 +52,15 @@ uint8_t UbSummaryAssembler::AssembleData(Infra::DataInventory &dataInventory)
     }
 
     const std::string fileName = File::PathJoin({profPath_, Analysis::Common::OUTPUT_PATH, UB_SUMMARY_NAME});
-    auto &consumer = DeliverableConsumer::Instance();
-    consumer.StartCsv(fileName, headers_, {}, "", data->size());
-    std::vector<std::vector<std::string>> batch;
-    batch.reserve(std::min(CSV_ROW_BATCH, data->size()));
+    res_.clear();
+    res_.reserve(data->size());
     for (const auto &item : *data)
     {
-        batch.emplace_back(std::vector<std::string>{std::to_string(item.deviceId), std::to_string(item.portId),
-                                                    DivideByPowersOfTenWithPrecision(item.timestamp, true),
-                                                    std::to_string(item.udmaRxBind), std::to_string(item.udmaTxBind)});
-        if (batch.size() >= CSV_ROW_BATCH)
-        {
-            consumer.AppendCsv(fileName, batch);
-            batch.clear();
-        }
+        res_.emplace_back(std::vector<std::string>{std::to_string(item.deviceId), std::to_string(item.portId),
+                                                   DivideByPowersOfTenWithPrecision(item.timestamp, true),
+                                                   std::to_string(item.udmaRxBind), std::to_string(item.udmaTxBind)});
     }
-    if (!batch.empty())
-    {
-        consumer.AppendCsv(fileName, batch);
-    }
-    consumer.FinishCsv(fileName);
+    WriteToFile(fileName, {});
     INFO("Prepared % UB summary rows for export, profPath is %.", data->size(), profPath_);
     return ASSEMBLE_SUCCESS;
 }
