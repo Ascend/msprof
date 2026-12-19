@@ -16,7 +16,7 @@ list(APPEND SOURCES $<TARGET_OBJECTS:utobj_analysis_csrc_domain_data_process_sys
 # host ftrace parser: system/ftrace_generic_event_processor.cpp links against it
 list(APPEND SOURCES $<TARGET_OBJECTS:utobj_analysis_csrc_domain_services_parser_ftrace>)
 # host PMU parser: system/host_pmu_counter_processor.cpp links against it
-list(APPEND SOURCES $<TARGET_OBJECTS:utobj_analysis_csrc_domain_services_parser_host_pmu>)
+list(APPEND SOURCES $<TARGET_OBJECTS:utobj_analysis_csrc_domain_services_parser_host_system>)
 aux_source_directory(${TOP_DIR}/test/msprof_cpp/analysis_ut/viewer/test SOURCES)
 
 list(APPEND SOURCES

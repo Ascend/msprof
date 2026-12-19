@@ -19,6 +19,7 @@
 #ifndef ANALYSIS_PERSISTENCE_HOST_HOST_SYSTEM_PROFILE_DUMPER_H
 #define ANALYSIS_PERSISTENCE_HOST_HOST_SYSTEM_PROFILE_DUMPER_H
 
+#include <cstdint>
 #include <memory>
 #include <string>
 #include <tuple>
@@ -49,6 +50,14 @@ class HostRuntimeApiDumper final : public BaseDumper<HostRuntimeApiDumper>
         std::vector<std::tuple<std::string, uint64_t, uint64_t, std::string, double, double, double, double, double>>;
     explicit HostRuntimeApiDumper(const std::string &hostPath);
     Rows GenerateData(const std::vector<std::shared_ptr<HostRuntimeApiRaw>> &data);
+};
+
+class HostCpuFreqDumper final : public BaseDumper<HostCpuFreqDumper>
+{
+   public:
+    using Rows = std::vector<std::tuple<uint64_t, std::string, double>>;
+    explicit HostCpuFreqDumper(const std::string &hostPath);
+    Rows GenerateData(const Rows &data);
 };
 }  // namespace Domain
 }  // namespace Analysis

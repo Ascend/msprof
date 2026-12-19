@@ -26,7 +26,7 @@
 #include "analysis/csrc/domain/services/parser/host/cann/hash_data.h"
 #include "analysis/csrc/domain/services/parser/host/cann/rt_add_info_center.h"
 #include "analysis/csrc/domain/services/parser/host/cann/type_data.h"
-#include "analysis/csrc/domain/services/parser/host_pmu/include/host_pmu_counter_parser.h"
+#include "analysis/csrc/domain/services/parser/host/system/host_pmu_counter_parser.h"
 #include "analysis/csrc/domain/services/persistence/host/hash_db_dumper.h"
 #include "analysis/csrc/domain/services/persistence/host/npu_op_mem_db_dumper.h"
 #include "analysis/csrc/domain/services/persistence/host/pmu_counter_db_dumper.h"

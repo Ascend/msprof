@@ -12,7 +12,7 @@ list(APPEND DEVICE_PARSER_SOURCE $<TARGET_OBJECTS:utobj_analysis_csrc_domain_ser
 list(APPEND DEVICE_PARSER_SOURCE $<TARGET_OBJECTS:utobj_analysis_csrc_domain_services_parser_netdev_stats>)
 list(APPEND DEVICE_PARSER_SOURCE $<TARGET_OBJECTS:utobj_analysis_csrc_domain_services_parser_log>)
 list(APPEND DEVICE_PARSER_SOURCE $<TARGET_OBJECTS:utobj_analysis_csrc_domain_services_parser_pmu>)
-list(APPEND DEVICE_PARSER_SOURCE $<TARGET_OBJECTS:utobj_analysis_csrc_domain_services_parser_host_pmu>)
+list(APPEND DEVICE_PARSER_SOURCE $<TARGET_OBJECTS:utobj_analysis_csrc_domain_services_parser_host_system>)
 list(APPEND DEVICE_PARSER_SOURCE $<TARGET_OBJECTS:utobj_analysis_csrc_domain_services_parser_track>)
 list(APPEND DEVICE_PARSER_SOURCE $<TARGET_OBJECTS:utobj_analysis_csrc_domain_services_device_context>)
 list(APPEND DEVICE_PARSER_SOURCE $<TARGET_OBJECTS:utobj_analysis_csrc_domain_services_parser_freq>)

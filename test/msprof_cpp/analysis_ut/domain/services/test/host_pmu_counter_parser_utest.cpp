@@ -23,7 +23,7 @@
 #include <string>
 #include <vector>
 
-#include "analysis/csrc/domain/services/parser/host_pmu/include/host_pmu_counter_parser.h"
+#include "analysis/csrc/domain/services/parser/host/system/host_pmu_counter_parser.h"
 #include "analysis/csrc/infrastructure/utils/file.h"
 #include "gtest/gtest.h"
 
@@ -64,10 +64,7 @@ class HostPmuCounterParserUtest : public testing::Test
         ASSERT_TRUE(File::CreateDir(TEST_ROOT));
     }
 
-    void TearDown() override
-    {
-        ASSERT_TRUE(File::RemoveDir(TEST_ROOT, 0));
-    }
+    void TearDown() override { ASSERT_TRUE(File::RemoveDir(TEST_ROOT, 0)); }
 
     // Writes under <TEST_ROOT>/host/data/pmu, the only layout the parser resolves, so every case is
     // driven through the same chunk producer path the product uses. CreateDir is not recursive and
@@ -388,9 +385,9 @@ TEST_F(HostPmuCounterParserUtest, ParseDataReturnsOneBundlePerFile)
     // Each file carries its own info line, so a second file must become a second bundle instead of
     // being merged into the first one's counter set.
     WriteFile("host_pmu_111.data",
-                 BuildFile(HEADER, "#pid=111 cpu=0 intervalNs=1000 anchorMonoNs=100 anchorEpochNs=200", COLUMNS, ROW));
+              BuildFile(HEADER, "#pid=111 cpu=0 intervalNs=1000 anchorMonoNs=100 anchorEpochNs=200", COLUMNS, ROW));
     WriteFile("host_pmu_222.data",
-                 BuildFile(HEADER, "#pid=222 cpu=1 intervalNs=2000 anchorMonoNs=300 anchorEpochNs=400", COLUMNS, ROW));
+              BuildFile(HEADER, "#pid=222 cpu=1 intervalNs=2000 anchorMonoNs=300 anchorEpochNs=400", COLUMNS, ROW));
 
     HostPmuCounterParser parser(TEST_ROOT, "HostPmuCounterParser");
     parser.Init();
@@ -457,5 +454,24 @@ TEST_F(HostPmuCounterParserUtest, ParseDataIgnoresStatusAndTimingSidecars)
     EXPECT_EQ(900UL, sample.timeEnabled[0]);
     EXPECT_EQ(1000UL, sample.timeRunning[0]);
 }
+
+TEST_F(HostPmuCounterParserUtest, ParseDataReadsFlatPmuDirectory)
+{
+    const std::string flatDir = File::PathJoin({TEST_ROOT, "data", "pmu"});
+    ASSERT_TRUE(File::CreateDir(File::PathJoin({TEST_ROOT, "data"})));
+    ASSERT_TRUE(File::CreateDir(flatDir));
+    FileWriter writer(File::PathJoin({flatDir, "host_pmu_1.data"}));
+    ASSERT_TRUE(writer.IsOpen());
+    writer.WriteText(BuildFile(HEADER, FULL_INFO, COLUMNS, ROW));
+
+    HostPmuCounterParser parser(TEST_ROOT, "HostPmuCounterParser");
+    parser.Init();
+    const std::vector<std::shared_ptr<PmuCounterBundle>> bundles = parser.ParseData<PmuCounterBundle>();
+    EXPECT_EQ(ParserStatus::SUCCESS, parser.GetStatus());
+    ASSERT_EQ(1UL, bundles.size());
+    ASSERT_NE(nullptr, bundles[0]);
+    EXPECT_EQ(1UL, bundles[0]->samples.size());
+}
+
 }  // namespace Domain
 }  // namespace Analysis

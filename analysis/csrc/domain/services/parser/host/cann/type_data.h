@@ -42,6 +42,8 @@ class TypeData : public Utils::Singleton<TypeData>
     std::unordered_map<uint16_t, std::unordered_map<uint64_t, std::string>>& GetAll();
 
    private:
+    friend class TypeInfoTextParser;
+    void Merge(const std::unordered_map<uint16_t, std::unordered_map<uint64_t, std::string>>& entries);
     bool ReadFiles(const std::vector<std::string>& files);
     mutable std::unordered_map<uint16_t, std::unordered_map<uint64_t, std::string>> typeData_;
     std::vector<std::string> filePrefix_ = {

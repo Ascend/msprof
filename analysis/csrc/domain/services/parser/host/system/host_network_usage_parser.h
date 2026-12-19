@@ -19,6 +19,7 @@
 #ifndef ANALYSIS_PARSER_HOST_SYSTEM_HOST_NETWORK_USAGE_PARSER_H
 #define ANALYSIS_PARSER_HOST_SYSTEM_HOST_NETWORK_USAGE_PARSER_H
 
+#include <cstddef>
 #include <cstdint>
 #include <map>
 #include <memory>
@@ -26,7 +27,8 @@
 #include <vector>
 
 #include "analysis/csrc/domain/entities/viewer_data/system/include/host_system_profile_data.h"
-#include "analysis/csrc/domain/services/parser/host/base_parser.h"
+#include "analysis/csrc/domain/services/parser/host/parser_status.h"
+#include "analysis/csrc/domain/services/parser/host/text_base_parser.h"
 
 namespace Analysis
 {
@@ -36,14 +38,22 @@ namespace Host
 {
 namespace System
 {
+using HostNetworkUsageRecords = std::vector<std::shared_ptr<HostNetworkUsageRaw>>;
+
 // Parses host_network.data: a "time <ns>" line starts a sample and the lines below it hold the
 // cumulative rx/tx counters of each NIC. Usage and throughput come from the delta of two samples.
-class HostNetworkUsageParser final : public BaseParser<HostNetworkUsageParser>
+class HostNetworkUsageParser final : public FileTextParser<HostNetworkUsageRecords>
 {
    public:
     explicit HostNetworkUsageParser(const std::string &profPath);
     template <typename T>
-    std::vector<std::shared_ptr<T>> GetData();
+    std::vector<std::shared_ptr<T>> ParseData();
+
+   protected:
+    void BeginFile(const std::string &path) override;
+    ParserStatus ParseFile(const std::string &path, const std::vector<std::string> &lines,
+                           HostNetworkUsageRecords &output) override;
+    ParserStatus EndFile(const std::string &path, size_t lineCount, HostNetworkUsageRecords &output) override;
 
    private:
     struct InterfaceCounter
@@ -53,12 +63,10 @@ class HostNetworkUsageParser final : public BaseParser<HostNetworkUsageParser>
     };
     using CounterMap = std::vector<std::pair<std::string, InterfaceCounter>>;
 
-    int ProduceData() override;
-    void ParseCurrentFile();
     void LoadInterfaceSpeeds();
     void UpdateCurrentData(const std::string &line, CounterMap &currData);
-    void AppendUsage(double currTimestamp, const CounterMap &currData, double lastTimestamp,
-                     const CounterMap &lastData);
+    void AppendUsage(double currTimestamp, const CounterMap &currData, double lastTimestamp, const CounterMap &lastData,
+                     HostNetworkUsageRecords &output);
     // Returns the counter of a NIC, or nullptr when it is absent. The constness of the map decides
     // the constness of the result, so one definition serves both the read and the write path.
     template <typename Map>
@@ -66,12 +74,19 @@ class HostNetworkUsageParser final : public BaseParser<HostNetworkUsageParser>
 
    private:
     std::string profPath_;
-    std::vector<std::string> files_;
-    std::vector<std::shared_ptr<HostNetworkUsageRaw>> usageData_;
     // netCardName -> NIC speed in Byte/s
     std::map<std::string, double> speeds_;
-    std::vector<std::string> filePrefix_ = {"host_network.data.slice"};
+    // Current sample and the previous one; sample times stay in seconds for the delta math
+    bool hasCurrTimestamp_ = false;
+    bool hasLastTimestamp_ = false;
+    double currTimestamp_ = 0.0;
+    double lastTimestamp_ = 0.0;
+    CounterMap currData_;
+    CounterMap lastData_;
 };  // class HostNetworkUsageParser
+
+template <>
+std::vector<std::shared_ptr<HostNetworkUsageRaw>> HostNetworkUsageParser::ParseData();
 }  // namespace System
 }  // namespace Host
 }  // namespace Domain

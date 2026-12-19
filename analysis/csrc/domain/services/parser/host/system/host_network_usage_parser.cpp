@@ -18,12 +18,13 @@
 
 #include "analysis/csrc/domain/services/parser/host/system/host_network_usage_parser.h"
 
-#include <cctype>
+#include <algorithm>
 #include <sstream>
 
 #include "analysis/csrc/domain/services/environment/context.h"
 #include "analysis/csrc/infrastructure/dfx/error_code.h"
 #include "analysis/csrc/infrastructure/dfx/log.h"
+#include "analysis/csrc/infrastructure/utils/common_constant.h"
 #include "analysis/csrc/infrastructure/utils/file.h"
 #include "analysis/csrc/infrastructure/utils/utils.h"
 
@@ -49,16 +50,88 @@ const size_t TX_BYTES_INDEX = 9;
 }  // namespace
 
 HostNetworkUsageParser::HostNetworkUsageParser(const std::string &profPath)
-    : BaseParser(File::PathJoin({profPath, DATA_DIR}), "HostNetworkUsageParser"), profPath_(profPath)
+    : FileTextParser("HostNetworkUsageParser", File::PathJoin({profPath, DATA_DIR}), {"host_network.data.slice"},
+                     {"done", "complete", ZIP_SUFFIX},
+                     [](std::vector<std::string> &files)
+                     {
+                         std::sort(files.begin(), files.end(),
+                                   [](const std::string &lhs, const std::string &rhs)
+                                   {
+                                       const auto lhsSlice = File::GetSliceNum(lhs);
+                                       const auto rhsSlice = File::GetSliceNum(rhs);
+                                       if (lhsSlice != rhsSlice)
+                                       {
+                                           return lhsSlice < rhsSlice;
+                                       }
+                                       return File::BaseName(lhs) < File::BaseName(rhs);
+                                   });
+                     }),
+      profPath_(profPath)
 {
-    files_ = File::GetOriginDataBySliceNum(path_, filePrefix_, {"done", "complete", ZIP_SUFFIX});
-    MAKE_SHARED_NO_OPERATION(chunkProducer_, ChunkGenerator, 0, path_, std::vector<std::string>(), ChunkMode::TEXT);
+}
+
+ParserStatus HostNetworkUsageParser::ParseFile(const std::string &path, const std::vector<std::string> &lines,
+                                               HostNetworkUsageRecords &output)
+{
+    auto parseLine = [this, &output](const std::string &line) -> ParserStatus
+    {
+        std::string current = line;
+        if (!current.empty() && current.back() == '\r')
+        {
+            current.pop_back();
+        }
+        if (current.compare(0, TIME_TAG.size(), TIME_TAG) == 0)
+        {
+            // New sample: settle the previous interval, then shift the current one to previous
+            if (hasLastTimestamp_)
+            {
+                AppendUsage(currTimestamp_, currData_, lastTimestamp_, lastData_, output);
+            }
+            lastData_ = currData_;
+            lastTimestamp_ = currTimestamp_;
+            hasLastTimestamp_ = hasCurrTimestamp_;
+            currData_.clear();
+            std::istringstream stream(current);
+            std::string tag;
+            std::string timestamp;
+            double value = 0.0;
+            // Keep the previous timestamp when this line has no valid value
+            if (static_cast<bool>(stream >> tag >> timestamp) && StrToDouble(value, timestamp) == ANALYSIS_OK)
+            {
+                currTimestamp_ = value / Analysis::Common::NANO_SECOND;
+                hasCurrTimestamp_ = true;
+            }
+            return ParserStatus::SUCCESS;
+        }
+        UpdateCurrentData(current, currData_);
+        return ParserStatus::SUCCESS;
+    };
+    for (size_t index = 0; index < lines.size(); ++index)
+    {
+        const auto lineResult = parseLine(lines[index]);
+        if (lineResult != ParserStatus::SUCCESS)
+        {
+            return lineResult;
+        }
+    }
+    return ParserStatus::SUCCESS;
 }
 
 template <>
-std::vector<std::shared_ptr<HostNetworkUsageRaw>> HostNetworkUsageParser::GetData()
+std::vector<std::shared_ptr<HostNetworkUsageRaw>> HostNetworkUsageParser::ParseData()
 {
-    return usageData_;
+    status_ = ParserStatus::ERROR;
+    HostNetworkUsageRecords records;
+    LoadInterfaceSpeeds();
+    if (Run(records) == ParserStatus::ERROR)
+    {
+        ERROR("Host network usage parser parse data failed.");
+        return {};
+    }
+    // Each call owns its result set; an empty slice must not hide the records of a later one.
+    status_ = records.empty() ? ParserStatus::NOT_EXIST : ParserStatus::SUCCESS;
+    INFO("Host network usage parser parsed % records.", records.size());
+    return records;
 }
 
 void HostNetworkUsageParser::LoadInterfaceSpeeds()
@@ -75,17 +148,26 @@ void HostNetworkUsageParser::LoadInterfaceSpeeds()
     }
 }
 
-template <typename Map>
-auto HostNetworkUsageParser::FindCounter(Map &counters, const std::string &intf) -> decltype(&counters.front().second)
+void HostNetworkUsageParser::BeginFile(const std::string &path)
 {
-    for (auto &item : counters)
+    // Slices are independent: no delta is computed across two files.
+    hasCurrTimestamp_ = false;
+    hasLastTimestamp_ = false;
+    currTimestamp_ = 0.0;
+    lastTimestamp_ = 0.0;
+    currData_.clear();
+    lastData_.clear();
+}
+
+ParserStatus HostNetworkUsageParser::EndFile(const std::string &path, size_t lineCount, HostNetworkUsageRecords &output)
+{
+    // Flush the sample block that is still pending when the file ends
+    if (!currData_.empty())
     {
-        if (item.first == intf)
-        {
-            return &item.second;
-        }
+        AppendUsage(currTimestamp_, currData_, lastTimestamp_, lastData_, output);
+        currData_.clear();
     }
-    return nullptr;
+    return ParserStatus::SUCCESS;
 }
 
 void HostNetworkUsageParser::UpdateCurrentData(const std::string &line, CounterMap &currData)
@@ -129,8 +211,9 @@ void HostNetworkUsageParser::UpdateCurrentData(const std::string &line, CounterM
     }
     currData.emplace_back(intf, counter);
 }
+
 void HostNetworkUsageParser::AppendUsage(double currTimestamp, const CounterMap &currData, double lastTimestamp,
-                                         const CounterMap &lastData)
+                                         const CounterMap &lastData, HostNetworkUsageRecords &output)
 {
     double totalBytes = 0;
     double totalSpeed = 0;
@@ -178,78 +261,20 @@ void HostNetworkUsageParser::AppendUsage(double currTimestamp, const CounterMap 
     record->endTime = currTimestamp * Analysis::Common::NANO_SECOND;
     record->usage = usage;
     record->speed = speed * static_cast<double>(intfNum) / Analysis::Common::BYTE_SIZE;
-    usageData_.emplace_back(record);
+    output.emplace_back(record);
 }
 
-int HostNetworkUsageParser::ProduceData()
+template <typename Map>
+auto HostNetworkUsageParser::FindCounter(Map &counters, const std::string &intf) -> decltype(&counters.front().second)
 {
-    LoadInterfaceSpeeds();
-    for (const auto &file : files_)
+    for (auto &item : counters)
     {
-        MAKE_SHARED_RETURN_VALUE(chunkProducer_, ChunkGenerator, ANALYSIS_ERROR, 0, file, filePrefix_, ChunkMode::TEXT);
-        if (chunkProducer_->ReadChunk() != ANALYSIS_OK)
+        if (item.first == intf)
         {
-            ERROR("%: Read chunk failed: %.", parserName_, file);
-            return ANALYSIS_ERROR;
+            return &item.second;
         }
-        ParseCurrentFile();
     }
-    INFO("Host network usage parser parsed % records.", usageData_.size());
-    return ANALYSIS_OK;
-}
-
-void HostNetworkUsageParser::ParseCurrentFile()
-{
-    Reserve(usageData_, usageData_.size() + chunkProducer_->Size());
-    // Sample times stay in seconds for the delta math and are converted back to ns on save
-    bool hasCurrTimestamp = false;
-    bool hasLastTimestamp = false;
-    double currTimestamp = 0.0;
-    double lastTimestamp = 0.0;
-    CounterMap currData;
-    CounterMap lastData;
-    while (!chunkProducer_->Empty())
-    {
-        std::unique_ptr<char[]> chunk(chunkProducer_->Pop());
-        if (chunk == nullptr)
-        {
-            ERROR("%: Pop chunk failed.", parserName_);
-            return;
-        }
-        std::string line(chunk.get());
-        if (!line.empty() && line.back() == '\r')
-        {
-            line.pop_back();
-        }
-        if (line.compare(0, TIME_TAG.size(), TIME_TAG) == 0)
-        {
-            // New sample: settle the previous interval, then shift the current one to previous
-            if (hasLastTimestamp)
-            {
-                AppendUsage(currTimestamp, currData, lastTimestamp, lastData);
-            }
-            lastData = currData;
-            lastTimestamp = currTimestamp;
-            hasLastTimestamp = hasCurrTimestamp;
-            currData.clear();
-            std::istringstream stream(line);
-            std::string tag;
-            std::string timestamp;
-            double value = 0.0;
-            // Keep the previous timestamp when this line has no valid value
-            if (static_cast<bool>(stream >> tag >> timestamp) && StrToDouble(value, timestamp) == ANALYSIS_OK)
-            {
-                currTimestamp = value / Analysis::Common::NANO_SECOND;
-                hasCurrTimestamp = true;
-            }
-            continue;
-        }
-        UpdateCurrentData(line, currData);
-    }
-    if (!currData.empty())
-    {
-        AppendUsage(currTimestamp, currData, lastTimestamp, lastData);
-    }
+    return nullptr;
 }
 }  // namespace System
 }  // namespace Host

@@ -22,8 +22,8 @@
 
 #include "analysis/csrc/domain/services/association/cann/include/tree_analyzer.h"
 #include "analysis/csrc/domain/services/association/cann/include/tree_builder.h"
-#include "analysis/csrc/domain/services/host_worker/host_cpu_freq_parser.h"
 #include "analysis/csrc/domain/services/parser/host/cann/rt_add_info_center.h"
+#include "analysis/csrc/domain/services/parser/host/system/host_cpu_freq_parser.h"
 #include "analysis/csrc/domain/services/parser/host/system/host_network_usage_parser.h"
 #include "analysis/csrc/domain/services/parser/host/system/os_runtime_statistic_parser.h"
 #include "analysis/csrc/domain/services/persistence/host/api_event_db_dumper.h"
@@ -273,7 +273,7 @@ void HostTraceWorker::DumpHostSystemProfileData(ThreadPool &pool)
                    {
                        INFO("Start parse host system profile data");
                        // 后续host数据解析统一重构
-                       if (HostCpuFreqParser(hostPath_).Run() != ANALYSIS_OK)
+                       if (!ParseHostCpuFreq())
                        {
                            succeeded_ = false;
                            ERROR("Host cpu freq parse failed");
@@ -289,6 +289,23 @@ void HostTraceWorker::DumpHostSystemProfileData(ThreadPool &pool)
                            ERROR("Os runtime statistic parse failed");
                        }
                    });
+}
+
+bool HostTraceWorker::ParseHostCpuFreq()
+{
+    HostCpuFreqParser parser(hostPath_);
+    auto rawData = parser.ParseData();
+    if (parser.GetStatus() == ParserStatus::ERROR)
+    {
+        return false;
+    }
+    HostCpuFreqDumper dumper(hostPath_);
+    if (rawData.empty())
+    {
+        INFO("Host cpu freq data does not exist or is empty");
+        return true;
+    }
+    return dumper.DumpData(rawData);
 }
 
 bool HostTraceWorker::ParseHostNetworkUsage()

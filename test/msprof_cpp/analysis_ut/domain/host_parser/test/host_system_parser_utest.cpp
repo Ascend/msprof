@@ -153,8 +153,8 @@ TEST_F(HostSystemParserUTest, ParseHostNetworkUsageWithoutNetCard)
 
 TEST_F(HostSystemParserUTest, ParseHostNetworkUsageResetsStatePerSlice)
 {
-    const auto hostDir = PrepareProf("network_multi_slice", R"([{"netCardName": "eth0", "speed": 1000}])",
-                                     "1000000000");
+    const auto hostDir =
+        PrepareProf("network_multi_slice", R"([{"netCardName": "eth0", "speed": 1000}])", "1000000000");
     WriteData(hostDir, "host_network.data.slice_0",
               "time 1000000000\n"
               "eth0: 100 1 0 0 0 0 0 0 200 2 0\n"
@@ -185,9 +185,9 @@ TEST_F(HostSystemParserUTest, ParseHostNetworkUsageUsesTotalInterfaceSpeed)
 {
     // Two NICs with different speeds: usage must use the total capacity, so the line order (ethB then
     // ethA) cannot change the result.
-    const auto hostDir = PrepareProf(
-        "network_total_speed",
-        R"([{"netCardName": "ethA", "speed": 1000}, {"netCardName": "ethB", "speed": 100}])", "1000000000");
+    const auto hostDir =
+        PrepareProf("network_total_speed",
+                    R"([{"netCardName": "ethA", "speed": 1000}, {"netCardName": "ethB", "speed": 100}])", "1000000000");
     WriteData(hostDir, "host_network.data.slice_0",
               "time 1000000000\n"
               "ethB: 0 1 0 0 0 0 0 0 0 2 0\n"
@@ -212,8 +212,7 @@ TEST_F(HostSystemParserUTest, ParseHostNetworkUsageZeroSpeedProducesNoRecord)
 {
     // A NIC whose speed is unknown (0) cannot contribute to a ratio: the sample is skipped instead of
     // dividing by a zero capacity.
-    const auto hostDir = PrepareProf("network_zero_speed", R"([{"netCardName": "eth0", "speed": 0}])",
-                                     "1000000000");
+    const auto hostDir = PrepareProf("network_zero_speed", R"([{"netCardName": "eth0", "speed": 0}])", "1000000000");
     WriteData(hostDir, "host_network.data.slice_0",
               "time 1000000000\n"
               "eth0: 100 1 0 0 0 0 0 0 200 2 0\n"
@@ -229,8 +228,8 @@ TEST_F(HostSystemParserUTest, ParseHostNetworkUsageZeroSpeedProducesNoRecord)
 
 TEST_F(HostSystemParserUTest, ParseHostNetworkUsageReadsLaterSliceWhenFirstSliceEmpty)
 {
-    const auto hostDir = PrepareProf("network_empty_first_slice", R"([{"netCardName": "eth0", "speed": 1000}])",
-                                     "1000000000");
+    const auto hostDir =
+        PrepareProf("network_empty_first_slice", R"([{"netCardName": "eth0", "speed": 1000}])", "1000000000");
     WriteData(hostDir, "host_network.data.slice_0", "");
     WriteData(hostDir, "host_network.data.slice_1",
               "time 1000000000\n"
@@ -252,8 +251,7 @@ TEST_F(HostSystemParserUTest, ParseOsRuntimeStatistic)
     WriteData(hostDir, "host_syscall.data.slice_0",
               "1001.500000 ( 0.200 ms): python3/1234 read(fd=3)\n"
               "1001.600000 ( 0.300 ms): python3/1234 pthread_cond_wait(cond=0x1)\n");
-    WriteData(hostDir, "host_pthreadcall.data.slice_0",
-              "[pid 1234] 1002.000000 python->futex 0x1 0 <0.010>\n");
+    WriteData(hostDir, "host_pthreadcall.data.slice_0", "[pid 1234] 1002.000000 python->futex 0x1 0 <0.010>\n");
     ASSERT_TRUE(LoadContext(hostDir));
 
     OsRuntimeStatisticParser parser(hostDir);
@@ -322,8 +320,7 @@ TEST_F(HostSystemParserUTest, ParseOsRuntimeStatisticWithUnsupportedLine)
 TEST_F(HostSystemParserUTest, ParseOsRuntimeStatisticKeepsCallWithSpaceInArguments)
 {
     const auto hostDir = PrepareProf("osrt_space_arg", "[]", "1000000000");
-    WriteData(hostDir, "host_syscall.data.slice_0",
-              "1001.500000 ( 0.200 ms): python3/1234 write(fd=3, buf=\"a b\")\n");
+    WriteData(hostDir, "host_syscall.data.slice_0", "1001.500000 ( 0.200 ms): python3/1234 write(fd=3, buf=\"a b\")\n");
 
     ASSERT_TRUE(LoadContext(hostDir));
     OsRuntimeStatisticParser parser(hostDir);
@@ -333,4 +330,37 @@ TEST_F(HostSystemParserUTest, ParseOsRuntimeStatisticKeepsCallWithSpaceInArgumen
     EXPECT_EQ(data[0]->comm, "python3");
     EXPECT_EQ(data[0]->pid, 1234U);
     EXPECT_EQ(data[0]->tid, 1234U);
+}
+
+TEST_F(HostSystemParserUTest, ParseHostNetworkUsageSortsSlicesNumerically)
+{
+    const auto hostDir =
+        PrepareProf("network_slice_order", R"([{"netCardName": "eth0", "speed": 1000}])", "1000000000");
+    WriteData(hostDir, "host_network.data.slice_2",
+              "time 1000000000\neth0: 100 1 0 0 0 0 0 0 200 2 0\n"
+              "time 2000000000\neth0: 300 1 0 0 0 0 0 0 400 2 0\n");
+    WriteData(hostDir, "host_network.data.slice_10",
+              "time 5000000000\neth0: 100 1 0 0 0 0 0 0 200 2 0\n"
+              "time 6000000000\neth0: 300 1 0 0 0 0 0 0 400 2 0\n");
+    ASSERT_TRUE(LoadContext(hostDir));
+
+    HostNetworkUsageParser parser(hostDir);
+    auto data = parser.ParseData<HostNetworkUsageRaw>();
+    ASSERT_EQ(data.size(), 2U);
+    EXPECT_DOUBLE_EQ(data[0]->startTime, 1e9);
+    EXPECT_DOUBLE_EQ(data[1]->startTime, 5e9);
+}
+
+TEST_F(HostSystemParserUTest, ParseOsRuntimeStatisticSortsSlicesNumerically)
+{
+    const auto hostDir = PrepareProf("osrt_slice_order", "[]", "1000000000");
+    WriteData(hostDir, "host_syscall.data.slice_2", "1001.500000 ( 0.200 ms): python3/1234 read(fd=3)\n");
+    WriteData(hostDir, "host_syscall.data.slice_10", "1003.500000 ( 0.200 ms): python3/1234 read(fd=4)\n");
+    ASSERT_TRUE(LoadContext(hostDir));
+
+    OsRuntimeStatisticParser parser(hostDir);
+    auto data = parser.ParseData<HostRuntimeApiRaw>();
+    ASSERT_EQ(data.size(), 2U);
+    EXPECT_DOUBLE_EQ(data[0]->startTime, 1001.5 * 1e6);
+    EXPECT_DOUBLE_EQ(data[1]->startTime, 1003.5 * 1e6);
 }

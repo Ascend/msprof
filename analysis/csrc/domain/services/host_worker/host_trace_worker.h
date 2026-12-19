@@ -77,6 +77,7 @@ class HostTraceWorker
     void DumpGeLogicStream(ThreadPool &pool, const std::shared_ptr<EventGrouper> &grouper);
     void DumpModelName(ThreadPool &pool, const std::shared_ptr<EventGrouper> &grouper);
     void DumpHostSystemProfileData(ThreadPool &pool);
+    bool ParseHostCpuFreq();
     bool ParseHostNetworkUsage();
     bool ParseOsRuntimeStatistic();
     void DumpCcuAddInfo(ThreadPool &pool, const std::shared_ptr<EventGrouper> &grouper);

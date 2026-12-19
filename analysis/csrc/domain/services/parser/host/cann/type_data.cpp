@@ -18,6 +18,7 @@
 
 #include "type_data.h"
 
+#include "analysis/csrc/domain/services/parser/host/text_base_parser.h"
 #include "analysis/csrc/infrastructure/dfx/error_code.h"
 #include "analysis/csrc/infrastructure/dfx/log.h"
 #include "analysis/csrc/infrastructure/utils/utils.h"
@@ -69,58 +70,84 @@ std::string TypeData::Get(uint16_t level, uint64_t type)
 
 std::unordered_map<uint16_t, std::unordered_map<uint64_t, std::string>> &TypeData::GetAll() { return typeData_; }
 
-bool TypeData::ReadFiles(const std::vector<std::string> &files)
+class TypeInfoTextParser final : public LineTextParser<TypeData>
 {
-    const int expectTokenSize = 2;       // 2代表：前后的key和value
-    const int expectInnerTokenSize = 2;  // 2代表_前后的level和type
-    for (auto &file : files)
+   public:
+    TypeInfoTextParser(const std::vector<std::string> &files, TypeData &data)
+        : LineTextParser("TypeInfoTextParser", files), data_(data)
     {
-        FileReader reader(file);
-        std::vector<std::string> text;
-        auto status = reader.ReadText(text);
-        if (status != ANALYSIS_OK)
+    }
+
+   protected:
+    void BeginFile(const std::string &path) override { pending_.clear(); }
+
+    ParserStatus ParseLine(const std::string &line, size_t lineNo, TypeData &output) override
+    {
+        const int expectTokenSize = 2;
+        const int expectInnerTokenSize = 2;
+        const auto tokens = Utils::Split(line, ":", 1);
+        if (tokens.size() != expectTokenSize)
         {
-            ERROR("Read txt from % error", file);
-            return false;
+            ERROR("Found illegal type line: %", line);
+            return ParserStatus::SUCCESS;
         }
-        for (const auto &line : text)
+        const auto typeTokens = Utils::Split(tokens[0], "_");
+        if (typeTokens.size() != expectInnerTokenSize)
         {
-            const int splitPosition = 1;
-            auto tokens = Utils::Split(line, ":", splitPosition);
-            if (tokens.size() != expectTokenSize)
-            {
-                ERROR("Found illegal type line: %", line);
-                continue;
-            }
-            auto typeTokens = Utils::Split(tokens[0], "_");
-            if (typeTokens.size() != expectInnerTokenSize)
-            {
-                ERROR("Found illegal type key: %", tokens[0]);
-                continue;
-            }
-            uint16_t level = 0;
-            uint64_t type = 0;
-            status = Utils::StrToU16(level, typeTokens[0]);
-            if (status != ANALYSIS_OK)
-            {
-                ERROR("Convert str % to uint16 error", typeTokens[0]);
-                continue;
-            }
-            status = Utils::StrToU64(type, typeTokens[1]);
-            if (status != ANALYSIS_OK)
-            {
-                ERROR("Convert str % to uint64 error", typeTokens[1]);
-                continue;
-            }
-            if (typeData_.find(level) != typeData_.end() and typeData_[level].find(type) != typeData_[level].end())
-            {
-                // 采集侧修复后该行变为ERROR
-                WARN("Duplicate type found level: %, type: %", level, type);
-            }
-            typeData_[level][type] = tokens[1];
+            ERROR("Found illegal type key: %", tokens[0]);
+            return ParserStatus::SUCCESS;
+        }
+        uint16_t level = 0;
+        uint64_t type = 0;
+        if (Utils::StrToU16(level, typeTokens[0]) != ANALYSIS_OK)
+        {
+            ERROR("Convert str % to uint16 error", typeTokens[0]);
+            return ParserStatus::SUCCESS;
+        }
+        if (Utils::StrToU64(type, typeTokens[1]) != ANALYSIS_OK)
+        {
+            ERROR("Convert str % to uint64 error", typeTokens[1]);
+            return ParserStatus::SUCCESS;
+        }
+        const bool duplicateInFile =
+            pending_.find(level) != pending_.end() && pending_[level].find(type) != pending_[level].end();
+        const bool duplicateInData = data_.typeData_.find(level) != data_.typeData_.end() &&
+                                     data_.typeData_[level].find(type) != data_.typeData_[level].end();
+        if (duplicateInFile || duplicateInData)
+        {
+            WARN("Duplicate type found level: %, type: %", level, type);
+        }
+        pending_[level][type] = tokens[1];
+        return ParserStatus::SUCCESS;
+    }
+
+    ParserStatus EndFile(const std::string &path, size_t lineCount, TypeData &output) override
+    {
+        data_.Merge(pending_);
+        pending_.clear();
+        return ParserStatus::SUCCESS;
+    }
+
+   private:
+    TypeData &data_;
+    std::unordered_map<uint16_t, std::unordered_map<uint64_t, std::string>> pending_;
+};
+
+void TypeData::Merge(const std::unordered_map<uint16_t, std::unordered_map<uint64_t, std::string>> &entries)
+{
+    for (const auto &levelEntry : entries)
+    {
+        for (const auto &typeEntry : levelEntry.second)
+        {
+            typeData_[levelEntry.first][typeEntry.first] = typeEntry.second;
         }
     }
-    return true;
+}
+
+bool TypeData::ReadFiles(const std::vector<std::string> &files)
+{
+    TypeInfoTextParser parser(files, *this);
+    return parser.Run(*this) != ParserStatus::ERROR;
 }
 
 void TypeData::Clear() const { typeData_.clear(); }

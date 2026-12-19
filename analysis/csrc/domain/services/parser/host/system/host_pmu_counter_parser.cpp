@@ -13,7 +13,7 @@
  * MERCHANTABILITY OR FIT FOR A PARTICULAR PURPOSE.
  * See the Mulan PSL v2 for more details.
  * -------------------------------------------------------------------------*/
-#include "analysis/csrc/domain/services/parser/host_pmu/include/host_pmu_counter_parser.h"
+#include "analysis/csrc/domain/services/parser/host/system/host_pmu_counter_parser.h"
 
 #include <algorithm>
 #include <cstring>
@@ -24,7 +24,6 @@
 #include <utility>
 #include <vector>
 
-#include "analysis/csrc/domain/services/parser/host/chunk_generator.h"
 #include "analysis/csrc/infrastructure/dfx/error_code.h"
 #include "analysis/csrc/infrastructure/utils/file.h"
 #include "analysis/csrc/infrastructure/utils/utils.h"
@@ -70,40 +69,35 @@ std::string UnitOf(const std::string &name, PmuCounterSource source)
     }
     return UNIT_UNKNOWN;
 }
-std::vector<std::string> CollectDataFiles(const std::string &dirPath)
+std::string ResolvePmuDir(const std::string &path)
 {
-    std::vector<std::string> files =
-        Utils::File::GetOriginData(dirPath, std::vector<std::string>{PMU_FILE_PREFIX}, std::vector<std::string>());
-    files.erase(std::remove_if(files.begin(), files.end(),
-                               [](const std::string &file) { return !Utils::EndsWith(file, PMU_DATA_SUFFIX); }),
-                files.end());
-    std::sort(files.begin(), files.end());
-    return files;
+    std::string dirPath = Utils::File::PathJoin({path, PMU_HOST_SUB_DIR});
+    if (Utils::File::CheckDir(dirPath, false))
+    {
+        return dirPath;
+    }
+    dirPath = Utils::File::PathJoin({path, PMU_FLAT_SUB_DIR});
+    if (Utils::File::CheckDir(dirPath, false))
+    {
+        return dirPath;
+    }
+    return {};
 }
 }  // namespace
 
-void HostPmuCounterParser::Init()
+HostPmuCounterParser::HostPmuCounterParser(const std::string &path, const std::string &parserName)
+    : FileTextParser<PmuBundles>(parserName, ResolvePmuDir(path), {PMU_FILE_PREFIX}, {},
+                                 [](std::vector<std::string> &files)
+                                 {
+                                     files.erase(std::remove_if(files.begin(), files.end(), [](const std::string &file)
+                                                                { return !Utils::EndsWith(file, PMU_DATA_SUFFIX); }),
+                                                 files.end());
+                                     std::sort(files.begin(), files.end());
+                                 })
 {
-    std::string dirPath = Utils::File::PathJoin({path_, PMU_HOST_SUB_DIR});
-    bool dirFound = Utils::File::CheckDir(dirPath, false);
-    if (!dirFound)
-    {
-        dirPath = Utils::File::PathJoin({path_, PMU_FLAT_SUB_DIR});
-        dirFound = Utils::File::CheckDir(dirPath, false);
-    }
-    if (dirFound)
-    {
-        dataFiles_ = CollectDataFiles(dirPath);
-    }
-    if (dataFiles_.empty())
-    {
-        MAKE_SHARED_RETURN_VOID(chunkProducer_, ChunkGenerator, 0, std::string(), std::vector<std::string>(),
-                                ChunkMode::TEXT);
-        return;
-    }
-    MAKE_SHARED_RETURN_VOID(chunkProducer_, ChunkGenerator, 0, dataFiles_.front(), std::vector<std::string>(),
-                            ChunkMode::TEXT);
 }
+
+void HostPmuCounterParser::Init() {}
 
 bool HostPmuCounterParser::ParseHeaderLine(const std::string &path, const std::string &line, std::string &errorMsg)
 {
@@ -274,8 +268,8 @@ bool HostPmuCounterParser::ParseDataLine(const std::string &path, size_t lineNo,
     return true;
 }
 
-bool HostPmuCounterParser::ParseLine(const std::string &path, size_t lineNo, const std::string &line,
-                                     PmuCounterBundle &bundle, std::string &errorMsg)
+bool HostPmuCounterParser::DecodeLine(const std::string &path, size_t lineNo, const std::string &line,
+                                      PmuCounterBundle &bundle, std::string &errorMsg)
 {
     // An empty file arrives as a single blank line. Report it as empty rather than as a version
     // mismatch, so "no data" stays distinguishable from "wrong format".
@@ -373,69 +367,45 @@ bool HostPmuCounterParser::FinishFile(const std::string &path, size_t lineNo, Pm
     return true;
 }
 
-int HostPmuCounterParser::ProduceData()
-{
-    if (dataFiles_.empty())
-    {
-        return ANALYSIS_OK;
-    }
-    if (!Utils::Reserve(bundles_, dataFiles_.size()))
-    {
-        ERROR("%: Reserve data failed", parserName_);
-        return ANALYSIS_ERROR;
-    }
-    for (size_t i = 0; i < dataFiles_.size(); ++i)
-    {
-        // 第一个文件复用基类已构建并读取完成的 producer，其余文件各建一个实例。
-        if (i == 0)
-        {
-            ParseFile(dataFiles_[i], *chunkProducer_);
-            continue;
-        }
-        ChunkGenerator producer(0, dataFiles_[i], {}, ChunkMode::TEXT);
-        if (producer.ReadChunk() != ANALYSIS_OK)
-        {
-            ERROR("%: read file % failed", parserName_, dataFiles_[i]);
-            continue;
-        }
-        ParseFile(dataFiles_[i], producer);
-    }
-    return ANALYSIS_OK;
-}
-
-void HostPmuCounterParser::ParseFile(const std::string &file, ChunkGenerator &producer)
+ParserStatus HostPmuCounterParser::ParseFile(const std::string &path, const std::vector<std::string> &lines,
+                                             PmuBundles &output)
 {
     auto bundle = std::make_shared<PmuCounterBundle>();
-    size_t lineNo = 0;
-    while (!producer.Empty())
+    errorMsg_.clear();
+    for (size_t index = 0; index < lines.size(); ++index)
     {
-        std::unique_ptr<char[]> chunk(producer.Pop());
-        if (chunk == nullptr)
+        if (!DecodeLine(path, index + 1, lines[index], *bundle, errorMsg_))
         {
-            ERROR("%: Pop chunk failed.", parserName_);
-            return;
-        }
-        ++lineNo;
-        if (!ParseLine(file, lineNo, std::string(chunk.get()), *bundle, errorMsg_))
-        {
-            // 整个文件丢弃：reader 与 writer 对格式的理解已经不一致，同文件剩余行不可信。
             ERROR("%: %, file skipped.", parserName_, errorMsg_);
-            return;
+            return ParserStatus::SKIP_FILE;
         }
     }
-    if (FinishFile(file, lineNo, *bundle, errorMsg_))
-    {
-        bundles_.emplace_back(std::move(bundle));
-    }
-    else
+    if (!FinishFile(path, lines.size(), *bundle, errorMsg_))
     {
         ERROR("%: %, file skipped.", parserName_, errorMsg_);
+        return ParserStatus::SKIP_FILE;
     }
+    output.emplace_back(std::move(bundle));
+    return ParserStatus::SUCCESS;
+}
+
+void HostPmuCounterParser::ParseAll()
+{
+    bundles_.clear();
+    PmuBundles parsed;
+    status_ = Run(parsed);
+    if (status_ == ParserStatus::ERROR)
+    {
+        bundles_.clear();
+        return;
+    }
+    bundles_ = std::move(parsed);
 }
 
 template <>
-std::vector<std::shared_ptr<PmuCounterBundle>> HostPmuCounterParser::GetData()
+std::vector<std::shared_ptr<PmuCounterBundle>> HostPmuCounterParser::ParseData<PmuCounterBundle>()
 {
+    ParseAll();
     return bundles_;
 }
 }  // namespace Domain

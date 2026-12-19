@@ -18,12 +18,14 @@
 
 #include "analysis/csrc/domain/services/parser/host/system/os_runtime_statistic_parser.h"
 
+#include <algorithm>
 #include <cctype>
-#include <chrono>
 #include <sstream>
 #include <unordered_set>
+#include <utility>
 
 #include "analysis/csrc/domain/services/environment/context.h"
+#include "analysis/csrc/domain/services/parser/host/text_base_parser.h"
 #include "analysis/csrc/infrastructure/dfx/error_code.h"
 #include "analysis/csrc/infrastructure/dfx/log.h"
 #include "analysis/csrc/infrastructure/utils/file.h"
@@ -41,6 +43,7 @@ using namespace Analysis::Utils;
 using namespace Analysis::Domain::Environment;
 namespace
 {
+const std::string PARSER_NAME = "OsRuntimeStatisticParser";
 const std::string DATA_DIR = "data";
 // Collected slices may be archived next to the raw text, the archive must not be parsed as slice text.
 const std::string ZIP_SUFFIX = ".zip";
@@ -279,52 +282,57 @@ std::string SubBefore(const std::string &text, char separator)
     return pos == std::string::npos ? text : text.substr(0, pos);
 }
 
-}  // namespace
-
-OsRuntimeStatisticParser::OsRuntimeStatisticParser(const std::string &profPath)
-    : BaseParser(File::PathJoin({profPath, DATA_DIR}), "OsRuntimeStatisticParser"), profPath_(profPath)
+// Reuse the shared context: the pid comes from info.json and the collection start on the
+// monotonic clock from start_info. The record is refreshed on every parse call.
+void LoadContext(const std::string &profPath, HostRuntimeRows &rows)
 {
-    files_ = File::GetOriginDataBySliceNum(path_, filePrefix_, {"done", "complete", ZIP_SUFFIX});
-    // Start from an empty producer so ParseData can reach ProduceData; every file gets its own
-    // producer in the loop below.
-    MAKE_SHARED_NO_OPERATION(chunkProducer_, ChunkGenerator, 0, path_, std::vector<std::string>(), ChunkMode::TEXT);
-}
-
-template <>
-std::vector<std::shared_ptr<HostRuntimeApiRaw>> OsRuntimeStatisticParser::GetData()
-{
-    return apiData_;
-}
-
-void OsRuntimeStatisticParser::LoadContext()
-{
-    // Reuse the shared context: the pid comes from info.json and the collection start on the
-    // monotonic clock from start_info.
-    const std::string profPath = File::ParentPath(profPath_);
-    pid_ = Context::GetInstance().GetPidFromInfoJson(Analysis::Common::HOST_ID, profPath);
+    const std::string hostDir = File::ParentPath(profPath);
+    rows.pid = Context::GetInstance().GetPidFromInfoJson(Analysis::Common::HOST_ID, hostDir);
     Utils::ProfTimeRecord record;
-    if (!Context::GetInstance().GetProfTimeRecordInfo(record, profPath, Analysis::Common::HOST_ID))
+    if (!Context::GetInstance().GetProfTimeRecordInfo(record, hostDir, Analysis::Common::HOST_ID))
     {
         WARN("Os runtime statistic parser can not get the collection start time, perf gap time is 0.");
         return;
     }
-    collectionRawTimeNs_ = static_cast<double>(record.baseTimeNs);
+    rows.collectionRawTimeNs = static_cast<double>(record.baseTimeNs);
     // Collected duration, used to drop calls truncated by the collection end.
     if (record.startTimeNs != UINT64_MAX && record.endTimeNs > record.startTimeNs)
     {
-        collectionDurationSec_ = static_cast<double>(record.endTimeNs - record.startTimeNs) / NS_TIME_RATE;
+        rows.collectionDurationSec = static_cast<double>(record.endTimeNs - record.startTimeNs) / NS_TIME_RATE;
     }
+}
+
+}  // namespace
+
+ParserStatus OsRuntimeStatisticParser::ParseLine(const std::string &line, size_t lineNo, HostRuntimeRows &output)
+{
+    rows_ = &output;
+    std::string text = line;
+    if (!text.empty() && text.back() == '\r')
+    {
+        text.pop_back();
+    }
+    const std::string trimmed = Trim(text);
+    if (trimmed.compare(0, PTHREAD_LINE_HEAD.size(), PTHREAD_LINE_HEAD) == 0)
+    {
+        ParsePthreadLine(trimmed);
+    }
+    else
+    {
+        ParseSyscallLine(trimmed);
+    }
+    return ParserStatus::SUCCESS;
 }
 
 void OsRuntimeStatisticParser::UpdateGapTime(double startTimeUs, bool isPthread)
 {
-    bool &inited = isPthread ? pthreadGapInited_ : perfGapInited_;
-    double &gapTimeUs = isPthread ? pthreadGapUs_ : perfGapUs_;
-    if (inited || collectionRawTimeNs_ < 0)
+    bool &inited = isPthread ? rows_->pthreadGapInited : rows_->perfGapInited;
+    double &gapTimeUs = isPthread ? rows_->pthreadGapUs : rows_->perfGapUs;
+    if (inited || rows_->collectionRawTimeNs < 0)
     {
         return;
     }
-    gapTimeUs = startTimeUs - collectionRawTimeNs_ / USTONS;
+    gapTimeUs = startTimeUs - rows_->collectionRawTimeNs / USTONS;
     inited = true;
 }
 
@@ -335,7 +343,7 @@ void OsRuntimeStatisticParser::AppendRecord(const std::string &comm, uint64_t ti
     std::shared_ptr<HostRuntimeApiRaw> record;
     MAKE_SHARED0_RETURN_VOID(record, HostRuntimeApiRaw);
     record->comm = comm;
-    record->pid = pid_;
+    record->pid = rows_->pid;
     record->tid = tid;
     record->name = apiName;
     record->startTime = startTimeNs;
@@ -343,7 +351,7 @@ void OsRuntimeStatisticParser::AppendRecord(const std::string &comm, uint64_t ti
     record->endTime = endTimeNs;
     record->transStart = transStartNs;
     record->transEnd = transEndNs;
-    apiData_.emplace_back(record);
+    rows_->apiData.emplace_back(record);
 }
 
 void OsRuntimeStatisticParser::ParseSyscallLine(const std::string &line)
@@ -374,7 +382,7 @@ void OsRuntimeStatisticParser::ParseSyscallLine(const std::string &line)
 
     std::string comm;
     std::string apiName;
-    uint64_t tid = pid_;
+    uint64_t tid = rows_->pid;
     const auto commandApi = SplitWhitespace(Trim(parts[1]));
     const auto slashPos = parts[1].find('/');
     const auto parenPos = parts[1].find('(');
@@ -399,21 +407,21 @@ void OsRuntimeStatisticParser::ParseSyscallLine(const std::string &line)
     else
     {
         comm = "*";
-        tid = pid_;
+        tid = rows_->pid;
         apiName = commandApi.empty() ? "NA" : SubBefore(commandApi[0], '(');
     }
     if (!IsSyscallName(apiName))
     {
         return;
     }
-    const double realStartUs = startUs - perfGapUs_;
+    const double realStartUs = startUs - rows_->perfGapUs;
     const double tranDurationUs = durationValue * MS_TO_US;
     const double realEndUs = realStartUs + tranDurationUs;
     const double endValue = startValue + durationValue;
     // A call that has not ended yet (end time later than now) is not saved
-    const bool durationKnown = collectionDurationSec_ >= 0.0 && collectionRawTimeNs_ >= 0.0;
-    const double elapsedSec = (realEndUs - collectionRawTimeNs_ / USTONS) / SEC_TO_US;
-    if (durationKnown && elapsedSec > collectionDurationSec_)
+    const bool durationKnown = rows_->collectionDurationSec >= 0.0 && rows_->collectionRawTimeNs >= 0.0;
+    const double elapsedSec = (realEndUs - rows_->collectionRawTimeNs / USTONS) / SEC_TO_US;
+    if (durationKnown && elapsedSec > rows_->collectionDurationSec)
     {
         return;
     }
@@ -466,7 +474,7 @@ void OsRuntimeStatisticParser::ParsePthreadLine(const std::string &line)
     }
     double startUs = startSec * SEC_TO_US;
     UpdateGapTime(startUs, true);
-    startUs -= pthreadGapUs_;
+    startUs -= rows_->pthreadGapUs;
     std::string apiName = fields[PTHREAD_API_INDEX];
     const auto arrowPos = fields[PTHREAD_EXE_INDEX].find(ARROW);
     if (arrowPos != std::string::npos)
@@ -482,50 +490,46 @@ void OsRuntimeStatisticParser::ParsePthreadLine(const std::string &line)
     AppendRecord("", tid, apiName, 0.0, durationSec * NS_TIME_RATE, 0.0, startUs * USTONS, endUs * USTONS);
 }
 
-int OsRuntimeStatisticParser::ProduceData()
+OsRuntimeStatisticParser::OsRuntimeStatisticParser(const std::string &profPath)
+    : LineTextParser("OsRuntimeStatisticParser", File::PathJoin({profPath, DATA_DIR}),
+                     {"host_syscall.data.slice", "host_pthreadcall.data.slice"}, {"done", "complete", ZIP_SUFFIX},
+                     [](std::vector<std::string> &files)
+                     {
+                         std::sort(files.begin(), files.end(),
+                                   [](const std::string &lhs, const std::string &rhs)
+                                   {
+                                       const auto lhsSlice = File::GetSliceNum(lhs);
+                                       const auto rhsSlice = File::GetSliceNum(rhs);
+                                       if (lhsSlice != rhsSlice)
+                                       {
+                                           return lhsSlice < rhsSlice;
+                                       }
+                                       return File::BaseName(lhs) < File::BaseName(rhs);
+                                   });
+                     }),
+      profPath_(profPath)
 {
-    LoadContext();
-    // The time axis offsets are shared by all slices; one producer per file
-    for (const auto &file : files_)
-    {
-        MAKE_SHARED_RETURN_VALUE(chunkProducer_, ChunkGenerator, ANALYSIS_ERROR, 0, file, filePrefix_, ChunkMode::TEXT);
-        if (chunkProducer_->ReadChunk() != ANALYSIS_OK)
-        {
-            ERROR("%: Read chunk failed: %.", parserName_, file);
-            return ANALYSIS_ERROR;
-        }
-        ParseCurrentFile();
-    }
-    INFO("Os runtime statistic parser parsed % records.", apiData_.size());
-    return ANALYSIS_OK;
 }
 
-void OsRuntimeStatisticParser::ParseCurrentFile()
+template <>
+std::vector<std::shared_ptr<HostRuntimeApiRaw>> OsRuntimeStatisticParser::ParseData()
 {
-    Reserve(apiData_, apiData_.size() + chunkProducer_->Size());
-    while (!chunkProducer_->Empty())
+    status_ = ParserStatus::ERROR;
+    HostRuntimeRows rows;
+    LoadContext(profPath_, rows);
+    status_ = Run(rows);
+    if (status_ == ParserStatus::ERROR)
     {
-        std::unique_ptr<char[]> chunk(chunkProducer_->Pop());
-        if (chunk == nullptr)
-        {
-            ERROR("%: Pop chunk failed.", parserName_);
-            return;
-        }
-        std::string line(chunk.get());
-        if (!line.empty() && line.back() == '\r')
-        {
-            line.pop_back();
-        }
-        const std::string trimmed = Trim(line);
-        if (trimmed.compare(0, PTHREAD_LINE_HEAD.size(), PTHREAD_LINE_HEAD) == 0)
-        {
-            ParsePthreadLine(trimmed);
-        }
-        else
-        {
-            ParseSyscallLine(trimmed);
-        }
+        ERROR("%: Format data failed.", PARSER_NAME);
+        return {};
     }
+    if (rows.apiData.empty())
+    {
+        status_ = ParserStatus::NOT_EXIST;
+        return {};
+    }
+    INFO("Os runtime statistic parser parsed % records.", rows.apiData.size());
+    return rows.apiData;
 }
 }  // namespace System
 }  // namespace Host

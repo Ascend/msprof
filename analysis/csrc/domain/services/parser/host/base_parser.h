@@ -22,6 +22,7 @@
 #include <vector>
 
 #include "analysis/csrc/domain/services/parser/host/chunk_generator.h"
+#include "analysis/csrc/domain/services/parser/host/parser_status.h"
 #include "analysis/csrc/infrastructure/dfx/error_code.h"
 #include "analysis/csrc/infrastructure/dfx/log.h"
 
@@ -29,21 +30,13 @@ namespace Analysis
 {
 namespace Domain
 {
-enum class ParserStatus
-{
-    SUCCESS,
-    NOT_EXIST,
-    ERROR,
-};
-
 // 该类是数据解析的对外接口，提供接口ParseData()，解析不同类型数据并返回
 // ParseData通过shared_ptr返回数据，数据生命周期由调用者持有
 template <typename ParserType>
-class BaseParser
+class BaseParser : public ParserState
 {
    public:
-    explicit BaseParser(std::string path, std::string parserName)
-        : path_(std::move(path)), parserName_(std::move(parserName))
+    explicit BaseParser(std::string path, std::string parserName) : ParserState(std::move(path), std::move(parserName))
     {
     }
 
@@ -71,16 +64,11 @@ class BaseParser
         return static_cast<ParserType*>(this)->template GetData<T>();
     }
 
-    ParserStatus GetStatus() const { return status_; }
-
    protected:
     virtual int ProduceData() = 0;
 
    protected:
-    std::string path_;
-    std::string parserName_;
     std::shared_ptr<ChunkGenerator> chunkProducer_;
-    ParserStatus status_ = ParserStatus::NOT_EXIST;
 };  // class BaseParser
 }  // namespace Domain
 }  // namespace Analysis

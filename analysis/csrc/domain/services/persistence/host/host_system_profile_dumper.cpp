@@ -19,6 +19,9 @@
 #include "analysis/csrc/domain/services/persistence/host/host_system_profile_dumper.h"
 
 #include "analysis/csrc/infrastructure/db/include/database.h"
+#include "analysis/csrc/infrastructure/dfx/log.h"
+#include "analysis/csrc/infrastructure/utils/common_constant.h"
+#include "analysis/csrc/infrastructure/utils/file.h"
 
 namespace Analysis
 {
@@ -28,6 +31,7 @@ namespace
 {
 const std::string TABLE_NETWORK_USAGE = "NetworkUsage";
 const std::string TABLE_SYSCALL = "Syscall";
+const std::string TABLE_CPU_FREQ = "CpuFreq";
 }  // namespace
 
 HostNetworkUsageDumper::HostNetworkUsageDumper(const std::string &hostPath)
@@ -80,5 +84,12 @@ HostRuntimeApiDumper::Rows HostRuntimeApiDumper::GenerateData(
     }
     return rows;
 }
+HostCpuFreqDumper::HostCpuFreqDumper(const std::string &hostPath)
+    : BaseDumper<HostCpuFreqDumper>(hostPath, TABLE_CPU_FREQ)
+{
+    MAKE_SHARED0_NO_OPERATION(database_, Infra::HostCpuFreq);
+}
+
+HostCpuFreqDumper::Rows HostCpuFreqDumper::GenerateData(const Rows &data) { return data; }
 }  // namespace Domain
 }  // namespace Analysis

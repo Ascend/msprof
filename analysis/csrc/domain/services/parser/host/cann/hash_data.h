@@ -42,6 +42,8 @@ class HashData : public Utils::Singleton<HashData>
     std::unordered_map<uint64_t, std::string>& GetAll();
 
    private:
+    friend class HashTextParser;
+    void Merge(const std::unordered_map<uint64_t, std::string>& entries);
     bool ReadFiles(const std::vector<std::string>& files);
     mutable std::unordered_map<uint64_t, std::string> hashData_;
     std::vector<std::string> filePrefix_ = {

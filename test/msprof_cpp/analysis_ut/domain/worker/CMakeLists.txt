@@ -10,7 +10,6 @@ list(APPEND SOURCES $<TARGET_OBJECTS:utobj_analysis_csrc_domain_services_adapter
 list(APPEND SOURCES $<TARGET_OBJECTS:utobj_analysis_csrc_domain_entities_tree>)
 list(APPEND SOURCES $<TARGET_OBJECTS:utobj_analysis_csrc_domain_services_environment>)
 list(APPEND SOURCES $<TARGET_OBJECTS:utobj_analysis_csrc_domain_services_persistence_host>)
-list(APPEND SOURCES $<TARGET_OBJECTS:utobj_analysis_csrc_domain_services_parser_host_pmu>)
 # host dumper 会把落库行发布到数据中心（DataInventory::Store/InputToData），需要补链接该对象库
 list(APPEND SOURCES $<TARGET_OBJECTS:utobj_analysis_csrc_infrastructure_data_inventory>)
 aux_source_directory(${TOP_DIR}/test/msprof_cpp/analysis_ut/domain/worker/test SOURCES)

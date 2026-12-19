@@ -18,6 +18,7 @@
 
 #include "hash_data.h"
 
+#include "analysis/csrc/domain/services/parser/host/text_base_parser.h"
 #include "analysis/csrc/infrastructure/dfx/error_code.h"
 #include "analysis/csrc/infrastructure/dfx/log.h"
 #include "analysis/csrc/infrastructure/utils/utils.h"
@@ -56,45 +57,64 @@ std::string HashData::Get(uint64_t hash)
 
 std::unordered_map<uint64_t, std::string> &HashData::GetAll() { return hashData_; }
 
+class HashTextParser final : public LineTextParser<HashData>
+{
+   public:
+    HashTextParser(const std::vector<std::string> &files, HashData &data)
+        : LineTextParser("HashTextParser", files), data_(data)
+    {
+    }
+
+   protected:
+    void BeginFile(const std::string &path) override { pending_.clear(); }
+
+    ParserStatus ParseLine(const std::string &line, size_t lineNo, HashData &output) override
+    {
+        const int expectTokenSize = 2;
+        const auto tokens = Utils::Split(line, ":", 1);
+        if (tokens.size() != expectTokenSize)
+        {
+            ERROR("Found illegal hash line: %", line);
+            return ParserStatus::SUCCESS;
+        }
+        uint64_t key = 0;
+        if (Utils::StrToU64(key, tokens[0]) != ANALYSIS_OK)
+        {
+            ERROR("Convert str % to uint64 error", tokens[0]);
+            return ParserStatus::SUCCESS;
+        }
+        if (pending_.find(key) != pending_.end() || data_.hashData_.find(key) != data_.hashData_.end())
+        {
+            WARN("Duplicate hash found key: %", key);
+        }
+        pending_[key] = tokens[1];
+        return ParserStatus::SUCCESS;
+    }
+
+    ParserStatus EndFile(const std::string &path, size_t lineCount, HashData &output) override
+    {
+        data_.Merge(pending_);
+        pending_.clear();
+        return ParserStatus::SUCCESS;
+    }
+
+   private:
+    HashData &data_;
+    std::unordered_map<uint64_t, std::string> pending_;
+};
+
+void HashData::Merge(const std::unordered_map<uint64_t, std::string> &entries)
+{
+    for (const auto &entry : entries)
+    {
+        hashData_[entry.first] = entry.second;
+    }
+}
+
 bool HashData::ReadFiles(const std::vector<std::string> &files)
 {
-    const int expectTokenSize = 2;  // 2代表：前后的key和value
-    for (auto &file : files)
-    {
-        FileReader reader(file);
-        std::vector<std::string> text;
-        auto status = reader.ReadText(text);
-        if (status != ANALYSIS_OK)
-        {
-            ERROR("Read txt from % error", file);
-            return false;
-        }
-        for (const auto &line : text)
-        {
-            const int splitPosition = 1;
-            auto tokens = Utils::Split(line, ":", splitPosition);
-            if (tokens.size() != expectTokenSize)
-            {
-                ERROR("Found illegal hash line: %", line);
-                continue;
-            }
-
-            uint64_t key = 0;
-            status = Utils::StrToU64(key, tokens[0]);
-            if (status != ANALYSIS_OK)
-            {
-                ERROR("Convert str % to uint64 error", tokens[0]);
-                continue;
-            }
-            if (hashData_.find(key) != hashData_.end())
-            {
-                // 采集侧修复后该行变为ERROR
-                WARN("Duplicate hash found key: %", key);
-            }
-            hashData_[key] = tokens[1];
-        }
-    }
-    return true;
+    HashTextParser parser(files, *this);
+    return parser.Run(*this) != ParserStatus::ERROR;
 }
 
 void HashData::Clear() const { hashData_.clear(); }

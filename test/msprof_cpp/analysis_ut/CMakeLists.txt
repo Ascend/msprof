@@ -146,8 +146,6 @@ file(GLOB utobj_analysis_csrc_domain_services_parser_host_system_SRCS "${TOP_DIR
 add_library(utobj_analysis_csrc_domain_services_parser_host_system OBJECT ${utobj_analysis_csrc_domain_services_parser_host_system_SRCS})
 file(GLOB utobj_analysis_csrc_domain_services_parser_dvpp_SRCS "${TOP_DIR}/analysis/csrc/domain/services/parser/dvpp/*.cpp")
 add_library(utobj_analysis_csrc_domain_services_parser_dvpp OBJECT ${utobj_analysis_csrc_domain_services_parser_dvpp_SRCS})
-file(GLOB utobj_analysis_csrc_domain_services_parser_host_pmu_SRCS "${TOP_DIR}/analysis/csrc/domain/services/parser/host_pmu/*.cpp")
-add_library(utobj_analysis_csrc_domain_services_parser_host_pmu OBJECT ${utobj_analysis_csrc_domain_services_parser_host_pmu_SRCS})
 file(GLOB utobj_analysis_csrc_domain_services_parser_l2_cache_SRCS "${TOP_DIR}/analysis/csrc/domain/services/parser/l2_cache/*.cpp")
 add_library(utobj_analysis_csrc_domain_services_parser_l2_cache OBJECT ${utobj_analysis_csrc_domain_services_parser_l2_cache_SRCS})
 file(GLOB utobj_analysis_csrc_domain_services_parser_llc_SRCS "${TOP_DIR}/analysis/csrc/domain/services/parser/llc/*.cpp")
