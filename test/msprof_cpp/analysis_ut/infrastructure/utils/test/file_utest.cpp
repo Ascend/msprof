@@ -648,3 +648,39 @@ TEST_F(FileUTest, TestSortFilesByAgingANdSliceNumShouldReturnSortedFilesWhenInpu
         EXPECT_EQ(newFiles[i], expectFiles[i]);
     }
 }
+
+TEST_F(FileUTest, TestFileReaderSeekAndReadBytes)
+{
+    const std::string testPath = "test_seek_read_bytes.bin";
+    {
+        std::ofstream out(testPath, std::ios::out | std::ios::binary | std::ios::trunc);
+        ASSERT_TRUE(out.is_open());
+        const std::string payload = "0123456789";
+        out.write(payload.data(), static_cast<std::streamsize>(payload.size()));
+    }
+
+    FileReader unopened;
+    uint8_t buf[8] = {};
+    size_t bytesRead = 99;
+    EXPECT_FALSE(unopened.Seek(0));
+    EXPECT_FALSE(unopened.ReadBytes(buf, sizeof(buf), bytesRead));
+    EXPECT_EQ(bytesRead, 0U);
+
+    FileReader reader(testPath, std::ios::in | std::ios::binary);
+    ASSERT_TRUE(reader.IsOpen());
+    EXPECT_TRUE(reader.ReadBytes(nullptr, 0, bytesRead));
+    EXPECT_EQ(bytesRead, 0U);
+    EXPECT_FALSE(reader.ReadBytes(nullptr, 4, bytesRead));
+    EXPECT_FALSE(reader.Seek(static_cast<uint64_t>(std::numeric_limits<std::streamoff>::max()) + 1ULL));
+
+    ASSERT_TRUE(reader.Seek(3));
+    ASSERT_TRUE(reader.ReadBytes(buf, 4, bytesRead));
+    EXPECT_EQ(bytesRead, 4U);
+    EXPECT_EQ(std::string(reinterpret_cast<char *>(buf), bytesRead), "3456");
+
+    ASSERT_TRUE(reader.ReadBytes(buf, 8, bytesRead));
+    EXPECT_EQ(bytesRead, 3U);
+    EXPECT_EQ(std::string(reinterpret_cast<char *>(buf), bytesRead), "789");
+
+    File::DeleteFile(testPath);
+}

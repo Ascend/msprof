@@ -137,7 +137,7 @@ std::array<uint8_t, RECORD_SIZE> BuildGroupRecord(uint8_t reduceOpType, uint8_t 
 }
 }  // namespace
 
-class CcuAddInfoParserUTest : public testing::Test
+class CCUAddInfoParserUTest : public testing::Test
 {
    protected:
     void SetUp() override
@@ -156,7 +156,7 @@ class CcuAddInfoParserUTest : public testing::Test
     }
 };
 
-TEST_F(CcuAddInfoParserUTest, TestAdditionalAdapterShouldPreserveHeaderAndCcuLayouts)
+TEST_F(CCUAddInfoParserUTest, TestAdditionalAdapterShouldPreserveHeaderAndCcuLayouts)
 {
     using Analysis::Domain::Adapter::ParserAdditionalInfoAdapter;
     const std::array<std::array<uint8_t, RECORD_SIZE>, 3> raw = {
@@ -220,7 +220,7 @@ TEST_F(CcuAddInfoParserUTest, TestAdditionalAdapterShouldPreserveHeaderAndCcuLay
     }
 }
 
-TEST_F(CcuAddInfoParserUTest, TestParseShouldMatchPythonFieldContract)
+TEST_F(CCUAddInfoParserUTest, TestParseShouldMatchPythonFieldContract)
 {
     ASSERT_TRUE(WriteRecords("unaging.additional.ccu_task_info.slice_0", {BuildTaskRecord()}));
     ASSERT_TRUE(WriteRecords("unaging.additional.ccu_wait_signal_info.slice_0", {BuildWaitSignalRecord()}));
@@ -229,8 +229,8 @@ TEST_F(CcuAddInfoParserUTest, TestParseShouldMatchPythonFieldContract)
                                                                            BuildGroupRecord(13, 13),
                                                                            BuildGroupRecord(1, 2)}));
 
-    CcuInfoData data;
-    CcuAddInfoParser parser(DATA_PATH);
+    CCUInfoData data;
+    CCUAddInfoParser parser(DATA_PATH);
     ASSERT_TRUE(parser.Parse(data));
 
     ASSERT_EQ(1U, data.taskRecords.size());
@@ -279,7 +279,7 @@ TEST_F(CcuAddInfoParserUTest, TestParseShouldMatchPythonFieldContract)
     EXPECT_EQ("13", data.groupRecords[2].outputDataType);
 }
 
-TEST_F(CcuAddInfoParserUTest, TestParseShouldUseCommonAgingSortOrder)
+TEST_F(CCUAddInfoParserUTest, TestParseShouldUseCommonAgingSortOrder)
 {
     auto unaging = BuildTaskRecord();
     auto aging = BuildTaskRecord();
@@ -287,22 +287,22 @@ TEST_F(CcuAddInfoParserUTest, TestParseShouldUseCommonAgingSortOrder)
     WriteLittleEndian<uint32_t>(aging, 60, 22);
     ASSERT_TRUE(WriteRecords("unaging.additional.ccu_task_info.slice_1", {unaging}));
     ASSERT_TRUE(WriteRecords("aging.additional.ccu_task_info.slice_0", {aging}));
-    CcuInfoData data;
-    ASSERT_TRUE(CcuAddInfoParser(DATA_PATH).Parse(data));
+    CCUInfoData data;
+    ASSERT_TRUE(CCUAddInfoParser(DATA_PATH).Parse(data));
     ASSERT_EQ(2U, data.taskRecords.size());
     EXPECT_EQ(11U, data.taskRecords[0].taskId);
     EXPECT_EQ(22U, data.taskRecords[1].taskId);
 }
 
-TEST_F(CcuAddInfoParserUTest, TestParseShouldIgnoreMissingFiles)
+TEST_F(CCUAddInfoParserUTest, TestParseShouldIgnoreMissingFiles)
 {
-    CcuInfoData data;
-    CcuAddInfoParser parser(DATA_PATH);
+    CCUInfoData data;
+    CCUAddInfoParser parser(DATA_PATH);
     EXPECT_TRUE(parser.Parse(data));
     EXPECT_TRUE(data.Empty());
 }
 
-TEST_F(CcuAddInfoParserUTest, TestParseShouldConsumePrefixAcrossShortSlices)
+TEST_F(CCUAddInfoParserUTest, TestParseShouldConsumePrefixAcrossShortSlices)
 {
     const auto record = BuildTaskRecord();
     std::vector<uint8_t> bytes(7, 0xff);
@@ -319,63 +319,63 @@ TEST_F(CcuAddInfoParserUTest, TestParseShouldConsumePrefixAcrossShortSlices)
         output.write(reinterpret_cast<const char*>(bytes.data() + offsets[i]), offsets[i + 1] - offsets[i]);
         ASSERT_TRUE(output.good());
     }
-    CcuInfoData data;
-    ASSERT_TRUE(CcuAddInfoParser(DATA_PATH).Parse(data));
+    CCUInfoData data;
+    ASSERT_TRUE(CCUAddInfoParser(DATA_PATH).Parse(data));
     ASSERT_EQ(1U, data.taskRecords.size());
     EXPECT_EQ(7U, data.taskRecords[0].taskId);
     EXPECT_EQ(3U, data.completedFiles.size());
 }
 
-TEST_F(CcuAddInfoParserUTest, TestParseShouldSkipCompleteAndZipFiles)
+TEST_F(CCUAddInfoParserUTest, TestParseShouldSkipCompleteAndZipFiles)
 {
     const std::string name = "unaging.additional.ccu_task_info.slice_0";
     ASSERT_TRUE(WriteRecords(name, {BuildTaskRecord()}));
     ASSERT_TRUE(WriteRecords(name + ".complete", {}));
     ASSERT_TRUE(WriteRecords(name + ".zip", {BuildTaskRecord()}));
     ASSERT_TRUE(WriteRecords("unaging.additional.ccu_task_info.slice_invalid", {BuildTaskRecord()}));
-    CcuInfoData data;
-    ASSERT_TRUE(CcuAddInfoParser(DATA_PATH).Parse(data));
+    CCUInfoData data;
+    ASSERT_TRUE(CCUAddInfoParser(DATA_PATH).Parse(data));
     EXPECT_TRUE(data.Empty());
     EXPECT_TRUE(data.completedFiles.empty());
     EXPECT_TRUE(data.taskSourceCompleted);
     EXPECT_TRUE(data.HasInput());
 }
 
-TEST_F(CcuAddInfoParserUTest, TestPartialCompleteShouldFailWithoutPublishingPartialData)
+TEST_F(CCUAddInfoParserUTest, TestPartialCompleteShouldFailWithoutPublishingPartialData)
 {
     const std::string name = "unaging.additional.ccu_task_info.slice_0";
     ASSERT_TRUE(WriteRecords(name, {BuildTaskRecord()}));
     ASSERT_TRUE(WriteRecords(name + ".complete", {}));
     ASSERT_TRUE(WriteRecords("unaging.additional.ccu_task_info.slice_1", {BuildTaskRecord()}));
     ASSERT_TRUE(WriteRecords("unaging.additional.ccu_wait_signal_info.slice_0", {BuildWaitSignalRecord()}));
-    CcuInfoData data;
-    EXPECT_FALSE(CcuAddInfoParser(DATA_PATH).Parse(data));
+    CCUInfoData data;
+    EXPECT_FALSE(CCUAddInfoParser(DATA_PATH).Parse(data));
     EXPECT_TRUE(data.Empty());
     EXPECT_TRUE(data.completedFiles.empty());
 }
 
-TEST_F(CcuAddInfoParserUTest, TestParseShouldRejectEmptyInputFile)
+TEST_F(CCUAddInfoParserUTest, TestParseShouldRejectEmptyInputFile)
 {
     ASSERT_TRUE(WriteRecords("unaging.additional.ccu_task_info.slice_0", {}));
-    CcuInfoData data;
-    EXPECT_FALSE(CcuAddInfoParser(DATA_PATH).Parse(data));
+    CCUInfoData data;
+    EXPECT_FALSE(CCUAddInfoParser(DATA_PATH).Parse(data));
     EXPECT_TRUE(data.Empty());
 }
 
-TEST_F(CcuAddInfoParserUTest, TestLookupBatchShouldPreserveCompletedSourceMetadata)
+TEST_F(CCUAddInfoParserUTest, TestLookupBatchShouldPreserveCompletedSourceMetadata)
 {
     const std::string name = "unaging.additional.ccu_task_info.slice_0";
     ASSERT_TRUE(WriteRecords(name, {BuildTaskRecord()}));
     ASSERT_TRUE(WriteRecords(name + ".complete", {}));
-    const auto batches = CcuAddInfoParser(DATA_PATH).ParseData<CcuInfoData>();
+    const auto batches = CCUAddInfoParser(DATA_PATH).ParseData<CCUInfoData>();
     ASSERT_EQ(1U, batches.size());
     EXPECT_TRUE(batches[0]->Empty());
     EXPECT_TRUE(batches[0]->taskSourceCompleted);
 }
 
-TEST_F(CcuAddInfoParserUTest, TestLookupBatchShouldNotPublishFailedOrMissingInput)
+TEST_F(CCUAddInfoParserUTest, TestLookupBatchShouldNotPublishFailedOrMissingInput)
 {
-    EXPECT_TRUE(CcuAddInfoParser(DATA_PATH).ParseData<CcuInfoData>().empty());
+    EXPECT_TRUE(CCUAddInfoParser(DATA_PATH).ParseData<CCUInfoData>().empty());
     ASSERT_TRUE(WriteRecords("unaging.additional.ccu_task_info.slice_0", {}));
-    EXPECT_TRUE(CcuAddInfoParser(DATA_PATH).ParseData<CcuInfoData>().empty());
+    EXPECT_TRUE(CCUAddInfoParser(DATA_PATH).ParseData<CCUInfoData>().empty());
 }

@@ -1574,9 +1574,9 @@ bool SaveCCUData(DBInfo& msprofDB, const std::string& profPath)
         return true;
     }
 
-    using CcuDataFormat = std::vector<std::tuple<uint16_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t>>;
+    using CCUDataFormat = std::vector<std::tuple<uint16_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t>>;
 
-    CcuDataFormat res;
+    CCUDataFormat res;
     if (!Reserve(res, ccuData->size()))
     {
         ERROR("Reserved for CCU data failed.");

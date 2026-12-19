@@ -128,6 +128,8 @@ file(GLOB utobj_analysis_csrc_domain_services_modeling_step_trace_SRCS "${TOP_DI
 add_library(utobj_analysis_csrc_domain_services_modeling_step_trace OBJECT ${utobj_analysis_csrc_domain_services_modeling_step_trace_SRCS})
 file(GLOB utobj_analysis_csrc_domain_services_parser_SRCS "${TOP_DIR}/analysis/csrc/domain/services/parser/*.cpp")
 add_library(utobj_analysis_csrc_domain_services_parser OBJECT ${utobj_analysis_csrc_domain_services_parser_SRCS})
+file(GLOB utobj_analysis_csrc_domain_services_parser_ccu_SRCS "${TOP_DIR}/analysis/csrc/domain/services/parser/ccu/*.cpp")
+add_library(utobj_analysis_csrc_domain_services_parser_ccu OBJECT ${utobj_analysis_csrc_domain_services_parser_ccu_SRCS})
 file(GLOB utobj_analysis_csrc_domain_services_parser_aicpu_SRCS "${TOP_DIR}/analysis/csrc/domain/services/parser/aicpu/*.cpp")
 add_library(utobj_analysis_csrc_domain_services_parser_aicpu OBJECT ${utobj_analysis_csrc_domain_services_parser_aicpu_SRCS})
 file(GLOB utobj_analysis_csrc_domain_services_parser_freq_SRCS "${TOP_DIR}/analysis/csrc/domain/services/parser/freq/*.cpp")

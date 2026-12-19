@@ -116,6 +116,8 @@ class FileReader
     void Close();
     bool IsOpen() const;
     int ReadBinary(std::stringstream &ss);
+    bool Seek(uint64_t offset);
+    bool ReadBytes(uint8_t *buffer, size_t size, size_t &bytesRead);
     int ReadText(std::vector<std::string> &text);
     int ReadJson(nlohmann::json &content);
     static bool Check(const std::string &path, uint64_t maxReadFileBytes = UINT64_MAX);

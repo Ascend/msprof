@@ -22,6 +22,7 @@
 
 #include "analysis/csrc/application/summary/aicpu_assembler.h"
 #include "analysis/csrc/application/summary/api_statistic_assembler.h"
+#include "analysis/csrc/application/summary/ccu_channel_v62_summary_assembler.h"
 #include "analysis/csrc/application/summary/comm_statistic_assembler.h"
 #include "analysis/csrc/application/summary/ddr_summary_assembler.h"
 #include "analysis/csrc/application/summary/dvpp_summary_assembler.h"
@@ -109,6 +110,8 @@ std::unordered_map<std::string, AssemblerCreator> SummaryFactory::assemblerTable
      { MAKE_SHARED0_NO_OPERATION(assembler, HostNetworkUsageAssembler, PROCESSOR_NAME_NETWORK_USAGE, profPath); }},
     {PROCESSOR_NAME_OSRT_API, [](const std::string& profPath, std::shared_ptr<SummaryAssembler>& assembler)
      { MAKE_SHARED0_NO_OPERATION(assembler, OsRuntimeStatisticAssembler, PROCESSOR_NAME_OSRT_API, profPath); }},
+    {PROCESSOR_NAME_CCU_CHANNEL, [](const std::string& profPath, std::shared_ptr<SummaryAssembler>& assembler)
+     { MAKE_SHARED0_NO_OPERATION(assembler, CCUChannelV62SummaryAssembler, PROCESSOR_NAME_CCU_CHANNEL, profPath); }},
 };
 
 std::shared_ptr<SummaryAssembler> SummaryFactory::GetAssemblerByName(const std::string& processName,

@@ -52,7 +52,8 @@
     "dp": true,
     "aicpu_mi": true,
     "host_network_usage": true,
-    "os_runtime_statistic": true
+    "os_runtime_statistic": true,
+    "ccu_channel": true
   },
   "db_process": {
     "ascend_hardware": true,

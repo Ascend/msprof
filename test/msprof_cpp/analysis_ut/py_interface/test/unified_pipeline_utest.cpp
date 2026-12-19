@@ -2056,7 +2056,7 @@ TEST(UnifiedDeviceRegistrationUTest, CentralConfigurationUsesNativeTopoDefinitio
                         TOPO_NODE(DEVICE_PROCESSING, "StepTraceProcess")), trace->processDependencies.end());
     const auto* ccu = TopoNodeRegistry::Find(TOPO_NODE(DEVICE_PERSISTENCE, "CcuPersistence"));
     ASSERT_NE(ccu, nullptr);
-    EXPECT_EQ(ccu->chipIds, (std::vector<uint32_t>{CHIP_V6_1_0, CHIP_V6_1_1}));
+    EXPECT_EQ(ccu->chipIds, (std::vector<uint32_t>{CHIP_V6_1_0, CHIP_V6_1_1, CHIP_V6_2_0}));
 }
 
 TEST_F(UnifiedPipelinePlanUTest, MissingOptionalQosDoesNotFailFullParseOrHoldDeviceSlots)
@@ -2492,6 +2492,20 @@ TEST_F(UnifiedPipelinePlanUTest, LlcAndPcieNativeOwnershipKeepsChipBoundary)
             EXPECT_FALSE(TopoNodeRegistry::SupportsChip(*definition, chip));
         }
     }
+}
+
+TEST_F(UnifiedPipelinePlanUTest, V62DevicePlansChannelParserWithoutMissionParser)
+{
+    FileWriter(root + "/device_0/info.json").WriteText(nlohmann::json{{"platform_version", CHIP_V6_2_0}}.dump());
+    RuntimeProcessCollection graph;
+    TopoGraphBuilder builder;
+    ASSERT_TRUE(builder.Build(Request(2), graph));
+    const auto& keys = builder.GetRuntimeNodeKeys();
+    const auto channel = keys.at({TopoNodeStage::DEVICE_PROCESSING, "CcuChannelParser", "device_0"});
+    EXPECT_EQ(keys.count({TopoNodeStage::DEVICE_PROCESSING, "CcuMissionParser", "device_0"}), 0U);
+    const auto persistence = keys.at({TopoNodeStage::DEVICE_PERSISTENCE, "CcuPersistence", "device_0"});
+    const auto& dependencies = graph.at(persistence).processDependence;
+    EXPECT_NE(std::find(dependencies.begin(), dependencies.end(), channel), dependencies.end());
 }
 
 TEST_F(UnifiedPipelinePlanUTest, FullParseSelectsChipSpecificDefinitions)

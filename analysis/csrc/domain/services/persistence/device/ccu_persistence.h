@@ -23,7 +23,7 @@ namespace Analysis
 {
 namespace Domain
 {
-class CcuPersistence final : public Infra::Process
+class CCUPersistence final : public Infra::Process
 {
    private:
     uint32_t ProcessEntry(const Infra::Context& context) override;

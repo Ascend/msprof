@@ -35,6 +35,6 @@ class TestConfigManager(unittest.TestCase):
         config = ConfigManager.get(ConfigManager.TABLES_OPERATOR)
         self.assertEqual(len(config.items('SummaryGeMap')), 21)
         config = ConfigManager.get(ConfigManager.MSPROF_EXPORT_DATA)
-        self.assertEqual(len(config.sections()), 70)
+        self.assertEqual(len(config.sections()), 69)
         config = ConfigManager.get(ConfigManager.DATA_CALCULATOR)
         self.assertEqual(len(config.sections()), 24)

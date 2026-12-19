@@ -18,6 +18,7 @@ import json
 import os
 import sqlite3
 import struct
+from unittest import mock
 
 import pytest
 
@@ -100,13 +101,15 @@ def test_v62_binary_to_summary_and_timeline(tmp_path, monkeypatch):
         parser({tag: names}, config).ms_run()
         assert all((device / "data" / (name + ".complete")).exists() for name in names)
         parser({tag: names}, config).ms_run()
-    summary_types = {"ccu_mission_loopgroup", "ccu_mission_setckb", "ccu_channel_v62"}
+    summary_types = {"ccu_mission_loopgroup", "ccu_mission_setckb", "ccu_channel"}
     for mode, expected_types in (("summary", summary_types), ("timeline", {"ccu_mission"})):
-        selected = {
-            item["export_type"].name.lower()
-            for item in ExportCommand.EXPORT_HANDLE_MAP[mode]
-            if item["export_type"].name.startswith("CCU_") and item["handler"](str(device), 0)
-        }
+        # Cover the Python summary export path without depending on a built lib64/msprof_analysis.so.
+        with mock.patch("common_func.data_check_manager.DataCheckManager.check_export_with_so", return_value=False):
+            selected = {
+                item["export_type"].name.lower()
+                for item in ExportCommand.EXPORT_HANDLE_MAP[mode]
+                if item["export_type"].name.startswith("CCU_") and item["handler"](str(device), 0)
+            }
         assert selected == expected_types
         for data_type in selected:
             result = MsProfExportDataUtils.export_data(
@@ -123,14 +126,14 @@ def test_v62_binary_to_summary_and_timeline(tmp_path, monkeypatch):
     for name, first_column, first_value in (
         ("ccu_mission_loopgroup", "Task Id", "1"),
         ("ccu_mission_setckb", "Task Id", "2"),
-        ("ccu_channel_v62", "Channel Id", "17"),
+        ("ccu_channel", "Channel Id", "17"),
     ):
         with next((device / "summary").glob(name + "_*.csv")).open(newline="") as report:
             rows = csv.reader(report)
             header, *records = rows
         record = records[0]
         assert (header[0], record[0]) == (first_column, first_value)
-        if name == "ccu_channel_v62":
+        if name == "ccu_channel":
             assert header == ["Channel Id", "Die Id", "Timestamp(us)", "Avg Delay", "Max Delay"]
             assert record[1] == "0"
             assert record[-2:] == ["10", "20"]
@@ -188,11 +191,11 @@ def test_v62_binary_to_summary_and_timeline(tmp_path, monkeypatch):
     ("chip", "data_type"),
     [
         (ChipModel.CHIP_V6_2_0, "ccu_channel"),
-        (ChipModel.CHIP_V6_1_0, "ccu_channel_v62"),
+        (ChipModel.CHIP_V6_1_0, "ccu_channel"),
         (ChipModel.CHIP_V4_1_0, "ccu_channel"),
     ],
 )
-def test_direct_channel_export_handles_unsupported_type(tmp_path, monkeypatch, chip, data_type):
+def test_direct_channel_export_handles_empty_data(tmp_path, monkeypatch, chip, data_type):
     monkeypatch.setattr(ChipManager(), "chip_id", chip)
     result = MsProfExportDataUtils.export_data(
         {

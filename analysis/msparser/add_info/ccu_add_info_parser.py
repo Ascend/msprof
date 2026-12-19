@@ -48,6 +48,11 @@ CCU_TABLE_BY_TAG = {
     DataTag.CCU_GROUP: DBNameConstant.TABLE_CCU_GROUP_INFO,
 }
 
+CCU_FILTERED_INFO_NAME = {
+    DataTag.CCU_WAIT_SIGNAL: "wait signal info",
+    DataTag.CCU_GROUP: "group info",
+}
+
 
 class CCUAddInfoParser(MsMultiProcess):
     """
@@ -88,6 +93,7 @@ class CCUAddInfoParser(MsMultiProcess):
             DataTag.CCU_GROUP: self.read_group_binary_data,
         }
         self._ccu_add_info_data = defaultdict(list)
+        self._filtered_info_by_stream_task = defaultdict(lambda: defaultdict(int))
         self._pending_complete_files = []
 
         self._processed_tags = set()
@@ -121,7 +127,6 @@ class CCUAddInfoParser(MsMultiProcess):
         :return list: ccu wait signal data
         """
         wait_signal_info = []
-        flag = False
         for i in range(16):
             if (
                 single_bean.channel_id[i] != Constant.UINT16_MAX
@@ -146,15 +151,6 @@ class CCUAddInfoParser(MsMultiProcess):
                         single_bean.remote_rank_id[i],
                     ]
                 )
-                flag = True
-        if not flag:
-            logging.warning(
-                "The CCU wait signal info datum has no channel id and remote rank id, so will be filtered."
-                "stream id is %s, task id is %s, instr id is %s",
-                single_bean.stream_id,
-                single_bean.task_id,
-                single_bean.instr_id,
-            )
         return wait_signal_info
 
     @staticmethod
@@ -165,7 +161,6 @@ class CCUAddInfoParser(MsMultiProcess):
         :return list: ccu wait signal data
         """
         group_signal_info = []
-        flag = False
         for i in range(16):
             if (
                 single_bean.channel_id[i] != Constant.UINT16_MAX
@@ -192,16 +187,35 @@ class CCUAddInfoParser(MsMultiProcess):
                         single_bean.remote_rank_id[i],
                     ]
                 )
-                flag = True
-        if not flag:
-            logging.warning(
-                "The CCU group info datum has no channel id and remote rank id, so will be filtered."
-                "stream id is %s, task id is %s, instr id is %s",
-                single_bean.stream_id,
-                single_bean.task_id,
-                single_bean.instr_id,
-            )
         return group_signal_info
+
+    def _record_filtered_info(self, data_tag: str, single_bean) -> None:
+        """
+        record the single ccu datum which has no channel id or remote rank id
+        """
+        self._filtered_info_by_stream_task[data_tag][(single_bean.stream_id, single_bean.task_id)] += 1
+
+    def _log_filtered_info(self) -> None:
+        """
+        log the count of the filtered ccu datum by warning and the detail by debug
+        """
+        for data_tag, stream_task_counts in self._filtered_info_by_stream_task.items():
+            total_count = sum(stream_task_counts.values())
+            info_name = CCU_FILTERED_INFO_NAME.get(data_tag, data_tag)
+            logging.warning(
+                "Filtered %s CCU %s data due to missing channel id or remote rank id",
+                total_count,
+                info_name,
+            )
+            for (stream_id, task_id), count in sorted(stream_task_counts.items()):
+                logging.debug(
+                    "Filtered %s CCU %s data due to missing channel id or remote rank id. "
+                    "stream id is %s, task id is %s",
+                    count,
+                    info_name,
+                    stream_id,
+                    task_id,
+                )
 
     def read_task_binary_data(self: any, file_name: str) -> any:
         """
@@ -252,9 +266,11 @@ class CCUAddInfoParser(MsMultiProcess):
                     ]
                 )
                 if single_bean:
-                    self._ccu_add_info_data.setdefault(DataTag.CCU_WAIT_SIGNAL, []).extend(
-                        self.get_single_wait_signal_info_data(single_bean)
-                    )
+                    wait_signal_info = self.get_single_wait_signal_info_data(single_bean)
+                    if wait_signal_info:
+                        self._ccu_add_info_data.setdefault(DataTag.CCU_WAIT_SIGNAL, []).extend(wait_signal_info)
+                    else:
+                        self._record_filtered_info(DataTag.CCU_WAIT_SIGNAL, single_bean)
         return NumberConstant.SUCCESS
 
     def read_group_binary_data(self: any, file_name: str) -> any:
@@ -278,9 +294,11 @@ class CCUAddInfoParser(MsMultiProcess):
                     group_info_bean[i * StructFmt.CCU_GROUP_INFO_FMT_SIZE : (i + 1) * StructFmt.CCU_GROUP_INFO_FMT_SIZE]
                 )
                 if single_bean:
-                    self._ccu_add_info_data.setdefault(DataTag.CCU_GROUP, []).extend(
-                        self.get_single_group_info_data(single_bean)
-                    )
+                    group_signal_info = self.get_single_group_info_data(single_bean)
+                    if group_signal_info:
+                        self._ccu_add_info_data.setdefault(DataTag.CCU_GROUP, []).extend(group_signal_info)
+                    else:
+                        self._record_filtered_info(DataTag.CCU_GROUP, single_bean)
         return NumberConstant.SUCCESS
 
     def parse(self: any) -> None:
@@ -292,6 +310,7 @@ class CCUAddInfoParser(MsMultiProcess):
             for file_name in file_list:
                 if is_valid_original_data(file_name, self._project_path):
                     self._handle_original_data(data_tag, file_name)
+        self._log_filtered_info()
         if any(calculator.last_cache for calculator in self._calculate_dict.values()):
             raise ValueError("Incomplete CCU add-info source; source files remain incomplete")
         logging.info("Create ccu add info table finished!")

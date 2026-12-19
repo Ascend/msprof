@@ -49,16 +49,16 @@ class Database
     std::unordered_map<std::string, TableColumns> tableColNames_;
 };
 
-class CcuInfoDB : public Database
+class CCUInfoDB : public Database
 {
    public:
-    CcuInfoDB();
+    CCUInfoDB();
 };
 
-class CcuDB : public Database
+class CCUDB : public Database
 {
    public:
-    CcuDB();
+    CCUDB();
 };
 
 class ApiEventDB : public Database

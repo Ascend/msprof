@@ -24,6 +24,7 @@
 #include <tuple>
 #include <vector>
 
+#include "analysis/csrc/application/database/db_constant.h"
 #include "analysis/csrc/domain/entities/hal/include/hal_ccu.h"
 #include "analysis/csrc/domain/services/persistence/ccu_db_writer.h"
 #include "analysis/csrc/infrastructure/data_inventory/include/data_inventory.h"
@@ -39,13 +40,10 @@ namespace Domain
 {
 using namespace Infra;
 using namespace Host::Cann;
+using namespace Analysis::Application;
 
 namespace
 {
-const std::string CCU_ADD_INFO_DB_NAME = "ccu_add_info.db";
-const std::string TASK_TABLE = "CCUTaskInfo";
-const std::string WAIT_SIGNAL_TABLE = "CCUWaitSignalInfo";
-const std::string GROUP_TABLE = "CCUGroupInfo";
 
 using TaskRows = std::vector<std::tuple<uint32_t, uint32_t, std::string, std::string, uint32_t, uint32_t, uint32_t,
                                         uint32_t, uint32_t, uint32_t, uint32_t>>;
@@ -56,14 +54,14 @@ using GroupRows = std::vector<
     std::tuple<uint32_t, std::string, std::string, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t,
                uint32_t, std::string, std::string, std::string, uint64_t, uint32_t, uint32_t>>;
 
-bool ValidateGroupData(const std::vector<CcuGroupInfoRecord>& records)
+bool ValidateGroupData(const std::vector<CCUGroupInfoRecord>& records)
 {
-    return std::all_of(records.begin(), records.end(), [](const CcuGroupInfoRecord& record)
+    return std::all_of(records.begin(), records.end(), [](const CCUGroupInfoRecord& record)
                        { return record.dataSize <= static_cast<uint64_t>(std::numeric_limits<int64_t>::max()); });
 }
 
 // 把落库的同一批行按读方 SQL 列序发布到数据中心；空则不注入，失败只影响优化效果（读方回退读库）。
-void PublishWaitSignalSamples(const std::vector<CcuWaitSignalInfoRecord>& records)
+void PublishWaitSignalSamples(const std::vector<CCUWaitSignalInfoRecord>& records)
 {
     if (records.empty())
     {
@@ -84,7 +82,7 @@ void PublishWaitSignalSamples(const std::vector<CcuWaitSignalInfoRecord>& record
     }
 }
 
-void PublishGroupSamples(const std::vector<CcuGroupInfoRecord>& records)
+void PublishGroupSamples(const std::vector<CCUGroupInfoRecord>& records)
 {
     if (records.empty())
     {
@@ -105,15 +103,15 @@ void PublishGroupSamples(const std::vector<CcuGroupInfoRecord>& records)
     }
 }
 
-bool SaveTaskData(const DBRunner& runner, const std::vector<CcuTaskInfoRecord>& records)
+bool SaveTaskData(const DBRunner& runner, const std::vector<CCUTaskInfoRecord>& records)
 {
-    if (!runner.CreateTable(TASK_TABLE, CcuInfoDB().GetTableCols(TASK_TABLE)))
+    if (!runner.CreateTable(TABLE_NAME_CCU_TASK_INFO, CCUInfoDB().GetTableCols(TABLE_NAME_CCU_TASK_INFO)))
     {
         return false;
     }
     if (records.empty())
     {
-        WARN("CCU task info has no records; created empty table: %", TASK_TABLE);
+        WARN("CCU task info has no records; created empty table: %", TABLE_NAME_CCU_TASK_INFO);
     }
     TaskRows rows;
     rows.reserve(records.size());
@@ -123,19 +121,19 @@ bool SaveTaskData(const DBRunner& runner, const std::vector<CcuTaskInfoRecord>& 
                           record.rankSize, record.streamId, record.taskId, record.dieId, record.missionId,
                           record.instrId);
     }
-    return InsertCcuRowsOnce(runner, TASK_TABLE, rows);
+    return InsertCcuRowsOnce(runner, TABLE_NAME_CCU_TASK_INFO, rows);
 }
 
-bool SaveWaitSignalData(const DBRunner& runner, const std::vector<CcuWaitSignalInfoRecord>& records,
+bool SaveWaitSignalData(const DBRunner& runner, const std::vector<CCUWaitSignalInfoRecord>& records,
                         bool publishInventory)
 {
-    if (!runner.CreateTable(WAIT_SIGNAL_TABLE, CcuInfoDB().GetTableCols(WAIT_SIGNAL_TABLE)))
+    if (!runner.CreateTable(TABLE_NAME_CCU_WAIT_SIGNAL, CCUInfoDB().GetTableCols(TABLE_NAME_CCU_WAIT_SIGNAL)))
     {
         return false;
     }
     if (records.empty())
     {
-        WARN("CCU wait-signal info has no records; created empty table: %", WAIT_SIGNAL_TABLE);
+        WARN("CCU wait-signal info has no records; created empty table: %", TABLE_NAME_CCU_WAIT_SIGNAL);
     }
     WaitSignalRows rows;
     rows.reserve(records.size());
@@ -145,7 +143,7 @@ bool SaveWaitSignalData(const DBRunner& runner, const std::vector<CcuWaitSignalI
                           record.workFlowMode, record.streamId, record.taskId, record.dieId, record.instrId,
                           record.missionId, record.ckeId, record.mask, record.channelId, record.remoteRankId);
     }
-    if (!InsertCcuRowsOnce(runner, WAIT_SIGNAL_TABLE, rows))
+    if (!InsertCcuRowsOnce(runner, TABLE_NAME_CCU_WAIT_SIGNAL, rows))
     {
         return false;
     }
@@ -157,20 +155,20 @@ bool SaveWaitSignalData(const DBRunner& runner, const std::vector<CcuWaitSignalI
     return true;
 }
 
-bool SaveGroupData(const DBRunner& runner, const std::vector<CcuGroupInfoRecord>& records, bool publishInventory)
+bool SaveGroupData(const DBRunner& runner, const std::vector<CCUGroupInfoRecord>& records, bool publishInventory)
 {
     if (!ValidateGroupData(records))
     {
         ERROR("CCU data_size exceeds the SQLite integer range");
         return false;
     }
-    if (!runner.CreateTable(GROUP_TABLE, CcuInfoDB().GetTableCols(GROUP_TABLE)))
+    if (!runner.CreateTable(TABLE_NAME_CCU_GROUP, CCUInfoDB().GetTableCols(TABLE_NAME_CCU_GROUP)))
     {
         return false;
     }
     if (records.empty())
     {
-        WARN("CCU group info has no records; created empty table: %", GROUP_TABLE);
+        WARN("CCU group info has no records; created empty table: %", TABLE_NAME_CCU_GROUP);
     }
     GroupRows rows;
     rows.reserve(records.size());
@@ -181,7 +179,7 @@ bool SaveGroupData(const DBRunner& runner, const std::vector<CcuGroupInfoRecord>
                           record.missionId, record.reduceOpType, record.inputDataType, record.outputDataType,
                           record.dataSize, record.channelId, record.remoteRankId);
     }
-    if (!InsertCcuRowsOnce(runner, GROUP_TABLE, rows))
+    if (!InsertCcuRowsOnce(runner, TABLE_NAME_CCU_GROUP, rows))
     {
         return false;
     }
@@ -194,7 +192,7 @@ bool SaveGroupData(const DBRunner& runner, const std::vector<CcuGroupInfoRecord>
 }
 }  // namespace
 
-bool CcuAddInfoDBDumper::DumpData(const CcuInfoData& data) const
+bool CCUAddInfoDBDumper::DumpData(const CCUInfoData& data) const
 {
     if (!data.HasInput())
     {
@@ -212,18 +210,18 @@ bool CcuAddInfoDBDumper::DumpData(const CcuInfoData& data) const
         return false;
     }
 
-    DBRunner runner(Utils::File::PathJoin({sqlitePath, CCU_ADD_INFO_DB_NAME}));
-    if (data.taskSourceCompleted && !runner.CheckTableExists(TASK_TABLE))
+    DBRunner runner(Utils::File::PathJoin({sqlitePath, DB_NAME_CCU_ADD_INFO}));
+    if (data.taskSourceCompleted && !runner.CheckTableExists(TABLE_NAME_CCU_TASK_INFO))
     {
         ERROR("Completed CCU task source has no persisted table; clear markers and reimport");
         return false;
     }
-    if (data.waitSignalSourceCompleted && !runner.CheckTableExists(WAIT_SIGNAL_TABLE))
+    if (data.waitSignalSourceCompleted && !runner.CheckTableExists(TABLE_NAME_CCU_WAIT_SIGNAL))
     {
         ERROR("Completed CCU wait-signal source has no persisted table; clear markers and reimport");
         return false;
     }
-    if (data.groupSourceCompleted && !runner.CheckTableExists(GROUP_TABLE))
+    if (data.groupSourceCompleted && !runner.CheckTableExists(TABLE_NAME_CCU_GROUP))
     {
         ERROR("Completed CCU group source has no persisted table; clear markers and reimport");
         return false;

@@ -17,17 +17,20 @@
  */
 
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <cstdint>
 #include <fstream>
 #include <limits>
 #include <memory>
+#include <string>
 #include <tuple>
 #include <typeindex>
 #include <vector>
 
+#include "analysis/csrc/domain/entities/hal/include/hal_ccu.h"
 #include "analysis/csrc/domain/services/device_context/device_context.h"
-#include "analysis/csrc/domain/services/parser/ccu_parser.h"
+#include "analysis/csrc/domain/services/parser/ccu/include/ccu_parser.h"
 #include "analysis/csrc/domain/services/persistence/device/ccu_persistence.h"
 #include "analysis/csrc/infrastructure/db/include/database.h"
 #include "analysis/csrc/infrastructure/db/include/db_runner.h"
@@ -102,6 +105,36 @@ std::vector<uint8_t> BuildChannelRecord()
     return data;
 }
 
+std::vector<uint8_t> BuildChannelV62Record(uint32_t channelVid = UINT32_MAX, uint32_t syscntLow = 0x12345678U,
+                                           uint32_t syscntHigh = 0x9U)
+{
+    std::vector<uint8_t> data(384, 0);
+    std::array<uint16_t, 32> channelIds{};
+    for (size_t i = 0; i < channelIds.size(); ++i)
+    {
+        channelIds[i] = static_cast<uint16_t>(100 + i);
+    }
+    for (size_t wordIndex = 0; wordIndex <= 10; ++wordIndex)
+    {
+        uint32_t word = channelIds[wordIndex * 3];
+        word |= static_cast<uint32_t>(channelIds[wordIndex * 3 + 1]) << 10U;
+        if (wordIndex < 10)
+        {
+            word |= static_cast<uint32_t>(channelIds[wordIndex * 3 + 2]) << 20U;
+        }
+        PutLittleEndian<uint32_t>(data, wordIndex * sizeof(uint32_t), word);
+    }
+    PutLittleEndian<uint32_t>(data, 11 * sizeof(uint32_t), channelVid);
+    PutLittleEndian<uint32_t>(data, 12 * sizeof(uint32_t), syscntLow);
+    PutLittleEndian<uint32_t>(data, 13 * sizeof(uint32_t), syscntHigh);
+    for (uint32_t index = 0; index < 32; ++index)
+    {
+        PutLittleEndian<uint32_t>(data, (14 + index * 2) * sizeof(uint32_t), index * 2 + 1);
+        PutLittleEndian<uint32_t>(data, (15 + index * 2) * sizeof(uint32_t), index * 2 + 2);
+    }
+    return data;
+}
+
 void WriteBytes(const std::string& path, const std::vector<uint8_t>& data)
 {
     std::ofstream output(path, std::ios::out | std::ios::binary | std::ios::trunc);
@@ -143,7 +176,7 @@ std::unique_ptr<Process> CreateProcess()
 }
 
 template <typename T>
-TopoNodeDefinition CcuDefinition(const char* name, std::vector<TopoNodeId> dependencies = {})
+TopoNodeDefinition CCUDefinition(const char* name, std::vector<TopoNodeId> dependencies = {})
 {
     TopoNodeDefinition definition;
     definition.id = TOPO_NODE(DEVICE_PROCESSING, name);
@@ -161,13 +194,13 @@ void RegisterCcuTopologyForTest()
     // This partial business target supplies only the three CCU implementations.
     static const bool registered = []
     {
-        TopoNodeRegistry::Register(CcuDefinition<CcuMissionParser>("CcuMissionParser"));
-        TopoNodeRegistry::Register(CcuDefinition<CcuChannelParser>("CcuChannelParser"));
-        auto persistence = CcuDefinition<CcuPersistence>("CcuPersistence",
+        TopoNodeRegistry::Register(CCUDefinition<CCUMissionParser>("CcuMissionParser"));
+        TopoNodeRegistry::Register(CCUDefinition<CCUChannelParser>("CcuChannelParser"));
+        auto persistence = CCUDefinition<CCUPersistence>("CcuPersistence",
                                                          TOPO_DEPS(TOPO_NODE(DEVICE_PROCESSING, "CcuMissionParser"),
                                                                    TOPO_NODE(DEVICE_PROCESSING, "CcuChannelParser")));
         persistence.id.stage = TopoNodeStage::DEVICE_PERSISTENCE;
-        persistence.inputDataTypes = {typeid(CcuMissionDataSet), typeid(CcuChannelDataSet)};
+        persistence.inputDataTypes = {typeid(CCUV61::MissionDataSet), typeid(CCUV61::ChannelDataSet)};
         return TopoNodeRegistry::Register(std::move(persistence));
     }();
     (void)registered;
@@ -193,11 +226,12 @@ bool RunCcuTopology(DeviceContext& context, ProcessControlOptions options = {})
 
 }  // namespace
 
-class CcuParserUTest : public testing::Test
+class CCUParserUTest : public testing::Test
 {
    protected:
     void SetUp() override
     {
+        DataInventory::GetInstance().Reset();
         if (File::CheckDir(TEST_ROOT))
         {
             ASSERT_TRUE(File::RemoveDir(TEST_ROOT, 0));
@@ -215,18 +249,19 @@ class CcuParserUTest : public testing::Test
 
     void TearDown() override
     {
+        DataInventory::GetInstance().Reset();
         ASSERT_TRUE(File::RemoveDir(TEST_ROOT, 0));
     }
 
     DeviceContext context_;
 };
 
-TEST_F(CcuParserUTest, MissionDecoderKeepsPythonFieldAndSlotOrder)
+TEST_F(CCUParserUTest, MissionDecoderKeepsPythonFieldAndSlotOrder)
 {
     const auto data = BuildMissionRecord(7, 9, 1000);
-    std::vector<CcuMissionRecord> records;
+    std::vector<CCUV61::MissionRecord> records;
 
-    ASSERT_TRUE(CcuMissionParser::DecodeV6_1(data.data(), data.size(), records));
+    ASSERT_TRUE(CCUMissionParser::DecodeV6_1(data.data(), data.size(), records));
     ASSERT_EQ(16UL, records.size());
     EXPECT_EQ(7U, records.front().streamId);
     EXPECT_EQ((9U << 16) | 7U, records.front().taskId);
@@ -241,33 +276,33 @@ TEST_F(CcuParserUTest, MissionDecoderKeepsPythonFieldAndSlotOrder)
     EXPECT_EQ(1064U, records.back().relEndTime);
 }
 
-TEST_F(CcuParserUTest, MissionDecoderCreatesDefaultRowWithoutSetcke)
+TEST_F(CCUParserUTest, MissionDecoderCreatesDefaultRowWithoutSetcke)
 {
     const auto data = BuildMissionRecord(3, 2);
-    std::vector<CcuMissionRecord> records;
+    std::vector<CCUV61::MissionRecord> records;
 
-    ASSERT_TRUE(CcuMissionParser::DecodeV6_1(data.data(), data.size(), records));
+    ASSERT_TRUE(CCUMissionParser::DecodeV6_1(data.data(), data.size(), records));
     ASSERT_EQ(1UL, records.size());
     EXPECT_EQ(0U, records.front().relId);
     EXPECT_EQ(0U, records.front().relEndTime);
 }
 
-TEST_F(CcuParserUTest, MissionDecoderRejectsRelativeTimeOverflowWithoutPublishingPartialRows)
+TEST_F(CCUParserUTest, MissionDecoderRejectsRelativeTimeOverflowWithoutPublishingPartialRows)
 {
     const auto data = BuildMissionRecord(3, 2, std::numeric_limits<uint64_t>::max());
-    std::vector<CcuMissionRecord> records(1);
+    std::vector<CCUV61::MissionRecord> records(1);
 
-    EXPECT_FALSE(CcuMissionParser::DecodeV6_1(data.data(), data.size(), records));
+    EXPECT_FALSE(CCUMissionParser::DecodeV6_1(data.data(), data.size(), records));
     ASSERT_EQ(1UL, records.size());
     EXPECT_EQ(0U, records.front().taskId);
 }
 
-TEST_F(CcuParserUTest, ChannelDecoderKeepsV61SpecialOffsets)
+TEST_F(CCUParserUTest, ChannelDecoderKeepsV61SpecialOffsets)
 {
     const auto data = BuildChannelRecord();
-    std::vector<CcuChannelRecord> records;
+    std::vector<CCUV61::ChannelRecord> records;
 
-    ASSERT_TRUE(CcuChannelParser::DecodeV6_1(data.data(), data.size(), records));
+    ASSERT_TRUE(CCUChannelParser::DecodeV6_1(data.data(), data.size(), records));
     ASSERT_EQ(128UL, records.size());
     EXPECT_EQ((static_cast<uint64_t>(1001) << 32) | 1000, records[0].timestamp);
     EXPECT_EQ(1004U, records[0].maxBw);
@@ -279,7 +314,95 @@ TEST_F(CcuParserUTest, ChannelDecoderKeepsV61SpecialOffsets)
     EXPECT_EQ(1682U, records[124].maxBw);
 }
 
-TEST_F(CcuParserUTest, TopologyKeepsSourceStateHostMappingAndSqliteContract)
+TEST_F(CCUParserUTest, ChannelV62DecoderFiltersByChannelVidAndRestoresSyscnt)
+{
+    const uint32_t channelVid = (1U << 0) | (1U << 1) | (1U << 2) | (1U << 5);
+    const auto data = BuildChannelV62Record(channelVid, 100, 2);
+    std::vector<CCUV62::ChannelRecord> records;
+
+    ASSERT_TRUE(CCUChannelParser::DecodeV6_2(data.data(), data.size(), 1, records));
+    ASSERT_EQ(4UL, records.size());
+    const uint64_t expectedSyscnt = ((static_cast<uint64_t>(2) << 32) | 100U) * 4U;
+    EXPECT_EQ(100U, records[0].channelId);
+    EXPECT_EQ(expectedSyscnt, records[0].syscnt);
+    EXPECT_EQ(1U, records[0].avgDelay);
+    EXPECT_EQ(2U, records[0].maxDelay);
+    EXPECT_EQ(1U, records[0].dieId);
+    EXPECT_EQ(102U, records[2].channelId);
+    EXPECT_EQ(5U, records[2].avgDelay);
+    EXPECT_EQ(6U, records[2].maxDelay);
+    EXPECT_EQ(105U, records[3].channelId);
+    EXPECT_EQ(11U, records[3].avgDelay);
+    EXPECT_EQ(12U, records[3].maxDelay);
+}
+
+TEST_F(CCUParserUTest, ChannelV62DecoderRejectsIncompleteRecordAndSyscntOverflow)
+{
+    std::vector<CCUV62::ChannelRecord> records;
+    std::vector<uint8_t> incomplete(383, 0);
+    EXPECT_FALSE(CCUChannelParser::DecodeV6_2(incomplete.data(), incomplete.size(), 0, records));
+
+    const auto overflow = BuildChannelV62Record(UINT32_MAX, std::numeric_limits<uint32_t>::max(),
+                                                std::numeric_limits<uint32_t>::max());
+    EXPECT_FALSE(CCUChannelParser::DecodeV6_2(overflow.data(), overflow.size(), 0, records));
+    EXPECT_TRUE(records.empty());
+}
+
+TEST_F(CCUParserUTest, ChannelV62PersistenceWritesTextSyscntAndCompletionMarker)
+{
+    auto dataset = std::make_shared<CCUV62::ChannelDataSet>();
+    dataset->records = {{100, 155840502240ULL, 4, 3, 1}, {101, 800, 6, 5, 0}, {102, 0, 2, 1, 0}};
+    dataset->completedFiles = {"ccu0.stat.7.slice_0"};
+    DeviceContext context;
+    context.deviceContextInfo.deviceFilePath = DEVICE_PATH;
+    context.deviceContextInfo.deviceInfo.chipID = CHIP_V6_2_0;
+    context.deviceContextInfo.deviceInfo.deviceId = 0;
+    auto& inventory = DataInventory::GetInstance();
+    ASSERT_TRUE(inventory.Inject(std::move(dataset), context.GetDeviceId()));
+
+    CCUPersistence persistence;
+    EXPECT_EQ(ANALYSIS_OK, persistence.ProcessEntry(context));
+
+    DBRunner runner(CCU_DB_PATH);
+    std::vector<std::tuple<uint32_t, std::string, uint32_t, uint32_t, uint32_t>> rows;
+    ASSERT_TRUE(runner.QueryData("SELECT channel_id, timestamp, max_delay, avg_delay, die_id "
+                                 "FROM OriginChannelV62 ORDER BY rowid",
+                                 rows));
+    ASSERT_EQ(3UL, rows.size());
+    EXPECT_EQ(100U, std::get<0>(rows[0]));
+    EXPECT_EQ("155840502240", std::get<1>(rows[0]));
+    EXPECT_EQ(4U, std::get<2>(rows[0]));
+    EXPECT_EQ(3U, std::get<3>(rows[0]));
+    EXPECT_EQ(1U, std::get<4>(rows[0]));
+    EXPECT_EQ("800", std::get<1>(rows[1]));
+    EXPECT_EQ("0", std::get<1>(rows[2]));
+    EXPECT_TRUE(File::Exist(File::PathJoin({DATA_PATH, "ccu0.stat.7.slice_0.complete"})));
+
+    const auto published = inventory.GetPtr<std::vector<CcuChannelV62Row>>(context.GetDeviceId());
+    ASSERT_NE(nullptr, published);
+    ASSERT_EQ(2UL, published->size());
+    EXPECT_EQ(100U, (*published)[0].channelId);
+    EXPECT_EQ(1U, (*published)[0].dieId);
+    EXPECT_EQ(3U, (*published)[0].avgDelay);
+    EXPECT_EQ(4U, (*published)[0].maxDelay);
+    EXPECT_EQ(155840502240ULL, (*published)[0].syscnt);
+    EXPECT_EQ(101U, (*published)[1].channelId);
+    EXPECT_EQ(800ULL, (*published)[1].syscnt);
+}
+
+TEST_F(CCUParserUTest, ChannelV62PersistenceRejectsMissingParserOutput)
+{
+    DeviceContext context;
+    context.deviceContextInfo.deviceFilePath = DEVICE_PATH;
+    context.deviceContextInfo.deviceInfo.chipID = CHIP_V6_2_0;
+    context.deviceContextInfo.deviceInfo.deviceId = 0;
+
+    CCUPersistence persistence;
+    EXPECT_EQ(ANALYSIS_ERROR, persistence.ProcessEntry(context));
+    EXPECT_FALSE(File::Exist(CCU_DB_PATH));
+}
+
+TEST_F(CCUParserUTest, TopologyKeepsSourceStateHostMappingAndSqliteContract)
 {
     const uint32_t taskA = (9U << 16) | 7U;
     auto sourceA = BuildMissionRecord(7, 9);
@@ -329,7 +452,7 @@ TEST_F(CcuParserUTest, TopologyKeepsSourceStateHostMappingAndSqliteContract)
 }
 
 
-TEST_F(CcuParserUTest, TopologyConsumesPrefixAcrossShortSlicesAndRejectsUnsafeRetry)
+TEST_F(CCUParserUTest, TopologyConsumesPrefixAcrossShortSlicesAndRejectsUnsafeRetry)
 {
     auto bytes = BuildMissionRecord(7, 9);
     bytes.insert(bytes.begin(), 7, 0xff);
@@ -358,7 +481,7 @@ TEST_F(CcuParserUTest, TopologyConsumesPrefixAcrossShortSlicesAndRejectsUnsafeRe
     EXPECT_EQ(1U, rows.size());
 }
 
-TEST_F(CcuParserUTest, ZeroRowRetryShouldRejectExistingRowsWithoutCreatingMarkers)
+TEST_F(CCUParserUTest, ZeroRowRetryShouldRejectExistingRowsWithoutCreatingMarkers)
 {
     const std::string sourceName = "ccu0.instr.7.slice_0";
     const auto sourcePath = File::PathJoin({DATA_PATH, sourceName});
@@ -376,7 +499,7 @@ TEST_F(CcuParserUTest, ZeroRowRetryShouldRejectExistingRowsWithoutCreatingMarker
     EXPECT_EQ(1U, std::get<0>(count[0]));
 }
 
-TEST_F(CcuParserUTest, CompletedSourceWithoutPersistedTableShouldFail)
+TEST_F(CCUParserUTest, CompletedSourceWithoutPersistedTableShouldFail)
 {
     const std::string sourceName = "ccu0.instr.7.slice_0";
     WriteBytes(File::PathJoin({DATA_PATH, sourceName}), BuildMissionRecord(7, 9));
@@ -387,7 +510,7 @@ TEST_F(CcuParserUTest, CompletedSourceWithoutPersistedTableShouldFail)
     EXPECT_FALSE(RunCcuTopology(context_));
 }
 
-TEST_F(CcuParserUTest, CompletedSourcePreflightShouldRunBeforeOtherTableWrites)
+TEST_F(CCUParserUTest, CompletedSourcePreflightShouldRunBeforeOtherTableWrites)
 {
     const std::string missionSource = "ccu0.instr.7.slice_0";
     const std::string channelSource = "ccu0.stat.7.slice_0";
@@ -400,7 +523,7 @@ TEST_F(CcuParserUTest, CompletedSourcePreflightShouldRunBeforeOtherTableWrites)
     EXPECT_FALSE(runner.CheckTableExists("OriginMission"));
 }
 
-TEST_F(CcuParserUTest, CompletedAndPendingSourcesWithoutTableShouldNotLoseCompletedRows)
+TEST_F(CCUParserUTest, CompletedAndPendingSourcesWithoutTableShouldNotLoseCompletedRows)
 {
     const std::string completedSource = "ccu0.instr.7.slice_0";
     const std::string pendingSource = "ccu0.instr.8.slice_1";
@@ -414,7 +537,7 @@ TEST_F(CcuParserUTest, CompletedAndPendingSourcesWithoutTableShouldNotLoseComple
     EXPECT_FALSE(runner.CheckTableExists("OriginMission"));
 }
 
-TEST_F(CcuParserUTest, MalformedHostTaskShouldFailInsteadOfUsingDefaultStream)
+TEST_F(CCUParserUTest, MalformedHostTaskShouldFailInsteadOfUsingDefaultStream)
 {
     const std::string sourceName = "ccu0.instr.7.slice_0";
     WriteBytes(File::PathJoin({DATA_PATH, sourceName}), BuildMissionRecord(7, 9));
@@ -424,7 +547,7 @@ TEST_F(CcuParserUTest, MalformedHostTaskShouldFailInsteadOfUsingDefaultStream)
     EXPECT_FALSE(File::Exist(File::PathJoin({DATA_PATH, sourceName + ".complete"})));
 }
 
-TEST_F(CcuParserUTest, SqliteIntegerOverflowShouldFailBeforeCompletionMarker)
+TEST_F(CCUParserUTest, SqliteIntegerOverflowShouldFailBeforeCompletionMarker)
 {
     const std::string missionSource = "ccu0.instr.6.slice_0";
     const std::string channelSource = "ccu0.stat.7.slice_0";
@@ -441,7 +564,7 @@ TEST_F(CcuParserUTest, SqliteIntegerOverflowShouldFailBeforeCompletionMarker)
     EXPECT_FALSE(File::Exist(File::PathJoin({DATA_PATH, channelSource + ".complete"})));
 }
 
-TEST_F(CcuParserUTest, ArbitraryLengthSourceIdsShouldRemainIndependent)
+TEST_F(CCUParserUTest, ArbitraryLengthSourceIdsShouldRemainIndependent)
 {
     const std::string sourceA = "ccu0.instr.184467440737095516160.slice_0";
     const std::string sourceB = "ccu0.instr.184467440737095516161.slice_1";
@@ -455,10 +578,10 @@ TEST_F(CcuParserUTest, ArbitraryLengthSourceIdsShouldRemainIndependent)
     EXPECT_EQ(2UL, rows.size());
 }
 
-TEST_F(CcuParserUTest, UnifiedDeviceEntryParsesCcuAlongsideOtherRegisteredProcesses)
+TEST_F(CCUParserUTest, UnifiedDeviceEntryParsesCcuAlongsideOtherRegisteredProcesses)
 {
     RegisterCcuTopologyForTest();
-    auto other = CcuDefinition<NonCcuWriter>("NonCcuWriter");
+    auto other = CCUDefinition<NonCcuWriter>("NonCcuWriter");
     TopoNodeRegistry::Register(std::move(other));
     nonCcuExecutions = 0;
     const std::vector<std::pair<std::string, std::string>> config = {
@@ -493,7 +616,7 @@ TEST_F(CcuParserUTest, UnifiedDeviceEntryParsesCcuAlongsideOtherRegisteredProces
     EXPECT_EQ(128UL, channel.size());
 }
 
-TEST_F(CcuParserUTest, RegisteredTopologySupportsOnlyV61)
+TEST_F(CCUParserUTest, RegisteredTopologySupportsOnlyV61)
 {
     RegisterCcuTopologyForTest();
     for (const auto& id : {TOPO_NODE(DEVICE_PROCESSING, "CcuMissionParser"),
@@ -508,6 +631,59 @@ TEST_F(CcuParserUTest, RegisteredTopologySupportsOnlyV61)
     ASSERT_NE(persistence, nullptr);
     EXPECT_EQ(persistence->processDependencies, TOPO_DEPS(TOPO_NODE(DEVICE_PROCESSING, "CcuMissionParser"),
                                                           TOPO_NODE(DEVICE_PROCESSING, "CcuChannelParser")));
+}
+
+TEST_F(CCUParserUTest, ChannelV62ParserRejectsMalformedSliceNumber)
+{
+    const std::string badSlice = "ccu0.stat.7.slice_0_bad";
+    WriteBytes(File::PathJoin({DATA_PATH, badSlice}), BuildChannelV62Record(1U, 10U, 0U));
+    context_.deviceContextInfo.deviceInfo.chipID = CHIP_V6_2_0;
+    auto& inventory = DataInventory::GetInstance();
+    CCUChannelParser parser;
+
+    EXPECT_EQ(ANALYSIS_ERROR, parser.ProcessEntry(context_));
+    EXPECT_EQ(nullptr, inventory.GetPtr<CCUV62::ChannelDataSet>(context_.GetDeviceId()));
+    EXPECT_FALSE(File::Exist(File::PathJoin({DATA_PATH, badSlice + ".complete"})));
+}
+
+TEST_F(CCUParserUTest, ChannelV62ParserRejectsDuplicateSliceForSameSource)
+{
+    const std::string sliceA = "ccu0.stat.0.slice_0";
+    const std::string sliceB = "ccu0.stat.00.slice_0";
+    WriteBytes(File::PathJoin({DATA_PATH, sliceA}), BuildChannelV62Record(1U, 10U, 0U));
+    WriteBytes(File::PathJoin({DATA_PATH, sliceB}), BuildChannelV62Record(1U, 20U, 0U));
+    context_.deviceContextInfo.deviceInfo.chipID = CHIP_V6_2_0;
+    auto& inventory = DataInventory::GetInstance();
+    CCUChannelParser parser;
+
+    EXPECT_EQ(ANALYSIS_ERROR, parser.ProcessEntry(context_));
+    EXPECT_EQ(nullptr, inventory.GetPtr<CCUV62::ChannelDataSet>(context_.GetDeviceId()));
+}
+
+TEST_F(CCUParserUTest, ChannelV62ParserReadsMultiChunkFileAcrossOneMegabyteBoundary)
+{
+    constexpr size_t recordCount = 2800;
+    std::vector<uint8_t> payload;
+    payload.reserve(recordCount * 384U);
+    for (size_t i = 0; i < recordCount; ++i)
+    {
+        auto record = BuildChannelV62Record(1U, static_cast<uint32_t>(i + 1U), 0U);
+        payload.insert(payload.end(), record.begin(), record.end());
+    }
+    ASSERT_GT(payload.size(), 1024U * 1024U);
+    WriteBytes(File::PathJoin({DATA_PATH, "ccu0.stat.0.slice_0"}), payload);
+    context_.deviceContextInfo.deviceInfo.chipID = CHIP_V6_2_0;
+    auto& inventory = DataInventory::GetInstance();
+    CCUChannelParser parser;
+
+    ASSERT_EQ(ANALYSIS_OK, parser.ProcessEntry(context_));
+    const auto dataset = inventory.GetPtr<CCUV62::ChannelDataSet>(context_.GetDeviceId());
+    ASSERT_NE(nullptr, dataset);
+    ASSERT_EQ(recordCount, dataset->records.size());
+    EXPECT_EQ(4ULL, dataset->records.front().syscnt);
+    EXPECT_EQ(2731ULL * 4ULL, dataset->records[2730].syscnt);
+    EXPECT_EQ(2732ULL * 4ULL, dataset->records[2731].syscnt);
+    EXPECT_EQ(recordCount * 4ULL, dataset->records.back().syscnt);
 }
 
 }  // namespace Domain

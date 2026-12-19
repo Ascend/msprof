@@ -153,7 +153,7 @@ void EventGrouper::GroupLookup(ThreadPool &pool)
     if (NeedLookup(EventType::EVENT_TYPE_CCU_INFO))
     {
         pool.AddTask([this]()
-                     { GroupEvents<CcuAddInfoParser, CcuInfoData, &CANNDumpWarehouse::ccuInfoData>("CcuAddInfo"); });
+                     { GroupEvents<CCUAddInfoParser, CCUInfoData, &CANNDumpWarehouse::ccuInfoData>("CcuAddInfo"); });
     }
     if (NeedLookup(EventType::EVENT_TYPE_RUNTIME_OP_INFO))
     {

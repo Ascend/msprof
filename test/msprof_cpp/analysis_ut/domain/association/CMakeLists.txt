@@ -10,6 +10,7 @@ list(APPEND DEVICE_ASSOCIATION_SOURCE $<TARGET_OBJECTS:utobj_analysis_csrc_domai
 list(APPEND DEVICE_ASSOCIATION_SOURCE $<TARGET_OBJECTS:utobj_analysis_csrc_domain_services_parser_host_cann>)
 list(APPEND DEVICE_ASSOCIATION_SOURCE $<TARGET_OBJECTS:utobj_analysis_csrc_domain_services_parser_host>)
 list(APPEND DEVICE_ASSOCIATION_SOURCE $<TARGET_OBJECTS:utobj_analysis_csrc_domain_services_parser>)
+list(APPEND DEVICE_ASSOCIATION_SOURCE $<TARGET_OBJECTS:utobj_analysis_csrc_domain_services_parser_ccu>)
 list(APPEND DEVICE_ASSOCIATION_SOURCE $<TARGET_OBJECTS:utobj_analysis_csrc_domain_services_parser_aicpu>)
 list(APPEND DEVICE_ASSOCIATION_SOURCE $<TARGET_OBJECTS:utobj_analysis_csrc_domain_services_adapter>)
 list(APPEND DEVICE_ASSOCIATION_SOURCE $<TARGET_OBJECTS:utobj_analysis_csrc_domain_services_environment>)

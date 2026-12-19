@@ -58,6 +58,17 @@ struct CcuChannelRow
     uint64_t avgBw;
 };
 
+// ccu.db OriginChannelV62，读方 SQL（ccu_data_processor.cpp LoadChannelV62Data）列序：
+//   channel_id, timestamp, avg_delay, max_delay, die_id ... WHERE timestamp <> '0'
+struct CcuChannelV62Row
+{
+    uint16_t channelId;
+    uint16_t dieId;
+    uint32_t avgDelay;
+    uint32_t maxDelay;
+    uint64_t syscnt;
+};
+
 // ccu_add_info.db CCUWaitSignalInfo，读方 SQL（ccu_mission_processor.cpp LoadHostAddInfo）列序：
 //   stream_id, task_id, instr_id, die_id, mask, channel_id
 // host 侧数据整个 profile 只有一份，数据中心键固定为 Common::HOST_ID。

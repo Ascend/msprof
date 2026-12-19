@@ -115,7 +115,7 @@ const CCUMissionTimelineData *FindByStreamAndType(const std::vector<CCUMissionTi
 }
 }  // namespace
 
-class CcuMissionProcessorUTest : public testing::Test
+class CCUMissionProcessorUTest : public testing::Test
 {
    protected:
     void SetUp() override
@@ -221,7 +221,7 @@ class CcuMissionProcessorUTest : public testing::Test
     }
 };
 
-TEST_F(CcuMissionProcessorUTest, TestRunShouldReturnTrueWhenProcessorRunSuccess)
+TEST_F(CCUMissionProcessorUTest, TestRunShouldReturnTrueWhenProcessorRunSuccess)
 {
     DataInventory& dataInventory = DataInventory::GetInstance();
     dataInventory.Reset();
@@ -251,7 +251,7 @@ TEST_F(CcuMissionProcessorUTest, TestRunShouldReturnTrueWhenProcessorRunSuccess)
     EXPECT_EQ(120u, waitData->maxChannelDelay);
 }
 
-TEST_F(CcuMissionProcessorUTest, TestRunShouldUsePrefixMaxDelayForChannelZero)
+TEST_F(CCUMissionProcessorUTest, TestRunShouldUsePrefixMaxDelayForChannelZero)
 {
     std::shared_ptr<DBRunner> ccuDbRunner;
     MAKE_SHARED_RETURN_VOID(ccuDbRunner, DBRunner, CCU_DB_PATH);
@@ -280,7 +280,7 @@ TEST_F(CcuMissionProcessorUTest, TestRunShouldUsePrefixMaxDelayForChannelZero)
     EXPECT_EQ(150u, waitTimelineData->maxChannelDelay);
 }
 
-TEST_F(CcuMissionProcessorUTest, TestRunShouldIncludeStreamIdWhenAssociatingHostAddInfo)
+TEST_F(CCUMissionProcessorUTest, TestRunShouldIncludeStreamIdWhenAssociatingHostAddInfo)
 {
     std::shared_ptr<DBRunner> ccuDbRunner;
     MAKE_SHARED_RETURN_VOID(ccuDbRunner, DBRunner, CCU_DB_PATH);
@@ -322,7 +322,7 @@ TEST_F(CcuMissionProcessorUTest, TestRunShouldIncludeStreamIdWhenAssociatingHost
     EXPECT_TRUE(streamLargeWait->hasMask);
 }
 
-TEST_F(CcuMissionProcessorUTest, TestRunShouldOmitLoopBandwidthForNonpositiveDuration)
+TEST_F(CCUMissionProcessorUTest, TestRunShouldOmitLoopBandwidthForNonpositiveDuration)
 {
     std::shared_ptr<DBRunner> dbRunner;
     MAKE_SHARED_RETURN_VOID(dbRunner, DBRunner, CCU_DB_PATH);
@@ -343,7 +343,7 @@ TEST_F(CcuMissionProcessorUTest, TestRunShouldOmitLoopBandwidthForNonpositiveDur
     EXPECT_FALSE(ccuData->front().hasBandwidth);
 }
 
-TEST_F(CcuMissionProcessorUTest, TestRunShouldIgnoreChannelSamplesAtOrAfterMissionEnd)
+TEST_F(CCUMissionProcessorUTest, TestRunShouldIgnoreChannelSamplesAtOrAfterMissionEnd)
 {
     std::shared_ptr<DBRunner> dbRunner;
     MAKE_SHARED_RETURN_VOID(dbRunner, DBRunner, CCU_DB_PATH);
@@ -363,7 +363,7 @@ TEST_F(CcuMissionProcessorUTest, TestRunShouldIgnoreChannelSamplesAtOrAfterMissi
     EXPECT_FALSE(waitData->hasDelayChannel);
 }
 
-TEST_F(CcuMissionProcessorUTest, TestRunShouldReturnFalseWhenGetSyscntConversionParamsFailed)
+TEST_F(CCUMissionProcessorUTest, TestRunShouldReturnFalseWhenGetSyscntConversionParamsFailed)
 {
     DataInventory& dataInventory = DataInventory::GetInstance();
     dataInventory.Reset();
@@ -372,7 +372,7 @@ TEST_F(CcuMissionProcessorUTest, TestRunShouldReturnFalseWhenGetSyscntConversion
     EXPECT_FALSE(processor.Run(PROCESSOR_NAME_CCU_MISSION));
 }
 
-TEST_F(CcuMissionProcessorUTest, TestRunShouldReturnFalseWhenGetProfTimeRecordInfoFailed)
+TEST_F(CCUMissionProcessorUTest, TestRunShouldReturnFalseWhenGetProfTimeRecordInfoFailed)
 {
     DataInventory& dataInventory = DataInventory::GetInstance();
     dataInventory.Reset();
@@ -382,7 +382,7 @@ TEST_F(CcuMissionProcessorUTest, TestRunShouldReturnFalseWhenGetProfTimeRecordIn
     EXPECT_FALSE(processor.Run(PROCESSOR_NAME_CCU_MISSION));
 }
 
-TEST_F(CcuMissionProcessorUTest, TestRunShouldReturnTrueWhenMissionTableNotExist)
+TEST_F(CCUMissionProcessorUTest, TestRunShouldReturnTrueWhenMissionTableNotExist)
 {
     std::shared_ptr<DBRunner> dbRunner;
     MAKE_SHARED_RETURN_VOID(dbRunner, DBRunner, CCU_DB_PATH);
@@ -396,7 +396,7 @@ TEST_F(CcuMissionProcessorUTest, TestRunShouldReturnTrueWhenMissionTableNotExist
     EXPECT_EQ(nullptr, ccuData);
 }
 
-TEST_F(CcuMissionProcessorUTest, TestRunShouldReturnTrueWhenOriginChannelTableNotExist)
+TEST_F(CCUMissionProcessorUTest, TestRunShouldReturnTrueWhenOriginChannelTableNotExist)
 {
     std::shared_ptr<DBRunner> dbRunner;
     MAKE_SHARED_RETURN_VOID(dbRunner, DBRunner, CCU_DB_PATH);
@@ -414,7 +414,7 @@ TEST_F(CcuMissionProcessorUTest, TestRunShouldReturnTrueWhenOriginChannelTableNo
     EXPECT_FALSE(waitData->hasDelayChannel);
 }
 
-TEST_F(CcuMissionProcessorUTest, TestRunShouldReturnTrueWhenLoopGroupWithoutGroupInfo)
+TEST_F(CCUMissionProcessorUTest, TestRunShouldReturnTrueWhenLoopGroupWithoutGroupInfo)
 {
     std::shared_ptr<DBRunner> dbRunner;
     MAKE_SHARED_RETURN_VOID(dbRunner, DBRunner, CCU_ADD_INFO_DB_PATH);
@@ -434,7 +434,7 @@ TEST_F(CcuMissionProcessorUTest, TestRunShouldReturnTrueWhenLoopGroupWithoutGrou
     EXPECT_FALSE(loopData->hasBandwidth);
 }
 
-TEST_F(CcuMissionProcessorUTest, TestRunShouldReturnTrueWhenLoopGroupWithReservedReduceOpType)
+TEST_F(CCUMissionProcessorUTest, TestRunShouldReturnTrueWhenLoopGroupWithReservedReduceOpType)
 {
     std::shared_ptr<DBRunner> dbRunner;
     MAKE_SHARED_RETURN_VOID(dbRunner, DBRunner, CCU_ADD_INFO_DB_PATH);
@@ -455,7 +455,7 @@ TEST_F(CcuMissionProcessorUTest, TestRunShouldReturnTrueWhenLoopGroupWithReserve
     EXPECT_FALSE(loopData->hasReduceInfo);
 }
 
-TEST_F(CcuMissionProcessorUTest, TestRunShouldReturnFalseWhenSaveDataFailed)
+TEST_F(CCUMissionProcessorUTest, TestRunShouldReturnFalseWhenSaveDataFailed)
 {
     DataInventory& dataInventory = DataInventory::GetInstance();
     dataInventory.Reset();
@@ -464,7 +464,7 @@ TEST_F(CcuMissionProcessorUTest, TestRunShouldReturnFalseWhenSaveDataFailed)
     EXPECT_FALSE(processor.Run(PROCESSOR_NAME_CCU_MISSION));
 }
 
-TEST_F(CcuMissionProcessorUTest, TestRunShouldReturnFalseWhenConstructDBRunnerFailed)
+TEST_F(CCUMissionProcessorUTest, TestRunShouldReturnFalseWhenConstructDBRunnerFailed)
 {
     DataInventory& dataInventory = DataInventory::GetInstance();
     dataInventory.Reset();

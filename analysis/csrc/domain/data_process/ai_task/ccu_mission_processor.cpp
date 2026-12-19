@@ -25,10 +25,13 @@
 #include <tuple>
 #include <unordered_map>
 #include <unordered_set>
+#include <utility>
 #include <vector>
 
+#include "analysis/csrc/application/database/db_constant.h"
 #include "analysis/csrc/domain/entities/hal/include/hal_ccu.h"
 #include "analysis/csrc/domain/services/environment/context.h"
+#include "analysis/csrc/infrastructure/dfx/error_code.h"
 #include "analysis/csrc/infrastructure/utils/time_utils.h"
 #include "analysis/csrc/infrastructure/utils/utils.h"
 
@@ -36,6 +39,7 @@ namespace Analysis
 {
 namespace Domain
 {
+using namespace Analysis::Application;
 using namespace Analysis::Domain::Environment;
 using namespace Analysis::Utils;
 using namespace Analysis::Common;
@@ -486,9 +490,10 @@ CCUChannelIndices BuildV62ChannelIndices(const OriCCUChannelV62Data &rows)
     for (const auto &row : rows)
     {
         CCUChannelInfo sample;
-        uint16_t dieId;
-        std::tie(sample.channelId, sample.timestamp, sample.avgDelay, dieId) = row;
-        samplesByDie[dieId].push_back(sample);
+        sample.channelId = row.channelId;
+        sample.timestamp = row.syscnt;
+        sample.avgDelay = row.avgDelay;
+        samplesByDie[row.dieId].emplace_back(std::move(sample));
     }
     CCUChannelIndices indices;
     for (const auto &item : samplesByDie)
@@ -642,18 +647,13 @@ bool CCUMissionProcessor::ProcessSingleDevice(const std::string &devicePath,
 bool CCUMissionProcessor::LoadMissionAndChannel(const std::string &devicePath, std::vector<CcuMissionRow> &missionData,
                                                 std::vector<CcuChannelRow> &channelData)
 {
-    DBInfo missionDB("ccu.db", "OriginMission");
-    DBInfo channelDB("ccu.db", "OriginChannel");
+    DBInfo missionDB(DB_NAME_CCU, TABLE_NAME_CCU_MISSION);
+    DBInfo channelDB(DB_NAME_CCU, TABLE_NAME_CCU_CHANNEL);
     std::string dbPath = Utils::File::PathJoin({devicePath, SQLITE, missionDB.dbName});
     if (!missionDB.ConstructDBRunner(dbPath) || !channelDB.ConstructDBRunner(dbPath))
     {
         ERROR("Construct ccu mission db runner failed.");
         return false;
-    }
-    auto status = CheckPathAndTable(dbPath, missionDB, false);
-    if (status != CHECK_SUCCESS)
-    {
-        return status != CHECK_FAILED;
     }
     std::string missionSql =
         "SELECT stream_id, task_id, lp_instr_id, setckebit_instr_id, rel_id, "
@@ -664,129 +664,20 @@ bool CCUMissionProcessor::LoadMissionAndChannel(const std::string &devicePath, s
         "FROM " +
         missionDB.tableName + " WHERE setckebit_start_time <> 0 OR lp_start_time <> 0;";
     OriCCUMissionData missionRows;
-    if (!missionDB.dbRunner->QueryData(missionSql, missionRows))
+    if (!QueryCcuTable(dbPath, missionDB, missionSql, missionRows, "ccu mission"))
     {
-        ERROR("Query ccu mission data failed, db path is %.", dbPath);
         return false;
     }
     // SQL 结果 tuple -> 交接结构体，与数据中心路径共用同一份格式化实现。
     missionData = ToMissionSamples(missionRows);
-    status = CheckPathAndTable(dbPath, channelDB, false);
-    if (status != CHECK_SUCCESS)
-    {
-        return status != CHECK_FAILED;
-    }
     std::string channelSql =
         "SELECT channel_id, timestamp, max_bw, min_bw, avg_bw FROM " + channelDB.tableName + " WHERE timestamp <> 0;";
     OriCCUChannelData channelRows;
-    if (!channelDB.dbRunner->QueryData(channelSql, channelRows))
+    if (!QueryCcuTable(dbPath, channelDB, channelSql, channelRows, "ccu channel"))
     {
-        ERROR("Query ccu channel data failed, db path is %.", dbPath);
         return false;
     }
     channelData = ToChannelSamples(channelRows);
-    return true;
-}
-
-bool CCUDataProcessor::LoadHostAddInfo(std::vector<CcuWaitSignalRow> &waitSignalData,
-                                       std::vector<CcuGroupInfoRow> &groupData)
-{
-    DataInventory &dataInventory = DataInventory::GetInstance();
-    // host 侧附加信息整个 profile 只有一份，数据中心键为 Common::HOST_ID；优先取数据中心。
-    const auto waitSignalInventory = dataInventory.GetPtr<std::vector<CcuWaitSignalRow>>(Common::HOST_ID);
-    const auto groupInventory = dataInventory.GetPtr<std::vector<CcuGroupInfoRow>>(Common::HOST_ID);
-    if (waitSignalInventory != nullptr)
-    {
-        waitSignalData = *waitSignalInventory;
-    }
-    if (groupInventory != nullptr)
-    {
-        groupData = *groupInventory;
-    }
-    if (waitSignalInventory != nullptr && groupInventory != nullptr)
-    {
-        return true;
-    }
-    // 数据中心缺失的表按原有 DB 路径补齐（写方为空数据时不注入，因此仍需读库确认）。
-    DBInfo waitSignalDB("ccu_add_info.db", "CCUWaitSignalInfo");
-    DBInfo groupDB("ccu_add_info.db", "CCUGroupInfo");
-    std::string dbPath = Utils::File::PathJoin({profPath_, HOST, SQLITE, "ccu_add_info.db"});
-    if (!waitSignalDB.ConstructDBRunner(dbPath) || !groupDB.ConstructDBRunner(dbPath))
-    {
-        ERROR("Construct ccu add info db runner failed.");
-        return false;
-    }
-    if (waitSignalInventory == nullptr)
-    {
-        auto status = CheckPathAndTable(dbPath, waitSignalDB, false);
-        if (status == CHECK_FAILED)
-        {
-            return false;
-        }
-        else if (status == CHECK_SUCCESS)
-        {
-            std::string waitSql =
-                "SELECT stream_id, task_id, instr_id, die_id, mask, channel_id "
-                "FROM " +
-                waitSignalDB.tableName + ";";
-            OriCCUWaitSignalData waitSignalRows;
-            if (!waitSignalDB.dbRunner->QueryData(waitSql, waitSignalRows))
-            {
-                ERROR("Query ccu wait signal data failed, db path is %.", dbPath);
-                return false;
-            }
-            // SQL 结果 tuple -> 交接结构体：stream_id, task_id, instr_id, die_id, mask, channel_id
-            waitSignalData.clear();
-            if (!Reserve(waitSignalData, waitSignalRows.size()))
-            {
-                ERROR("Reserve ccu wait signal samples failed, db path is %.", dbPath);
-                return false;
-            }
-            for (const auto &row : waitSignalRows)
-            {
-                CcuWaitSignalRow sample;
-                std::tie(sample.streamId, sample.taskId, sample.instrId, sample.dieId, sample.mask, sample.channelId) =
-                    row;
-                waitSignalData.push_back(sample);
-            }
-        }
-    }
-    if (groupInventory == nullptr)
-    {
-        auto status = CheckPathAndTable(dbPath, groupDB, false);
-        if (status == CHECK_FAILED)
-        {
-            return false;
-        }
-        if (status == CHECK_SUCCESS)
-        {
-            std::string groupSql =
-                "SELECT stream_id, task_id, instr_id, die_id, CAST(reduce_op_type AS TEXT), "
-                "CAST(input_data_type AS TEXT), CAST(output_data_type AS TEXT), data_size "
-                "FROM " +
-                groupDB.tableName + ";";
-            OriCCUGroupData groupRows;
-            if (!groupDB.dbRunner->QueryData(groupSql, groupRows))
-            {
-                ERROR("Query ccu group data failed, db path is %.", dbPath);
-                return false;
-            }
-            // SQL 结果 tuple -> 交接结构体
-            groupData.clear();
-            if (!Reserve(groupData, groupRows.size()))
-            {
-                ERROR("Reserve ccu group samples failed, db path is %.", dbPath);
-                return false;
-            }
-            for (const auto &row : groupRows)
-            {
-                CcuGroupInfoRow sample;
-                std::tie(sample.streamId, sample.taskId, sample.instrId, sample.dieId, sample.reduceOpType,
-                         sample.inputDataType, sample.outputDataType, sample.dataSize) = row;
-                groupData.push_back(sample);
-            }
-        }
-    }
     return true;
 }
 
@@ -883,29 +774,22 @@ bool CCUMissionV62Processor::Process()
                 waits[{row.taskId, row.instrId, row.dieId}].push_back(std::move(row));
             }
         }
-        uint16_t deviceId = GetDeviceIdByDevicePath(devicePath);
-        SyscntConversionParams params;
-        if (!Context::GetInstance().GetSyscntConversionParams(params, deviceId, profPath_))
+        CCUTimeContext timeContext;
+        if (!LoadTimeContext(devicePath, timeContext))
         {
-            ERROR("GetSyscntConversionParams failed, profPath is %, device id is %.", profPath_, deviceId);
-            flag = false;
-            continue;
-        }
-        ProfTimeRecord record;
-        if (!Context::GetInstance().GetProfTimeRecordInfo(record, profPath_, deviceId))
-        {
-            ERROR("GetProfTimeRecordInfo failed, profPath is %, device id is %.", profPath_, deviceId);
             flag = false;
             continue;
         }
         std::vector<CCUV62TimelineData> oneDeviceData;
-        FormatLoopGroupV62Timeline(loopgroupData, oneDeviceData, deviceId, params, record);
-        FormatSetCKBV62Timeline(setckbData, oneDeviceData, deviceId, params, record);
+        FormatLoopGroupV62Timeline(loopgroupData, oneDeviceData, timeContext.deviceId, timeContext.params,
+                                   timeContext.record);
+        FormatSetCKBV62Timeline(setckbData, oneDeviceData, timeContext.deviceId, timeContext.params,
+                                timeContext.record);
         if (!oneDeviceData.empty())
         {
-            FilterDataByStartTime(oneDeviceData, record.startTimeNs, PROCESSOR_NAME_CCU_MISSION_V62);
+            FilterDataByStartTime(oneDeviceData, timeContext.record.startTimeNs, PROCESSOR_NAME_CCU_MISSION_V62);
             OriCCUChannelV62Data channelData;
-            if (!setckbData.empty() && !waits.empty() && !LoadChannelData(devicePath, channelData))
+            if (!setckbData.empty() && !waits.empty() && !LoadChannelV62Data(devicePath, channelData))
             {
                 flag = false;
             }
@@ -943,8 +827,8 @@ bool CCUMissionV62Processor::Process()
 bool CCUMissionV62Processor::LoadV62Data(const std::string &devicePath, OriCCULoopGroupV62Data &loopgroupData,
                                          OriCCUSetCKBV62Data &setckbData)
 {
-    DBInfo loopgroupDB("ccu.db", "OriginLoopGroupV62");
-    DBInfo setckbDB("ccu.db", "OriginSetCKBV62");
+    DBInfo loopgroupDB(DB_NAME_CCU, TABLE_NAME_CCU_LOOPGROUP_V62);
+    DBInfo setckbDB(DB_NAME_CCU, TABLE_NAME_CCU_SETCKB_V62);
     std::string dbPath = Utils::File::PathJoin({devicePath, SQLITE, loopgroupDB.dbName});
     if (!loopgroupDB.ConstructDBRunner(dbPath) || !setckbDB.ConstructDBRunner(dbPath))
     {
@@ -984,29 +868,6 @@ bool CCUMissionV62Processor::LoadV62Data(const std::string &devicePath, OriCCULo
             ERROR("Query v6_2 setckb data failed, db path is %.", dbPath);
             return false;
         }
-    }
-    return true;
-}
-
-bool CCUMissionV62Processor::LoadChannelData(const std::string &devicePath, OriCCUChannelV62Data &channelData)
-{
-    DBInfo channelDB("ccu.db", "OriginChannelV62");
-    auto dbPath = Utils::File::PathJoin({devicePath, SQLITE, channelDB.dbName});
-    if (!channelDB.ConstructDBRunner(dbPath))
-    {
-        return false;
-    }
-    const auto status = CheckPathAndTable(dbPath, channelDB, false);
-    if (status != CHECK_SUCCESS)
-    {
-        return status == NOT_EXIST;
-    }
-    const std::string sql =
-        "SELECT channel_id, timestamp, avg_delay, die_id FROM " + channelDB.tableName + " WHERE timestamp <> '0';";
-    if (!channelDB.dbRunner->QueryData(sql, channelData))
-    {
-        ERROR("Query v6_2 ccu channel data failed, db path is %.", dbPath);
-        return false;
     }
     return true;
 }

@@ -337,12 +337,6 @@ class MsProfExportDataConfig(MetaConfig):
                 'UDF Profiling Data,UDF Flag,Syscnt Type,LP Flag',
             ),
         ],
-        'ccu_channel_v62': [
-            ('handler', '_get_ccu_channel_v62_data'),
-            ('db', DBNameConstant.DB_CCU),
-            ('table', DBNameConstant.TABLE_CCU_CHANNEL_V62),
-            ('headers', 'Channel Id,Die Id,Timestamp(us),Avg Delay,Max Delay'),
-        ],
         'soc_pmu': [
             ('handler', '_get_soc_pmu_data'),
             ('db', DBNameConstant.DB_SOC_PMU),

@@ -25,6 +25,7 @@ from common_func.ms_constant.number_constant import NumberConstant
 from common_func.platform.chip_manager import ChipManager
 from common_func.db_name_constant import DBNameConstant
 from common_func.path_manager import PathManager
+from profiling_bean.prof_enum.chip_model import ChipModel
 
 
 class TestAiStackDataCheckManager(unittest.TestCase):
@@ -142,6 +143,10 @@ class TestAiStackDataCheckManager(unittest.TestCase):
             result_npu_mem = SystemDataCheckManager.contain_npu_mem_summary_data('/path/to/result_dir/host',
                                                                                  device_id=NumberConstant.HOST_ID)
             self.assertFalse(result_npu_mem)
+            with mock.patch.object(ChipManager(), 'chip_id', ChipModel.CHIP_V6_2_0):
+                result_ccu_channel_v62 = SystemDataCheckManager.contain_ccu_channel_data(
+                    '/path/to/result_dir/host', device_id=NumberConstant.HOST_ID)
+            self.assertFalse(result_ccu_channel_v62)
             result_npu_module = AiStackDataCheckManager.contain_npu_module_mem_data('/path/to/result_dir/host',
                                                                                     device_id=NumberConstant.HOST_ID)
             self.assertFalse(result_npu_module)

@@ -12,6 +12,7 @@ list(APPEND DEVICE_PERSISTENCE_SOURCE $<TARGET_OBJECTS:utobj_analysis_csrc_domai
 list(APPEND DEVICE_PERSISTENCE_SOURCE $<TARGET_OBJECTS:utobj_analysis_csrc_domain_services_association_calculator>)
 list(APPEND DEVICE_PERSISTENCE_SOURCE $<TARGET_OBJECTS:utobj_analysis_csrc_domain_services_parser_track>)
 list(APPEND DEVICE_PERSISTENCE_SOURCE $<TARGET_OBJECTS:utobj_analysis_csrc_domain_services_parser>)
+list(APPEND DEVICE_PERSISTENCE_SOURCE $<TARGET_OBJECTS:utobj_analysis_csrc_domain_services_parser_ccu>)
 list(APPEND DEVICE_PERSISTENCE_SOURCE $<TARGET_OBJECTS:utobj_analysis_csrc_domain_services_parser_freq>)
 list(APPEND DEVICE_PERSISTENCE_SOURCE $<TARGET_OBJECTS:utobj_analysis_csrc_domain_services_calculator_l2_cache>)
 list(APPEND DEVICE_PERSISTENCE_SOURCE $<TARGET_OBJECTS:utobj_analysis_csrc_domain_services_l2_cache>)

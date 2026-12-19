@@ -193,39 +193,44 @@ std::string GetReduceOpType(uint8_t value)
 std::string GetDataType(uint8_t value) { return NumberMapping::Get(NumberMapping::MappingType::HCCL_DATA_TYPE, value); }
 }  // namespace
 
-bool CcuInfoData::HasInput() const
+bool CCUInfoData::HasInput() const
 {
     return !Empty() || !completedFiles.empty() || taskSourceParsed || waitSignalSourceParsed || groupSourceParsed ||
            taskSourceCompleted || waitSignalSourceCompleted || groupSourceCompleted;
 }
 
-bool CcuAddInfoParser::Parse(CcuInfoData& data) const
+bool CCUAddInfoParser::Parse(CCUInfoData& data) const
 {
-    data = CcuInfoData{};
+    data = CCUInfoData{};
+    std::map<std::pair<uint32_t, uint32_t>, std::size_t> filteredWaitSignal;
+    std::map<std::pair<uint32_t, uint32_t>, std::size_t> filteredGroup;
     bool result = ParseRecords(dataPath_, TASK_FILE_PATTERN, data.completedFiles, data.taskSourceParsed,
                                data.taskSourceCompleted, [&data](const uint8_t* rawData, std::size_t size)
                                { return DecodeTask(rawData, size, data.taskRecords); });
     if (!ParseRecords(dataPath_, WAIT_SIGNAL_FILE_PATTERN, data.completedFiles, data.waitSignalSourceParsed,
-                      data.waitSignalSourceCompleted, [&data](const uint8_t* rawData, std::size_t size)
-                      { return DecodeWaitSignal(rawData, size, data.waitSignalRecords); }))
+                      data.waitSignalSourceCompleted,
+                      [&data, &filteredWaitSignal](const uint8_t* rawData, std::size_t size)
+                      { return DecodeWaitSignal(rawData, size, data.waitSignalRecords, filteredWaitSignal); }))
     {
         result = false;
     }
     if (!ParseRecords(dataPath_, GROUP_FILE_PATTERN, data.completedFiles, data.groupSourceParsed,
-                      data.groupSourceCompleted, [&data](const uint8_t* rawData, std::size_t size)
-                      { return DecodeGroup(rawData, size, data.groupRecords); }))
+                      data.groupSourceCompleted, [&data, &filteredGroup](const uint8_t* rawData, std::size_t size)
+                      { return DecodeGroup(rawData, size, data.groupRecords, filteredGroup); }))
     {
         result = false;
     }
+    LogFilteredRecords("wait signal info", filteredWaitSignal);
+    LogFilteredRecords("group info", filteredGroup);
     if (!result)
     {
         ERROR("Parse CCU host data failed; source files remain incomplete: %", dataPath_);
-        data = CcuInfoData{};
+        data = CCUInfoData{};
     }
     return result;
 }
 
-bool CcuAddInfoParser::DecodeTask(const uint8_t* rawData, std::size_t size, std::vector<CcuTaskInfoRecord>& records)
+bool CCUAddInfoParser::DecodeTask(const uint8_t* rawData, std::size_t size, std::vector<CCUTaskInfoRecord>& records)
 {
     ParserAdditionalInfo parsed{};
     if (!AdaptCcuRecord(rawData, size, AdditionalInfoFormat::CCU_TASK_INFO_TYPE, parsed))
@@ -239,8 +244,9 @@ bool CcuAddInfoParser::DecodeTask(const uint8_t* rawData, std::size_t size, std:
     return true;
 }
 
-bool CcuAddInfoParser::DecodeWaitSignal(const uint8_t* rawData, std::size_t size,
-                                        std::vector<CcuWaitSignalInfoRecord>& records)
+bool CCUAddInfoParser::DecodeWaitSignal(const uint8_t* rawData, std::size_t size,
+                                        std::vector<CCUWaitSignalInfoRecord>& records,
+                                        std::map<std::pair<uint32_t, uint32_t>, std::size_t>& filteredByStreamTask)
 {
     ParserAdditionalInfo parsed{};
     if (!AdaptCcuRecord(rawData, size, AdditionalInfoFormat::CCU_WAIT_SIGNAL_INFO_TYPE, parsed))
@@ -263,13 +269,13 @@ bool CcuAddInfoParser::DecodeWaitSignal(const uint8_t* rawData, std::size_t size
     }
     if (!hasValidChannel)
     {
-        WARN("CCU wait-signal info has no valid channel, stream id: %, task id: %, instr id: %", info.streamId,
-             info.taskId, info.instrId);
+        ++filteredByStreamTask[std::make_pair(info.streamId, info.taskId)];
     }
     return true;
 }
 
-bool CcuAddInfoParser::DecodeGroup(const uint8_t* rawData, std::size_t size, std::vector<CcuGroupInfoRecord>& records)
+bool CCUAddInfoParser::DecodeGroup(const uint8_t* rawData, std::size_t size, std::vector<CCUGroupInfoRecord>& records,
+                                   std::map<std::pair<uint32_t, uint32_t>, std::size_t>& filteredByStreamTask)
 {
     ParserAdditionalInfo parsed{};
     if (!AdaptCcuRecord(rawData, size, AdditionalInfoFormat::CCU_GROUP_INFO_TYPE, parsed))
@@ -294,10 +300,29 @@ bool CcuAddInfoParser::DecodeGroup(const uint8_t* rawData, std::size_t size, std
     }
     if (!hasValidChannel)
     {
-        WARN("CCU group info has no valid channel, stream id: %, task id: %, instr id: %", info.streamId, info.taskId,
-             info.instrId);
+        ++filteredByStreamTask[std::make_pair(info.streamId, info.taskId)];
     }
     return true;
+}
+
+void CCUAddInfoParser::LogFilteredRecords(
+    const std::string& infoName, const std::map<std::pair<uint32_t, uint32_t>, std::size_t>& filteredByStreamTask)
+{
+    std::size_t totalCount = 0;
+    for (const auto& item : filteredByStreamTask)
+    {
+        totalCount += item.second;
+    }
+    if (totalCount == 0)
+    {
+        return;
+    }
+    WARN("Filtered % CCU % data due to missing channel id or remote rank id", totalCount, infoName);
+    for (const auto& item : filteredByStreamTask)
+    {
+        DEBUG("Filtered % CCU % data due to missing channel id or remote rank id. stream id: %, task id: %",
+              item.second, infoName, item.first.first, item.first.second);
+    }
 }
 
 }  // namespace Cann

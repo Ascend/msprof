@@ -14,8 +14,8 @@
  * See the Mulan PSL v2 for more details.
  * -------------------------------------------------------------------------*/
 
-#ifndef ANALYSIS_DOMAIN_SERVICES_PARSER_CCU_PARSER_H
-#define ANALYSIS_DOMAIN_SERVICES_PARSER_CCU_PARSER_H
+#ifndef ANALYSIS_DOMAIN_SERVICES_PARSER_CCU_CCU_PARSER_H
+#define ANALYSIS_DOMAIN_SERVICES_PARSER_CCU_CCU_PARSER_H
 
 #include <cstddef>
 #include <cstdint>
@@ -29,7 +29,10 @@ namespace Analysis
 namespace Domain
 {
 
-struct CcuMissionRecord
+namespace CCUV61
+{
+
+struct MissionRecord
 {
     uint32_t streamId;
     uint32_t taskId;
@@ -42,7 +45,7 @@ struct CcuMissionRecord
     uint64_t relEndTime;
 };
 
-struct CcuChannelRecord
+struct ChannelRecord
 {
     uint32_t channelId;
     uint64_t timestamp;
@@ -51,35 +54,60 @@ struct CcuChannelRecord
     uint32_t avgBw;
 };
 
-struct CcuMissionDataSet
+struct MissionDataSet
 {
-    std::vector<CcuMissionRecord> records;
+    std::vector<MissionRecord> records;
     std::vector<std::string> completedFiles;
     bool hasCompletedFiles = false;
 };
 
-struct CcuChannelDataSet
+struct ChannelDataSet
 {
-    std::vector<CcuChannelRecord> records;
+    std::vector<ChannelRecord> records;
     std::vector<std::string> completedFiles;
     bool hasCompletedFiles = false;
 };
 
-class CcuMissionParser final : public Infra::Process
+}  // namespace CCUV61
+
+namespace CCUV62
 {
-   private:
-    uint32_t ProcessEntry(const Infra::Context& context) override;
-    static bool DecodeV6_1(const uint8_t* data, size_t size, std::vector<CcuMissionRecord>& records);
+
+struct ChannelRecord
+{
+    uint16_t channelId;
+    uint64_t syscnt;
+    uint32_t maxDelay;
+    uint32_t avgDelay;
+    uint32_t dieId;
 };
 
-class CcuChannelParser final : public Infra::Process
+struct ChannelDataSet
+{
+    std::vector<ChannelRecord> records;
+    std::vector<std::string> completedFiles;
+    bool hasCompletedFiles = false;
+};
+
+}  // namespace CCUV62
+
+class CCUMissionParser final : public Infra::Process
 {
    private:
     uint32_t ProcessEntry(const Infra::Context& context) override;
-    static bool DecodeV6_1(const uint8_t* data, size_t size, std::vector<CcuChannelRecord>& records);
+    static bool DecodeV6_1(const uint8_t* data, size_t size, std::vector<CCUV61::MissionRecord>& records);
+};
+
+class CCUChannelParser final : public Infra::Process
+{
+   private:
+    uint32_t ProcessEntry(const Infra::Context& context) override;
+    static bool DecodeV6_1(const uint8_t* data, size_t size, std::vector<CCUV61::ChannelRecord>& records);
+    static bool DecodeV6_2(const uint8_t* data, size_t size, uint32_t dieId,
+                           std::vector<CCUV62::ChannelRecord>& records);
 };
 
 }  // namespace Domain
 }  // namespace Analysis
 
-#endif  // ANALYSIS_DOMAIN_SERVICES_PARSER_CCU_PARSER_H
+#endif  // ANALYSIS_DOMAIN_SERVICES_PARSER_CCU_CCU_PARSER_H

@@ -6,6 +6,7 @@ list(APPEND DEVICE_PARSER_SOURCE $<TARGET_OBJECTS:utobj_analysis_csrc_infrastruc
 list(APPEND DEVICE_PARSER_SOURCE $<TARGET_OBJECTS:utobj_analysis_csrc_domain_services_adapter>)
 list(APPEND DEVICE_PARSER_SOURCE $<TARGET_OBJECTS:utobj_analysis_csrc_domain_services_environment>)
 list(APPEND DEVICE_PARSER_SOURCE $<TARGET_OBJECTS:utobj_analysis_csrc_domain_services_parser>)
+list(APPEND DEVICE_PARSER_SOURCE $<TARGET_OBJECTS:utobj_analysis_csrc_domain_services_parser_ccu>)
 list(APPEND DEVICE_PARSER_SOURCE $<TARGET_OBJECTS:utobj_analysis_csrc_domain_services_parser_aicpu>)
 list(APPEND DEVICE_PARSER_SOURCE $<TARGET_OBJECTS:utobj_analysis_csrc_domain_services_parser_hbm>)
 list(APPEND DEVICE_PARSER_SOURCE $<TARGET_OBJECTS:utobj_analysis_csrc_domain_services_parser_netdev_stats>)

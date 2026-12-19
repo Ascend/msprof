@@ -29,6 +29,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <limits>
 #include <set>
 #include <unordered_map>
 
@@ -586,6 +587,77 @@ int FileReader::ReadBinary(std::stringstream &ss)
         return ANALYSIS_ERROR;
     }
     return ANALYSIS_OK;
+}
+
+bool FileReader::Seek(uint64_t offset)
+{
+    if (!IsOpen())
+    {
+        ERROR("File '%' not open.", path_);
+        return false;
+    }
+    if (offset > static_cast<uint64_t>(std::numeric_limits<std::streamoff>::max()))
+    {
+        ERROR("Seek offset % exceeds streamoff max for file '%'.", offset, path_);
+        return false;
+    }
+    inStream_.clear();
+    inStream_.seekg(static_cast<std::streamoff>(offset), std::ios::beg);
+    if (inStream_.fail())
+    {
+        ERROR("Seek file '%' failed.", path_);
+        return false;
+    }
+    return true;
+}
+
+bool FileReader::ReadBytes(uint8_t *buffer, size_t size, size_t &bytesRead)
+{
+    bytesRead = 0;
+    if (!IsOpen())
+    {
+        ERROR("File '%' not open.", path_);
+        return false;
+    }
+    if (size == 0)
+    {
+        return true;
+    }
+    if (buffer == nullptr)
+    {
+        ERROR("Read buffer is null for file '%'.", path_);
+        return false;
+    }
+    const size_t maxChunk = static_cast<size_t>(std::numeric_limits<std::streamsize>::max());
+    size_t totalRead = 0;
+    while (totalRead < size)
+    {
+        const size_t chunk = std::min(size - totalRead, maxChunk);
+        inStream_.read(reinterpret_cast<char *>(buffer + totalRead), static_cast<std::streamsize>(chunk));
+        const std::streamsize count = inStream_.gcount();
+        if (count > 0)
+        {
+            totalRead += static_cast<size_t>(count);
+        }
+        if (inStream_.bad())
+        {
+            ERROR("Read binary file '%' failed.", path_);
+            bytesRead = totalRead;
+            return false;
+        }
+        if (count == 0 || inStream_.eof() || inStream_.fail())
+        {
+            break;
+        }
+    }
+    if (!inStream_.eof() && inStream_.fail())
+    {
+        ERROR("Read binary file '%' failed.", path_);
+        bytesRead = totalRead;
+        return false;
+    }
+    bytesRead = totalRead;
+    return true;
 }
 
 int FileReader::ReadText(std::vector<std::string> &text)

@@ -1,4 +1,4 @@
-﻿# 性能数据文件参考
+# 性能数据文件参考
 
 ## 总体说明<a name="ZH-CN_TOPIC_0000002509383183"></a>
 
@@ -3788,9 +3788,9 @@ msprof\_\*.json文件CCU层级数据如下图所示。
 <!-- end id70 -->
 
 <!-- npu="960,950" id71 -->
-#### ccu\_channel（集合通信硬件加速单元带宽信息）<a name="ZH-CN_TOPIC_0000002420022685"></a>
+#### ccu\_channel（集合通信硬件加速单元通道信息）<a name="ZH-CN_TOPIC_0000002420022685"></a>
 
-集合通信硬件加速单元（CCU）带宽无timeline信息，summary信息在ccu\_channel\_\*.csv文件汇总。
+集合通信硬件加速单元（CCU）通道数据无timeline信息，summary信息在ccu\_channel\_\*.csv文件汇总。不同产品的列布局不同，字段说明见下表。
 
 **产品支持情况<a name="section156885801412"></a>**
 
@@ -3818,11 +3818,12 @@ msprof\_\*.json文件CCU层级数据如下图所示。
 
 **文件说明<a name="section13876175514481"></a>**
 
-**图 1**  ccu\_channel\_\*.csv<a name="fig1844571018215"></a>
+<!-- npu="950" id91 -->
+**图 1**  ccu\_channel\_\*.csv（Ascend 950PR&950DT系列产品）<a name="fig1844571018215"></a>
 
 ![](../figures/zh-cn_image_0000002386383444.png)
 
-**表 1**  字段说明
+**表 1**  Ascend 950PR&950DT系列产品字段说明
 
 | 字段名              | 字段含义                               |
 | ------------------- | -------------------------------------- |
@@ -3832,6 +3833,24 @@ msprof\_\*.json文件CCU层级数据如下图所示。
 | Max Bandwidth(MB/s) | 该通道在当前时刻的最大带宽，单位MB/s。 |
 | Min Bandwidth(MB/s) | 该通道在当前时刻的最小带宽，单位MB/s。 |
 | Avg Bandwidth(MB/s) | 该通道在当前时刻的平均带宽，单位MB/s。 |
+<!-- end id91 -->
+
+<!-- npu="960" id92 -->
+**图 2**  ccu\_channel\_\*.csv（Ascend 960PR&960DT系列产品）
+
+![](../figures/ccu_channel_960_csv.png)
+
+**表 2**  Ascend 960PR&960DT系列产品字段说明
+
+| 字段名        | 字段含义                                                       |
+| ------------- | -------------------------------------------------------------- |
+| Device_id     | 设备ID。                                                       |
+| Channel Id    | 集合通信使用的通道ID。                                         |
+| Die Id        | 通道所属Die的ID。                                              |
+| Timestamp(us) | 时间节点，单位us。                                             |
+| Avg Delay     | 该通道的平均时延，取硬件原始计数值，未换算为时间单位。         |
+| Max Delay     | 该通道的最大时延，取硬件原始计数值，未换算为时间单位。         |
+<!-- end id92 -->
 <!-- end id71 -->
 
 <!-- npu="960,950" id72 -->

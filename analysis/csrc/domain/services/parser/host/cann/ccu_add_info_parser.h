@@ -19,6 +19,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <map>
 #include <memory>
 #include <string>
 #include <type_traits>
@@ -34,7 +35,7 @@ namespace Host
 namespace Cann
 {
 
-struct CcuTaskInfoRecord
+struct CCUTaskInfoRecord
 {
     uint32_t version;
     uint32_t workFlowMode;
@@ -49,7 +50,7 @@ struct CcuTaskInfoRecord
     uint32_t instrId;
 };
 
-struct CcuWaitSignalInfoRecord
+struct CCUWaitSignalInfoRecord
 {
     uint32_t version;
     std::string itemId;
@@ -68,7 +69,7 @@ struct CcuWaitSignalInfoRecord
     uint32_t remoteRankId;
 };
 
-struct CcuGroupInfoRecord
+struct CCUGroupInfoRecord
 {
     uint32_t version;
     std::string itemId;
@@ -89,11 +90,11 @@ struct CcuGroupInfoRecord
     uint32_t remoteRankId;
 };
 
-struct CcuInfoData
+struct CCUInfoData
 {
-    std::vector<CcuTaskInfoRecord> taskRecords;
-    std::vector<CcuWaitSignalInfoRecord> waitSignalRecords;
-    std::vector<CcuGroupInfoRecord> groupRecords;
+    std::vector<CCUTaskInfoRecord> taskRecords;
+    std::vector<CCUWaitSignalInfoRecord> waitSignalRecords;
+    std::vector<CCUGroupInfoRecord> groupRecords;
     std::vector<std::string> completedFiles;
     bool taskSourceParsed = false;
     bool waitSignalSourceParsed = false;
@@ -106,18 +107,18 @@ struct CcuInfoData
     bool HasInput() const;
 };
 
-class CcuAddInfoParser final
+class CCUAddInfoParser final
 {
    public:
-    explicit CcuAddInfoParser(std::string dataPath) : dataPath_(std::move(dataPath)) {}
+    explicit CCUAddInfoParser(std::string dataPath) : dataPath_(std::move(dataPath)) {}
 
-    bool Parse(CcuInfoData& data) const;
+    bool Parse(CCUInfoData& data) const;
 
     // GroupEvents consumes one validated batch, including source completion metadata.
     template <typename T>
     std::vector<std::shared_ptr<T>> ParseData() const
     {
-        static_assert(std::is_same<T, CcuInfoData>::value, "CCU parser returns CcuInfoData");
+        static_assert(std::is_same<T, CCUInfoData>::value, "CCU parser returns CCUInfoData");
         auto data = std::make_shared<T>();
         if (!Parse(*data) || !data->HasInput())
         {
@@ -127,10 +128,14 @@ class CcuAddInfoParser final
     }
 
    private:
-    static bool DecodeTask(const uint8_t* rawData, std::size_t size, std::vector<CcuTaskInfoRecord>& records);
+    static bool DecodeTask(const uint8_t* rawData, std::size_t size, std::vector<CCUTaskInfoRecord>& records);
     static bool DecodeWaitSignal(const uint8_t* rawData, std::size_t size,
-                                 std::vector<CcuWaitSignalInfoRecord>& records);
-    static bool DecodeGroup(const uint8_t* rawData, std::size_t size, std::vector<CcuGroupInfoRecord>& records);
+                                 std::vector<CCUWaitSignalInfoRecord>& records,
+                                 std::map<std::pair<uint32_t, uint32_t>, std::size_t>& filteredByStreamTask);
+    static bool DecodeGroup(const uint8_t* rawData, std::size_t size, std::vector<CCUGroupInfoRecord>& records,
+                            std::map<std::pair<uint32_t, uint32_t>, std::size_t>& filteredByStreamTask);
+    static void LogFilteredRecords(const std::string& infoName,
+                                   const std::map<std::pair<uint32_t, uint32_t>, std::size_t>& filteredByStreamTask);
 
     std::string dataPath_;
 };

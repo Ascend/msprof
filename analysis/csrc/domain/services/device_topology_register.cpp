@@ -55,7 +55,7 @@
 #include "analysis/csrc/domain/services/modeling/include/pmu_modeling.h"
 #include "analysis/csrc/domain/services/modeling/step_trace/include/step_trace_process.h"
 #include "analysis/csrc/domain/services/parser/aicpu/include/aicpu_parser.h"
-#include "analysis/csrc/domain/services/parser/ccu_parser.h"
+#include "analysis/csrc/domain/services/parser/ccu/include/ccu_parser.h"
 #include "analysis/csrc/domain/services/parser/dvpp/include/dvpp_parser.h"
 #include "analysis/csrc/domain/services/parser/freq/include/freq_parser.h"
 #include "analysis/csrc/domain/services/parser/freq/include/lpm_info_parser.h"
@@ -193,10 +193,10 @@ REGISTER_TOPO_NODE_DEFINITION(
                                   TOPO_DEPS(TOPO_NODE(DEVICE_PROCESSING, "LoadStreamExpandSpec")), {CHIP_ID_ALL}));
 REGISTER_TOPO_NODE_DEPENDENT_DATA(TOPO_NODE(DEVICE_PROCESSING, "AicpuParser"), StreamExpandSpec);
 
-REGISTER_TOPO_NODE_DEFINITION(DeviceDefinition<CcuChannelParser>(TOPO_NODE(DEVICE_PROCESSING, "CcuChannelParser"), true,
-                                                                 TOPO_DEPS(), {CHIP_V6_1_0, CHIP_V6_1_1}));
+REGISTER_TOPO_NODE_DEFINITION(DeviceDefinition<CCUChannelParser>(TOPO_NODE(DEVICE_PROCESSING, "CcuChannelParser"), true,
+                                                                 TOPO_DEPS(), {CHIP_V6_1_0, CHIP_V6_1_1, CHIP_V6_2_0}));
 
-REGISTER_TOPO_NODE_DEFINITION(DeviceDefinition<CcuMissionParser>(TOPO_NODE(DEVICE_PROCESSING, "CcuMissionParser"), true,
+REGISTER_TOPO_NODE_DEFINITION(DeviceDefinition<CCUMissionParser>(TOPO_NODE(DEVICE_PROCESSING, "CcuMissionParser"), true,
                                                                  TOPO_DEPS(), {CHIP_V6_1_0, CHIP_V6_1_1},
                                                                  HostDataDependencies()));
 
@@ -374,12 +374,11 @@ REGISTER_TOPO_NODE_DEFINITION(
                                             TOPO_DEPS(TOPO_NODE(DEVICE_PROCESSING, "HcclCalculator")), {CHIP_ID_ALL}));
 REGISTER_TOPO_NODE_DEPENDENT_DATA(TOPO_NODE(DEVICE_PERSISTENCE, "AscendTaskPersistence"), std::vector<TopDownTask>);
 
-REGISTER_TOPO_NODE_DEFINITION(DeviceDefinition<CcuPersistence>(
-    TOPO_NODE(DEVICE_PERSISTENCE, "CcuPersistence"), true,
-    TOPO_DEPS(TOPO_NODE(DEVICE_PROCESSING, "CcuMissionParser"), TOPO_NODE(DEVICE_PROCESSING, "CcuChannelParser")),
-    {CHIP_V6_1_0, CHIP_V6_1_1}));
-REGISTER_TOPO_NODE_DEPENDENT_DATA(TOPO_NODE(DEVICE_PERSISTENCE, "CcuPersistence"), CcuMissionDataSet,
-                                  CcuChannelDataSet);
+REGISTER_TOPO_NODE_DEFINITION(DeviceDefinition<CCUPersistence>(
+    TOPO_NODE(DEVICE_PERSISTENCE, "CcuPersistence"), true, TOPO_DEPS(), {CHIP_V6_1_0, CHIP_V6_1_1, CHIP_V6_2_0},
+    ChipDependencies({"CcuMissionParser", "CcuChannelParser"})));
+REGISTER_TOPO_NODE_DEPENDENT_DATA(TOPO_NODE(DEVICE_PERSISTENCE, "CcuPersistence"), CCUV61::MissionDataSet,
+                                  CCUV61::ChannelDataSet, CCUV62::ChannelDataSet);
 
 REGISTER_TOPO_NODE_DEFINITION(DeviceDefinition<DeviceHcclPersistence>(
     TOPO_NODE(DEVICE_PERSISTENCE, "DeviceHcclPersistence"), true,

@@ -239,7 +239,20 @@ const std::string PROCESSOR_NAME_FUSION_TASK = "FUSION_TASK";
 const std::string PROCESSOR_NAME_MODEL_NAME = "MODEL_NAME";
 const std::string PROCESSOR_NAME_CCU_MISSION = "CCU_MISSION";
 const std::string PROCESSOR_NAME_CCU_MISSION_V62 = "CCU_MISSION_V62";
+const std::string PROCESSOR_NAME_CCU_CHANNEL = "CCU_CHANNEL";
 const std::string TABLE_NAME_CCU = "CCU";
+
+// CCU device and host additional-info databases, keep the names aligned with the Python parser.
+const std::string DB_NAME_CCU = "ccu.db";
+const std::string TABLE_NAME_CCU_MISSION = "OriginMission";
+const std::string TABLE_NAME_CCU_CHANNEL = "OriginChannel";
+const std::string TABLE_NAME_CCU_CHANNEL_V62 = "OriginChannelV62";
+const std::string TABLE_NAME_CCU_LOOPGROUP_V62 = "OriginLoopGroupV62";
+const std::string TABLE_NAME_CCU_SETCKB_V62 = "OriginSetCKBV62";
+const std::string DB_NAME_CCU_ADD_INFO = "ccu_add_info.db";
+const std::string TABLE_NAME_CCU_TASK_INFO = "CCUTaskInfo";
+const std::string TABLE_NAME_CCU_WAIT_SIGNAL = "CCUWaitSignalInfo";
+const std::string TABLE_NAME_CCU_GROUP = "CCUGroupInfo";
 
 const std::string PROCESSOR_TASK_TIME_SUMMARY = "TASK_TIME_SUMMARY";
 

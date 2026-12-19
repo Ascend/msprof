@@ -621,7 +621,7 @@ void HostTraceWorker::DumpCcuAddInfo(ThreadPool &pool, const std::shared_ptr<Eve
                    {
                        TimeLogger t{"Dump CCU add-info data start"};
                        // 落库的同时把同一批行发布到数据中心（键为 Common::HOST_ID），供 export 侧直接取用。
-                       CcuAddInfoDBDumper dumper(hostPath_, publishInventory_);
+                       CCUAddInfoDBDumper dumper(hostPath_, publishInventory_);
                        for (const auto &data : grouper->GetDumpWarehouse().ccuInfoData)
                        {
                            if (!data || !dumper.DumpData(*data))

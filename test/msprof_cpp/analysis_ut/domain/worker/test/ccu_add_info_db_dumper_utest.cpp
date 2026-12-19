@@ -38,7 +38,7 @@ const std::string HOST_PATH = "./ccu_add_info_dumper_utest";
 const std::string DB_PATH = "./ccu_add_info_dumper_utest/sqlite/ccu_add_info.db";
 }  // namespace
 
-class CcuAddInfoDBDumperUTest : public testing::Test
+class CCUAddInfoDBDumperUTest : public testing::Test
 {
    protected:
     void SetUp() override
@@ -56,9 +56,9 @@ class CcuAddInfoDBDumperUTest : public testing::Test
     }
 };
 
-TEST_F(CcuAddInfoDBDumperUTest, TestDumpDataShouldCreatePythonCompatibleTables)
+TEST_F(CCUAddInfoDBDumperUTest, TestDumpDataShouldCreatePythonCompatibleTables)
 {
-    CcuInfoData data;
+    CCUInfoData data;
     data.taskRecords.push_back({0, 1, "10", "20", 0, 2, 1, 7, 1, 2, 3});
     data.waitSignalRecords.push_back({0, "11", "20", 0, 2, 1, 1, 8, 1, 39, 2, 210, 3, 4, 5});
     data.groupRecords.push_back({0, "12", "20", 0, 2, 1, 1, 9, 1, 119, 2,
@@ -66,7 +66,7 @@ TEST_F(CcuAddInfoDBDumperUTest, TestDumpDataShouldCreatePythonCompatibleTables)
     data.groupRecords.push_back({0, "13", "20", 0, 2, 1, 1, 10, 1, 120, 2,
                                  "13", "13", "13", 4096, 6, 7});
 
-    CcuAddInfoDBDumper dumper(HOST_PATH);
+    CCUAddInfoDBDumper dumper(HOST_PATH);
     ASSERT_TRUE(dumper.DumpData(data));
 
     DBRunner runner(DB_PATH);
@@ -101,21 +101,21 @@ TEST_F(CcuAddInfoDBDumperUTest, TestDumpDataShouldCreatePythonCompatibleTables)
     EXPECT_EQ("integer", std::get<2>(enumStorageTypes[1]));
 }
 
-TEST_F(CcuAddInfoDBDumperUTest, TestDumpEmptyDataShouldNotCreateDatabase)
+TEST_F(CCUAddInfoDBDumperUTest, TestDumpEmptyDataShouldNotCreateDatabase)
 {
-    CcuInfoData data;
-    CcuAddInfoDBDumper dumper(HOST_PATH);
+    CCUInfoData data;
+    CCUAddInfoDBDumper dumper(HOST_PATH);
     EXPECT_TRUE(dumper.DumpData(data));
     EXPECT_FALSE(File::Exist(DB_PATH));
 }
 
-TEST_F(CcuAddInfoDBDumperUTest, TestZeroRowSourceShouldCreateTableBeforeCompletionMarker)
+TEST_F(CCUAddInfoDBDumperUTest, TestZeroRowSourceShouldCreateTableBeforeCompletionMarker)
 {
     const std::string sourcePath = File::PathJoin({HOST_PATH, "ccu_task_source"});
-    CcuInfoData data;
+    CCUInfoData data;
     data.taskSourceParsed = true;
     data.completedFiles.push_back(sourcePath);
-    CcuAddInfoDBDumper dumper(HOST_PATH);
+    CCUAddInfoDBDumper dumper(HOST_PATH);
 
     ASSERT_TRUE(dumper.DumpData(data));
     DBRunner runner(DB_PATH);
@@ -123,15 +123,15 @@ TEST_F(CcuAddInfoDBDumperUTest, TestZeroRowSourceShouldCreateTableBeforeCompleti
     EXPECT_TRUE(File::Exist(sourcePath + ".complete"));
 }
 
-TEST_F(CcuAddInfoDBDumperUTest, TestZeroRowRetryShouldRejectExistingRowsWithoutCreatingMarkers)
+TEST_F(CCUAddInfoDBDumperUTest, TestZeroRowRetryShouldRejectExistingRowsWithoutCreatingMarkers)
 {
-    CcuInfoData original;
+    CCUInfoData original;
     original.taskRecords.push_back({0, 1, "10", "20", 0, 2, 1, 7, 1, 2, 3});
-    CcuAddInfoDBDumper dumper(HOST_PATH);
+    CCUAddInfoDBDumper dumper(HOST_PATH);
     ASSERT_TRUE(dumper.DumpData(original));
 
     const std::string sourcePath = File::PathJoin({HOST_PATH, "zero_row_source"});
-    CcuInfoData retry;
+    CCUInfoData retry;
     retry.taskSourceParsed = true;
     retry.completedFiles.push_back(sourcePath);
     EXPECT_FALSE(dumper.DumpData(retry));
@@ -143,36 +143,36 @@ TEST_F(CcuAddInfoDBDumperUTest, TestZeroRowRetryShouldRejectExistingRowsWithoutC
     EXPECT_EQ(1U, std::get<0>(count[0]));
 }
 
-TEST_F(CcuAddInfoDBDumperUTest, TestCompletedSourceWithoutTableShouldFail)
+TEST_F(CCUAddInfoDBDumperUTest, TestCompletedSourceWithoutTableShouldFail)
 {
-    CcuInfoData data;
+    CCUInfoData data;
     data.taskSourceCompleted = true;
-    CcuAddInfoDBDumper dumper(HOST_PATH);
+    CCUAddInfoDBDumper dumper(HOST_PATH);
 
     EXPECT_FALSE(dumper.DumpData(data));
     DBRunner runner(DB_PATH);
     EXPECT_FALSE(runner.CheckTableExists("CCUTaskInfo"));
 }
 
-TEST_F(CcuAddInfoDBDumperUTest, TestCompletedSourcePreflightShouldRunBeforeWrites)
+TEST_F(CCUAddInfoDBDumperUTest, TestCompletedSourcePreflightShouldRunBeforeWrites)
 {
-    CcuInfoData data;
+    CCUInfoData data;
     data.taskRecords.push_back({0, 1, "10", "20", 0, 2, 1, 7, 1, 2, 3});
     data.groupSourceCompleted = true;
-    CcuAddInfoDBDumper dumper(HOST_PATH);
+    CCUAddInfoDBDumper dumper(HOST_PATH);
 
     EXPECT_FALSE(dumper.DumpData(data));
     DBRunner runner(DB_PATH);
     EXPECT_FALSE(runner.CheckTableExists("CCUTaskInfo"));
 }
 
-TEST_F(CcuAddInfoDBDumperUTest, TestIntegerOverflowPreflightShouldRunBeforeWrites)
+TEST_F(CCUAddInfoDBDumperUTest, TestIntegerOverflowPreflightShouldRunBeforeWrites)
 {
-    CcuInfoData data;
+    CCUInfoData data;
     data.taskRecords.push_back({0, 1, "10", "20", 0, 2, 1, 7, 1, 2, 3});
     data.groupRecords.push_back({0, "12", "20", 0, 2, 1, 1, 9, 1, 119, 2, "SUM", "INT32", "INT32",
                                  static_cast<uint64_t>(std::numeric_limits<int64_t>::max()) + 1, 4, 5});
-    CcuAddInfoDBDumper dumper(HOST_PATH);
+    CCUAddInfoDBDumper dumper(HOST_PATH);
 
     EXPECT_FALSE(dumper.DumpData(data));
     DBRunner runner(DB_PATH);

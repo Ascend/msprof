@@ -64,7 +64,7 @@ struct CANNDumpWarehouse
     std::vector<std::shared_ptr<ParserAdditionalInfo>> mc2CommInfoData;
     std::vector<std::shared_ptr<ParserAdditionalInfo>> graphIdMapData;
     std::vector<std::shared_ptr<ParserAdditionalInfo>> staticOpMemData;
-    std::vector<std::shared_ptr<CcuInfoData>> ccuInfoData;
+    std::vector<std::shared_ptr<CCUInfoData>> ccuInfoData;
     std::vector<std::shared_ptr<ParserAdditionalInfo>> dpuHcclInfoData;
     std::vector<std::shared_ptr<ParserAdditionalInfo>> logicStreamInfoData;
 };

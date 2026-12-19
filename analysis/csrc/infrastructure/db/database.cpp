@@ -31,14 +31,14 @@ const TableColumns ApiEventData = {{"struct_type", SQL_TEXT_TYPE}, {"id", SQL_TE
                                    {"end", SQL_INTEGER_TYPE},      {"connection_id", SQL_INTEGER_TYPE},
                                    {"key", SQL_INTEGER_TYPE}};
 
-const TableColumns CcuTaskInfo = {
+const TableColumns CCUTaskInfo = {
     {"version", SQL_NUMERIC_TYPE},    {"work_flow_mode", SQL_NUMERIC_TYPE}, {"item_id", SQL_TEXT_TYPE},
     {"group_name", SQL_TEXT_TYPE},    {"rank_id", SQL_NUMERIC_TYPE},        {"rank_size", SQL_NUMERIC_TYPE},
     {"stream_id", SQL_NUMERIC_TYPE},  {"task_id", SQL_NUMERIC_TYPE},        {"die_id", SQL_NUMERIC_TYPE},
     {"mission_id", SQL_NUMERIC_TYPE}, {"instr_id", SQL_NUMERIC_TYPE},
 };
 
-const TableColumns CcuWaitSignalInfo = {
+const TableColumns CCUWaitSignalInfo = {
     {"version", SQL_NUMERIC_TYPE},   {"item_id", SQL_TEXT_TYPE},       {"group_name", SQL_TEXT_TYPE},
     {"rank_id", SQL_NUMERIC_TYPE},   {"rank_size", SQL_NUMERIC_TYPE},  {"work_flow_mode", SQL_NUMERIC_TYPE},
     {"stream_id", SQL_NUMERIC_TYPE}, {"task_id", SQL_NUMERIC_TYPE},    {"die_id", SQL_NUMERIC_TYPE},
@@ -46,7 +46,7 @@ const TableColumns CcuWaitSignalInfo = {
     {"mask", SQL_NUMERIC_TYPE},      {"channel_id", SQL_NUMERIC_TYPE}, {"remote_rank_id", SQL_NUMERIC_TYPE},
 };
 
-const TableColumns CcuGroupInfo = {
+const TableColumns CCUGroupInfo = {
     {"version", SQL_NUMERIC_TYPE},         {"item_id", SQL_TEXT_TYPE},
     {"group_name", SQL_TEXT_TYPE},         {"rank_id", SQL_NUMERIC_TYPE},
     {"rank_size", SQL_NUMERIC_TYPE},       {"work_flow_mode", SQL_NUMERIC_TYPE},
@@ -58,7 +58,7 @@ const TableColumns CcuGroupInfo = {
     {"remote_rank_id", SQL_NUMERIC_TYPE},
 };
 
-const TableColumns CcuMission = {{"stream_id", SQL_NUMERIC_TYPE},
+const TableColumns CCUMission = {{"stream_id", SQL_NUMERIC_TYPE},
                                  {"task_id", SQL_NUMERIC_TYPE},
                                  {"lp_instr_id", SQL_NUMERIC_TYPE},
                                  {"lp_start_time", SQL_NUMERIC_TYPE},
@@ -68,9 +68,14 @@ const TableColumns CcuMission = {{"stream_id", SQL_NUMERIC_TYPE},
                                  {"rel_id", SQL_NUMERIC_TYPE},
                                  {"rel_end_time", SQL_NUMERIC_TYPE}};
 
-const TableColumns CcuChannel = {
+const TableColumns CCUChannel = {
     {"channel_id", SQL_NUMERIC_TYPE}, {"timestamp", SQL_NUMERIC_TYPE}, {"max_bw", SQL_NUMERIC_TYPE},
     {"min_bw", SQL_NUMERIC_TYPE},     {"avg_bw", SQL_NUMERIC_TYPE},
+};
+
+const TableColumns CCUChannelV62 = {
+    {"channel_id", SQL_NUMERIC_TYPE}, {"timestamp", SQL_TEXT_TYPE}, {"max_delay", SQL_NUMERIC_TYPE},
+    {"avg_delay", SQL_NUMERIC_TYPE},  {"die_id", SQL_NUMERIC_TYPE},
 };
 
 const TableColumns HostTask = {
@@ -763,19 +768,20 @@ ApiEventDB::ApiEventDB()
     tableColNames_["ApiData"] = ApiEventData;
 }
 
-CcuInfoDB::CcuInfoDB()
+CCUInfoDB::CCUInfoDB()
 {
     dbName_ = "ccu_add_info.db";
-    tableColNames_["CCUTaskInfo"] = CcuTaskInfo;
-    tableColNames_["CCUWaitSignalInfo"] = CcuWaitSignalInfo;
-    tableColNames_["CCUGroupInfo"] = CcuGroupInfo;
+    tableColNames_["CCUTaskInfo"] = CCUTaskInfo;
+    tableColNames_["CCUWaitSignalInfo"] = CCUWaitSignalInfo;
+    tableColNames_["CCUGroupInfo"] = CCUGroupInfo;
 }
 
-CcuDB::CcuDB()
+CCUDB::CCUDB()
 {
     dbName_ = "ccu.db";
-    tableColNames_["OriginMission"] = CcuMission;
-    tableColNames_["OriginChannel"] = CcuChannel;
+    tableColNames_["OriginMission"] = CCUMission;
+    tableColNames_["OriginChannel"] = CCUChannel;
+    tableColNames_["OriginChannelV62"] = CCUChannelV62;
 }
 
 RuntimeDB::RuntimeDB()

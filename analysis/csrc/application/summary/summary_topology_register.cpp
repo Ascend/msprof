@@ -39,6 +39,7 @@
 #include "analysis/csrc/domain/entities/viewer_data/ai_task/include/op_statistic_data.h"
 #include "analysis/csrc/domain/entities/viewer_data/ai_task/include/step_trace_data.h"
 #include "analysis/csrc/domain/entities/viewer_data/ai_task/include/task_info_data.h"
+#include "analysis/csrc/domain/entities/viewer_data/system/include/ccu_channel_v62_data.h"
 #include "analysis/csrc/domain/entities/viewer_data/system/include/ddr_data.h"
 #include "analysis/csrc/domain/entities/viewer_data/system/include/dvpp_data.h"
 #include "analysis/csrc/domain/entities/viewer_data/system/include/hbm_data.h"
@@ -108,6 +109,8 @@ REGISTER_SIMPLE_SUMMARY_NODE(PROCESSOR_NAME_SOC_PMU, std::vector<SocPmuSummaryDa
 REGISTER_SIMPLE_SUMMARY_NODE(PROCESSOR_NAME_L2_CACHE, std::vector<L2CacheSummaryData>, PROCESSOR_NAME_L2_CACHE);
 REGISTER_SIMPLE_SUMMARY_NODE(PROCESSOR_NAME_NETWORK_USAGE, std::vector<NetWorkUsageData>, PROCESSOR_NAME_NETWORK_USAGE);
 REGISTER_SIMPLE_SUMMARY_NODE(PROCESSOR_NAME_OSRT_API, std::vector<OSRuntimeApiData>, PROCESSOR_NAME_OSRT_API);
+REGISTER_SIMPLE_SUMMARY_NODE(PROCESSOR_NAME_CCU_CHANNEL, std::vector<CCUChannelV62SummaryData>,
+                             PROCESSOR_NAME_CCU_CHANNEL);
 
 REGISTER_TOPO_NODE_SEQUENCE(typeid(void), TOPO_NODE(SUMMARY_GENERATION, PROCESSOR_NAME_FUSION_OP), true,
                             SummaryManager::CreateSummaryAssembler(PROCESSOR_NAME_FUSION_OP),

@@ -16,6 +16,7 @@ list(APPEND SOURCES $<TARGET_OBJECTS:utobj_analysis_csrc_domain_services_modelin
 list(APPEND SOURCES $<TARGET_OBJECTS:utobj_analysis_csrc_domain_services_modeling_batch_id>)
 list(APPEND SOURCES $<TARGET_OBJECTS:utobj_analysis_csrc_domain_services_modeling_step_trace>)
 list(APPEND SOURCES $<TARGET_OBJECTS:utobj_analysis_csrc_domain_services_parser>)
+list(APPEND SOURCES $<TARGET_OBJECTS:utobj_analysis_csrc_domain_services_parser_ccu>)
 list(APPEND SOURCES $<TARGET_OBJECTS:utobj_analysis_csrc_domain_services_parser_freq>)
 list(APPEND SOURCES $<TARGET_OBJECTS:utobj_analysis_csrc_domain_services_parser_hbm>)
 list(APPEND SOURCES $<TARGET_OBJECTS:utobj_analysis_csrc_domain_services_parser_netdev_stats>)

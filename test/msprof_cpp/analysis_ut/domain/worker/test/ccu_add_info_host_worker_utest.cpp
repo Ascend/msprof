@@ -71,7 +71,7 @@ bool WriteTaskRecord()
 }
 }  // namespace
 
-class CcuAddInfoHostWorkerUTest : public testing::Test
+class CCUAddInfoHostWorkerUTest : public testing::Test
 {
    protected:
     void SetUp() override
@@ -91,7 +91,7 @@ class CcuAddInfoHostWorkerUTest : public testing::Test
     }
 };
 
-TEST_F(CcuAddInfoHostWorkerUTest, TestRunShouldParseAndDumpCcuAddInfo)
+TEST_F(CCUAddInfoHostWorkerUTest, TestRunShouldParseAndDumpCcuAddInfo)
 {
     ASSERT_TRUE(WriteTaskRecord());
     HostTraceWorker worker(HOST_PATH);
@@ -107,7 +107,7 @@ TEST_F(CcuAddInfoHostWorkerUTest, TestRunShouldParseAndDumpCcuAddInfo)
     EXPECT_EQ(uint32_t{9}, std::get<10>(rows[0]));
 }
 
-TEST_F(CcuAddInfoHostWorkerUTest, TestRetryWithoutMarkerShouldFailWithoutDuplicatingCommittedRows)
+TEST_F(CCUAddInfoHostWorkerUTest, TestRetryWithoutMarkerShouldFailWithoutDuplicatingCommittedRows)
 {
     ASSERT_TRUE(WriteTaskRecord());
     ASSERT_TRUE(HostTraceWorker(HOST_PATH).Run());
@@ -125,7 +125,7 @@ TEST_F(CcuAddInfoHostWorkerUTest, TestRetryWithoutMarkerShouldFailWithoutDuplica
     EXPECT_EQ(1U, std::get<0>(rows[0]));
 }
 
-TEST_F(CcuAddInfoHostWorkerUTest, TestParseFailureShouldNotChangeWorkerResult)
+TEST_F(CCUAddInfoHostWorkerUTest, TestParseFailureShouldNotChangeWorkerResult)
 {
     const auto file = File::PathJoin({DATA_PATH, "unaging.additional.ccu_task_info.slice_0"});
     std::ofstream(file, std::ios::binary).close();
@@ -134,7 +134,7 @@ TEST_F(CcuAddInfoHostWorkerUTest, TestParseFailureShouldNotChangeWorkerResult)
     EXPECT_FALSE(File::Exist(file + ".complete"));
 }
 
-TEST_F(CcuAddInfoHostWorkerUTest, TestLookupShouldParseBeforeDumpAndWorkerShouldConsumeWarehouse)
+TEST_F(CCUAddInfoHostWorkerUTest, TestLookupShouldParseBeforeDumpAndWorkerShouldConsumeWarehouse)
 {
     ASSERT_TRUE(WriteTaskRecord());
     auto grouper = std::make_shared<Host::Cann::EventGrouper>(DATA_PATH);
@@ -162,7 +162,7 @@ TEST_F(CcuAddInfoHostWorkerUTest, TestLookupShouldParseBeforeDumpAndWorkerShould
     EXPECT_EQ(42U, std::get<0>(rows[0]));
 }
 
-TEST_F(CcuAddInfoHostWorkerUTest, TestFailedLookupShouldClearPreviousBatch)
+TEST_F(CCUAddInfoHostWorkerUTest, TestFailedLookupShouldClearPreviousBatch)
 {
     ASSERT_TRUE(WriteTaskRecord());
     Host::Cann::EventGrouper grouper(DATA_PATH);

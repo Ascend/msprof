@@ -3586,13 +3586,16 @@ The following figure shows data on the **CCU** track in `msprof_*.json`.
 | Notify Duration(us)        | Wait duration of the collective communication task (μs)    |
 <!-- end id70 -->
 
-<!-- npu="950" id71 -->
-#### ccu_channel (CCU Bandwidth Data)<a name="en-us_TOPIC_0000002420022685"></a>
+<!-- npu="960,950" id71 -->
+#### ccu_channel (CCU Channel Data)<a name="en-us_TOPIC_0000002420022685"></a>
 
-The bandwidth data of the collective communication unit (CCU) does not contain timeline information. The summary information is aggregated in `ccu_channel_*.csv`.
+The channel data of the collective communication unit (CCU) does not contain timeline information. The summary information is aggregated in `ccu_channel_*.csv`. The column layout depends on the product. For field descriptions, see the following tables.
 
 **Product Support<a name="section156885801412"></a>**
 
+<!-- npu="960" id56 -->
+- 960PR&960DT products: Supported
+<!-- end id56 -->
 <!-- npu="950" id1 -->
 - 950PR&950DT products: Supported
 <!-- end id1 -->
@@ -3614,11 +3617,12 @@ The bandwidth data of the collective communication unit (CCU) does not contain t
 
 **File Description<a name="section13876175514481"></a>**
 
-**Figure 1**  ccu_channel_*.csv<a name="fig1844571018215"></a>
+<!-- npu="950" id91 -->
+**Figure 1**  ccu_channel_*.csv (950PR&950DT products)<a name="fig1844571018215"></a>
 
 ![](../figures/en-us_image_0000002386383444.png)
 
-**Table 1** Field description
+**Table 1** Field description (950PR&950DT products)
 
 | Field             | Description                              |
 | ------------------- | -------------------------------------- |
@@ -3628,6 +3632,24 @@ The bandwidth data of the collective communication unit (CCU) does not contain t
 | Max Bandwidth(MB/s) | Maximum bandwidth of the channel at the current time (MB/s)|
 | Min Bandwidth(MB/s) | Minimum bandwidth of the channel at the current time (MB/s)|
 | Avg Bandwidth(MB/s) | Average bandwidth of the channel at the current time (MB/s)|
+<!-- end id91 -->
+
+<!-- npu="960" id92 -->
+**Figure 2**  ccu_channel_*.csv (960PR&960DT products)
+
+![](../figures/ccu_channel_960_csv.png)
+
+**Table 2** Field description (960PR&960DT products)
+
+| Field       | Description                                                                        |
+| ----------- | ---------------------------------------------------------------------------------- |
+| Device_id   | Device ID                                                                          |
+| Channel Id  | ID of the channel used for collective communication                                |
+| Die Id      | ID of the die to which the channel belongs                                          |
+| Timestamp(us) | Timestamp (μs)                                                                    |
+| Avg Delay   | Average delay of the channel. The value is the raw hardware counter and is not converted to a time unit. |
+| Max Delay   | Maximum delay of the channel. The value is the raw hardware counter and is not converted to a time unit. |
+<!-- end id92 -->
 <!-- end id71 -->
 
 <!-- npu="950" id72 -->
