@@ -51,7 +51,6 @@ from msmodel.iter_rec.iter_rec_model import HwtsIterModel
 from msmodel.stars.ffts_pmu_model import V6PmuModel
 from msmodel.stars.low_power_model import LowPowerViewModel
 from msparser.data_struct_size_constant import StructFmt
-from profiling_bean.prof_enum.chip_model import ChipModel
 from profiling_bean.prof_enum.data_tag import DataTag
 from profiling_bean.stars.pmu_bean_v6 import PmuBeanV6
 from profiling_bean.stars.pmu_bean_v6_2_0 import PmuBeanV6_2_0
@@ -65,8 +64,8 @@ def get_real_core_time_begin_for_early_start(task_windows: list) -> dict:
     running, so its context pmu start_time is earlier than the moment it really starts on the core.
     The core part of a task really begins when the core part of the previous task in the same stream ends.
     Keep this rule in sync with the c++ implementation CalcRealCoreTimeBeginForEarlyStart.
-    :param task_windows: [(task_key, stream_id, start_time, end_time)], end_time is the latest context pmu end
-    :return: task_key -> real core begin syscnt, only the early started tasks are included
+    :param task_windows: [(execution_key, stream_id, start_time, end_time)], one window per execution
+    :return: execution_key -> real core begin syscnt, only the early started tasks are included
     """
     stream_windows = {}
     for task_key, stream_id, start_time, end_time in task_windows:
@@ -199,31 +198,37 @@ class Chip6PmuCalculator(PmuCalculator, MsMultiProcess):
         :return: 计算后的pmu数据列表
         """
         context_data_list = self._data_list_dict.get(StrConstant.CONTEXT_PMU_TYPE, [])
-        main_core_data_list, slave_core_data_dict = self.get_main_slave_data(context_data_list)
+        is_v6_2 = ChipManager().is_chip_v6_2_0()
+        core_pairs = self._iter_core_pairs(context_data_list, require_mix_pairs=is_v6_2)
         real_core_time_begin = {}
-        if ChipManager().chip_id == ChipModel.CHIP_V6_2_0:
-            real_core_time_begin = self._get_real_core_time_begin_for_early_start(
-                main_core_data_list, slave_core_data_dict
-            )
+        if is_v6_2:
+            # Validate all pairs before computing metrics and reuse them for early start.
+            core_pairs = list(core_pairs)
+            real_core_time_begin = self._get_real_core_time_begin_for_early_start(core_pairs)
         pmu_data_type = None
         pmu_data_list = []
-        for index, data in enumerate(main_core_data_list):
+        for index, (data, slave_core_data) in enumerate(core_pairs):
+            if is_v6_2 and slave_core_data is not None and (data.ov_flag or slave_core_data.ov_flag):
+                # Consume this execution's block count even when its slave metrics cannot be calculated.
+                if data.is_aic_data():
+                    self._get_current_block('mix_block_num', data)
+                if data.ov_flag:
+                    continue
+                slave_core_data = None
             task_type = 0 if data.is_aic_data() else 1
-            data_key = self.STREAM_TASK_CONTEXT_KEY_FMT.format(data.stream_id, data.task_id, data.subtask_id)
-            slave_core_data_list = slave_core_data_dict.get(data_key, [])
-            if data.is_mix_data() and slave_core_data_list:
-                slave_core_data = slave_core_data_list.popleft()
+            core_time_begin = real_core_time_begin.get(index, data.start_time)
+            if slave_core_data is not None:
                 aic_pmu_value, aiv_pmu_value, aic_total_cycle, aiv_total_cycle = self.add_ctx_mix_pmu_to_context_pmu(
                     data, slave_core_data
                 )
                 aic_total_time, aiv_total_time = self._calculate_total_time_for_mix(
-                    data, slave_core_data, real_core_time_begin
+                    data, slave_core_data, core_time_begin
                 )
             else:
                 aic_pmu_value, aiv_pmu_value, aic_total_cycle, aiv_total_cycle = (
                     self.get_pmu_value_and_total_cycle_for_no_mix(data)
                 )
-                aic_total_time, aiv_total_time = self._calculate_total_time(data, real_core_time_begin)
+                aic_total_time, aiv_total_time = self._calculate_total_time(data, core_time_begin)
             metrics_type = self._sample_json.get('ai_core_metrics')
             aic_pmu_value = self._aic_calculator.add_pipe_time(aic_pmu_value, aic_total_time, metrics_type)
             aiv_pmu_value = self._aic_calculator.add_pipe_time(aiv_pmu_value, aiv_total_time, metrics_type)
@@ -433,7 +438,9 @@ class Chip6PmuCalculator(PmuCalculator, MsMultiProcess):
                     (context_pmu.stream_id, context_pmu.task_id) if not self._first_ov_task else self._first_ov_task
                 )
                 self._overflow_count += 1
-                return
+                # Keep the FIFO position and timestamps of a V6_2 MIX record even if its counter overflowed.
+                if not (ChipManager().is_chip_v6_2_0() and context_pmu.is_mix_data()):
+                    return
             self._data_list_dict.setdefault(StrConstant.CONTEXT_PMU_TYPE, []).append(context_pmu)
         elif func_type_str == StarsConstant.FFTS_BLOCK_PMU_TAG:
             block_pmu = self._decode_pmu_bean(bin_data)
@@ -461,9 +468,9 @@ class Chip6PmuCalculator(PmuCalculator, MsMultiProcess):
             return True
         return False
 
-    def _get_pmu_value(self, total_cycle, pmu_list, pmu_metrics) -> list:
-        _, pmu_list = self._aic_calculator.compute_ai_core_data(pmu_metrics, {}, total_cycle, pmu_list)
-        return pmu_list
+    def _get_pmu_value(self, total_cycle, pmu_list, pmu_metrics) -> dict:
+        _, pmu_values = self._aic_calculator.compute_ai_core_data(pmu_metrics, {}, total_cycle, pmu_list)
+        return pmu_values
 
     def _set_pmu_events(self):
         if judge_custom_pmu_scene(self._sample_json):
@@ -497,23 +504,45 @@ class Chip6PmuCalculator(PmuCalculator, MsMultiProcess):
         ) as model:
             return model.get_aicore_avg_freq_data()
 
-    def _get_real_core_time_begin_for_early_start(
-        self: any, main_core_data_list: list, slave_core_data_dict: dict
-    ) -> dict:
-        """
-        ChipV6_2 early start: collect the windows of the tasks reported by main cores and call the pure
-        function below, a slave core pmu may end later than its main core so the later end is used
-        :param main_core_data_list: context pmu data reported by main cores
-        :param slave_core_data_dict: context pmu data reported by slave cores, keyed by stream-task-subtask
-        :return: stream-task-subtask key -> real core begin syscnt, only the early started tasks are included
-        """
+    @staticmethod
+    def _raise_invalid_context_pmu(data, reason: str):
+        message = (
+            f"{reason} for MIX task (stream_id={data.stream_id}, task_id={data.task_id}, subtask_id={data.subtask_id})."
+        )
+        logging.error(message)
+        raise ProfException(ProfException.PROF_INVALID_DATA_ERROR, message)
+
+    def _iter_core_pairs(self, context_data_list, require_mix_pairs: bool):
+        """Pair each MIX execution once, in the same order used for PMU calculation."""
+        main_cores, slave_queues = self.get_main_slave_data(context_data_list)
+        for main in main_cores:
+            if not main.is_mix_data():
+                yield main, None
+                continue
+            key = self.STREAM_TASK_CONTEXT_KEY_FMT.format(main.stream_id, main.task_id, main.subtask_id)
+            queue = slave_queues.get(key)
+            slave = queue.popleft() if queue else None
+            if require_mix_pairs:
+                if slave is None or not slave.is_mix_data():
+                    self._raise_invalid_context_pmu(main, 'Missing slave core context PMU')
+                if slave.end_time < main.start_time:
+                    self._raise_invalid_context_pmu(main, 'Slave context PMU ended before the main context started')
+            yield main, slave
+        if require_mix_pairs:
+            for slave in itertools.chain.from_iterable(slave_queues.values()):
+                if slave.is_mix_data():
+                    self._raise_invalid_context_pmu(slave, 'Missing main core context PMU')
+
+    @staticmethod
+    def _get_real_core_time_begin_for_early_start(core_pairs: list) -> dict:
+        """A static graph task can run repeatedly with the same UID. Index each execution separately."""
         task_windows = []
-        for data in main_core_data_list:
-            data_key = self.STREAM_TASK_CONTEXT_KEY_FMT.format(data.stream_id, data.task_id, data.subtask_id)
-            end_time_list = [data.end_time]
-            end_time_list.extend(slave.end_time for slave in slave_core_data_dict.get(data_key, []))
-            task_windows.append((data_key, data.stream_id, data.start_time, max(end_time_list)))
-        real_core_time_begin = get_real_core_time_begin_for_early_start(task_windows)
+        for index, (main, slave) in enumerate(core_pairs):
+            end_time = max(main.end_time, slave.end_time) if slave is not None else main.end_time
+            task_windows.append((index, main.stream_id, main.start_time, end_time))
+        # The successor waits for both cores, but the current duration ends at the main core's end.
+        candidates = get_real_core_time_begin_for_early_start(task_windows)
+        real_core_time_begin = {i: begin for i, begin in candidates.items() if begin < core_pairs[i][0].end_time}
         if real_core_time_begin:
             logging.info(
                 "Found %d task(s) scheduled before the previous task in the same stream finished.",
@@ -521,18 +550,10 @@ class Chip6PmuCalculator(PmuCalculator, MsMultiProcess):
             )
         return real_core_time_begin
 
-    def _get_core_time_begin(self: any, data: any, real_core_time_begin: dict) -> int:
+    def _calculate_total_time_for_mix(self: any, data, slave_core_data, core_time_begin):
         """
-        get the syscnt when the core part of the task really begins, normal tasks use their own start_time
+        计算mix类型的总时间：主核使用end_time-core_time_begin，从核使用total_cycle计算
         """
-        data_key = self.STREAM_TASK_CONTEXT_KEY_FMT.format(data.stream_id, data.task_id, data.subtask_id)
-        return real_core_time_begin.get(data_key, data.start_time)
-
-    def _calculate_total_time_for_mix(self: any, data, slave_core_data, real_core_time_begin=None):
-        """
-        计算mix类型的总时间：主核使用end_time-start_time，从核使用total_cycle计算
-        """
-        core_time_begin = self._get_core_time_begin(data, real_core_time_begin or {})
         if data.is_aic_data():
             # 主核(AIC)：保持原有时间差逻辑
             aic_total_time = InfoConfReader().duration_from_syscnt(data.end_time - core_time_begin)
@@ -551,11 +572,10 @@ class Chip6PmuCalculator(PmuCalculator, MsMultiProcess):
         aiv_total_time = round(aiv_total_time, NumberConstant.ROUND_TWO_DECIMAL)
         return aic_total_time, aiv_total_time
 
-    def _calculate_total_time(self: any, data, real_core_time_begin=None):
+    def _calculate_total_time(self: any, data, core_time_begin):
         """
         计算非mix类型（仅主核或仅从核）的总时间
         """
-        core_time_begin = self._get_core_time_begin(data, real_core_time_begin or {})
         if data.is_aic_data():
             aic_total_time = InfoConfReader().duration_from_syscnt(data.end_time - core_time_begin)
             aiv_total_time = 0

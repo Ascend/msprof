@@ -19,18 +19,21 @@
 function:
 Copyright Huawei Technologies Co., Ltd. 2025-2025. All rights reserved.
 """
+import struct
 import unittest
 from unittest import TestCase
 from unittest import mock
 
 from common_func.constant import Constant
 from common_func.info_conf_reader import InfoConfReader
+from common_func.msprof_exception import ProfException
 from common_func.platform.chip_manager import ChipManager
 from common_func.profiling_scene import ExportMode
 from common_func.profiling_scene import ProfilingScene
 from constant.constant import CONFIG
 from mscalculate.stars.chip6_pmu_calculator import Chip6PmuCalculator
 from mscalculate.stars.chip6_pmu_calculator import get_real_core_time_begin_for_early_start
+from msparser.data_struct_size_constant import StructFmt
 from profiling_bean.prof_enum.chip_model import ChipModel
 from profiling_bean.prof_enum.data_tag import DataTag
 from profiling_bean.stars.pmu_bean_v6 import PmuBeanV6
@@ -449,7 +452,7 @@ class TestChip6PmuCalculator(TestCase):
         ]
         with mock.patch("common_func.config_mgr.ConfigMgr.read_sample_config", return_value={}), \
                 mock.patch(NAMESPACE + '.Chip6PmuCalculator.get_config_params', return_value=None), \
-                mock.patch(NAMESPACE + '.Chip6PmuCalculator._get_pmu_value', return_value=[]), \
+                mock.patch(NAMESPACE + '.Chip6PmuCalculator._get_pmu_value', return_value={}), \
                 mock.patch.object(InfoConfReader(), 'time_from_syscnt', side_effect=lambda x: x), \
                 mock.patch.object(InfoConfReader(), 'duration_from_syscnt', side_effect=lambda x: x) as mock_dur:
             check = Chip6PmuCalculator(self.file_list, CONFIG)
@@ -481,7 +484,7 @@ class TestChip6PmuCalculator(TestCase):
         with mock.patch.object(ChipManager(), 'chip_id', ChipModel.CHIP_V6_2_0), \
                 mock.patch("common_func.config_mgr.ConfigMgr.read_sample_config", return_value={}), \
                 mock.patch(NAMESPACE + '.Chip6PmuCalculator.get_config_params', return_value=None), \
-                mock.patch(NAMESPACE + '.Chip6PmuCalculator._get_pmu_value', return_value=[]), \
+                mock.patch(NAMESPACE + '.Chip6PmuCalculator._get_pmu_value', return_value={}), \
                 mock.patch.object(InfoConfReader(), 'time_from_syscnt', side_effect=lambda x: x), \
                 mock.patch.object(InfoConfReader(), 'duration_from_syscnt', side_effect=lambda x: x) as mock_dur:
             check = Chip6PmuCalculator(self.file_list, CONFIG)
@@ -496,6 +499,137 @@ class TestChip6PmuCalculator(TestCase):
             self.assertAlmostEqual(1000000, pmu_data_list[1].aic_total_time)
             self.assertEqual([mock.call(1000000), mock.call(1000000)], mock_dur.call_args_list)
 
+    def _make_context_records(self, windows, main_core=0, overflow_indices=()):
+        """Decode 100 MHz context PMUs. A missing slave end denotes a non-MIX task."""
+        def context(uid, start, end, flag, core):
+            if len(packets) in overflow_indices:
+                flag |= 4
+            packets.append(struct.pack('=' + StructFmt.PMU_BLOCK_V6_2_0_FMT, 42, 0, uid & 0xffff, uid >> 16,
+                                       4000, 6, flag, 0, core, 0, 0, 0, *([0] * 10), start * 100, end * 100))
+
+        packets = []
+        for uid, start, end, slave_end in windows:
+            context(uid, start, end, 3 if slave_end is not None else 1, main_core)
+            if slave_end is not None:
+                context(uid, start + 1, slave_end, 2, 1 - main_core)
+        with mock.patch.object(ChipManager(), 'chip_id', ChipModel.CHIP_V6_2_0), \
+                mock.patch("common_func.config_mgr.ConfigMgr.read_sample_config", return_value={}):
+            check = Chip6PmuCalculator(self.file_list, CONFIG)
+            for packet in packets:
+                check._get_pmu_decode_data(packet)
+        self.assertEqual(len(overflow_indices), check._overflow_count)
+        records = check._data_list_dict.get('context_task', [])
+        for record in records:
+            record.stream_id = 7
+        return records
+
+    def _calculate_context_records(self, records, chip=ChipModel.CHIP_V6_2_0, block_nums=(4,)):
+        with mock.patch.object(ChipManager(), 'chip_id', chip), \
+                mock.patch("common_func.config_mgr.ConfigMgr.read_sample_config", return_value={}), \
+                mock.patch.object(Chip6PmuCalculator, '_get_pmu_value', return_value={}), \
+                mock.patch.object(InfoConfReader(), 'time_from_syscnt', side_effect=float), \
+                mock.patch.object(InfoConfReader(), 'get_freq', return_value=100000000):
+            check = Chip6PmuCalculator(self.file_list, CONFIG)
+            check._data_list_dict['context_task'] = records
+            check._freq = 1000000000
+            check._block_num = {'mix_block_num': {'65537-7': list(block_nums), '65538-7': [4]}}
+            check._core_num_dict = {'aic': 24, 'aiv': 48}
+            return check.calculate_mix_pmu_list()
+
+    def test_serial_mix_executions_should_use_only_their_own_slave(self):
+        windows = [
+            (65537, 10, 20, 20), (65538, 30, 40, 40), (65537, 50, 60, 60), (65538, 70, 80, 80),
+        ]
+        for main_core, aic_time, aiv_time in ((0, 10, 1), (1, 0, 10)):
+            with self.subTest(main_core=main_core):
+                rows = self._calculate_context_records(self._make_context_records(windows, main_core))
+                self.assertEqual([aic_time] * 4, [row.aic_total_time for row in rows])
+                self.assertEqual([aiv_time] * 4, [row.aiv_total_time for row in rows])
+                self.assertEqual([1000, 3000, 5000, 7000], [row.start_time for row in rows])
+                self.assertEqual([2000, 4000, 6000, 8000], [row.timestamp for row in rows])
+
+    def test_only_second_execution_should_be_corrected_for_repeated_uid(self):
+        windows = [
+            (65537, 10, 20, None), (65538, 30, 40, None), (65537, 50, 60, None), (65538, 55, 80, None),
+        ]
+        for main_core, field in enumerate(('aic_total_time', 'aiv_total_time')):
+            with self.subTest(main_core=main_core):
+                rows = self._calculate_context_records(self._make_context_records(windows, main_core))
+                self.assertEqual([10, 10, 10, 20], [getattr(row, field) for row in rows])
+
+    def test_successor_should_wait_for_the_slave_of_its_own_iteration(self):
+        for main_core, field in enumerate(('aic_total_time', 'aiv_total_time')):
+            for first_end, second_end in ((None, None), (42, 82)):
+                with self.subTest(main_core=main_core, mix=first_end is not None):
+                    windows = [
+                        (65537, 10, 20, 25), (65538, 21, 40, first_end),
+                        (65537, 50, 60, 63), (65538, 59, 80, second_end),
+                    ]
+                    rows = self._calculate_context_records(self._make_context_records(windows, main_core))
+                    self.assertEqual([10, 15, 10, 17], [getattr(row, field) for row in rows])
+
+    def test_candidate_at_or_after_main_end_should_keep_main_duration_and_delay_successor(self):
+        for main_core, field in enumerate(('aic_total_time', 'aiv_total_time')):
+            for previous_end in (25, 30):
+                with self.subTest(main_core=main_core, previous_end=previous_end):
+                    windows = [(65537, 10, 20, previous_end), (65538, 15, 25, 40), (65539, 35, 50, None)]
+                    rows = self._calculate_context_records(self._make_context_records(windows, main_core))
+                    self.assertEqual([10, 10, 10], [getattr(row, field) for row in rows])
+
+    def test_mix_overflow_should_affect_only_the_corresponding_execution(self):
+        windows = [(65537, 10, 20, 25), (65538, 21, 40, None), (65537, 50, 60, 63)]
+        for overflow in ((0,), (1,), (0, 1)):
+            with self.subTest(overflow=overflow):
+                records = self._make_context_records(windows, overflow_indices=overflow)
+                rows = self._calculate_context_records(records, block_nums=(2, 4))
+                expected = [(2100, 15, 0), (5000, 10, 1)]
+                if 0 not in overflow:
+                    expected.insert(0, (1000, 10, 0))
+                self.assertEqual(expected, [(r.start_time, r.aic_total_time, r.aiv_total_time) for r in rows])
+
+    def test_mix_overflow_should_not_mask_missing_slave_of_same_uid(self):
+        records = self._make_context_records([(65537, 10, 20, 25), (65537, 50, 60, 63)], overflow_indices=(1,))
+        with self.assertRaises(ProfException) as error:
+            self._calculate_context_records(records[:-1])
+        self.assertIn('Missing slave', error.exception.message)
+
+    def test_mix_slave_from_an_earlier_execution_should_raise_even_when_counts_match(self):
+        _, slave1, main2, _ = self._make_context_records([(65537, 10, 20, 25), (65537, 50, 60, 63)])
+        with self.assertRaises(ProfException) as error:
+            self._calculate_context_records([slave1, main2])
+        self.assertEqual(ProfException.PROF_INVALID_DATA_ERROR, error.exception.code)
+        self.assertIn('ended before', error.exception.message)
+
+    def test_incomplete_mix_pairs_should_raise_before_calculating_pmu_on_chip_v6_2(self):
+        main1, slave1, main2, slave2 = self._make_context_records([
+            (65537, 10, 20, 25), (65537, 50, 60, 63),
+        ])
+        _, other_slave = self._make_context_records([(65538, 30, 40, 42)])
+        for missing, records in (
+            ('slave', [main1]),
+            ('slave', [main1, other_slave]),
+            ('slave', [main1, main2, slave2]),
+            ('main', [slave1]),
+            ('main', [main1, slave1, slave2]),
+        ):
+            with self.subTest(missing=missing, count=len(records)), \
+                    mock.patch.object(Chip6PmuCalculator, 'process_pmu_values') as process:
+                with self.assertRaises(ProfException) as error:
+                    self._calculate_context_records(records)
+                self.assertEqual(ProfException.PROF_INVALID_DATA_ERROR, error.exception.code)
+                self.assertIn('Missing ' + missing, error.exception.message)
+                self.assertIn('stream_id=7', error.exception.message)
+                self.assertIn('task_id=65537', error.exception.message)
+                process.assert_not_called()
+
+    def test_missing_mix_slave_should_keep_main_time_on_chip_v6_1(self):
+        main = PmuBeanV6([42, 0, 1, 1, 4000, 6, 3, 0, 128, *([0] * 15), 1000, 2000])
+        main.stream_id = 7
+        for chip in (ChipModel.CHIP_V6_1_0, ChipModel.CHIP_V6_1_1):
+            with self.subTest(chip=chip):
+                rows = self._calculate_context_records([main], chip)
+                self.assertEqual([10], [row.aic_total_time for row in rows])
+
     def test_get_real_core_time_begin_for_early_start_should_skip_unknown_stream(self):
         """host任务表中查不到stream（UINT16_MAX）时不参与提前调度判定"""
         data = [
@@ -507,7 +641,7 @@ class TestChip6PmuCalculator(TestCase):
         with mock.patch("common_func.config_mgr.ConfigMgr.read_sample_config", return_value={}), \
                 mock.patch(NAMESPACE + '.Chip6PmuCalculator.get_config_params', return_value=None):
             check = Chip6PmuCalculator(self.file_list, CONFIG)
-            self.assertEqual({}, check._get_real_core_time_begin_for_early_start(data, {}))
+            self.assertEqual({}, check._get_real_core_time_begin_for_early_start([(main, None) for main in data]))
 
     def test_get_real_core_time_begin_for_early_start_should_keep_same_rule_as_cpp(self):
         """纯函数口径：同流前一条end晚于本条start才裁剪，且取较晚的end"""

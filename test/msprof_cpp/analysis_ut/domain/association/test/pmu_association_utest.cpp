@@ -18,6 +18,7 @@
 
 #include <gtest/gtest.h>
 #include <gmock/gmock.h>
+#include <stdexcept>
 #include "analysis/csrc/infrastructure/data_inventory/include/data_inventory.h"
 #include "analysis/csrc/domain/services/device_context/device_context.h"
 #include "analysis/csrc/domain/entities/hal/include/hal_pmu.h"
@@ -965,8 +966,8 @@ TEST(EarlyStartCalculatorTest, ShouldClampTaskScheduledBeforePreviousTaskFinishe
     };
     auto res = CalcRealCoreTimeBeginForEarlyStart(windows);
     ASSERT_EQ(res.size(), size_t(1));
-    ASSERT_EQ(res.count(2), size_t(1));
-    EXPECT_EQ(res.at(2), 2000UL);
+    ASSERT_EQ(res.count(1), size_t(1));
+    EXPECT_EQ(res.at(1), 2000UL);
 }
 
 TEST(EarlyStartCalculatorTest, ShouldKeepTaskNotOverlapped)
@@ -976,6 +977,53 @@ TEST(EarlyStartCalculatorTest, ShouldKeepTaskNotOverlapped)
         EarlyStartTaskWindow{2, 5, 3000, 4000},
     };
     EXPECT_TRUE(CalcRealCoreTimeBeginForEarlyStart(windows).empty());
+}
+
+TEST(EarlyStartCalculatorTest, ShouldCorrectOnlySecondExecutionOfRepeatedUid)
+{
+    // The second B is scheduled early. Input order differs from start time order.
+    const std::vector<EarlyStartTaskWindow> windows{
+        {65537, 7, 10, 20}, {65538, 7, 30, 40}, {65538, 7, 55, 80}, {65537, 7, 50, 60},
+    };
+    const auto begins = CalcRealCoreTimeBeginForEarlyStart(windows);
+    ASSERT_EQ(1u, begins.size());
+    ASSERT_EQ(1u, begins.count(2));
+    EXPECT_EQ(60u, begins.at(2));
+}
+
+TEST(EarlyStartCalculatorTest, ShouldKeepBothCorrectionsForRepeatedUid)
+{
+    const std::vector<EarlyStartTaskWindow> windows{
+        {65537, 7, 10, 20, 25}, {65538, 7, 21, 40}, {65537, 7, 50, 60, 63}, {65538, 7, 59, 80},
+    };
+    const auto begins = CalcRealCoreTimeBeginForEarlyStart(windows);
+    ASSERT_EQ(2u, begins.size());
+    EXPECT_EQ(25u, begins.at(1));
+    EXPECT_EQ(63u, begins.at(3));
+}
+
+TEST(EarlyStartCalculatorTest, ShouldKeepSerialMixExecutionsOfRepeatedUidsUnchanged)
+{
+    const std::vector<EarlyStartTaskWindow> windows{
+        {65537, 7, 10, 20, 20}, {65538, 7, 30, 40, 40}, {65537, 7, 50, 60, 60}, {65538, 7, 70, 80, 80},
+    };
+    EXPECT_TRUE(CalcRealCoreTimeBeginForEarlyStart(windows).empty());
+}
+
+TEST(EarlyStartCalculatorTest, ShouldRejectCorrectionAtMainEndButUseSlaveEndForSuccessor)
+{
+    const std::vector<EarlyStartTaskWindow> windows{
+        {1, 5, 10, 20}, {2, 5, 15, 20, 25}, {3, 5, 21, 30},
+    };
+    const auto begins = CalcRealCoreTimeBeginForEarlyStart(windows);
+    ASSERT_EQ(1u, begins.size());
+    EXPECT_EQ(25u, begins.at(2));
+}
+
+TEST(EarlyStartCalculatorTest, ShouldRejectMixSlaveFromPreviousExecutionOfSameUid)
+{
+    // Only the first slave (end 22) and the second main [50, 60] survived.
+    EXPECT_THROW(EarlyStartTaskWindow(65537, 7, 50, 60, 22), std::invalid_argument);
 }
 
 TEST(EarlyStartCalculatorTest, ShouldIgnoreTaskInDifferentStream)
@@ -999,12 +1047,12 @@ TEST(EarlyStartCalculatorTest, ShouldIgnoreTaskWithoutStreamId)
 TEST(EarlyStartCalculatorTest, ShouldUseLaterEndOfPreviousTask)
 {
     std::vector<EarlyStartTaskWindow> windows{
-        EarlyStartTaskWindow{1, 5, 1000, 2100},
+        EarlyStartTaskWindow{1, 5, 1000, 2100, 2000},
         EarlyStartTaskWindow{2, 5, 1500, 2500},
     };
     auto res = CalcRealCoreTimeBeginForEarlyStart(windows);
     ASSERT_EQ(res.size(), size_t(1));
-    EXPECT_EQ(res.at(2), 2100UL);
+    EXPECT_EQ(res.at(1), 2100UL);
 }
 
 TEST(EarlyStartCalculatorTest, ShouldSkipAbnormalPreviousEnd)

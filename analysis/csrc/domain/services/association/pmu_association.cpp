@@ -19,6 +19,9 @@
 
 #include <algorithm>
 #include <map>
+#include <stdexcept>
+#include <string>
+#include <tuple>
 
 #include "analysis/csrc/domain/entities/hal/include/hal_freq.h"
 #include "analysis/csrc/domain/services/association/include/ascend_task_association.h"
@@ -34,45 +37,50 @@ namespace Domain
 {
 using namespace Analysis::Utils;
 
-std::unordered_map<uint64_t, uint64_t> CalcRealCoreTimeBeginForEarlyStart(
+EarlyStartTaskWindow::EarlyStartTaskWindow(uint64_t taskUid, uint32_t taskStreamId, uint64_t mainStart,
+                                           uint64_t mainEnd, uint64_t slaveEnd)
+    : EarlyStartTaskWindow(taskUid, taskStreamId, mainStart, mainEnd)
+{
+    if (slaveEnd < mainStart)
+    {
+        throw std::invalid_argument("MIX slave context PMU ended before the main context started, streamId=" +
+                                    std::to_string(streamId) + ", taskId=" + std::to_string(taskId));
+    }
+    endTime = std::max(mainEnd, slaveEnd);
+}
+
+std::unordered_map<std::size_t, uint64_t> CalcRealCoreTimeBeginForEarlyStart(
     const std::vector<EarlyStartTaskWindow>& taskWindows)
 {
-    std::unordered_map<uint32_t, std::vector<const EarlyStartTaskWindow*>> streamWindows;
-    for (const auto& window : taskWindows)
+    std::unordered_map<uint32_t, std::vector<std::size_t>> streamWindows;
+    for (std::size_t index = 0; index < taskWindows.size(); ++index)
     {
-        if (window.streamId == UINT16_MAX)
+        const auto streamId = taskWindows[index].streamId;
+        if (streamId != UINT16_MAX)
         {
-            // the stream id is missing in the host task, such tasks can not be grouped
-            continue;
+            streamWindows[streamId].push_back(index);
         }
-        streamWindows[window.streamId].push_back(&window);
     }
-    std::unordered_map<uint64_t, uint64_t> realCoreTimeBegin;
+    std::unordered_map<std::size_t, uint64_t> realCoreTimeBegin;
     for (auto& streamPair : streamWindows)
     {
-        auto& windows = streamPair.second;
-        std::sort(windows.begin(), windows.end(),
-                  [](const EarlyStartTaskWindow* left, const EarlyStartTaskWindow* right)
+        auto& indices = streamPair.second;
+        std::sort(indices.begin(), indices.end(),
+                  [&taskWindows](std::size_t left, std::size_t right)
                   {
-                      if (left->startTime != right->startTime)
-                      {
-                          return left->startTime < right->startTime;
-                      }
-                      return left->key < right->key;
+                      const auto& lhs = taskWindows[left];
+                      const auto& rhs = taskWindows[right];
+                      return std::tie(lhs.startTime, lhs.endTime, left) < std::tie(rhs.startTime, rhs.endTime, right);
                   });
-        bool hasPrevTask = false;
         uint64_t prevEndTime = 0;
-        for (const auto* window : windows)
+        for (const auto index : indices)
         {
-            if (hasPrevTask && window->startTime < prevEndTime && prevEndTime < window->endTime)
+            const auto& window = taskWindows[index];
+            if (window.startTime < prevEndTime && prevEndTime < window.mainEndTime)
             {
-                realCoreTimeBegin[window->key] = prevEndTime;
+                realCoreTimeBegin.emplace(index, prevEndTime);
             }
-            if (!hasPrevTask || window->endTime > prevEndTime)
-            {
-                prevEndTime = window->endTime;
-            }
-            hasPrevTask = true;
+            prevEndTime = std::max(prevEndTime, window.endTime);
         }
     }
     return realCoreTimeBegin;
