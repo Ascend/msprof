@@ -73,7 +73,8 @@ void PublishWaitSignalSamples(const std::vector<CCUWaitSignalInfoRecord>& record
     {
         // instr_id/die_id/channel_id 在中间库里是 INTEGER，读方按 uint16 取用，这里做同样的截断。
         samples.push_back({record.streamId, record.taskId, static_cast<uint16_t>(record.instrId),
-                           static_cast<uint16_t>(record.dieId), record.mask, static_cast<uint16_t>(record.channelId)});
+                           static_cast<uint16_t>(record.dieId), record.mask, static_cast<uint16_t>(record.channelId),
+                           record.remoteRankId});
     }
     if (!Infra::DataInventory::GetInstance().Inject(std::make_shared<std::vector<CcuWaitSignalRow>>(std::move(samples)),
                                                     Common::HOST_ID))

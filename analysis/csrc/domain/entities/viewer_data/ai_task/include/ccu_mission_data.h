@@ -20,6 +20,9 @@
 #include <stdint.h>
 
 #include <string>
+#include <vector>
+
+#include "analysis/csrc/infrastructure/utils/utils.h"
 
 namespace Analysis
 {
@@ -54,11 +57,33 @@ struct CCUMissionTimelineData : public CCUInstructionArgs
     uint64_t timestamp = 0;
     double duration = 0.0;  // ns
     uint32_t taskId = UINT32_MAX;
-    uint32_t notifyRankId = UINT32_MAX;
+    std::vector<uint32_t> notifyRankIds;
     uint16_t deviceId = UINT16_MAX;
     uint32_t streamId = UINT32_MAX;
     uint16_t instructionId = UINT16_MAX;
     std::string timeType;
+
+    template <typename Writer>
+    void WriteNotifyRankIds(Writer &writer) const
+    {
+        if (notifyRankIds.empty())
+        {
+            return;
+        }
+        // Keep the numeric type for a single rank in both Timeline and DB args.
+        if (notifyRankIds.size() == 1)
+        {
+            writer["Notify Rank ID"] << notifyRankIds.front();
+            return;
+        }
+        std::vector<std::string> ranks;
+        ranks.reserve(notifyRankIds.size());
+        for (uint32_t rankId : notifyRankIds)
+        {
+            ranks.emplace_back(std::to_string(rankId));
+        }
+        writer["Notify Rank ID"] << Utils::Join(ranks, ",");
+    }
 };
 
 struct CCUV62TimelineData : public CCUInstructionArgs

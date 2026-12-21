@@ -105,7 +105,7 @@ void PublishMissionSamples(uint16_t deviceId, const CCUV61::MissionDataSet& data
             continue;
         }
         const bool isWait = record.setckeBitStartTime != 0;
-        samples.push_back({record.streamId, record.taskId, record.lpInstrId, record.setckeBitInstrId, record.relId,
+        samples.push_back({record.streamId, record.taskId, record.lpInstrId, record.setckeBitInstrId,
                            isWait ? record.setckeBitStartTime : record.lpStartTime,
                            isWait ? record.relEndTime : record.lpEndTime,
                            isWait ? CCU_TIME_TYPE_WAIT : CCU_TIME_TYPE_LOOP_GROUP});

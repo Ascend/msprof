@@ -149,10 +149,9 @@ bool CCUDataProcessor::LoadHostAddInfo(std::vector<CcuWaitSignalRow> &waitSignal
     }
     if (waitSignalInventory == nullptr)
     {
-        std::string waitSql =
-            "SELECT stream_id, task_id, instr_id, die_id, mask, channel_id "
-            "FROM " +
-            waitSignalDB.tableName + ";";
+        const std::string waitSql =
+            "SELECT stream_id, task_id, instr_id, die_id, mask, channel_id, COALESCE(remote_rank_id, " +
+            std::to_string(UINT32_MAX) + ") FROM " + waitSignalDB.tableName + " ORDER BY rowid;";
         OriCCUWaitSignalData waitSignalRows;
         if (!QueryCcuTable(dbPath, waitSignalDB, waitSql, waitSignalRows, "ccu wait signal"))
         {
@@ -167,7 +166,8 @@ bool CCUDataProcessor::LoadHostAddInfo(std::vector<CcuWaitSignalRow> &waitSignal
         for (const auto &row : waitSignalRows)
         {
             CcuWaitSignalRow sample;
-            std::tie(sample.streamId, sample.taskId, sample.instrId, sample.dieId, sample.mask, sample.channelId) = row;
+            std::tie(sample.streamId, sample.taskId, sample.instrId, sample.dieId, sample.mask, sample.channelId,
+                     sample.remoteRankId) = row;
             waitSignalData.push_back(sample);
         }
     }

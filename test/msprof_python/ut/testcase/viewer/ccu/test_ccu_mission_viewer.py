@@ -18,6 +18,7 @@ import os
 import unittest
 import shutil
 from unittest import mock
+from common_func.constant import Constant
 from common_func.platform.chip_manager import ChipManager
 from profiling_bean.db_dto.ccu.ccu_mission_dto import OriginSetCKBV62Dto
 from profiling_bean.db_dto.ccu.ccu_mission_dto import OriginLoopGroupV62Dto
@@ -67,7 +68,10 @@ class TestCCUMissionViewer(unittest.TestCase):
                 DataTag.CCU_TASK: [[0, 1, '9581505218827963271', '7415574198778220483', 0, 2, 1, 0, 1, 1, 0]],
                 DataTag.CCU_WAIT_SIGNAL:
                     [[0, '6823696491211891432', '7415574198778220483', 0, 2, 1, 1, 0, 1, 39, 1, 210, 2, 2, 1],
-                     [0, '6823696491211891432', '7415574198778220483', 0, 2, 1, 1, 0, 1, 40, 1, 211, 2, 2, 1]],
+                     [0, '6823696491211891432', '7415574198778220483', 0, 2, 1, 1, 0, 1, 40, 1, 211, 2, 2, 1],
+                     [0, '1', '2', 1, 32, 1, 1, 0, 1, 74, 1, 210, 7, 4, 17],
+                     [0, '1', '2', 1, 32, 1, 1, 0, 1, 74, 1, 210, 7, 2, 0],
+                     [0, '1', '2', 1, 32, 1, 1, 0, 1, 74, 1, 210, 7, 3, 17]],
                 DataTag.CCU_GROUP:
                     [[0, '1362511707695072317', '7415574198778220483', 0, 2, 1, 1, 0, 1, 119, 255,
                       'SUM', 'INT32', 'INT32', 8192, 2, 1],
@@ -134,6 +138,19 @@ class TestCCUMissionViewer(unittest.TestCase):
             ret = check.format_mission_summary_data(datas)
             self.assertEqual(2, len(ret))
             self.assertEqual(74, ret[0][5])
+            self.assertIsNone(ret[0][6])
+
+    def test_v61_wait_ranks_should_follow_host_order_in_timeline_and_summary(self):
+        with mock.patch.object(InfoConfReader(), 'trans_syscnt_into_local_time', return_value='1000'), \
+                mock.patch.object(InfoConfReader(), 'duration_from_syscnt', return_value=0):
+            timeline = CCUMissionViewer({}, {'project': self.DEVICE_PATH, 'export_type': 'timeline'})
+            waits = [event for event in timeline.get_timeline_data() if event['name'] == 'Wait']
+            self.assertEqual(1, len(waits))
+            self.assertEqual('17,0,17', waits[0]['args']['Notify Rank ID'])
+            summary = CCUMissionViewer({}, {'project': self.DEVICE_PATH, 'export_type': 'summary'})
+            _, rows, count = summary.get_summary_data()
+            self.assertEqual(2, count)
+            self.assertEqual(['17,0,17', '17,0,17'], [row[6] for row in rows])
 
     def test_get_trace_timeline_should_return_timeline_format(self):
         InfoConfReader()._info_json = {"pid": 1, "tid": 1, "DeviceInfo": [{"hwts_frequency": "25"}]}
@@ -253,7 +270,10 @@ class TestCCUMissionViewer(unittest.TestCase):
                              end_time=6000, time_type='Wait')
         ]
         wait_signal_data = [
-            OriginWaitSignalInfoDto(stream_id=1, task_id=10, instr_id=200, die_id=0, mask=255, channel_id=3)
+            OriginWaitSignalInfoDto(stream_id=1, task_id=10, instr_id=200, die_id=0, mask=255, channel_id=3,
+                                    remote_rank_id=0),
+            OriginWaitSignalInfoDto(stream_id=1, task_id=10, instr_id=200, die_id=0, mask=255, channel_id=4,
+                                    remote_rank_id=Constant.UINT32_MAX)
         ]
 
         with mock.patch.object(InfoConfReader(), 'trans_syscnt_into_local_time', return_value=1), \
@@ -266,7 +286,9 @@ class TestCCUMissionViewer(unittest.TestCase):
         self.assertNotIn('Data Size', loop_args[2])
         wait_args = {event[5]['Physic Stream Id']: event[5] for event in wait_result}
         self.assertIn('Mask', wait_args[1])
+        self.assertEqual(0, wait_args[1]['Notify Rank ID'])
         self.assertNotIn('Mask', wait_args[2])
+        self.assertNotIn('Notify Rank ID', wait_args[2])
 
     def test_channel_delay_should_use_strict_boundary_prefix_max_and_smallest_channel_tie_break(self):
         viewer = CCUMissionViewer.__new__(CCUMissionViewer)

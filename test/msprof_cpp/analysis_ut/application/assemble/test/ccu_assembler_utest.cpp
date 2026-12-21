@@ -72,7 +72,7 @@ std::vector<CCUMissionTimelineData> BuildFullData()
     wait.streamId = 43;
     wait.taskId = 10;
     wait.instructionId = 200;
-    wait.notifyRankId = 9;
+    wait.notifyRankIds = {17, 0, 17};
     wait.timestamp = 1717575960208120758;
     wait.duration = 1500.0;
     wait.timeType = CCU_TIME_TYPE_WAIT;
@@ -107,7 +107,6 @@ std::vector<CCUMissionTimelineData> BuildDataWithoutOptionalFields()
     wait.streamId = 1;
     wait.taskId = 10;
     wait.instructionId = 200;
-    wait.notifyRankId = 9;
     wait.timestamp = 1717575960208120758;
     wait.duration = 1500.0;
     wait.timeType = CCU_TIME_TYPE_WAIT;
@@ -253,7 +252,7 @@ TEST_F(CCUAssemblerUTest, ShouldAssembleSuccessWhenDataValid)
     EXPECT_NE(std::string::npos, jsonContent.find("\"Physic Stream Id\":43"));
     EXPECT_NE(std::string::npos, jsonContent.find("\"Instruction ID\":100"));
     EXPECT_NE(std::string::npos, jsonContent.find("\"Notify Instruction ID\":200"));
-    EXPECT_NE(std::string::npos, jsonContent.find("\"Notify Rank ID\":9"));
+    EXPECT_NE(std::string::npos, jsonContent.find("\"Notify Rank ID\":\"17,0,17\""));
     EXPECT_NE(std::string::npos, jsonContent.find("\"Die Id\":0"));
     EXPECT_NE(std::string::npos, jsonContent.find("\"Data Size\":1024"));
     EXPECT_NE(std::string::npos, jsonContent.find("\"Bandwidth (MB/s)\""));
@@ -279,6 +278,7 @@ TEST_F(CCUAssemblerUTest, ShouldNotDumpOptionalFieldsWhenFlagsAreFalse)
     ASSERT_FALSE(jsonContent.empty());
 
     EXPECT_NE(std::string::npos, jsonContent.find("\"Notify Instruction ID\":200"));
+    EXPECT_EQ(std::string::npos, jsonContent.find("\"Notify Rank ID\""));
     EXPECT_EQ(std::string::npos, jsonContent.find("\"Die Id\""));
     EXPECT_EQ(std::string::npos, jsonContent.find("\"Data Size\""));
     EXPECT_EQ(std::string::npos, jsonContent.find("\"Bandwidth (MB/s)\""));
@@ -353,7 +353,9 @@ TEST_F(CCUAssemblerUTest, ShouldAssembleV62LoopGroupAndSetckbEvents)
 
 TEST_F(CCUAssemblerUTest, ShouldAssembleBothV61AndV62Events)
 {
-    InjectV61Data(BuildFullData());
+    auto v61Data = BuildFullData();
+    v61Data.back().notifyRankIds = {15};
+    InjectV61Data(v61Data);
     InjectV62Data(BuildV62Data());
     MOCKER_CPP(&Context::GetPidFromInfoJson).stubs().will(returnValue(TEST_PID));
 
@@ -363,6 +365,7 @@ TEST_F(CCUAssemblerUTest, ShouldAssembleBothV61AndV62Events)
     const std::string output = ReadOutput();
     ASSERT_FALSE(output.empty());
     // Both v6_1 and v6_2 features present
+    EXPECT_NE(std::string::npos, output.find("\"Notify Rank ID\":15"));
     EXPECT_NE(std::string::npos, output.find("\"Physic Stream Id\":42"));
     EXPECT_NE(std::string::npos, output.find("\"CKB Info\":\"1010101111001101\""));
     // All event types present

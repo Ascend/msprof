@@ -29,7 +29,7 @@ namespace Domain
 // 初始化，保持聚合初始化）。
 //
 // ccu.db OriginMission，读方 SQL（ccu_mission_processor.cpp LoadMissionAndChannel）列序：
-//   stream_id, task_id, lp_instr_id, setckebit_instr_id, rel_id,
+//   stream_id, task_id, lp_instr_id, setckebit_instr_id,
 //   CASE WHEN setckebit_start_time <> 0 THEN setckebit_start_time ELSE lp_start_time END AS start_time,
 //   CASE WHEN setckebit_start_time <> 0 THEN rel_end_time ELSE lp_end_time END AS end_time,
 //   CASE WHEN setckebit_start_time <> 0 THEN 'Wait' ELSE 'LoopGroup' END AS time_type
@@ -41,7 +41,6 @@ struct CcuMissionRow
     uint32_t taskId;
     uint16_t lpInstrId;
     uint16_t setckeBitInstrId;
-    uint32_t relId;
     uint64_t startTime;
     uint64_t endTime;
     std::string timeType;
@@ -69,8 +68,8 @@ struct CcuChannelV62Row
     uint64_t syscnt;
 };
 
-// ccu_add_info.db CCUWaitSignalInfo，读方 SQL（ccu_mission_processor.cpp LoadHostAddInfo）列序：
-//   stream_id, task_id, instr_id, die_id, mask, channel_id
+// ccu_add_info.db CCUWaitSignalInfo，读方 SQL（ccu_data_processor.cpp LoadHostAddInfo）列序：
+//   stream_id, task_id, instr_id, die_id, mask, channel_id, remote_rank_id
 // host 侧数据整个 profile 只有一份，数据中心键固定为 Common::HOST_ID。
 struct CcuWaitSignalRow
 {
@@ -80,6 +79,7 @@ struct CcuWaitSignalRow
     uint16_t dieId;
     uint32_t mask;
     uint16_t channelId;
+    uint32_t remoteRankId;
 };
 
 // ccu_add_info.db CCUGroupInfo，读方 SQL（ccu_mission_processor.cpp LoadHostAddInfo）列序：

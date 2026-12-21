@@ -69,7 +69,7 @@ void CCUMissionTraceEvent::ProcessArgs(JsonWriter &ostream)
     if (data_.timeType == CCU_TIME_TYPE_WAIT)
     {
         ostream["Notify Instruction ID"] << data_.instructionId;
-        ostream["Notify Rank ID"] << data_.notifyRankId;
+        data_.WriteNotifyRankIds(ostream);
     }
     else
     {

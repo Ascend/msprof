@@ -861,7 +861,7 @@ static std::vector<CCUMissionTimelineData> GenerateCCUData()
     waitData.streamId = 8; // streamId 8
     waitData.taskId = 24; // taskId 24
     waitData.instructionId = 12; // notify instructionId 12
-    waitData.notifyRankId = 2; // notifyRankId 2
+    waitData.notifyRankIds = {17, 0, 17};
     waitData.timestamp = 1717575960209020750; // start 1717575960209020750
     waitData.duration = 2000.0; // duration 2000 ns
     waitData.timeType = CCU_TIME_TYPE_WAIT;
@@ -2755,7 +2755,7 @@ TEST_F(DBAssemblerUTest, TestRunSaveCCUDataShouldReturnTrueWhenRunSuccess)
 
     const auto& waitArgs = stringIdMap[std::get<5>(ccuResult[1])];
     EXPECT_NE(std::string::npos, waitArgs.find("Notify Instruction ID"));
-    EXPECT_NE(std::string::npos, waitArgs.find("Notify Rank ID"));
+    EXPECT_NE(std::string::npos, waitArgs.find("\"Notify Rank ID\",\"17,0,17\""));
     EXPECT_EQ(std::string::npos, waitArgs.find("Data Size"));
 }
 

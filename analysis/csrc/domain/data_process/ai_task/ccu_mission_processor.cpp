@@ -51,7 +51,6 @@ struct CCUMissionInfo
     uint64_t startTime = 0;
     uint64_t endTime = 0;
     uint32_t taskId = UINT32_MAX;
-    uint32_t relId = UINT32_MAX;
     uint32_t streamId = UINT32_MAX;
     uint16_t lpInstrId = UINT16_MAX;
     uint16_t setCkeBitInstrId = UINT16_MAX;
@@ -61,6 +60,7 @@ struct CCUMissionInfo
 struct CCUWaitSignalInfo
 {
     uint32_t taskId = UINT32_MAX;
+    uint32_t remoteRankId = UINT32_MAX;
     uint32_t mask = UINT32_MAX;
     uint32_t streamId = UINT32_MAX;
     uint16_t instrId = UINT16_MAX;
@@ -207,7 +207,6 @@ void ConvertMissionData(const std::vector<CcuMissionRow> &oriData, std::vector<C
         oneData.taskId = row.taskId;
         oneData.lpInstrId = row.lpInstrId;
         oneData.setCkeBitInstrId = row.setckeBitInstrId;
-        oneData.relId = row.relId;
         oneData.startTime = row.startTime;
         oneData.endTime = row.endTime;
         oneData.timeType = row.timeType;
@@ -231,6 +230,7 @@ void ConvertWaitSignalData(const std::vector<CcuWaitSignalRow> &oriData, std::ve
         oneData.dieId = row.dieId;
         oneData.mask = row.mask;
         oneData.channelId = row.channelId;
+        oneData.remoteRankId = row.remoteRankId;
         waitSignalData.push_back(oneData);
     }
 }
@@ -285,12 +285,12 @@ std::vector<CcuMissionRow> ToMissionSamples(const OriCCUMissionData &oriData)
         ERROR("Reserve ccu mission samples failed.");
         return samples;
     }
-    // 列序：stream_id, task_id, lp_instr_id, setckebit_instr_id, rel_id, start_time, end_time, time_type
+    // 列序：stream_id, task_id, lp_instr_id, setckebit_instr_id, start_time, end_time, time_type
     for (const auto &row : oriData)
     {
         CcuMissionRow sample;
-        std::tie(sample.streamId, sample.taskId, sample.lpInstrId, sample.setckeBitInstrId, sample.relId,
-                 sample.startTime, sample.endTime, sample.timeType) = row;
+        std::tie(sample.streamId, sample.taskId, sample.lpInstrId, sample.setckeBitInstrId, sample.startTime,
+                 sample.endTime, sample.timeType) = row;
         samples.push_back(sample);
     }
     return samples;
@@ -434,7 +434,6 @@ void FormatWaitTimelineData(const std::vector<CCUMissionInfo> &waitData,
         traceData.streamId = data.streamId;
         traceData.taskId = data.taskId;
         traceData.instructionId = data.setCkeBitInstrId;
-        traceData.notifyRankId = data.relId;
         HPFloat start = GetTimeFromSyscnt(data.startTime, params);
         traceData.timestamp = GetLocalTime(start, record).Uint64();
         traceData.duration =
@@ -443,8 +442,15 @@ void FormatWaitTimelineData(const std::vector<CCUMissionInfo> &waitData,
         if (hostDataIter != groupedWaitSignalData.end() && !hostDataIter->second.empty())
         {
             SetWaitArgs(traceData, hostDataIter->second, data.endTime, channelIndex);
+            for (const auto &row : hostDataIter->second)
+            {
+                if (row.remoteRankId != UINT32_MAX)
+                {
+                    traceData.notifyRankIds.push_back(row.remoteRankId);
+                }
+            }
         }
-        result.push_back(traceData);
+        result.push_back(std::move(traceData));
     }
 }
 
@@ -656,7 +662,7 @@ bool CCUMissionProcessor::LoadMissionAndChannel(const std::string &devicePath, s
         return false;
     }
     std::string missionSql =
-        "SELECT stream_id, task_id, lp_instr_id, setckebit_instr_id, rel_id, "
+        "SELECT stream_id, task_id, lp_instr_id, setckebit_instr_id, "
         "CASE WHEN setckebit_start_time <> 0 THEN setckebit_start_time ELSE lp_start_time END "
         "AS start_time, "
         "CASE WHEN setckebit_start_time <> 0 THEN rel_end_time ELSE lp_end_time END AS end_time, "

@@ -23,7 +23,9 @@
 #include <tuple>
 #include <vector>
 
+#include "analysis/csrc/domain/entities/hal/include/hal_ccu.h"
 #include "analysis/csrc/domain/services/persistence/host/ccu_add_info_db_dumper.h"
+#include "analysis/csrc/infrastructure/data_inventory/include/data_inventory.h"
 #include "analysis/csrc/infrastructure/db/include/db_runner.h"
 #include "analysis/csrc/infrastructure/utils/file.h"
 
@@ -43,6 +45,7 @@ class CCUAddInfoDBDumperUTest : public testing::Test
    protected:
     void SetUp() override
     {
+        DataInventory::GetInstance().Reset();
         if (File::Exist(HOST_PATH))
         {
             ASSERT_TRUE(File::RemoveDir(HOST_PATH, 0));
@@ -52,6 +55,7 @@ class CCUAddInfoDBDumperUTest : public testing::Test
 
     void TearDown() override
     {
+        DataInventory::GetInstance().Reset();
         ASSERT_TRUE(File::RemoveDir(HOST_PATH, 0));
     }
 };
@@ -99,6 +103,21 @@ TEST_F(CCUAddInfoDBDumperUTest, TestDumpDataShouldCreatePythonCompatibleTables)
     EXPECT_EQ("integer", std::get<0>(enumStorageTypes[1]));
     EXPECT_EQ("integer", std::get<1>(enumStorageTypes[1]));
     EXPECT_EQ("integer", std::get<2>(enumStorageTypes[1]));
+}
+
+TEST_F(CCUAddInfoDBDumperUTest, ShouldPreserveRemoteRanksWhenPublishingWaitSignals)
+{
+    CCUInfoData data;
+    data.waitSignalRecords.push_back({0, "11", "20", 0, 2, 1, 1, 8, 1, 39, 2, 210, 3, 4, 17});
+    data.waitSignalRecords.push_back({0, "11", "20", 0, 2, 1, 1, 8, 1, 39, 2, 210, 3, 5, 0});
+    CCUAddInfoDBDumper dumper(HOST_PATH, true);
+    ASSERT_TRUE(dumper.DumpData(data));
+
+    const auto rows = DataInventory::GetInstance().GetHostPtr<std::vector<CcuWaitSignalRow>>();
+    ASSERT_NE(nullptr, rows);
+    ASSERT_EQ(2U, rows->size());
+    EXPECT_EQ(17U, rows->at(0).remoteRankId);
+    EXPECT_EQ(0U, rows->at(1).remoteRankId);
 }
 
 TEST_F(CCUAddInfoDBDumperUTest, TestDumpEmptyDataShouldNotCreateDatabase)

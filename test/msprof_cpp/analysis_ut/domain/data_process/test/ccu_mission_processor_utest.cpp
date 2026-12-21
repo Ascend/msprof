@@ -55,7 +55,7 @@ const std::string GROUP_TABLE = "CCUGroupInfo";
 using MissionSeedData =
     std::vector<std::tuple<uint32_t, uint32_t, uint16_t, uint16_t, uint32_t, uint64_t, uint64_t, uint64_t, uint64_t>>;
 using ChannelSeedData = std::vector<std::tuple<uint16_t, uint64_t, uint64_t, uint64_t, uint64_t>>;
-using WaitSeedData = std::vector<std::tuple<uint32_t, uint32_t, uint16_t, uint16_t, uint32_t, uint16_t>>;
+using WaitSeedData = OriCCUWaitSignalData;
 using GroupSeedData =
     std::vector<std::tuple<uint32_t, uint32_t, uint16_t, uint16_t, std::string, std::string, std::string, uint64_t>>;
 
@@ -71,7 +71,7 @@ ChannelSeedData BuildChannelData()
     return {{4, 9000, 0, 0, 999}, {3, 3000, 0, 0, 88}, {4, 7500, 0, 0, 120}, {5, 9000, 0, 0, 999}};
 }
 
-WaitSeedData BuildWaitData() { return {{1, 10, 200, 0, 255, 3}, {1, 10, 200, 0, 255, 4}}; }
+WaitSeedData BuildWaitData() { return {{1, 10, 200, 0, 255, 3, 17}, {1, 10, 200, 0, 255, 4, 0}}; }
 
 GroupSeedData BuildGroupData() { return {{1, 10, 100, 0, "SUM", "FP16", "FP16", 1024}}; }
 
@@ -199,7 +199,8 @@ class CCUMissionProcessorUTest : public testing::Test
         {
             std::vector<TableColumn> waitCols{{"stream_id", SQL_INTEGER_TYPE}, {"task_id", SQL_INTEGER_TYPE},
                                               {"instr_id", SQL_INTEGER_TYPE},  {"die_id", SQL_INTEGER_TYPE},
-                                              {"mask", SQL_INTEGER_TYPE},      {"channel_id", SQL_INTEGER_TYPE}};
+                                              {"mask", SQL_INTEGER_TYPE},      {"channel_id", SQL_INTEGER_TYPE},
+                                              {"remote_rank_id", SQL_INTEGER_TYPE}};
             EXPECT_TRUE(dbRunner->CreateTable(WAIT_TABLE, waitCols));
             if (!waitData.empty())
             {
@@ -243,12 +244,42 @@ TEST_F(CCUMissionProcessorUTest, TestRunShouldReturnTrueWhenProcessorRunSuccess)
     const auto *waitData = FindByType(*ccuData, CCU_TIME_TYPE_WAIT);
     ASSERT_NE(nullptr, waitData);
     EXPECT_EQ(200, waitData->instructionId);
-    EXPECT_EQ(9u, waitData->notifyRankId);
+    EXPECT_EQ((std::vector<uint32_t>{17, 0}), waitData->notifyRankIds);
     EXPECT_TRUE(waitData->hasMask);
     EXPECT_EQ(255u, waitData->mask);
     EXPECT_TRUE(waitData->hasDelayChannel);
     EXPECT_EQ(4, waitData->maxDelayChannel);
     EXPECT_EQ(120u, waitData->maxChannelDelay);
+}
+
+TEST_F(CCUMissionProcessorUTest, ShouldPreferInventoryRanksWhenWaitTableHasDifferentRanks)
+{
+    auto &inventory = DataInventory::GetInstance();
+    auto signals = std::make_shared<std::vector<CcuWaitSignalRow>>();
+    signals->push_back({1, 10, 200, 0, 255, 3, 7});
+    ASSERT_TRUE(inventory.Inject(std::move(signals), HOST_ID));
+
+    CCUMissionProcessor processor(PROF_PATH);
+    ASSERT_TRUE(processor.Run(PROCESSOR_NAME_CCU_MISSION));
+    const auto events = inventory.GetPtr<std::vector<CCUMissionTimelineData>>();
+    ASSERT_NE(nullptr, events);
+    const auto *wait = FindByType(*events, CCU_TIME_TYPE_WAIT);
+    ASSERT_NE(nullptr, wait);
+    EXPECT_EQ((std::vector<uint32_t>{7}), wait->notifyRankIds);
+}
+
+TEST_F(CCUMissionProcessorUTest, ShouldOmitNullRankAndKeepRankZeroWhenReadingWaitTable)
+{
+    DBRunner runner(CCU_ADD_INFO_DB_PATH);
+    ASSERT_TRUE(runner.UpdateData("UPDATE " + WAIT_TABLE + " SET remote_rank_id = NULL WHERE channel_id = 3"));
+
+    CCUMissionProcessor processor(PROF_PATH);
+    ASSERT_TRUE(processor.Run(PROCESSOR_NAME_CCU_MISSION));
+    const auto events = DataInventory::GetInstance().GetPtr<std::vector<CCUMissionTimelineData>>();
+    ASSERT_NE(nullptr, events);
+    const auto *wait = FindByType(*events, CCU_TIME_TYPE_WAIT);
+    ASSERT_NE(nullptr, wait);
+    EXPECT_EQ((std::vector<uint32_t>{0}), wait->notifyRankIds);
 }
 
 TEST_F(CCUMissionProcessorUTest, TestRunShouldUsePrefixMaxDelayForChannelZero)
@@ -262,7 +293,7 @@ TEST_F(CCUMissionProcessorUTest, TestRunShouldUsePrefixMaxDelayForChannelZero)
 
     std::shared_ptr<DBRunner> addInfoDbRunner;
     MAKE_SHARED_RETURN_VOID(addInfoDbRunner, DBRunner, CCU_ADD_INFO_DB_PATH);
-    WaitSeedData waitData{{1, 10, 200, 0, 255, 4}, {1, 10, 200, 0, 255, 0}, {1, 10, 200, 0, 255, 0}};
+    WaitSeedData waitData{{1, 10, 200, 0, 255, 4, 17}, {1, 10, 200, 0, 255, 0, 0}, {1, 10, 200, 0, 255, 0, 17}};
     EXPECT_TRUE(addInfoDbRunner->DeleteData("DELETE FROM " + WAIT_TABLE));
     EXPECT_TRUE(addInfoDbRunner->InsertData(WAIT_TABLE, waitData));
 
@@ -275,6 +306,7 @@ TEST_F(CCUMissionProcessorUTest, TestRunShouldUsePrefixMaxDelayForChannelZero)
     ASSERT_NE(nullptr, ccuData);
     const auto *waitTimelineData = FindByType(*ccuData, CCU_TIME_TYPE_WAIT);
     ASSERT_NE(nullptr, waitTimelineData);
+    EXPECT_EQ((std::vector<uint32_t>{17, 0, 17}), waitTimelineData->notifyRankIds);
     EXPECT_TRUE(waitTimelineData->hasDelayChannel);
     EXPECT_EQ(0, waitTimelineData->maxDelayChannel);
     EXPECT_EQ(150u, waitTimelineData->maxChannelDelay);
@@ -293,7 +325,7 @@ TEST_F(CCUMissionProcessorUTest, TestRunShouldIncludeStreamIdWhenAssociatingHost
 
     std::shared_ptr<DBRunner> addInfoDbRunner;
     MAKE_SHARED_RETURN_VOID(addInfoDbRunner, DBRunner, CCU_ADD_INFO_DB_PATH);
-    WaitSeedData waitData{{70000, 10, 200, 0, 255, 3}};
+    WaitSeedData waitData{{70000, 10, 200, 0, 255, 3, 0}, {70000, 10, 200, 0, 255, 4, UINT32_MAX}};
     GroupSeedData groupData{{70000, 10, 100, 0, "SUM", "FP16", "FP16", 1024}};
     EXPECT_TRUE(addInfoDbRunner->DeleteData("DELETE FROM " + WAIT_TABLE));
     EXPECT_TRUE(addInfoDbRunner->InsertData(WAIT_TABLE, waitData));
@@ -319,6 +351,8 @@ TEST_F(CCUMissionProcessorUTest, TestRunShouldIncludeStreamIdWhenAssociatingHost
     EXPECT_FALSE(streamOneLoop->hasDataSize);
     EXPECT_TRUE(streamLargeLoop->hasDataSize);
     EXPECT_FALSE(streamOneWait->hasMask);
+    EXPECT_TRUE(streamOneWait->notifyRankIds.empty());
+    EXPECT_EQ((std::vector<uint32_t>{0}), streamLargeWait->notifyRankIds);
     EXPECT_TRUE(streamLargeWait->hasMask);
 }
 

@@ -113,8 +113,8 @@ class CCUViewerWaitSignalInfoModel(ViewModel):
         """
         sql = (
             "SELECT version, item_id, group_name, rank_id, work_flow_mode, rank_size, stream_id, task_id,"
-            "die_id, instr_id, mission_id,"
-            "cke_id, mask, channel_id, remote_rank_id FROM {}".format(DBNameConstant.TABLE_CCU_WAIT_SIGNAL_INFO)
+            "die_id, instr_id, mission_id, cke_id, mask, channel_id, "
+            "remote_rank_id FROM {} ORDER BY rowid".format(DBNameConstant.TABLE_CCU_WAIT_SIGNAL_INFO)
         )
         return DBManager.fetch_all_data(self.cur, sql, dto_class=OriginWaitSignalInfoDto)
 

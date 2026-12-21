@@ -193,10 +193,11 @@ TEST_F(CCUMissionV62ProcessorUTest, ShouldMatchHostInstructionsAndUseAverageDela
     ASSERT_TRUE(hostDB.CreateTable("CCUWaitSignalInfo", {
         {"stream_id", SQL_NUMERIC_TYPE}, {"task_id", SQL_NUMERIC_TYPE}, {"instr_id", SQL_NUMERIC_TYPE},
         {"die_id", SQL_NUMERIC_TYPE}, {"mask", SQL_NUMERIC_TYPE}, {"channel_id", SQL_NUMERIC_TYPE},
+        {"remote_rank_id", SQL_NUMERIC_TYPE},
     }));
     ASSERT_TRUE(hostDB.InsertData("CCUWaitSignalInfo", OriCCUWaitSignalData{
-        {99, 3, 10, 0, 0, 17}, {99, 4, 20, 0, 255, 17}, {99, 4, 20, 0, 255, 21},
-        {98, 4, 20, 1, 7, 17},
+        {99, 3, 10, 0, 0, 17, 1}, {99, 4, 20, 0, 255, 17, 1}, {99, 4, 20, 0, 255, 21, 2},
+        {98, 4, 20, 1, 7, 17, 3},
     }));
 
     DBRunner deviceDB(DB_PATH);

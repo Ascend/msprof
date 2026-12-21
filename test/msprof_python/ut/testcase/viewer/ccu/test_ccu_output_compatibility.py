@@ -28,7 +28,7 @@ from viewer.ccu.ccu_mission_viewer import CCUMissionViewer
 
 
 class TestCcuOutputCompatibility(unittest.TestCase):
-    def test_v6_timeline_output_should_match_legacy_contract(self):
+    def test_v61_timeline_should_show_reported_ranks_in_one_field(self):
         viewer = CCUMissionViewer.__new__(CCUMissionViewer)
         viewer.pid = 101
         viewer.tid = 202
@@ -51,10 +51,10 @@ class TestCcuOutputCompatibility(unittest.TestCase):
             ],
             DataTag.CCU_WAIT_SIGNAL: [
                 OriginWaitSignalInfoDto(
-                    stream_id=1, task_id=11, instr_id=200, die_id=0, mask=255, channel_id=3
+                    stream_id=1, task_id=11, instr_id=200, die_id=0, mask=255, channel_id=3, remote_rank_id=17
                 ),
                 OriginWaitSignalInfoDto(
-                    stream_id=1, task_id=11, instr_id=200, die_id=0, mask=255, channel_id=4
+                    stream_id=1, task_id=11, instr_id=200, die_id=0, mask=255, channel_id=4, remote_rank_id=0
                 ),
             ],
             DataTag.CCU_CHANNEL: [
@@ -71,7 +71,7 @@ class TestCcuOutputCompatibility(unittest.TestCase):
             '"Data Size":1048576,"Bandwidth (MB/s)":1048.576,"Reduce Op Type":"SUM",'
             '"Input Data Type":"FP16","Output Data Type":"FP16"},"ph":"X"},'
             '{"name":"Wait","pid":101,"tid":202,"ts":3000,"dur":1000,'
-            '"args":{"Physic Stream Id":1,"Task Id":11,"Notify Instruction ID":200,"Notify Rank ID":9,'
+            '"args":{"Physic Stream Id":1,"Task Id":11,"Notify Instruction ID":200,"Notify Rank ID":"17,0",'
             '"Die Id":0,"Mask":255,"Maximum Delay Channel":4,"Maximum Channel Delay":120},"ph":"X"}]'
         )
 

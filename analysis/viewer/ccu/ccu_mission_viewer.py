@@ -70,7 +70,25 @@ class CCUMissionViewer(BaseViewer, ABC):
         self.tid = InfoConfReader().get_json_tid_data()
 
     @staticmethod
-    def format_mission_summary_data(summary_data: list) -> list:
+    def _group_wait_signals(wait_signal_data: list) -> dict:
+        grouped = defaultdict(list)
+        for row in wait_signal_data:
+            grouped[(row.stream_id, row.task_id, row.instr_id)].append(row)
+        return grouped
+
+    @staticmethod
+    def _notify_rank_id(rows: list):
+        ranks = [row.remote_rank_id for row in rows if row.remote_rank_id not in (None, Constant.UINT32_MAX)]
+        if not ranks:
+            return None
+        return ranks[0] if len(ranks) == 1 else ",".join(map(str, ranks))
+
+    @staticmethod
+    def format_mission_summary_data(summary_data: list, wait_signal_data: list = None) -> list:
+        ranks = {
+            key: CCUMissionViewer._notify_rank_id(rows)
+            for key, rows in CCUMissionViewer._group_wait_signals(wait_signal_data or []).items()
+        }
         return [
             (
                 data.stream_id,
@@ -81,7 +99,9 @@ class CCUMissionViewer(BaseViewer, ABC):
                     str(InfoConfReader().duration_from_syscnt(data.lp_end_time - data.lp_start_time))
                 ),
                 data.setckebit_instr_id,
-                data.rel_id,
+                ranks.get((data.stream_id, data.task_id, data.setckebit_instr_id))
+                if data.setckebit_start_time
+                else None,
                 format_high_precision_for_csv(
                     str(InfoConfReader().duration_from_syscnt(data.rel_end_time - data.setckebit_start_time))
                 ),
@@ -171,19 +191,19 @@ class CCUMissionViewer(BaseViewer, ABC):
             return self._get_v62_mission_data(table_name)
         ccu_data_dict = defaultdict(list)
         model_dict = self.get_model_instance()
-        if self.params.get(StrConstant.PARAM_EXPORT_TYPE) == MsProfCommonConstant.TIMELINE:
-            for tag, model in model_dict.items():
-                if not model or not model.check_table():
+        is_timeline = self.params.get(StrConstant.PARAM_EXPORT_TYPE) == MsProfCommonConstant.TIMELINE
+        for tag, model in model_dict.items():
+            if not model or (not is_timeline and tag not in (DataTag.CCU_MISSION, DataTag.CCU_WAIT_SIGNAL)):
+                continue
+            try:
+                if not model.check_table():
                     continue
-                data = model.get_timeline_data()
-                ccu_data_dict[tag] = data
+                if not is_timeline and tag == DataTag.CCU_MISSION:
+                    ccu_data_dict[tag] = model.get_summary_data()
+                else:
+                    ccu_data_dict[tag] = model.get_timeline_data()
+            finally:
                 model.finalize()
-        else:
-            mission_model = model_dict.get(DataTag.CCU_MISSION)
-            if not mission_model or not mission_model.check_table():
-                return ccu_data_dict
-            mission_summary_data = mission_model.get_summary_data()
-            ccu_data_dict = {DataTag.CCU_MISSION: mission_summary_data}
         return ccu_data_dict
 
     def _get_v62_mission_data(self, table_name: str) -> dict:
@@ -447,8 +467,10 @@ class CCUMissionViewer(BaseViewer, ABC):
         """
         to get summary data
         """
-        summary_data = self.get_data_from_db().get(DataTag.CCU_MISSION, [])
-        formatted_data = self.format_mission_summary_data(summary_data)
+        data = self.get_data_from_db()
+        formatted_data = self.format_mission_summary_data(
+            data.get(DataTag.CCU_MISSION, []), data.get(DataTag.CCU_WAIT_SIGNAL)
+        )
         return self.configs.get(StrConstant.CONFIG_HEADERS), formatted_data, len(formatted_data)
 
     def get_loopgroup_v62_summary_data(self: any) -> tuple:
@@ -528,10 +550,7 @@ class CCUMissionViewer(BaseViewer, ABC):
             key = (item.stream_id, item.task_id, item.setckebit_instr_id)
             grouped_wait_data[key].append(item)
 
-        grouped_wait_signal_data = defaultdict(list)
-        for item in wait_signal_data:
-            key = (item.stream_id, item.task_id, item.instr_id)
-            grouped_wait_signal_data[key].append(item)
+        grouped_wait_signal_data = self._group_wait_signals(wait_signal_data)
 
         channel_delay_index = self.build_channel_delay_index(channel_data)
 
@@ -544,9 +563,11 @@ class CCUMissionViewer(BaseViewer, ABC):
                 "Physic Stream Id": latest_data.stream_id,
                 "Task Id": latest_data.task_id,
                 "Notify Instruction ID": latest_data.setckebit_instr_id,
-                "Notify Rank ID": latest_data.rel_id,
             }
             if host_data:
+                notify_rank_id = self._notify_rank_id(host_data)
+                if notify_rank_id is not None:
+                    args["Notify Rank ID"] = notify_rank_id
                 args.update({"Die Id": host_data[0].die_id, "Mask": host_data[0].mask})
                 max_delay_channel, max_channel_delay = self.get_max_delay_channel_and_channel_delay(
                     host_data, latest_data, channel_delay_index

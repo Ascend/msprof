@@ -1599,7 +1599,7 @@ bool SaveCCUData(DBInfo& msprofDB, const std::string& profPath)
         if (data.timeType == CCU_TIME_TYPE_WAIT)
         {
             jsonWriter["Notify Instruction ID"] << data.instructionId;
-            jsonWriter["Notify Rank ID"] << data.notifyRankId;
+            data.WriteNotifyRankIds(jsonWriter);
         }
         else
         {

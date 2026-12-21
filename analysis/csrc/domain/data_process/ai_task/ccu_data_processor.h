@@ -32,9 +32,10 @@ namespace Analysis
 namespace Domain
 {
 using OriCCUMissionData =
-    std::vector<std::tuple<uint32_t, uint32_t, uint16_t, uint16_t, uint32_t, uint64_t, uint64_t, std::string>>;
+    std::vector<std::tuple<uint32_t, uint32_t, uint16_t, uint16_t, uint64_t, uint64_t, std::string>>;
 using OriCCUChannelData = std::vector<std::tuple<uint16_t, uint64_t, uint64_t, uint64_t, uint64_t>>;
-using OriCCUWaitSignalData = std::vector<std::tuple<uint32_t, uint32_t, uint16_t, uint16_t, uint32_t, uint16_t>>;
+using OriCCUWaitSignalData =
+    std::vector<std::tuple<uint32_t, uint32_t, uint16_t, uint16_t, uint32_t, uint16_t, uint32_t>>;
 using OriCCUGroupData =
     std::vector<std::tuple<uint32_t, uint32_t, uint16_t, uint16_t, std::string, std::string, std::string, uint64_t>>;
 using OriCCULoopGroupV62Data = std::vector<std::tuple<uint32_t, uint16_t, uint64_t, uint64_t, uint16_t>>;
