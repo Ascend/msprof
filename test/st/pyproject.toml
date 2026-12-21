@@ -6,6 +6,7 @@ python_classes = []
 # 用例以 marker 三维标注：层级（l0/l1）、资源（cards/cpu_only）、场景（hccl/aclgraph/...）。
 # 派生 marker（single_card/multi_card/exclusive）由 conftest 钩子自动追加，用例只需声明 cards(n)。
 markers = [
+    "daily_smoke: profile冒烟（只选择对应场景或参数）",
     "l0: L0 冒烟门禁用例（PR 必过）",
     "l1: L1 集成/回归用例（全量或定时）",
     "cards(n): 采集用例需要 n 张空闲 NPU 卡，由卡池动态分配（n 为整数或字符串 'all'）",

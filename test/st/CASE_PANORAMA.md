@@ -1,6 +1,6 @@
 # test/st 用例全景
 
-> 28 个 pytest item（13 个文件）。marker 说明与运行方式见 [README.md](README.md)。
+> 61 个 pytest item（18 个文件）。marker 说明与运行方式见 [README.md](README.md)。
 > 采集方式只有两类且互斥：`msprof` CLI 包裹应用，或代码内 `torch_npu.profiler`。
 
 | # | 用例 item | 层级 | 场景 marker | 卡 | 采集方式 | 校验重点 |
@@ -25,6 +25,42 @@
 | 26 | `l1/test_upstream_enum.py::test_upstream_enum_alignment[data-type]` | l1 | upstream_enum, cpu_only | 0 | 不采集（实时拉取上游头文件） | `C_DataType` 与本仓库 Python/C++ 枚举包含关系、同值异名、两份副本一致性 |
 | 27 | `l1/test_upstream_enum.py::test_upstream_enum_alignment[data-format]` | l1 | upstream_enum, cpu_only | 0 | 同上 | `C_Format` 与 Python/C++ 数据格式枚举对齐 |
 | 28 | `l1/test_upstream_enum.py::test_upstream_enum_alignment[module-id]` | l1 | upstream_enum, cpu_only | 0 | 同上 | `ModuleName` 与 `MODULE_NAME_TABLE` 对齐 |
+
+## profile冒烟
+
+`daily_smoke` 覆盖 `smoke_test/910b_arm/testcase/pta_smoke` 的 26 个启用场景及恢复的 GC。下表节点均相对于 `cases/l1/`。AI Core 的 7 组参数各自运行一次，共 33 个节点。执行、复跑和结果记录见 [Agent 指南](../AGENTS.md)。
+
+所有节点都通过 `torch_npu.profiler` 或动态接口采集，复用 ST 卡池和子进程。CLI 指标、CLI 通信及原 TorchAir Add 的采集入口或断言不同，仍按原 marker 运行。表中独占用例申请整个卡池，数字表示实际使用的卡数。
+
+| 源场景 | pytest 节点 | 卡数 | 核心校验 |
+| --- | --- | --- | --- |
+| `default` | `test_pta_profile.py::test_profile_config[default]` | 1 | 只设置 trace 回调，保留 API 默认值。校验前反向、Conv2D、TransData、Step 列与 DB 字段。 |
+| `experimental_config_l1_default` | `test_pta_profile.py::test_profile_config[level1]` | 1 | 显式配置 Level1，保留 CPU/NPU 活动、时间线事件及 Step 1、2。 |
+| `experimental_config_l2_default` | `test_pta_profile.py::test_profile_config[level2]` | 1 | 用同一参数化函数走 Level2，分别核对两个 Step、算子和时间线。 |
+| `all_params` | `test_pta_metrics.py::test_pta_metrics[all_params]` | 1 | Level2、ArithmeticUtilization、L2 Cache、系统开关、Text 和 DB。核对算子、内存、系统事件及字段顺序。 |
+| `jit_compile_true` | `test_pta_profile.py::test_profile_config[jit]` | 1 | 在独立进程开启 JIT，训练前初始化模型，检查卷积、转换算子、Step 与 4 张内存表字段。 |
+| `task_queue_0` | `test_pta_profile.py::test_profile_config[queue-off]` | 1 | 在加载 PTA 前设置 `TASK_QUEUE_ENABLE=0`，检查时间线无异步任务队列事件。 |
+| `experimental_aic_metrics` | `test_pta_metrics.py::test_pta_experimental_aic_metrics` | 1 | 逐项核对 `kernel_details.csv` 中的 PMU 列。参数为 `PipeUtilization`、`ArithmeticUtilization`、`Memory`、`MemoryL0`、`ResourceConflictRatio`、`MemoryUB`、`L2Cache`。 |
+| `host_sys` | `test_pta_metrics.py::test_pta_metrics[host_sys]` | 1 | Level1 开启主机和互联采集。检查 CPU、内存、PCIe、HCCS、NIC、RoCE 事件及算子和 DB。 |
+| `cpu_memory` | `test_pta_metrics.py::test_pta_metrics[cpu_memory]` | 1 | 只选 CPU activity，仍在 NPU 上训练。检查 PTA、PTA+GE、aten 算子内存和 Step。 |
+| `npu_memory` | `test_pta_metrics.py::test_pta_metrics[npu_memory]` | 1 | 选择 NPU activity，保留 JIT。检查 APP、PTA+GE、GE、图算子和内存 DB。 |
+| `sys_io_db` | `test_pta_concurrency.py::test_pta_hccl[sys_io_db]` | 2 | 双 rank AllReduce，Level2 开启 sys_io，关闭数据精简，仅导出 DB。核对 NETDEV_STATS、NIC、RANK_DEVICE_MAP 等 24 张表的字段。 |
+| `type_db` | `test_pta_export.py::test_pta_export[type_db]` | 1 | 经 PTA ExportType.Db 导出 Level1 数据，校验必需表、TASK_PMU_INFO 和列顺序。 |
+| `add_metadata` | `test_pta_export.py::test_pta_export[add_metadata]` | 1 | 分别写入字符串和 JSON 元数据，读取 profiler_metadata.json，检查两个键及对应内容。 |
+| `experimental_config_record_op_args` | `test_pta_export.py::test_pta_export[experimental_config_record_op_args]` | 1 | 开启 record_op_args，确认本次运行恰好生成一个匹配的算子参数目录。 |
+| `export_chrome_trace_and_stacks` | `test_pta_export.py::test_pta_export[export_chrome_trace_and_stacks]` | 1 | 调用两种导出 API，检查 Chrome Trace 与 stacks 产物均非空。 |
+| `output_permission_check` | `test_pta_metrics.py::test_pta_metrics[output_permission_check]` | 1 | 复用全开关驱动，在独立进程设 umask 0077，确认有产物，按权限位递归检查目录上限 0750、文件上限 0640。 |
+| `start_stop` | `test_pta_export.py::test_pta_export[start_stop]` | 1 | 显式调用 start 和 stop，检查时间线、算子、内核与内存记录。 |
+| `mutil_repeat` | `test_pta_export.py::test_pta_export[mutil_repeat]` | 1 | 核对三组产物，按采集窗口匹配时间线与 kernel 的 Step 3/4、7/8、11/12。 |
+| `multi_start_stop_in_thread` | `test_pta_concurrency.py::test_pta_multi_start_stop_in_thread` | 1 | 保留三线程并发及单个子线程内的五轮启停。逐轮检查独立目录、Trace、日志和 DB。 |
+| `multi_thread_with_mstx` | `test_pta_concurrency.py::test_pta_multi_thread_with_mstx` | 3 | 真实执行三卡打点，核对三种标记和租约分配的物理 Device ID。 |
+| `communication` | `test_pta_concurrency.py::test_pta_hccl[communication]` | 2 | 双 rank 执行 5 次 SUM AllReduce 和 Broadcast，检查 Step 1/2、通信事件、通信 JSON、HCCL/HCCP 内存及 34 张表。 |
+| `torchair_all_params` | `test_msprof_torchair.py::test_pta_torchair_all_params` | 1 | 在已有 TorchAir 文件中增加 Level2 编译负载，验证 MatMul、Add、Mul、内存、Text 和 DB。 |
+| `dynamic_all_params` | `test_pta_dynamic.py::test_pta_dynamic_all_params` | 独占，1 | 训练中两次改写动态配置，分别核实 3–4 和 8–9 两个窗口的 Text、DB、Step 和 39 张表字段。 |
+| `msmonitor_npu_monitor` | `test_pta_dynamic.py::test_pta_msmonitor[msmonitor_npu_monitor]` | 独占，2 | 预加载 libmspti.so，覆盖 7 秒采集及 8 秒上报间隔。逐库检查 Marker、Kernel、API、Communication 四类数据的专用字段。 |
+| `msmonitor_npu_trace` | `test_pta_dynamic.py::test_pta_msmonitor[msmonitor_npu_trace]` | 独占，2 | 通过 dyno 启用模块采集，核对 Step 10、11、MatMul、Reduce、allReduce、L2、系统指标及 38 张表字段。 |
+| `complete_process` | `test_pta_dynamic.py::test_pta_msmonitor[complete_process]` | 独占，2 | 开启调用栈，核验两 rank 的 Text 及 42 张表字段。执行 advisor、compare、cluster，检查报告内容与退出状态。 |
+| `opattr_gc_modules` | `test_pta_profile.py::test_gc_records` | 1 | 保留 20 张表及 PYTORCH_API.type=50003 断言，额外要求独立输出中的 GC_RECORD 至少含一条真实事件。 |
 
 ## 校验机制
 

@@ -25,7 +25,7 @@ test/st/
 │   ├── markers.py              #   marker 规则与派生（single_card/multi_card/exclusive）
 │   ├── options.py              #   采集开关单一来源（替代 16 份重复开关串）
 │   └── reporting.py            #   覆盖矩阵汇总
-├── cases/                      # pytest 用例（13 文件 / 28 item）
+├── cases/                      # pytest 用例（18 文件 / 61 item）
 │   ├── l0/                     #   冒烟门禁
 │   └── l1/                     #   集成/回归
 ├── checkers/                   # 交付件校验（由 src/l*_test_*.py 迁移，保留断言语义）
@@ -85,6 +85,7 @@ test/st/
 | `needs_cann` / `needs_hccl` / `needs_triton` / `needs_torchair` / `needs_ascendc` / `needs_network` | 环境不满足时 skip 并注明原因（不 fail）；`needs_network` 会探测 `gitcode.com` 可达性，`MSPROF_ST_REQUIRE_NETWORK=1` 可强制运行并以拉取失败判失败 |
 | `flaky` | 允许按配置重跑（需 `pytest-rerunfailures`） |
 | `negative` / `boundary` / `stability` | 预留用例性质 |
+| `daily_smoke` | profile冒烟，27 个源场景、33 个参数化节点，见 [场景索引](CASE_PANORAMA.md#profile冒烟) 和 [运行与归档指南](../AGENTS.md) |
 | `unit` | 框架自测，不参与 l0/l1 门禁 |
 
 ### 2.5 常用筛选
@@ -116,6 +117,7 @@ python3 -m pip install -r requirements.txt           # 首次准备环境
 ./run_all.sh --level=l1              # 集成（等价 pytest -m l1）
 ./run_all.sh --level=l0,l1           # 全量
 ./run_all.sh --level=l1 -m hccl      # 只跑通信场景
+bash run_all.sh --level=l0,l1 -m daily_smoke --devices=0,1,2  # 示例卡号，按实际分配替换，至少 3 张空闲卡
 ./run_all.sh --level=l0,l1 -n 8      # 指定并行度
 ./run_all.sh --devices=2,3,4,5       # 限定参与卡池的卡（非法/越界直接报错）
 ./run_all.sh --require-pass 5        # 要求至少 5 个用例通过（默认 1，拦全部 skip）
@@ -135,7 +137,7 @@ python3 -m pip install -r requirements.txt           # 首次准备环境
 
 ```bash
 cd test/st
-python -m pytest --collect-only -q -m "l0 or l1"     # 结构自检（28 item）
+python -m pytest --collect-only -q -m "l0 or l1"     # 结构自检（61 item）
 python -m pytest cases/l0 -m l0 -n 8                 # 冒烟并行
 python -m pytest "cases/l1/test_ai_core_metrics.py::test_ai_core_metrics[sample-memory]"
 python -m pytest -m cpu_only                          # 无需 NPU
