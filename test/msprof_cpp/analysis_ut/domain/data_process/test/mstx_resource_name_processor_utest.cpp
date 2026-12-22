@@ -81,7 +81,16 @@ class MstxResourceNameProcessorUTest : public testing::Test
         ASSERT_TRUE(
             streams.CreateTable("GeLogicStreamInfo", {{"physic_stream", "INTEGER"}, {"logic_stream", "INTEGER"}}));
         ASSERT_TRUE(streams.InsertData("GeLogicStreamInfo", physicalToLogical));
-        ASSERT_TRUE(HashInitProcessor(PROF_PATH).Run(PROCESSOR_NAME_HASH));
+        // host 全局数据已由 HOST 阶段的 LoadHostGlobalData 单例节点统一注册；这里直接注入等价的 StreamMap。
+        auto streamMap = std::make_shared<StreamMap>();
+        for (const auto &item : physicalToLogical)
+        {
+            uint32_t physicStream = 0;
+            uint32_t logicStream = 0;
+            std::tie(physicStream, logicStream) = item;
+            (*streamMap)[physicStream] = logicStream;
+        }
+        ASSERT_TRUE(inventory.Inject(std::move(streamMap), Analysis::Common::HOST_ID));
     }
 
     bool RunProcessor() { return processor.Run(PROCESSOR_NAME_MSTX_RESOURCE_NAME); }

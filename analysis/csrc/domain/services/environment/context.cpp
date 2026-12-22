@@ -1,4 +1,4 @@
-﻿/* -------------------------------------------------------------------------
+/* -------------------------------------------------------------------------
  * This file is part of the MindStudio project.
  * Copyright (c) 2026 Huawei Technologies Co.,Ltd.
  *
@@ -580,8 +580,13 @@ bool Context::GetClockMonotonicRaw(uint64_t &monotonicRaw, bool isHost, uint16_t
         return false;
     }
     // host取host monotonic， device取device的monotonic
-    std::string monotonic = isHost ? "hostMonotonic" : "devMonotonic";
-    if (StrToU64(monotonicRaw, info.value(monotonic, "0")) != ANALYSIS_OK)
+    const std::string monotonic = isHost ? "hostMonotonic" : "devMonotonic";
+    if (!info.contains(monotonic) || !info.at(monotonic).is_string())
+    {
+        ERROR("The key called % is not in the context info, input path %, deviceId %", monotonic, profPath, deviceId);
+        return false;
+    }
+    if (StrToU64(monotonicRaw, info.at(monotonic).get<std::string>()) != ANALYSIS_OK)
     {
         ERROR("Monotonic to uint64_t failed, input path %, deviceId %", profPath, deviceId);
         return false;

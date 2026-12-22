@@ -21,16 +21,17 @@
 #include <string>
 
 #include "analysis/csrc/domain/entities/hal/include/stream_expand_spec.h"
-#include "analysis/csrc/domain/services/device_context/device_context.h"
-#include "analysis/csrc/domain/services/persistence/host/number_mapping.h"
+#include "analysis/csrc/infrastructure/data_inventory/include/data_inventory.h"
 #include "analysis/csrc/infrastructure/db/include/database.h"
 #include "analysis/csrc/infrastructure/db/include/db_runner.h"
 #include "analysis/csrc/infrastructure/dfx/error_code.h"
-#include "analysis/csrc/infrastructure/resource/chip_id.h"
+#include "analysis/csrc/infrastructure/utils/common_constant.h"
+#include "analysis/csrc/infrastructure/utils/file.h"
 
 using namespace Analysis;
 using namespace Analysis::Infra;
-using namespace Utils;
+using namespace Analysis::Utils;
+using namespace Analysis::Common;
 
 namespace Analysis
 {
@@ -57,16 +58,18 @@ bool CheckPathAndTableExists(const std::string& path, DBRunner& dbRunner, const 
     return true;
 }
 
-uint32_t ReadHostStreamExpandInfo(const DeviceContext& deviceContext)
+uint32_t ReadHostStreamExpandInfo(const std::string& profPath)
 {
     DataInventory& dataInventory = DataInventory::GetInstance();
+    // 已注册则直接沿用（单设备入口多设备图并发会重复调度 HOST 节点，见 LoadHostGlobalData 的说明）。
+    if (dataInventory.GetPtr<StreamExpandSpec>(Common::HOST_ID) != nullptr)
+    {
+        return ANALYSIS_OK;
+    }
 
     StreamExpandSpecDB streamExpandSpecDB;
-    DeviceInfo deviceInfo{};
-    deviceContext.Getter(deviceInfo);
-    auto hostPath = deviceContext.GetDeviceFilePath();
-    std::string streamExpandInfoDbDirectory =
-        Utils::File::PathJoin({hostPath, "../", "/host", "/sqlite", streamExpandSpecDB.GetDBName()});
+    // 该表取自 host/sqlite，整个 profile 只有一份。
+    std::string streamExpandInfoDbDirectory = File::PathJoin({profPath, HOST, SQLITE, streamExpandSpecDB.GetDBName()});
     DBRunner streamExpandInfoDBRunner(streamExpandInfoDbDirectory);
     if (!CheckPathAndTableExists(streamExpandInfoDbDirectory, streamExpandInfoDBRunner, STREAM_EXPAND_INFO_TABLE))
     {
@@ -94,30 +97,24 @@ uint32_t ReadHostStreamExpandInfo(const DeviceContext& deviceContext)
     std::shared_ptr<StreamExpandSpec> data;
     MAKE_SHARED_RETURN_VALUE(data, StreamExpandSpec, ANALYSIS_ERROR,
                              std::move(StreamExpandSpec{std::move(streamExpandSpec)}));
-    // StreamExpandSpec 取自 host/sqlite，与设备无关；device scope 下每个设备都会执行本节点，
-    // 因此用 HOST_ID 存放并交由首个设备写入，其余设备跳过写入、共用同一份数据。
-    dataInventory.InjectIfAbsent(std::move(data), Common::HOST_ID);
+    // 并发下别的图已抢先注册成功也视为成功（同 LoadHostGlobalData 的 ensure-once）。
+    if (!dataInventory.Inject(std::move(data), Common::HOST_ID))
+    {
+        if (dataInventory.GetPtr<StreamExpandSpec>(Common::HOST_ID) != nullptr)
+        {
+            return ANALYSIS_OK;
+        }
+        ERROR("Inject StreamExpandSpec failed, host data");
+        return ANALYSIS_ERROR;
+    }
     return ANALYSIS_OK;
 }
 }  // namespace
 
 uint32_t LoadStreamExpandSpec::ProcessEntry(const Infra::Context& context)
 {
-    // 该表取自 host/sqlite，整个 profile 只有一份；本节点每设备都会实例化，
-    // 由首个执行到的实例装载一次，其余实例直接返回。
-    if (gate_ == nullptr)
-    {
-        const auto& deviceContext = dynamic_cast<const DeviceContext&>(context);
-        return ReadHostStreamExpandInfo(deviceContext);
-    }
-    std::call_once(gate_->flag,
-                   [this, &context]()
-                   {
-                       const auto& deviceContext = dynamic_cast<const DeviceContext&>(context);
-                       gate_->status.store(static_cast<int>(ReadHostStreamExpandInfo(deviceContext)),
-                                           std::memory_order_release);
-                   });
-    return static_cast<uint32_t>(gate_->status.load(std::memory_order_acquire));
+    (void)context;
+    return ReadHostStreamExpandInfo(profPath_);
 }
 
 }  // namespace Domain

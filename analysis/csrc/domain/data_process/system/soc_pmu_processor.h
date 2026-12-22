@@ -39,10 +39,14 @@ class SocPmuProcessor : public DataProcessor
     explicit SocPmuProcessor(const std::string &path) : DataProcessor(path) {}
 
    private:
-    using SummaryRows = std::vector<std::tuple<uint32_t, uint32_t, std::string, std::string>>;
+    using SummaryRows = std::vector<std::tuple<uint32_t, uint32_t, double, double>>;
 
     bool Process() override;
     bool ProcessSingleDevice(const std::string &devicePath, SocPmuSummaryData &result);
+    // 数据中心路径：命中（有该设备数据）返回 true 并填好 result。
+    bool LoadFromInventory(const std::string &devicePath, SocPmuSummaryData &result);
+    // sqlite 路径（过渡期保留，后续清理时整组删除）。
+    bool LoadFromDb(const std::string &devicePath, SocPmuSummaryData &result);
     void FormatSummaryRows(const SummaryRows &rows, const TaskOpMap &names, SocPmuSummaryData &result);
 };
 }  // namespace Domain

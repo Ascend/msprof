@@ -55,6 +55,10 @@ bool RunSingleDevice(const std::string &devicePath, DeviceContext &context, std:
     bindings.scopeChips[scope] = context.GetChipID();
     bindings.scopeContexts[scope] = std::shared_ptr<Infra::Context>(&context, [](Infra::Context *) {});
     bindings.scopePaths[scope] = devicePath;
+    // 单设备入口：host 全局数据加载节点需要 profile 路径与 host scope 的绑定。
+    // 用 PathJoin({scopePath, ".."}) 而不是 ParentPath(devicePath)：devicePath 可能带尾斜杠，ParentPath 会截错。
+    bindings.profPath = Utils::File::PathJoin({scopePath, ".."});
+    bindings.scopeContexts["host"] = std::make_shared<Infra::Context>();
     Application::TopoNodeCollection definitions;
     std::vector<Application::TopoNodeId> roots;
     for (const auto &entry : Application::TopoNodeRegistry::GetDefinitions())

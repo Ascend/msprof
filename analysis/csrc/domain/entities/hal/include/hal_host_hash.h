@@ -19,36 +19,18 @@
 
 #include <cstdint>
 #include <string>
+#include <unordered_map>
 
 namespace Analysis
 {
 namespace Domain
 {
-// GeHashInfo 表（ge_hash.db GeHashInfo）交接结构体：由 host 侧落库方 HashDBDumper 在落库成功后
-// 把「同一批行」发布到数据中心，供 export 侧 HashInitProcessor 免去「写完立即读回中间库」的 IO。
-// 字段顺序与读方 SQL（hash_init_processor.cpp ProcessHashMap）列序严格一致：
-//   SELECT hash_key, hash_value FROM GeHashInfo
-// hash_key 在中间库是 TEXT 列，写方落库时由 uint64_t 转成十进制字符串，这里保持字符串直通，
-// 保证与读库路径逐字节一致（读方用它做 GeHashMap 的键，不做数值还原）。
-// C++11 下不加默认成员初始化，保持聚合类型，便于聚合初始化构造。
-struct HostGeHashRow
-{
-    std::string hashKey;
-    std::string hashValue;
-};
-
-// GeLogicStreamInfo 表（ge_logic_stream_info.db GeLogicStreamInfo）交接结构体：由 host 侧落库方
-// GeLogicStreamDumper 在落库成功后把「同一批行」发布到数据中心，供 export 侧 HashInitProcessor
-// 免去「写完立即读回中间库」的 IO。
-// 字段顺序与读方 SQL（hash_init_processor.cpp ProcessLogicStream）列序严格一致：
-//   SELECT physic_stream, logic_stream FROM GeLogicStreamInfo
-// 两列在中间库都是 INTEGER，读方按 uint32_t 取用，这里保持与读方相同的读取宽度。
-// C++11 下不加默认成员初始化，保持聚合类型，便于聚合初始化构造。
-struct HostGeLogicStreamRow
-{
-    uint32_t physicStream;
-    uint32_t logicStream;
-};
+// GeHashInfo 表（ge_hash.db GeHashInfo）→ hash_key => hash_value。
+// 由 host 侧 HashDBDumper 落库后直接发布到数据中心（同一 key 后出现者覆盖先出现者，与读库路径一致）。
+using GeHashMap = std::unordered_map<std::string, std::string>;
+// GeLogicStreamInfo 表（ge_logic_stream_info.db）→ physic_stream => logic_stream。
+// 由 host 侧 GeLogicStreamDumper 落库后直接发布到数据中心（同一 physic_stream 先出现者生效）。
+using StreamMap = std::unordered_map<uint32_t, uint32_t>;
 }  // namespace Domain
 }  // namespace Analysis
 

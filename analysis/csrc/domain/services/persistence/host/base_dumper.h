@@ -32,8 +32,25 @@ template <typename DumperType>
 class BaseDumper
 {
    public:
+    // 不发布交接层样本的 dumper：沿用 GenerateData(input)。
     template <typename DataType>
     bool DumpData(const DataType &input)
+    {
+        return DumpDataImpl(
+            input, [this](const DataType &data) { return static_cast<DumperType *>(this)->GenerateData(data); });
+    }
+
+    // 发布交接层样本的 dumper：GenerateData(input, samples) 同时把样本写到 samples（可为 nullptr）。
+    template <typename DataType, typename Samples>
+    bool DumpData(const DataType &input, Samples *samples)
+    {
+        return DumpDataImpl(input, [this, samples](const DataType &data)
+                            { return static_cast<DumperType *>(this)->GenerateData(data, samples); });
+    }
+
+   private:
+    template <typename DataType, typename Generate>
+    bool DumpDataImpl(const DataType &input, Generate &&generate)
     {
         if (!database_)
         {
@@ -51,7 +68,7 @@ class BaseDumper
             ERROR("Create table: % failed", tableName_);
             return false;
         }
-        auto data = static_cast<DumperType *>(this)->GenerateData(input);
+        auto data = generate(input);
         if (data.empty())
         {
             ERROR("Generate data for table % failed: non-empty input produced empty output.", tableName_);
@@ -64,8 +81,9 @@ class BaseDumper
         }
         ERROR("Dump table: % failed", tableName_);
         return false;
-    };
+    }
 
+   public:
     BaseDumper(const std::string &hostPath, std::string tableName) : tableName_(std::move(tableName))
     {
         dbPath_ = Utils::File::PathJoin({hostPath, Analysis::Common::SQLITE});

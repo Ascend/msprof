@@ -125,9 +125,9 @@ bool SaveTaskData(const DBRunner& runner, const std::vector<CCUTaskInfoRecord>& 
     return InsertCcuRowsOnce(runner, TABLE_NAME_CCU_TASK_INFO, rows);
 }
 
-bool SaveWaitSignalData(const DBRunner& runner, const std::vector<CCUWaitSignalInfoRecord>& records,
-                        bool publishInventory)
+bool SaveWaitSignalData(const DBRunner& runner, const std::vector<CCUWaitSignalInfoRecord>& records)
 {
+    PublishWaitSignalSamples(records);
     if (!runner.CreateTable(TABLE_NAME_CCU_WAIT_SIGNAL, CCUInfoDB().GetTableCols(TABLE_NAME_CCU_WAIT_SIGNAL)))
     {
         return false;
@@ -148,16 +148,12 @@ bool SaveWaitSignalData(const DBRunner& runner, const std::vector<CCUWaitSignalI
     {
         return false;
     }
-    // 落库行为不变；落库成功后把同一批行发布到数据中心，供 export 侧 processor 直接取用。
-    if (publishInventory)
-    {
-        PublishWaitSignalSamples(records);
-    }
     return true;
 }
 
-bool SaveGroupData(const DBRunner& runner, const std::vector<CCUGroupInfoRecord>& records, bool publishInventory)
+bool SaveGroupData(const DBRunner& runner, const std::vector<CCUGroupInfoRecord>& records)
 {
+    PublishGroupSamples(records);
     if (!ValidateGroupData(records))
     {
         ERROR("CCU data_size exceeds the SQLite integer range");
@@ -183,11 +179,6 @@ bool SaveGroupData(const DBRunner& runner, const std::vector<CCUGroupInfoRecord>
     if (!InsertCcuRowsOnce(runner, TABLE_NAME_CCU_GROUP, rows))
     {
         return false;
-    }
-    // 落库行为不变；落库成功后把同一批行发布到数据中心，供 export 侧 processor 直接取用。
-    if (publishInventory)
-    {
-        PublishGroupSamples(records);
     }
     return true;
 }
@@ -235,12 +226,12 @@ bool CCUAddInfoDBDumper::DumpData(const CCUInfoData& data) const
         ERROR("Persist CCU task info failed");
         return false;
     }
-    if (hasWaitSignalSource && !SaveWaitSignalData(runner, data.waitSignalRecords, publishInventory_))
+    if (hasWaitSignalSource && !SaveWaitSignalData(runner, data.waitSignalRecords))
     {
         ERROR("Persist CCU wait-signal info failed");
         return false;
     }
-    if (hasGroupSource && !SaveGroupData(runner, data.groupRecords, publishInventory_))
+    if (hasGroupSource && !SaveGroupData(runner, data.groupRecords))
     {
         ERROR("Persist CCU group info failed");
         return false;

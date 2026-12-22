@@ -17,25 +17,25 @@
 #ifndef MSPROF_ANALYSIS_LOAD_STREAM_EXPAND_SPEC_DATA_H
 #define MSPROF_ANALYSIS_LOAD_STREAM_EXPAND_SPEC_DATA_H
 
-#include <memory>
+#include <string>
 
 #include "analysis/csrc/infrastructure/process/include/process.h"
-#include "analysis/csrc/infrastructure/process/include/topo_graph.h"
 
 namespace Analysis
 {
 namespace Domain
 {
+// host 全局表 StreamExpandSpec 的加载节点：以 HOST_PROCESSING 阶段的单例节点运行
+// （整 profile 只有一个实例，只执行一次），写入统一用 DataInventory::Inject。
 class LoadStreamExpandSpec : public Infra::Process
 {
    public:
-    LoadStreamExpandSpec() = default;
-    explicit LoadStreamExpandSpec(std::shared_ptr<Application::TopoOnceGate> gate) : gate_(std::move(gate)) {}
+    explicit LoadStreamExpandSpec(const std::string &profPath) : profPath_(profPath) {}
 
    private:
-    uint32_t ProcessEntry(const Infra::Context &deviceContext) override;
+    uint32_t ProcessEntry(const Infra::Context &context) override;
 
-    std::shared_ptr<Application::TopoOnceGate> gate_;
+    std::string profPath_;
 };
 }  // namespace Domain
 }  // namespace Analysis

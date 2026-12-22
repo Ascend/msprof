@@ -37,8 +37,6 @@ class HashInitProcessor : public DataProcessor
 
    private:
     bool Process() override;
-    bool ProcessLogicStream();
-    bool ProcessHashMap();
 };
 }  // namespace Domain
 }  // namespace Analysis

@@ -16,7 +16,11 @@
 
 #include "analysis/csrc/domain/data_process/system/soc_pmu_processor.h"
 
+#include <string>
+
+#include "analysis/csrc/domain/entities/hal/include/hal_soc_pmu.h"
 #include "analysis/csrc/infrastructure/utils/file.h"
+#include "analysis/csrc/infrastructure/utils/utils.h"
 
 using namespace Analysis::Common;
 
@@ -47,6 +51,41 @@ bool SocPmuProcessor::Process()
 
 bool SocPmuProcessor::ProcessSingleDevice(const std::string &devicePath, SocPmuSummaryData &result)
 {
+    if (LoadFromInventory(devicePath, result))
+    {
+        return true;
+    }
+    return LoadFromDb(devicePath, result);
+}
+
+// 数据中心路径：从 inventory 的 SocPmuSummaryRow（按 deviceId）取数。
+bool SocPmuProcessor::LoadFromInventory(const std::string &devicePath, SocPmuSummaryData &result)
+{
+    DataInventory &inventory = DataInventory::GetInstance();
+    const auto inventoryRows = inventory.GetPtr<std::vector<SocPmuSummaryRow>>(result.deviceId);
+    if (inventoryRows == nullptr)
+    {
+        return false;
+    }
+    TaskOpMap names;
+    if (!LoadHostData::ReadTaskOpMapFromDB(profPath_, devicePath, result.deviceId, names))
+    {
+        return false;
+    }
+    SummaryRows rows;
+    rows.reserve(inventoryRows->size());
+    for (const auto &row : *inventoryRows)
+    {
+        rows.emplace_back(row.streamId, row.taskId, row.hitRate, row.missRate);
+    }
+    result.hasOpName = !names.empty();
+    FormatSummaryRows(rows, names, result);
+    return true;
+}
+
+// sqlite 路径（过渡期保留，后续清理时整组删除）。
+bool SocPmuProcessor::LoadFromDb(const std::string &devicePath, SocPmuSummaryData &result)
+{
     DBInfo db("soc_pmu.db", "SocPmuSummary");
     auto path = Utils::File::PathJoin({devicePath, SQLITE, db.dbName});
     if (!db.ConstructDBRunner(path))
@@ -64,13 +103,9 @@ bool SocPmuProcessor::ProcessSingleDevice(const std::string &devicePath, SocPmuS
         return false;
     }
     SummaryRows rows;
-    // Rates have NUMERIC affinity: SQLite can store zero as INTEGER and ratios as REAL.
-    // Project TEXT explicitly to retain SQLite's rendering (e.g. "0", "0.8") in the CSV,
-    // without applying a separate C++ floating-point precision or rounding policy.
     // ORDER BY rowid keeps stored insertion order, matching the Python viewer's unsorted
     // table scan; it does not define a canonical business-key order across parser versions.
-    if (!db.dbRunner->QueryData("SELECT stream_id, task_id, CAST(hit_rate AS TEXT), "
-                                "CAST(miss_rate AS TEXT) FROM SocPmuSummary ORDER BY rowid",
+    if (!db.dbRunner->QueryData("SELECT stream_id, task_id, hit_rate, miss_rate FROM SocPmuSummary ORDER BY rowid",
                                 rows))
     {
         return false;
@@ -86,10 +121,12 @@ void SocPmuProcessor::FormatSummaryRows(const SummaryRows &rows, const TaskOpMap
     {
         uint32_t streamId = 0;
         uint32_t taskId = 0;
-        std::string hitRate;
-        std::string missRate;
+        double hitRate = 0.0;
+        double missRate = 0.0;
         std::tie(streamId, taskId, hitRate, missRate) = row;
-        std::vector<std::string> values{std::to_string(streamId), std::to_string(taskId), hitRate, missRate};
+        std::vector<std::string> values{std::to_string(streamId), std::to_string(taskId),
+                                        Utils::DoubleToStr(hitRate, Utils::ACCURACY_SIX),
+                                        Utils::DoubleToStr(missRate, Utils::ACCURACY_SIX)};
         if (result.hasOpName)
         {
             const auto found = names.find({taskId, streamId});

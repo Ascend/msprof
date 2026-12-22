@@ -192,7 +192,28 @@ uint32_t SocPmuPersistence::ProcessEntry(const Infra::Context &context)
     device.Getter(sample);
     const auto rows = FormatSocPmuRows(*parsed, SmmuEvents(sample.npuEventsStr));
     const auto path = Utils::File::PathJoin({device.GetDeviceFilePath(), SQLITE, "soc_pmu.db"});
-    return SaveSocPmuRows(rows, path) ? ANALYSIS_OK : ANALYSIS_ERROR;
+    if (!SaveSocPmuRows(rows, path))
+    {
+        return ANALYSIS_ERROR;
+    }
+    if (!rows.summary.empty())
+    {
+        std::vector<SocPmuSummaryRow> summaryRows;
+        summaryRows.reserve(rows.summary.size());
+        for (const auto &row : rows.summary)
+        {
+            SocPmuSummaryRow item;
+            std::tie(item.taskType, item.streamId, item.taskId, item.hitRate, item.missRate) = row;
+            summaryRows.emplace_back(item);
+        }
+        auto data = std::make_shared<std::vector<SocPmuSummaryRow>>(std::move(summaryRows));
+        if (!inventory.Inject(std::move(data), context.GetDeviceId()))
+        {
+            // 发布失败只影响优化效果（读方回退读库），不影响落库结果。
+            ERROR("Inject SocPmu summary rows failed, deviceId: %.", context.GetDeviceId());
+        }
+    }
+    return ANALYSIS_OK;
 }
 }  // namespace Domain
 }  // namespace Analysis

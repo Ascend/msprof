@@ -29,37 +29,30 @@ namespace Analysis
 namespace Domain
 {
 
-NpuOpMemRawDBDumper::NpuOpMemRawDBDumper(const std::string &hostFilePath, bool publishInventory)
-    : BaseDumper<NpuOpMemRawDBDumper>(hostFilePath, "NpuOpMemRaw"), publishInventory_(publishInventory)
+NpuOpMemRawDBDumper::NpuOpMemRawDBDumper(const std::string &hostFilePath)
+    : BaseDumper<NpuOpMemRawDBDumper>(hostFilePath, "NpuOpMemRaw")
 {
     MAKE_SHARED0_NO_OPERATION(database_, Infra::TaskMemoryDB);
 }
 
 bool NpuOpMemRawDBDumper::DumpData(const std::vector<std::shared_ptr<ParserAdditionalInfo>> &rawData)
 {
-    pendingSamples_.clear();
-    // 落库逻辑完全复用 BaseDumper::DumpData：建表/INSERT 语句与原有行为不变。
-    if (!BaseDumper<NpuOpMemRawDBDumper>::DumpData(rawData))
+    std::vector<NpuOpMemRawRow> samples;
+    const bool saved = BaseDumper<NpuOpMemRawDBDumper>::DumpData(rawData, &samples);
+    if (!samples.empty())
     {
-        pendingSamples_.clear();
-        return false;
-    }
-    if (publishInventory_ && !pendingSamples_.empty())
-    {
-        // 发布失败只影响优化效果（读方回退读库），不影响落库结果。
         if (!Infra::DataInventory::GetInstance().Inject(
-                std::make_shared<std::vector<NpuOpMemRawRow>>(std::move(pendingSamples_)), Common::HOST_ID))
+                std::make_shared<std::vector<NpuOpMemRawRow>>(std::move(samples)), Common::HOST_ID))
         {
-            ERROR("Inject NpuOpMemRaw samples failed, host data");
+            ERROR("Inject NpuOpMemRawRow samples failed, host data");
         }
     }
-    pendingSamples_.clear();
-    return true;
+    return saved;
 }
 
-NpuOpMemRawDBData NpuOpMemRawDBDumper::GenerateData(const std::vector<std::shared_ptr<ParserAdditionalInfo>> &rawData)
+NpuOpMemRawDBData NpuOpMemRawDBDumper::GenerateData(const std::vector<std::shared_ptr<ParserAdditionalInfo>> &rawData,
+                                                    std::vector<NpuOpMemRawRow> *samples)
 {
-    pendingSamples_.clear();
     NpuOpMemRawDBData data;
     if (!Utils::Reserve(data, rawData.size()))
     {
@@ -83,12 +76,27 @@ NpuOpMemRawDBData NpuOpMemRawDBDumper::GenerateData(const std::vector<std::share
     // 读方 SQL 取用 operator、addr、size、timestamp、thread_id、total_allocate_memory、
     // total_reserve_memory、device_type，跳过中间库的 level、type 两列；timestamp 在中间库为 NUMERIC，
     // 读方按 double 取用，这里做同样的转换。
-    pendingSamples_.reserve(data.size());
+    if (samples == nullptr)
+    {
+        return data;
+    }
+    (*samples).reserve(data.size());
     for (const auto &row : data)
     {
-        pendingSamples_.push_back(NpuOpMemRawRow{std::get<0>(row), std::get<1>(row), std::get<2>(row),
-                                                 static_cast<double>(std::get<3>(row)), std::get<4>(row),
-                                                 std::get<5>(row), std::get<6>(row), std::get<9>(row)});
+        std::string operatorName;
+        std::string addr;
+        int64_t size = 0;
+        uint64_t timestamp = 0;
+        uint32_t threadId = 0;
+        uint64_t totalAllocateMemory = 0;
+        uint64_t totalReserveMemory = 0;
+        uint32_t level = 0;
+        uint32_t type = 0;
+        std::string deviceType;
+        std::tie(operatorName, addr, size, timestamp, threadId, totalAllocateMemory, totalReserveMemory, level, type,
+                 deviceType) = row;
+        (*samples).push_back(NpuOpMemRawRow{operatorName, addr, size, static_cast<double>(timestamp), threadId,
+                                            totalAllocateMemory, totalReserveMemory, deviceType});
     }
     return data;
 }
@@ -99,7 +107,23 @@ NpuOpMemRecordDBDumper::NpuOpMemRecordDBDumper(const std::string &hostFilePath)
     MAKE_SHARED0_NO_OPERATION(database_, Infra::TaskMemoryDB);
 }
 
-NpuOpMemRecordDBData NpuOpMemRecordDBDumper::GenerateData(const std::vector<Host::NpuOpMemRecordData> &recordData)
+bool NpuOpMemRecordDBDumper::DumpData(const std::vector<Host::NpuOpMemRecordData> &recordData)
+{
+    std::vector<NpuOpMemRecordRow> samples;
+    const bool saved = BaseDumper<NpuOpMemRecordDBDumper>::DumpData(recordData, &samples);
+    if (!samples.empty())
+    {
+        if (!Infra::DataInventory::GetInstance().Inject(
+                std::make_shared<std::vector<NpuOpMemRecordRow>>(std::move(samples)), Common::HOST_ID))
+        {
+            ERROR("Inject NpuOpMemRecordRow samples failed, host data");
+        }
+    }
+    return saved;
+}
+
+NpuOpMemRecordDBData NpuOpMemRecordDBDumper::GenerateData(const std::vector<Host::NpuOpMemRecordData> &recordData,
+                                                          std::vector<NpuOpMemRecordRow> *samples)
 {
     NpuOpMemRecordDBData data;
     if (!Utils::Reserve(data, recordData.size()))
@@ -112,6 +136,17 @@ NpuOpMemRecordDBData NpuOpMemRecordDBDumper::GenerateData(const std::vector<Host
         data.emplace_back(item.component, item.timestamp, item.totalReserveMemory, item.totalAllocateMemory,
                           item.deviceType);
     }
+    // 与落库行同源同量：按读方 SQL 列序生成数据中心样本（读方按列名取，与落库列序无关）。
+    if (samples == nullptr)
+    {
+        return data;
+    }
+    (*samples).reserve(recordData.size());
+    for (const auto &item : recordData)
+    {
+        (*samples).push_back(NpuOpMemRecordRow{item.component, item.timestamp, item.totalAllocateMemory,
+                                               item.totalReserveMemory, item.deviceType});
+    }
     return data;
 }
 
@@ -121,8 +156,23 @@ NpuOpMemLifecycleDBDumper::NpuOpMemLifecycleDBDumper(const std::string &hostFile
     MAKE_SHARED0_NO_OPERATION(database_, Infra::TaskMemoryDB);
 }
 
+bool NpuOpMemLifecycleDBDumper::DumpData(const std::vector<Host::NpuOpMemLifecycleData> &lifecycleData)
+{
+    std::vector<NpuOpMemLifecycleRow> samples;
+    const bool saved = BaseDumper<NpuOpMemLifecycleDBDumper>::DumpData(lifecycleData, &samples);
+    if (!samples.empty())
+    {
+        if (!Infra::DataInventory::GetInstance().Inject(
+                std::make_shared<std::vector<NpuOpMemLifecycleRow>>(std::move(samples)), Common::HOST_ID))
+        {
+            ERROR("Inject NpuOpMemLifecycleRow samples failed, host data");
+        }
+    }
+    return saved;
+}
+
 NpuOpMemLifecycleDBData NpuOpMemLifecycleDBDumper::GenerateData(
-    const std::vector<Host::NpuOpMemLifecycleData> &lifecycleData)
+    const std::vector<Host::NpuOpMemLifecycleData> &lifecycleData, std::vector<NpuOpMemLifecycleRow> *samples)
 {
     NpuOpMemLifecycleDBData data;
     if (!Utils::Reserve(data, lifecycleData.size()))
@@ -135,6 +185,18 @@ NpuOpMemLifecycleDBData NpuOpMemLifecycleDBDumper::GenerateData(
         data.emplace_back(std::to_string(item.operatorId), item.size, item.allocationTime, item.releaseTime,
                           item.duration, item.allocationTotalAllocated, item.allocationTotalReserved,
                           item.releaseTotalAllocated, item.releaseTotalReserved, item.deviceType, item.name);
+    }
+    // 与落库行同源同量：按读方 SQL 列序生成数据中心样本（跳过读方不取的 operator_id / release_time）。
+    if (samples == nullptr)
+    {
+        return data;
+    }
+    (*samples).reserve(lifecycleData.size());
+    for (const auto &item : lifecycleData)
+    {
+        (*samples).push_back(NpuOpMemLifecycleRow{
+            item.name, item.size, item.allocationTime, item.duration, item.allocationTotalAllocated,
+            item.allocationTotalReserved, item.releaseTotalAllocated, item.releaseTotalReserved, item.deviceType});
     }
     return data;
 }

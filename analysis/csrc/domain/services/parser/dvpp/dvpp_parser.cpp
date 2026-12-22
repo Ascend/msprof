@@ -121,6 +121,12 @@ uint32_t DvppParser::ProcessEntry(const Infra::Context &context)
         INFO("No DVPP data found.");
         return ANALYSIS_SKIP;
     }
+    // 设备归属由解析节点写入：下游消费方（db/timeline assembler）按 deviceId 区分样本。
+    const auto deviceId = context.GetDeviceId();
+    for (auto &item : parsedData)
+    {
+        item.deviceId = deviceId;
+    }
     std::shared_ptr<std::vector<HalDvppData>> data;
     MAKE_SHARED_RETURN_VALUE(data, std::vector<HalDvppData>, ANALYSIS_ERROR, std::move(parsedData));
     return dataInventory.Inject(std::move(data), context.GetDeviceId()) ? ANALYSIS_OK : ANALYSIS_ERROR;

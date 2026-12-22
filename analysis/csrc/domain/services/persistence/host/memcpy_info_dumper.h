@@ -51,19 +51,15 @@ struct MemcpyAsyncTask
 class MemcpyInfoDumper : public BaseDumper<MemcpyInfoDumper>
 {
    public:
-    // publishInventory 为是否把落库行同步发布到数据中心（false：仅解析不分析、单测等场景不发布）；
     // runtime.db MemcpyInfo 整个 profile 只有一份，发布键固定为 Common::HOST_ID。
-    explicit MemcpyInfoDumper(const std::string &hostPath, bool publishInventory = false);
-    // 落库（INSERT 语句与 BaseDumper 完全一致）并在落库成功后把同一批行发布到数据中心。
+    explicit MemcpyInfoDumper(const std::string &hostPath);
     bool DumpData(const MemcpyInfos &memcpyInfos);
-    MemcpyInfoData GenerateData(const MemcpyInfos &memcpyInfos);
+    MemcpyInfoData GenerateData(const MemcpyInfos &memcpyInfos, std::vector<MemcpyInfoRow> *samples = nullptr);
 
    private:
     std::vector<MemcpyAsyncTask> GetMemcpyAsyncTasks();
 
-    bool publishInventory_ = false;
     // GenerateData 与落库行同源同量生成的样本，落库成功后由 DumpData 发布并清空。
-    std::vector<MemcpyInfoRow> pendingSamples_;
 };
 }  // namespace Domain
 }  // namespace Analysis

@@ -175,9 +175,18 @@ TEST_F(UnifiedPipelinePlanUTest, DeviceOnlyKeepsHostReadersWithoutSchedulingHost
     ASSERT_TRUE(builder.Build(Request(2), graph));
     const auto& keys = builder.GetRuntimeNodeKeys();
     EXPECT_EQ(keys.count({TopoNodeStage::HOST_PROCESSING, "HostC", "host"}), 0U);
-    for (const auto& name : {"LoadStreamExpandSpec", "LoadHostData", "CcuMissionParser"})
+    for (const auto& name : {"LoadHostData", "CcuMissionParser"})
     {
         const auto key = keys.at({TopoNodeStage::DEVICE_PROCESSING, name, "device_0"});
+        for (const auto dependency : graph.at(key).processDependence)
+        {
+            EXPECT_NE(graph.at(dependency).processName, "HostC");
+        }
+    }
+    // host 全局加载节点是 HOST 单例节点（device-only 也要加载 GeHashMap 等），且不依赖 HostC。
+    for (const auto& name : {"LoadStreamExpandSpec", "LoadHostGlobalData"})
+    {
+        const auto key = keys.at({TopoNodeStage::HOST_PROCESSING, name, "host"});
         for (const auto dependency : graph.at(key).processDependence)
         {
             EXPECT_NE(graph.at(dependency).processName, "HostC");
@@ -271,7 +280,8 @@ TEST_F(UnifiedPipelinePlanUTest, IndependentDeviceParsersRunWhileHostIsStillRunn
                     ++independentParsers;
                     changed.notify_all();
                 }
-                else if (name == "LoadStreamExpandSpec" || name == "LoadHostData" || name == "CcuMissionParser")
+                else if (name == "LoadStreamExpandSpec" || name == "LoadHostGlobalData" || name == "LoadHostData" ||
+                         name == "CcuMissionParser")
                 {
                     EXPECT_TRUE(hostFinished) << name;
                     ++hostReaders;
@@ -323,11 +333,16 @@ TEST_F(UnifiedPipelinePlanUTest, HostFailureBlocksItsReadersButIndependentDevice
             EXPECT_EQ(results.at(keys.at({id.stage, id.name, scope})).state,
                       RuntimeProcessState::SUCCEEDED) << id.name;
         }
-        for (const auto& name : {"LoadStreamExpandSpec", "LoadHostData", "CcuMissionParser"})
+        for (const auto& name : {"LoadHostData", "CcuMissionParser"})
         {
             EXPECT_EQ(results.at(keys.at({TopoNodeStage::DEVICE_PROCESSING, name, scope})).state,
                       RuntimeProcessState::BLOCKED) << name;
         }
+    }
+    for (const auto& name : {"LoadStreamExpandSpec", "LoadHostGlobalData"})
+    {
+        EXPECT_EQ(results.at(keys.at({TopoNodeStage::HOST_PROCESSING, name, "host"})).state,
+                  RuntimeProcessState::BLOCKED) << name;
     }
     EXPECT_EQ(results.at(keys.at({TopoNodeStage::FLOW_CONTROL, "Pipeline.Done", "profile"})).state,
               RuntimeProcessState::SUCCEEDED);
@@ -495,14 +510,14 @@ TEST_F(UnifiedPipelinePlanUTest, SelectedSummaryKeepsExportSelectionAndIncludesD
         EXPECT_NE(node.second.processName, "DB.Done");
         EXPECT_NE(node.second.processName, "Timeline.Done");
     }
-    const std::set<std::string> expected{"Device.Init", "LoadStreamExpandSpec", "TsTrackParser",
+    const std::set<std::string> expected{"Device.Init", "TsTrackParser",
                                          "StepTraceProcess", "TracePersistence", "NpuMemPersistence",
                                          "QosPersistence", "DeviceHcclPersistence"};
     for (const auto& scope : {"device_0", "device_1"})
     {
         EXPECT_TRUE(std::includes(names[scope].begin(), names[scope].end(), expected.begin(), expected.end()));
     }
-    EXPECT_EQ(names["host"], (std::set<std::string>{"HostC"}));
+    EXPECT_EQ(names["host"], (std::set<std::string>{"HostC", "LoadHostGlobalData", "LoadStreamExpandSpec"}));
     EXPECT_EQ(names["export"], (std::set<std::string>{"Export.Init", "STEP_TRACE", "Export.Finalize"}));
     EXPECT_NE(context.scopeContexts.at("device_0"), context.scopeContexts.at("device_1"));
     // 全拓扑共用一个数据中心，设备之间靠 deviceId 切分数据，各 scope 因此绑定同一个实例。
@@ -1661,7 +1676,7 @@ TEST_F(UnifiedPipelinePlanUTest, ExportEntryBuildSupportsProfilesWithoutHost)
     ASSERT_TRUE(builder.Build(root, {ExportMode::SUMMARY}, request.reportsJson, graph));
     for (const auto& node : builder.GetRuntimeNodeKeys())
     {
-        EXPECT_NE(node.first.stage, TopoNodeStage::HOST_PROCESSING);
+        EXPECT_NE(node.first.name, "HostC");
     }
     EXPECT_EQ(builder.GetRuntimeNodeKeys().count({TopoNodeStage::DEVICE_PERSISTENCE, "TracePersistence", "device_0"}),
               1U);
@@ -2043,12 +2058,12 @@ TEST(UnifiedDeviceRegistrationUTest, CentralConfigurationUsesNativeTopoDefinitio
         EXPECT_NE(std::find(dependencies.begin(), dependencies.end(), TOPO_NODE(DEVICE_PROCESSING, "Device.Init")),
                   dependencies.end());
     }
-    EXPECT_EQ(businessNodes, 59U);
+    EXPECT_EQ(businessNodes, 58U);
     EXPECT_EQ(persistenceNodes, 26U);
     const auto* parser = TopoNodeRegistry::Find(TOPO_NODE(DEVICE_PROCESSING, "TsTrackParser"));
     ASSERT_NE(parser, nullptr);
     EXPECT_NE(std::find(parser->processDependencies.begin(), parser->processDependencies.end(),
-                        TOPO_NODE(DEVICE_PROCESSING, "LoadStreamExpandSpec")),
+                        TOPO_NODE(HOST_PROCESSING, "LoadStreamExpandSpec")),
               parser->processDependencies.end());
     const auto* trace = TopoNodeRegistry::Find(TOPO_NODE(DEVICE_PERSISTENCE, "TracePersistence"));
     ASSERT_NE(trace, nullptr);

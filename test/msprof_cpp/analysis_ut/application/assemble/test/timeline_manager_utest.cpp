@@ -87,6 +87,7 @@ TEST(TimelineManagerUTest, ShouldBuildSelectedNodesWithPreAndPostDump)
 
     TopoBuildContext context;
     context.scopeContexts["export"] = std::make_shared<Analysis::Infra::Context>();
+    context.scopeContexts["host"] = std::make_shared<Analysis::Infra::Context>();
     DataInventory::GetInstance().Reset();
     context.profPath = PROF_PATH;
     RuntimeProcessCollection processes;
@@ -143,6 +144,7 @@ TEST(TimelineManagerUTest, ResourceNamesAreOnlyInputToTheSelectedAssemblers)
 {
     TopoBuildContext context;
     context.scopeContexts["export"] = std::make_shared<Analysis::Infra::Context>();
+    context.scopeContexts["host"] = std::make_shared<Analysis::Infra::Context>();
     DataInventory::GetInstance().Reset();
     TimelineManager::GetTopologyRoots({"ascend", "device_tx", "cann", "msproftx"}, context.selectedExportRoots);
     // The unified pipeline passes the selected reports separately from the graph entry point.
@@ -174,6 +176,7 @@ TEST(TimelineManagerUTest, PreDumpShouldOnlyWaitForMsprofTxHostData)
 {
     TopoBuildContext context;
     context.scopeContexts["export"] = std::make_shared<Analysis::Infra::Context>();
+    context.scopeContexts["host"] = std::make_shared<Analysis::Infra::Context>();
     DataInventory::GetInstance().Reset();
     const std::vector<TopoNodeId> npuMemRoots{{TopoNodeStage::TIMELINE_EXPORT, PROCESS_NPU_MEM}};
     EXPECT_TRUE(TimelineManager::ResolveTimelinePreDumpDependencies(context, npuMemRoots).empty());
@@ -229,6 +232,7 @@ TEST(TimelineManagerUTest, FailedMsprofTxProcessorDoesNotBlockOtherLayersOrJsonF
     TopoBuildContext context;
     context.profPath = PROF_PATH;
     context.scopeContexts["export"] = std::make_shared<Analysis::Infra::Context>();
+    context.scopeContexts["host"] = std::make_shared<Analysis::Infra::Context>();
     DataInventory::GetInstance().Reset();
     std::vector<TopoNodeId> roots;
     TimelineManager::GetTopologyRoots({"msproftx", "npu_mem"}, roots);
@@ -281,6 +285,7 @@ TEST(TimelineManagerUTest, PostDumpRunsAfterPreDumpFailureWithoutCreatingEmptyFi
     TopoBuildContext context;
     context.profPath = PROF_PATH;
     context.scopeContexts["export"] = std::make_shared<Analysis::Infra::Context>();
+    context.scopeContexts["host"] = std::make_shared<Analysis::Infra::Context>();
     DataInventory::GetInstance().Reset();
     std::vector<TopoNodeId> roots;
     TimelineManager::GetTopologyRoots({"npu_mem"}, roots);
@@ -403,6 +408,7 @@ class TimelineResourceNamesUTest : public testing::Test
         TopoBuildContext context;
         context.profPath = profPath;
         context.scopeContexts["export"] = std::make_shared<Analysis::Infra::Context>();
+        context.scopeContexts["host"] = std::make_shared<Analysis::Infra::Context>();
         DataInventory::GetInstance().Reset();
         std::vector<TopoNodeId> roots;
         TimelineManager::GetTopologyRoots({report}, roots);
@@ -474,6 +480,7 @@ TEST_F(TimelineResourceNamesUTest, WritesNamingCallsWithoutOrdinaryTxInBothTimel
     TopoBuildContext context;
     context.profPath = profPath;
     context.scopeContexts["export"] = std::make_shared<Analysis::Infra::Context>();
+    context.scopeContexts["host"] = std::make_shared<Analysis::Infra::Context>();
     DataInventory::GetInstance().Reset();
     std::vector<TopoNodeId> roots;
     TimelineManager::GetTopologyRoots({"msproftx"}, roots);

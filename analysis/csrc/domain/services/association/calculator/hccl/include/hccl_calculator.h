@@ -127,7 +127,7 @@ class HcclCalculator : public Process
     static void FilterRecordsBeforeStartTime(std::vector<T>& data, double startTime, const std::string& dataName);
 
    private:
-    uint32_t ProcessEntry(const Context& context) override;
+    uint32_t ProcessEntry(const Infra::Context& context) override;
     bool GetHcclData(uint64_t startTimeRawTimestamp, uint16_t deviceId);
     bool MergeHcclTaskData(const std::shared_ptr<const std::vector<TopDownTask>>& ascendTasks,
                            const std::shared_ptr<const std::vector<HcclTask>>& hcclTasks,

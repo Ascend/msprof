@@ -34,6 +34,8 @@ class HcclStatisticProcessor : public DataProcessor
 
    private:
     bool Process() override;
+    // 数据中心路径：从预取的 inventory 全量统计行里按 deviceId 取（见 cpp 的 AppendStatisticsForDevice）。
+    // sqlite 路径（过渡期保留，后续清理时整组删除）：
     OriHcclDataFormat LoadData(const DBInfo& dbInfo, const std::string& dbPath);
     OriHcclDataFormat LoadReportData(const std::string& devicePath, const std::string& tableName, bool& flag);
     std::vector<HcclStatisticData> FormatData(const OriHcclDataFormat& oriData, const uint16_t deviceId);

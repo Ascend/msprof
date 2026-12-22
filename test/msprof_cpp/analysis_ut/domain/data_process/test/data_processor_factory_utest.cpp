@@ -26,6 +26,7 @@
 #include "analysis/csrc/domain/data_process/ai_task/compute_task_info_processor.h"
 #include "analysis/csrc/domain/data_process/ai_task/hash_init_processor.h"
 #include "analysis/csrc/domain/data_process/include/data_processor_factory.h"
+#include "analysis/csrc/infrastructure/process/include/topo_callback_process.h"
 #include "analysis/csrc/infrastructure/resource/chip_id.h"
 #include "gtest/gtest.h"
 
@@ -58,6 +59,23 @@ struct ProcessorA
 struct ProcessorB
 {
 };
+
+// 这个局部 UT 目标只链接 export 侧 processor，不链接 device_topology_register.cpp；
+// 这里补一个轻量的 HOST 加载节点替身，使 HASH_INIT -> LoadHostGlobalData 的依赖在本目标里可解析。
+void AddHostLoaderStub()
+{
+    TopoNodeDefinition loader;
+    loader.id = TOPO_NODE(HOST_PROCESSING, "LoadHostGlobalData");
+    loader.scopeKind = TopoScopeKind::HOST;
+    loader.runtimeType = typeid(void);
+    loader.mandatory = true;
+    loader.creatorFactory = [](const TopoBuildContext&) -> Infra::ProcessCreator
+    {
+        return []() -> std::unique_ptr<Infra::Process>
+        { return std::unique_ptr<Infra::Process>(new TopoCallbackProcess([]() { return true; })); };
+    };
+    TopoNodeRegistry::MutableDefinitions().emplace(loader.id, std::move(loader));
+}
 }  // namespace
 
 TEST(DataProcessorFactoryUTest, ShouldRejectEmptyProcessorSet)
@@ -65,6 +83,7 @@ TEST(DataProcessorFactoryUTest, ShouldRejectEmptyProcessorSet)
     RuntimeProcessCollection processes;
     TopoBuildContext context;
     context.scopeContexts["export"] = std::make_shared<Analysis::Infra::Context>();
+    context.scopeContexts["host"] = std::make_shared<Analysis::Infra::Context>();
     DataInventory::GetInstance().Reset();
     context.profPath = PROF_PATH;
     TopoGraphBuilder builder;
@@ -74,9 +93,11 @@ TEST(DataProcessorFactoryUTest, ShouldRejectEmptyProcessorSet)
 
 TEST(DataProcessorFactoryUTest, ShouldRejectUnknownProcessorAndClearPartialTopology)
 {
+    AddHostLoaderStub();
     RuntimeProcessCollection processes;
     TopoBuildContext context;
     context.scopeContexts["export"] = std::make_shared<Analysis::Infra::Context>();
+    context.scopeContexts["host"] = std::make_shared<Analysis::Infra::Context>();
     DataInventory::GetInstance().Reset();
     context.profPath = PROF_PATH;
     TopoGraphBuilder builder;
@@ -92,9 +113,11 @@ TEST(DataProcessorFactoryUTest, ShouldRejectUnknownProcessorAndClearPartialTopol
 
 TEST(DataProcessorFactoryUTest, ShouldBuildSharedDependencyOnlyOnce)
 {
+    AddHostLoaderStub();
     RuntimeProcessCollection processes;
     TopoBuildContext context;
     context.scopeContexts["export"] = std::make_shared<Analysis::Infra::Context>();
+    context.scopeContexts["host"] = std::make_shared<Analysis::Infra::Context>();
     DataInventory::GetInstance().Reset();
     context.profPath = PROF_PATH;
     TopoGraphBuilder builder;
@@ -103,13 +126,15 @@ TEST(DataProcessorFactoryUTest, ShouldBuildSharedDependencyOnlyOnce)
                                {TopoNodeStage::DATA_PROCESSING, PROCESSOR_NAME_COMPUTE_TASK_INFO}},
                               processes));
 
-    EXPECT_EQ(processes.size(), 3UL);
+    EXPECT_EQ(processes.size(), 4UL);
     const auto& keys = builder.GetRuntimeNodeKeys();
     const auto hash = keys.at({TopoNodeStage::DATA_PROCESSING, PROCESSOR_NAME_HASH, "export"});
+    const auto loader = keys.at({TopoNodeStage::HOST_PROCESSING, "LoadHostGlobalData", "host"});
     const auto communication = keys.at({TopoNodeStage::DATA_PROCESSING, PROCESSOR_NAME_COMMUNICATION, "export"});
     const auto compute = keys.at({TopoNodeStage::DATA_PROCESSING, PROCESSOR_NAME_COMPUTE_TASK_INFO, "export"});
     EXPECT_EQ(processes.at(communication).processDependence, std::vector<RuntimeProcessKey>{hash});
     EXPECT_EQ(processes.at(compute).processDependence, std::vector<RuntimeProcessKey>{hash});
+    EXPECT_EQ(processes.at(hash).processDependence, std::vector<RuntimeProcessKey>{loader});
     EXPECT_EQ(processes.at(hash).chipIds, std::vector<uint32_t>{CHIP_ID_ALL});
 }
 
@@ -141,7 +166,8 @@ TEST(DataProcessorFactoryUTest, ShouldKeepRegistryNamesCreatorsAndDependenciesCo
         for (const auto& dependency : definition.processDependencies)
         {
             if (dependency.stage == TopoNodeStage::DEVICE_PROCESSING ||
-                dependency.stage == TopoNodeStage::DEVICE_PERSISTENCE)
+                dependency.stage == TopoNodeStage::DEVICE_PERSISTENCE ||
+                dependency.stage == TopoNodeStage::HOST_PROCESSING)
             {
                 EXPECT_TRUE(dependency.scope.empty());
                 continue;  // This partial UT target links export processors only.
@@ -197,6 +223,7 @@ TEST(DataProcessorFactoryUTest, ShouldRejectUnregisteredDependency)
     RuntimeProcessCollection processes;
     TopoBuildContext context;
     context.scopeContexts["export"] = std::make_shared<Analysis::Infra::Context>();
+    context.scopeContexts["host"] = std::make_shared<Analysis::Infra::Context>();
     DataInventory::GetInstance().Reset();
     context.profPath = PROF_PATH;
     TopoGraphBuilder builder;
@@ -225,6 +252,7 @@ TEST(DataProcessorFactoryUTest, ShouldRejectProcessorDependencyCycle)
     RuntimeProcessCollection processes;
     TopoBuildContext context;
     context.scopeContexts["export"] = std::make_shared<Analysis::Infra::Context>();
+    context.scopeContexts["host"] = std::make_shared<Analysis::Infra::Context>();
     DataInventory::GetInstance().Reset();
     context.profPath = PROF_PATH;
     TopoGraphBuilder builder;

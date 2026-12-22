@@ -62,7 +62,7 @@ uint8_t DvppAssembler::AssembleData(const std::string &profPath)
 {
     DataInventory &dataInventory = DataInventory::GetInstance();
 
-    const auto raw = dataInventory.GetPtr<std::vector<HalDvppData>>();
+    const auto allDvpp = dataInventory.GetAll<std::vector<HalDvppData>>();
     auto deviceList = File::GetFilesWithPrefix(profPath, Analysis::Common::DEVICE_PREFIX);
     const auto deviceId =
         deviceList.empty() ? Analysis::Common::DEFAULT_DEVICE_ID : GetDeviceIdByDevicePath(deviceList.front());
@@ -71,57 +71,64 @@ uint8_t DvppAssembler::AssembleData(const std::string &profPath)
     ProfTimeRecord timeRecord;
     auto &context = Environment::Context::GetInstance();
     const auto clockDeviceId = static_cast<uint16_t>(deviceId);
-    if (!context.GetProfTimeRecordInfo(timeRecord, profPath, clockDeviceId) ||
-        !context.GetClockMonotonicRaw(hostMonotonic, true, clockDeviceId, profPath) ||
-        !context.GetClockMonotonicRaw(deviceMonotonic, false, clockDeviceId, profPath))
+    const bool clockValid = context.GetProfTimeRecordInfo(timeRecord, profPath, clockDeviceId) &&
+                            context.GetClockMonotonicRaw(hostMonotonic, true, clockDeviceId, profPath) &&
+                            context.GetClockMonotonicRaw(deviceMonotonic, false, clockDeviceId, profPath);
+    if (!clockValid)
     {
         WARN("DVPP clock info is invalid, time is not aligned with other lanes, device id is %.", clockDeviceId);
     }
-    if (raw == nullptr || raw->empty())
+    if (allDvpp == nullptr || allDvpp->empty())
     {
         return DATA_NOT_EXIST;
     }
-    for (const auto &item : *raw)
+    for (const auto &deviceSamples : *allDvpp)
     {
-        const std::string engineName = GetDvppEngineTypeName(item.engineType);
-        const std::string processName = Join("/", "DVPP", item.dvppId, engineName);
-        auto pidItem = pidMap_.find(processName);
-        if (pidItem == pidMap_.end())
+        if (deviceSamples.second == nullptr)
         {
-            pidMap_[processName] = GetDvppPid(sortIndex_++, static_cast<uint16_t>(deviceId), processName);
-            pidItem = pidMap_.find(processName);
+            continue;
         }
-        const auto pid = pidItem->second;
-        const std::string seriesBase = "Engine_" + item.engineId;
-        HPFloat deviceTime =
-            GetTimeBySamplingTimestamp(item.timestamp * Analysis::Common::NANO_SECOND, hostMonotonic, deviceMonotonic);
-        const auto timestampNs = hostMonotonic == 0
-                                     ? static_cast<uint64_t>(item.timestamp * Analysis::Common::NANO_SECOND)
-                                     : GetLocalTime(deviceTime, timeRecord).Uint64();
-        const auto timestampText = DivideByPowersOfTenWithPrecision(timestampNs);
-        std::shared_ptr<CounterEvent> frameEvent;
-        MAKE_SHARED_RETURN_VALUE(frameEvent, CounterEvent, DATA_NOT_EXIST, pid, DEFAULT_TID, timestampText,
-                                 Join("/", seriesBase, "frame"));
-        frameEvent->SetSeriesDValue("proc_time", item.procTime);
-        frameEvent->SetSeriesDValue("last_time", item.lastTime);
-        frameEvent->SetSeriesDValue("proc_frame", item.procFrame);
-        frameEvent->SetSeriesDValue("last_frame", item.lastFrame);
-        events_.push_back(frameEvent);
-        std::shared_ptr<CounterEvent> utilizationEvent;
-        MAKE_SHARED_RETURN_VALUE(utilizationEvent, CounterEvent, DATA_NOT_EXIST, pid, DEFAULT_TID, timestampText,
-                                 Join("/", seriesBase, "utilization"));
-        double procRatio = 0.0;
-        double allRatio = 0.0;
-        const int procResult = StrToPercentRatio(procRatio, item.procUtilization);
-        const int allResult = StrToPercentRatio(allRatio, item.allUtilization);
-        if (procResult != ANALYSIS_OK || allResult != ANALYSIS_OK)
+        for (const auto &item : *deviceSamples.second)
         {
-            WARN("Invalid DVPP utilization proc %, all %, engine id is %.", item.procUtilization, item.allUtilization,
-                 item.engineId);
+            const std::string engineName = GetDvppEngineTypeName(item.engineType);
+            const std::string processName = Join("/", "DVPP", item.dvppId, engineName);
+            auto pidItem = pidMap_.find(processName);
+            if (pidItem == pidMap_.end())
+            {
+                pidMap_[processName] = GetDvppPid(sortIndex_++, static_cast<uint16_t>(deviceId), processName);
+                pidItem = pidMap_.find(processName);
+            }
+            const auto pid = pidItem->second;
+            const std::string seriesBase = "Engine_" + item.engineId;
+            HPFloat deviceTime = GetTimeBySamplingTimestamp(item.timestamp * Analysis::Common::NANO_SECOND,
+                                                            hostMonotonic, deviceMonotonic);
+            const auto timestampNs = clockValid ? GetLocalTime(deviceTime, timeRecord).Uint64()
+                                                : static_cast<uint64_t>(item.timestamp * Analysis::Common::NANO_SECOND);
+            const auto timestampText = DivideByPowersOfTenWithPrecision(timestampNs);
+            std::shared_ptr<CounterEvent> frameEvent;
+            MAKE_SHARED_RETURN_VALUE(frameEvent, CounterEvent, DATA_NOT_EXIST, pid, DEFAULT_TID, timestampText,
+                                     Join("/", seriesBase, "frame"));
+            frameEvent->SetSeriesDValue("proc_time", item.procTime);
+            frameEvent->SetSeriesDValue("last_time", item.lastTime);
+            frameEvent->SetSeriesDValue("proc_frame", item.procFrame);
+            frameEvent->SetSeriesDValue("last_frame", item.lastFrame);
+            events_.push_back(frameEvent);
+            std::shared_ptr<CounterEvent> utilizationEvent;
+            MAKE_SHARED_RETURN_VALUE(utilizationEvent, CounterEvent, DATA_NOT_EXIST, pid, DEFAULT_TID, timestampText,
+                                     Join("/", seriesBase, "utilization"));
+            double procRatio = 0.0;
+            double allRatio = 0.0;
+            const int procResult = StrToPercentRatio(procRatio, item.procUtilization);
+            const int allResult = StrToPercentRatio(allRatio, item.allUtilization);
+            if (procResult != ANALYSIS_OK || allResult != ANALYSIS_OK)
+            {
+                WARN("Invalid DVPP utilization proc %, all %, engine id is %.", item.procUtilization,
+                     item.allUtilization, item.engineId);
+            }
+            utilizationEvent->SetSeriesDValue("proc_utilization", procRatio);
+            utilizationEvent->SetSeriesDValue("all_utilization", allRatio);
+            events_.push_back(utilizationEvent);
         }
-        utilizationEvent->SetSeriesDValue("proc_utilization", procRatio);
-        utilizationEvent->SetSeriesDValue("all_utilization", allRatio);
-        events_.push_back(utilizationEvent);
     }
     return ASSEMBLE_SUCCESS;
 }

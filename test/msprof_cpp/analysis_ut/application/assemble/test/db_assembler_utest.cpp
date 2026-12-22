@@ -136,6 +136,7 @@ private:
     {
         TopoBuildContext context;
         context.scopeContexts["export"] = std::make_shared<Analysis::Infra::Context>();
+        context.scopeContexts["host"] = std::make_shared<Analysis::Infra::Context>();
         context.profPath = profPath_;
         context.dbPath = dbPath_;
         RuntimeProcessCollection processes;
@@ -2767,6 +2768,7 @@ TEST_F(DBAssemblerUTest, ShouldBuildAllSaverNodesAndMakeStringIdsRunLast)
 
     TopoBuildContext context;
     context.scopeContexts["export"] = std::make_shared<Analysis::Infra::Context>();
+    context.scopeContexts["host"] = std::make_shared<Analysis::Infra::Context>();
     DataInventory::GetInstance().Reset();
     context.profPath = PROF;
     context.dbPath = DBAssembler::MakeDBPath(context.profPath);

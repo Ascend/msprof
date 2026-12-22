@@ -53,7 +53,6 @@ class LoadHostData : public Infra::Process
 {
    public:
     LoadHostData() = default;
-    explicit LoadHostData(std::shared_ptr<Application::TopoOnceGate> gate) : gate_(std::move(gate)) {}
 
     static bool ReadHostRuntimeFromDB(std::string& profPath, TaskId2HostTask& hostRuntime,
                                       const std::vector<std::string>& deviceIds);
@@ -64,10 +63,6 @@ class LoadHostData : public Infra::Process
     uint32_t ProcessEntry(const Infra::Context& deviceContext) override;
     // 按单台设备读取 host 库中的设备级数据（HostTask/HCCL/AicpuKernel/GE TaskInfo）
     uint32_t LoadDeviceHostData(const HostDataTarget& target) const;
-    // 读取整个 profile 只有一份的 host 全局数据（GeHashMap/Mc2CommInfo），经装载门只执行一次
-    uint32_t LoadGlobalHostData(const HostDataTarget& target) const;
-
-    std::shared_ptr<Application::TopoOnceGate> gate_;
 };
 }  // namespace Domain
 }  // namespace Analysis

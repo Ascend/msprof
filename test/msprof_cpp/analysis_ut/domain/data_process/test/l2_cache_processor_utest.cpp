@@ -22,6 +22,7 @@
 
 #include "analysis/csrc/application/database/db_constant.h"
 #include "analysis/csrc/domain/data_process/system/l2_cache_processor.h"
+#include "analysis/csrc/domain/services/calculator/l2_cache/l2_cache_task_calculator.h"
 #include "analysis/csrc/domain/services/environment/context.h"
 #include "analysis/csrc/infrastructure/db/include/database.h"
 #include "analysis/csrc/infrastructure/db/include/db_runner.h"
@@ -72,7 +73,7 @@ class L2CacheProcessorUTest : public testing::Test
         ASSERT_EQ(1U, data->size());
         ASSERT_EQ(2U, data->front().rows.size());
         const std::vector<std::string> nonzero{"1", "2", hitRate, "0.2"};
-        const std::vector<std::string> zero{"3", "4", zeroHitRate, "0.0"};
+        const std::vector<std::string> zero{"3", "4", zeroHitRate, "0"};
         EXPECT_EQ(nonzero, data->front().rows[0]);
         EXPECT_EQ(zero, data->front().rows[1]);
     }
@@ -80,7 +81,7 @@ class L2CacheProcessorUTest : public testing::Test
 
 TEST_F(L2CacheProcessorUTest, NonStarsChipPreservesStoredHitRateIncludingZero)
 {
-    ASSERT_NO_FATAL_FAILURE(ExpectHitRate(Environment::Chip::CHIP_V3_3_0, "0.8", "0.0"));
+    ASSERT_NO_FATAL_FAILURE(ExpectHitRate(Environment::Chip::CHIP_V3_3_0, "0.8", "0"));
 }
 
 TEST_F(L2CacheProcessorUTest, V4MasksHitRateWithoutChangingVictimRate)
@@ -161,6 +162,49 @@ TEST_F(L2CacheProcessorUTest, EmptySummaryLeavesNoSnapshot)
     EXPECT_TRUE(processor.Run(Application::PROCESSOR_NAME_L2_CACHE));
     EXPECT_EQ(nullptr, inventory.GetPtr<std::vector<L2CacheSummaryData>>());
     EXPECT_TRUE(Utils::File::RemoveDir(emptyRoot, 0));
+}
+
+// inventory 命中（L2CacheSummaryRow）与 DB 回退路径产出的 summary 行应一致。
+TEST_F(L2CacheProcessorUTest, InventoryHitMatchesDbPath)
+{
+    MOCKER_CPP(&Environment::Context::GetPlatformVersion)
+        .stubs()
+        .will(returnValue(static_cast<uint16_t>(Environment::Chip::CHIP_V3_3_0)));
+    L2CacheProcessor processor(root);
+    Infra::DataInventory& inventory = Infra::DataInventory::GetInstance();
+    inventory.Reset();
+    ASSERT_TRUE(processor.Run(Application::PROCESSOR_NAME_L2_CACHE));
+    const auto dbData = inventory.GetPtr<std::vector<L2CacheSummaryData>>();
+    ASSERT_NE(dbData, nullptr);
+    ASSERT_EQ(dbData->size(), 1U);
+    const auto expectedRows = dbData->front().rows;
+    ASSERT_EQ(expectedRows.size(), 2U);
+
+    inventory.Reset();
+    auto summaryRows = std::make_shared<std::vector<L2CacheSummaryRow>>();
+    L2CacheSummaryRow first;
+    first.taskType = 0;
+    first.streamId = 1;
+    first.taskId = 2;
+    first.hitRate = 0.8;
+    first.victimRate = 0.2;
+    summaryRows->push_back(first);
+    L2CacheSummaryRow second;
+    second.taskType = 0;
+    second.streamId = 3;
+    second.taskId = 4;
+    second.hitRate = 0.0;
+    second.victimRate = 0.0;
+    summaryRows->push_back(second);
+    ASSERT_TRUE(inventory.Inject(std::move(summaryRows), 0));
+
+    ASSERT_TRUE(processor.Run(Application::PROCESSOR_NAME_L2_CACHE));
+    const auto invData = inventory.GetPtr<std::vector<L2CacheSummaryData>>();
+    ASSERT_NE(invData, nullptr);
+    ASSERT_EQ(invData->size(), 1U);
+    EXPECT_EQ(invData->front().deviceId, dbData->front().deviceId);
+    EXPECT_EQ(invData->front().hasOpName, dbData->front().hasOpName);
+    EXPECT_EQ(invData->front().rows, expectedRows);
 }
 }  // namespace Domain
 }  // namespace Analysis

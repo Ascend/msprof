@@ -1002,6 +1002,20 @@ TEST_F(ContextUTest, TestGetClockMonotonicRawShouldReturnFalseWhenDataError)
     MOCKER_CPP(&Analysis::Utils::StrToU64).reset();
 }
 
+TEST_F(ContextUTest, TestGetClockMonotonicRawShouldReturnFalseWhenMonotonicKeyMissing)
+{
+    EXPECT_TRUE(Context::GetInstance().Load({File::PathJoin(std::vector<std::string>{CONTEXT_DIR, LOCAL_DIR})}));
+    // info 里没有 hostMonotonic / devMonotonic key：按存在性直接判失败，不回退默认值 0。
+    nlohmann::json record = {{"platform_version", "7"}};
+    MOCKER_CPP(&Context::GetInfoByDeviceId).stubs().will(returnValue(record));
+    uint64_t monotonicRaw = 123;
+    EXPECT_FALSE(Context::GetInstance().GetClockMonotonicRaw(
+        monotonicRaw, true, HOST_ID, File::PathJoin(std::vector<std::string>{CONTEXT_DIR, LOCAL_DIR})));
+    EXPECT_FALSE(Context::GetInstance().GetClockMonotonicRaw(
+        monotonicRaw, false, 0, File::PathJoin(std::vector<std::string>{CONTEXT_DIR, LOCAL_DIR})));
+    MOCKER_CPP(&Context::GetInfoByDeviceId).reset();
+}
+
 TEST_F(ContextUTest, TestGetGetHostUidShouldReturnRightValueWhenGetSuccess)
 {
     EXPECT_TRUE(File::DeleteFile(File::PathJoin(std::vector<std::string>{CONTEXT_DIR, TEST_DIR, HOST, INFO_JSON})));

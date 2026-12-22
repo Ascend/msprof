@@ -141,6 +141,7 @@ TEST(TopoGraphBuilderUTest, ShouldResolveControlDependenciesUsingAllocatedNodeKe
     RuntimeProcessCollection processes;
     TopoBuildContext context;
     context.scopeContexts["export"] = std::make_shared<Analysis::Infra::Context>();
+    context.scopeContexts["host"] = std::make_shared<Analysis::Infra::Context>();
     DataInventory::GetInstance().Reset();
     TopoGraphBuilder builder;
     ASSERT_TRUE(builder.Build(context, {{TopoNodeStage::TIMELINE_EXPORT, "timeline"}, {TopoNodeStage::FLOW_CONTROL, "post"}},
@@ -177,6 +178,7 @@ TEST(TopoGraphBuilderUTest, ShouldClearProcessesWhenRootIsUnregistered)
 
     TopoBuildContext context;
     context.scopeContexts["export"] = std::make_shared<Analysis::Infra::Context>();
+    context.scopeContexts["host"] = std::make_shared<Analysis::Infra::Context>();
     DataInventory::GetInstance().Reset();
     TopoGraphBuilder builder;
     EXPECT_FALSE(builder.Build(context, {{TopoNodeStage::SUMMARY_GENERATION, "missing"}}, processes));
@@ -208,6 +210,7 @@ TEST(TopoGraphBuilderUTest, ShouldCreateSharedDependencyOnlyOnce)
     RuntimeProcessCollection processes;
     TopoBuildContext context;
     context.scopeContexts["export"] = std::make_shared<Analysis::Infra::Context>();
+    context.scopeContexts["host"] = std::make_shared<Analysis::Infra::Context>();
     DataInventory::GetInstance().Reset();
     TopoGraphBuilder builder;
     ASSERT_TRUE(builder.Build(context, {{TopoNodeStage::SUMMARY_GENERATION, "summary"}, {TopoNodeStage::TIMELINE_EXPORT, "timeline"}},
@@ -252,6 +255,7 @@ TEST(TopoGraphBuilderUTest, ShouldContinueWhenOptionalNodeFails)
     RuntimeProcessCollection processes;
     TopoBuildContext buildContext;
     buildContext.scopeContexts["export"] = std::make_shared<Analysis::Infra::Context>();
+    buildContext.scopeContexts["host"] = std::make_shared<Analysis::Infra::Context>();
     DataInventory::GetInstance().Reset();
     TopoGraphBuilder builder;
     ASSERT_TRUE(builder.Build(buildContext, {{TopoNodeStage::DATA_PROCESSING, "optional"}, {TopoNodeStage::SUMMARY_GENERATION, "required"}},

@@ -42,31 +42,38 @@ using NpuOpMemLifecycleDBData = std::vector<std::tuple<std::string, int64_t, uin
 class NpuOpMemRawDBDumper final : public BaseDumper<NpuOpMemRawDBDumper>
 {
    public:
-    // publishInventory 为是否把落库行同步发布到数据中心（false：仅解析不分析、单测等场景不发布）；
     // task_memory.db NpuOpMemRaw 整个 profile 只有一份，发布键固定为 Common::HOST_ID。
-    explicit NpuOpMemRawDBDumper(const std::string &hostFilePath, bool publishInventory = false);
-    // 落库（INSERT 语句与 BaseDumper 完全一致）并在落库成功后把同一批行发布到数据中心。
+    explicit NpuOpMemRawDBDumper(const std::string &hostFilePath);
     bool DumpData(const std::vector<std::shared_ptr<ParserAdditionalInfo>> &rawData);
-    NpuOpMemRawDBData GenerateData(const std::vector<std::shared_ptr<ParserAdditionalInfo>> &rawData);
+    NpuOpMemRawDBData GenerateData(const std::vector<std::shared_ptr<ParserAdditionalInfo>> &rawData,
+                                   std::vector<NpuOpMemRawRow> *samples = nullptr);
 
    private:
-    bool publishInventory_ = false;
     // GenerateData 与落库行同源同量生成的样本，落库成功后由 DumpData 发布并清空。
-    std::vector<NpuOpMemRawRow> pendingSamples_;
 };
 
 class NpuOpMemRecordDBDumper final : public BaseDumper<NpuOpMemRecordDBDumper>
 {
    public:
+    // task_memory.db NpuOpMemRec 整个 profile 只有一份，发布键固定为 Common::HOST_ID。
     explicit NpuOpMemRecordDBDumper(const std::string &hostFilePath);
-    NpuOpMemRecordDBData GenerateData(const std::vector<Host::NpuOpMemRecordData> &recordData);
+    bool DumpData(const std::vector<Host::NpuOpMemRecordData> &recordData);
+    NpuOpMemRecordDBData GenerateData(const std::vector<Host::NpuOpMemRecordData> &recordData,
+                                      std::vector<NpuOpMemRecordRow> *samples = nullptr);
+
+   private:
 };
 
 class NpuOpMemLifecycleDBDumper final : public BaseDumper<NpuOpMemLifecycleDBDumper>
 {
    public:
+    // 同 NpuOpMemRecordDBDumper：落库成功后发布 NpuOpMem 表的同源样本，发布键固定为 Common::HOST_ID。
     explicit NpuOpMemLifecycleDBDumper(const std::string &hostFilePath);
-    NpuOpMemLifecycleDBData GenerateData(const std::vector<Host::NpuOpMemLifecycleData> &lifecycleData);
+    bool DumpData(const std::vector<Host::NpuOpMemLifecycleData> &lifecycleData);
+    NpuOpMemLifecycleDBData GenerateData(const std::vector<Host::NpuOpMemLifecycleData> &lifecycleData,
+                                         std::vector<NpuOpMemLifecycleRow> *samples = nullptr);
+
+   private:
 };
 
 }  // namespace Domain

@@ -30,6 +30,7 @@
 #include "analysis/csrc/domain/entities/hal/include/hal_dvpp_data.h"
 #include "analysis/csrc/domain/entities/hal/include/hal_freq.h"
 #include "analysis/csrc/domain/entities/hal/include/hal_hbm.h"
+#include "analysis/csrc/domain/entities/hal/include/hal_host_hash.h"
 #include "analysis/csrc/domain/entities/hal/include/hal_l2_cache.h"
 #include "analysis/csrc/domain/entities/hal/include/hal_llc_pcie.h"
 #include "analysis/csrc/domain/entities/hal/include/hal_log.h"
@@ -49,6 +50,7 @@
 #include "analysis/csrc/domain/services/association/include/pmu_association.h"
 #include "analysis/csrc/domain/services/calculator/l2_cache/l2_cache_task_calculator.h"
 #include "analysis/csrc/domain/services/device_context/load_host_data.h"
+#include "analysis/csrc/domain/services/device_context/load_host_global_data.h"
 #include "analysis/csrc/domain/services/device_context/load_stream_expand_spec_data.h"
 #include "analysis/csrc/domain/services/init/include/device_task_process.h"
 #include "analysis/csrc/domain/services/modeling/include/log_modeling.h"
@@ -175,22 +177,37 @@ TopoDependencyResolver HostDataDependencies(TopoDependencyResolver deviceDepende
     };
 }
 
-// host 数据装载器的构造工厂：共享同一个装载门，保证 host 全局表整个 profile 只读一次。
-TopoNodeCreatorFactory HostDataLoaderFactory()
+// host 阶段加载节点的统一定义：HOST 作用域单例（mandatory），用 Host 的 profPath 构造 Process。
+template <typename T>
+TopoNodeDefinition HostLoaderDefinition(const char* name)
 {
-    return [](const TopoBuildContext& context) -> Infra::ProcessCreator
+    TopoNodeDefinition definition;
+    definition.id = TOPO_NODE(HOST_PROCESSING, name);
+    definition.scopeKind = TopoScopeKind::HOST;
+    definition.runtimeType = typeid(T);
+    definition.mandatory = true;
+    definition.dependencyResolver = HostDataDependencies();
+    definition.creatorFactory = [](const TopoBuildContext& context) -> Infra::ProcessCreator
     {
-        auto gate = context.OnceGate("host-data");
-        return [gate]() -> std::unique_ptr<Infra::Process>
-        { return std::unique_ptr<Infra::Process>(new (std::nothrow) LoadHostData(gate)); };
+        const std::string profPath = context.profPath;
+        return [profPath]() -> std::unique_ptr<Infra::Process>
+        { return std::unique_ptr<Infra::Process>(new (std::nothrow) T(profPath)); };
     };
+    return definition;
 }
 }  // namespace
+
+// host 全局数据（GeHashMap / StreamMap / Mc2CommInfo）的唯一加载与注册节点。
+// 需要这些数据的节点显式依赖它，不再靠 InjectIfAbsent 的「先到先得」。
+REGISTER_TOPO_NODE_DEFINITION(HostLoaderDefinition<LoadHostGlobalData>("LoadHostGlobalData"));
+
+// host 全局表 StreamExpandSpec 的加载节点。
+REGISTER_TOPO_NODE_DEFINITION(HostLoaderDefinition<LoadStreamExpandSpec>("LoadStreamExpandSpec"));
 
 // Parsers.
 REGISTER_TOPO_NODE_DEFINITION(
     DeviceDefinition<AicpuParser>(TOPO_NODE(DEVICE_PROCESSING, "AicpuParser"), true,
-                                  TOPO_DEPS(TOPO_NODE(DEVICE_PROCESSING, "LoadStreamExpandSpec")), {CHIP_ID_ALL}));
+                                  TOPO_DEPS(TOPO_NODE(HOST_PROCESSING, "LoadStreamExpandSpec")), {CHIP_ID_ALL}));
 REGISTER_TOPO_NODE_DEPENDENT_DATA(TOPO_NODE(DEVICE_PROCESSING, "AicpuParser"), StreamExpandSpec);
 
 REGISTER_TOPO_NODE_DEFINITION(DeviceDefinition<CCUChannelParser>(TOPO_NODE(DEVICE_PROCESSING, "CcuChannelParser"), true,
@@ -202,7 +219,7 @@ REGISTER_TOPO_NODE_DEFINITION(DeviceDefinition<CCUMissionParser>(TOPO_NODE(DEVIC
 
 REGISTER_TOPO_NODE_DEFINITION(
     DeviceDefinition<FftsProfileParser>(TOPO_NODE(DEVICE_PROCESSING, "FftsProfileParser"), true,
-                                        TOPO_DEPS(TOPO_NODE(DEVICE_PROCESSING, "LoadStreamExpandSpec")),
+                                        TOPO_DEPS(TOPO_NODE(HOST_PROCESSING, "LoadStreamExpandSpec")),
                                         {CHIP_V4_1_0, CHIP_V6_1_0, CHIP_V6_1_1, CHIP_V6_2_0}));
 REGISTER_TOPO_NODE_DEPENDENT_DATA(TOPO_NODE(DEVICE_PROCESSING, "FftsProfileParser"), StreamExpandSpec);
 
@@ -235,7 +252,7 @@ REGISTER_TOPO_NODE_DEFINITION(DeviceDefinition<QosParser>(TOPO_NODE(DEVICE_PROCE
 
 REGISTER_TOPO_NODE_DEFINITION(
     DeviceDefinition<StarsSocParser>(TOPO_NODE(DEVICE_PROCESSING, "StarsSocParser"), true,
-                                     TOPO_DEPS(TOPO_NODE(DEVICE_PROCESSING, "LoadStreamExpandSpec")), {CHIP_V4_1_0}));
+                                     TOPO_DEPS(TOPO_NODE(HOST_PROCESSING, "LoadStreamExpandSpec")), {CHIP_V4_1_0}));
 REGISTER_TOPO_NODE_DEPENDENT_DATA(TOPO_NODE(DEVICE_PROCESSING, "StarsSocParser"), StreamExpandSpec);
 
 REGISTER_TOPO_NODE_DEFINITION(DeviceDefinition<StarsSocParserV6>(TOPO_NODE(DEVICE_PROCESSING, "StarsSocParserV6"), true,
@@ -247,7 +264,7 @@ REGISTER_TOPO_NODE_DEFINITION(
 
 REGISTER_TOPO_NODE_DEFINITION(
     DeviceDefinition<TsTrackParser>(TOPO_NODE(DEVICE_PROCESSING, "TsTrackParser"), true,
-                                    TOPO_DEPS(TOPO_NODE(DEVICE_PROCESSING, "LoadStreamExpandSpec")), {CHIP_ID_ALL}));
+                                    TOPO_DEPS(TOPO_NODE(HOST_PROCESSING, "LoadStreamExpandSpec")), {CHIP_ID_ALL}));
 REGISTER_TOPO_NODE_DEPENDENT_DATA(TOPO_NODE(DEVICE_PROCESSING, "TsTrackParser"), StreamExpandSpec);
 
 REGISTER_TOPO_NODE_DEFINITION(DeviceDefinition<UbParser>(TOPO_NODE(DEVICE_PROCESSING, "UbParser"), false, TOPO_DEPS(),
@@ -263,25 +280,13 @@ REGISTER_TOPO_NODE_DEFINITION(DeviceDefinition<SocPmuParser>(TOPO_NODE(DEVICE_PR
 REGISTER_TOPO_NODE_DEFINITION(DeviceDefinition<DeviceTaskProcess>(TOPO_NODE(DEVICE_PROCESSING, "DeviceTaskProcess"),
                                                                   true, TOPO_DEPS(), {CHIP_ID_ALL}));
 
-// host 库整个 profile 只有一份：本节点在每个设备下都会实例化，但由首个实例一次性装载全部设备的数据，
-// 其余实例等待后直接返回。依赖关系保持 LogModeling 之后，与原有执行顺序一致。
+// host 库里每台设备各自的设备级数据（HostTask/HCCL/GE TaskInfo 等）直接按设备目录读取；
+// 与设备无关的 host 全局表已迁到 HOST 阶段的 LoadHostGlobalData 单例节点，本节点不再装载。
 REGISTER_TOPO_NODE_DEFINITION(DeviceDefinition<LoadHostData>(
     TOPO_NODE(DEVICE_PROCESSING, "LoadHostData"), false, TOPO_DEPS(TOPO_NODE(DEVICE_PROCESSING, "DeviceTaskProcess")),
-    {CHIP_ID_ALL}, HostDataDependencies(ChipDependencies({"LogModeling", "LogModelingV6"})), false,
-    HostDataLoaderFactory()));
+    {CHIP_ID_ALL}, HostDataDependencies(ChipDependencies({"LogModeling", "LogModelingV6"}))));
 REGISTER_TOPO_NODE_DEPENDENT_DATA(TOPO_NODE(DEVICE_PROCESSING, "LoadHostData"),
-                                  std::map<TaskId, std::vector<Domain::DeviceTask>>, AicpuOpNameMap,
-                                  std::vector<Mc2CommInfo>);
-
-REGISTER_TOPO_NODE_DEFINITION(DeviceDefinition<LoadStreamExpandSpec>(
-    TOPO_NODE(DEVICE_PROCESSING, "LoadStreamExpandSpec"), true, TOPO_DEPS(), {CHIP_ID_ALL}, HostDataDependencies(),
-    false,
-    [](const TopoBuildContext& context) -> Infra::ProcessCreator
-    {
-        auto gate = context.OnceGate("stream-expand-spec");
-        return [gate]() -> std::unique_ptr<Infra::Process>
-        { return std::unique_ptr<Infra::Process>(new (std::nothrow) LoadStreamExpandSpec(gate)); };
-    }));
+                                  std::map<TaskId, std::vector<Domain::DeviceTask>>, AicpuOpNameMap);
 
 REGISTER_TOPO_NODE_DEFINITION(DeviceDefinition<LogModeling>(
     TOPO_NODE(DEVICE_PROCESSING, "LogModeling"), true,
@@ -363,7 +368,7 @@ REGISTER_TOPO_NODE_DEPENDENT_DATA(TOPO_NODE(DEVICE_PERSISTENCE, "AccPmuPersisten
 REGISTER_TOPO_NODE_DEFINITION(DeviceDefinition<AicpuPersistence>(
     TOPO_NODE(DEVICE_PERSISTENCE, "AicpuPersistence"), true,
     TOPO_DEPS(TOPO_NODE(DEVICE_PROCESSING, "AicpuParser"), TOPO_NODE(DEVICE_PROCESSING, "LoadHostData"),
-              TOPO_NODE(DEVICE_PROCESSING, "TsTrackParser")),
+              TOPO_NODE(DEVICE_PROCESSING, "TsTrackParser"), TOPO_NODE(HOST_PROCESSING, "LoadHostGlobalData")),
     {CHIP_ID_ALL}));
 REGISTER_TOPO_NODE_DEPENDENT_DATA(TOPO_NODE(DEVICE_PERSISTENCE, "AicpuPersistence"), std::vector<AicpuData>,
                                   DeviceStreamInfo, HostStreamInfo, GeHashMap, std::vector<HalTrackData>,

@@ -42,6 +42,17 @@ struct HalSocPmu
     uint16_t dataType = 0;
     std::array<uint64_t, SOC_PMU_EVENT_SLOT_COUNT> events{};
 };
+
+// SocPmuSummary 表的一行：由 SocPmuPersistence 计算落库，并同步发布到数据中心，
+// 供 export 侧 SocPmuProcessor 免去「写完立即读回中间库」的 IO。
+struct SocPmuSummaryRow
+{
+    uint32_t taskType = 0;
+    uint32_t streamId = 0;
+    uint32_t taskId = 0;
+    double hitRate = 0.0;
+    double missRate = 0.0;
+};
 }  // namespace Domain
 }  // namespace Analysis
 

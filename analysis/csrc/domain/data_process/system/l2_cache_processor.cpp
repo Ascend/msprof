@@ -16,8 +16,10 @@
 
 #include "analysis/csrc/domain/data_process/system/l2_cache_processor.h"
 
+#include "analysis/csrc/domain/services/calculator/l2_cache/l2_cache_task_calculator.h"
 #include "analysis/csrc/domain/services/environment/context.h"
 #include "analysis/csrc/infrastructure/utils/file.h"
+#include "analysis/csrc/infrastructure/utils/utils.h"
 
 using namespace Analysis::Common;
 
@@ -48,6 +50,41 @@ bool L2CacheProcessor::Process()
 
 bool L2CacheProcessor::ProcessSingleDevice(const std::string &devicePath, L2CacheSummaryData &result)
 {
+    if (LoadFromInventory(devicePath, result))
+    {
+        return true;
+    }
+    return LoadFromDb(devicePath, result);
+}
+
+// 数据中心路径：从 inventory 的 L2CacheSummaryRow（按 deviceId）取数。
+bool L2CacheProcessor::LoadFromInventory(const std::string &devicePath, L2CacheSummaryData &result)
+{
+    DataInventory &inventory = DataInventory::GetInstance();
+    const auto inventoryRows = inventory.GetPtr<std::vector<L2CacheSummaryRow>>(result.deviceId);
+    if (inventoryRows == nullptr)
+    {
+        return false;
+    }
+    TaskOpMap names;
+    if (!LoadHostData::ReadTaskOpMapFromDB(profPath_, devicePath, result.deviceId, names))
+    {
+        return false;
+    }
+    SummaryRows rows;
+    rows.reserve(inventoryRows->size());
+    for (const auto &row : *inventoryRows)
+    {
+        rows.emplace_back(row.streamId, row.taskId, row.hitRate, row.victimRate);
+    }
+    result.hasOpName = !names.empty();
+    FormatSummaryRows(rows, names, result);
+    return true;
+}
+
+// sqlite 路径（过渡期保留，后续清理时整组删除）。
+bool L2CacheProcessor::LoadFromDb(const std::string &devicePath, L2CacheSummaryData &result)
+{
     DBInfo db("l2cache.db", "L2CacheSummary");
     auto path = Utils::File::PathJoin({devicePath, SQLITE, db.dbName});
     if (!db.ConstructDBRunner(path))
@@ -65,13 +102,9 @@ bool L2CacheProcessor::ProcessSingleDevice(const std::string &devicePath, L2Cach
         return false;
     }
     SummaryRows rows;
-    // Rates have REAL affinity to match the Python schema, so SQLite renders whole ratios
-    // as "1.0"/"0.0" consistently with the Python export. Project TEXT explicitly to reuse
-    // SQLite's rendering in the CSV without applying a separate C++ precision or rounding policy.
     // ORDER BY rowid keeps stored insertion order, matching the Python viewer's unsorted
     // table scan; it does not define a canonical business-key order across parser versions.
-    if (!db.dbRunner->QueryData("SELECT stream_id, task_id, CAST(hit_rate AS TEXT), "
-                                "CAST(victim_rate AS TEXT) FROM L2CacheSummary ORDER BY rowid",
+    if (!db.dbRunner->QueryData("SELECT stream_id, task_id, hit_rate, victim_rate FROM L2CacheSummary ORDER BY rowid",
                                 rows))
     {
         return false;
@@ -93,11 +126,12 @@ void L2CacheProcessor::FormatSummaryRows(const SummaryRows &rows, const TaskOpMa
     {
         uint32_t streamId = 0;
         uint32_t taskId = 0;
-        std::string hitRate;
-        std::string victimRate;
+        double hitRate = 0.0;
+        double victimRate = 0.0;
         std::tie(streamId, taskId, hitRate, victimRate) = row;
-        std::vector<std::string> values{std::to_string(streamId), std::to_string(taskId), maskHitRate ? NA : hitRate,
-                                        victimRate};
+        std::vector<std::string> values{std::to_string(streamId), std::to_string(taskId),
+                                        maskHitRate ? NA : Utils::DoubleToStr(hitRate, Utils::ACCURACY_SIX),
+                                        Utils::DoubleToStr(victimRate, Utils::ACCURACY_SIX)};
         if (result.hasOpName)
         {
             const auto found = names.find({taskId, streamId});

@@ -28,35 +28,29 @@ namespace Analysis
 {
 namespace Domain
 {
-HashDBDumper::HashDBDumper(const std::string &hostFilePath, bool publishInventory)
-    : BaseDumper<HashDBDumper>(hostFilePath, "GeHashInfo"), publishInventory_(publishInventory)
+HashDBDumper::HashDBDumper(const std::string &hostFilePath) : BaseDumper<HashDBDumper>(hostFilePath, "GeHashInfo")
 {
     MAKE_SHARED0_NO_OPERATION(database_, HashDB);
 }
 
 bool HashDBDumper::DumpData(const HashDataMap &hashData)
 {
-    pendingSamples_.clear();
-    // 落库逻辑完全复用 BaseDumper::DumpData：建表/INSERT 语句与原有行为不变。
-    if (!BaseDumper<HashDBDumper>::DumpData(hashData))
-    {
-        pendingSamples_.clear();
-        return false;
-    }
-    if (publishInventory_ && !pendingSamples_.empty())
+    GeHashMap samples;
+    const bool saved = BaseDumper<HashDBDumper>::DumpData(hashData, &samples);
+    if (!samples.empty())
     {
         // 发布失败只影响优化效果（读方回退读库），不影响落库结果。
-        if (!Infra::DataInventory::GetInstance().Inject(
-                std::make_shared<std::vector<HostGeHashRow>>(std::move(pendingSamples_)), Common::HOST_ID))
+        if (!Infra::DataInventory::GetInstance().Inject(std::make_shared<GeHashMap>(std::move(samples)),
+                                                        Common::HOST_ID))
         {
-            ERROR("Inject GeHashInfo samples failed, host data");
+            ERROR("Inject GeHashMap failed, host data");
         }
     }
-    pendingSamples_.clear();
-    return true;
+    return saved;
 }
 
-std::vector<std::tuple<std::string, std::string>> HashDBDumper::GenerateData(const HashDataMap &hashData)
+std::vector<std::tuple<std::string, std::string>> HashDBDumper::GenerateData(const HashDataMap &hashData,
+                                                                             GeHashMap *samples)
 {
     std::vector<std::tuple<std::string, std::string>> data;
     if (!Utils::Reserve(data, hashData.size()))
@@ -68,11 +62,16 @@ std::vector<std::tuple<std::string, std::string>> HashDBDumper::GenerateData(con
     {
         data.emplace_back(std::to_string(pair.first), pair.second);
     }
-    // 与落库行同源同量、零过滤：按读方 SQL 列序（hash_key, hash_value）生成数据中心样本。
-    pendingSamples_.reserve(data.size());
-    for (const auto &row : data)
+    // 与落库行同源同量、零过滤：在 samples 里直接组装 GeHashMap（同一 key 后出现者覆盖先出现者）。
+    if (samples != nullptr)
     {
-        pendingSamples_.push_back(HostGeHashRow{std::get<0>(row), std::get<1>(row)});
+        for (const auto &row : data)
+        {
+            std::string hashKey;
+            std::string hashValue;
+            std::tie(hashKey, hashValue) = row;
+            (*samples)[hashKey] = hashValue;
+        }
     }
     return data;
 }

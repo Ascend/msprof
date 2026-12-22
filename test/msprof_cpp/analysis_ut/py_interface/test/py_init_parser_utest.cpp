@@ -245,7 +245,9 @@ TEST_F(PyInitParserUtest, LegacyExportWithoutHostDoesNotLogErrors)
     ExportManager manager(profPath, REPORTS_JSON_PATH);
     EXPECT_TRUE(manager.Run({ExportMode::SUMMARY}));
     EXPECT_EQ(capturedExportPath, profPath);
-    EXPECT_FALSE(HasExportStage(Analysis::Application::TopoNodeStage::HOST_PROCESSING));
+    EXPECT_EQ(capturedExportNodes.count(
+                  {Analysis::Application::TopoNodeStage::HOST_PROCESSING, "HostC", "host"}),
+              0U);
     EXPECT_TRUE(HasExportStage(Analysis::Application::TopoNodeStage::DEVICE_PROCESSING));
     EXPECT_TRUE(HasExportStage(Analysis::Application::TopoNodeStage::SUMMARY_GENERATION));
     EXPECT_TRUE(capturedErrors.empty()) << testing::PrintToString(capturedErrors);

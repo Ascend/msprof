@@ -50,6 +50,27 @@ struct DvppAccumulator
 
 using ReportRow = std::tuple<std::string, std::string, std::string, std::string, double, double, std::string>;
 
+// 读库回退得到的样本要回填交接层：下游 DvppAssembler / SaveDvppData 只认 GetAll<HalDvppData>()。
+// ensure-once：该设备已有数据（DvppParser 已注入）时不覆盖，也视为成功。
+bool PublishInventorySamples(uint16_t deviceId, const std::vector<HalDvppData> &samples)
+{
+    if (samples.empty())
+    {
+        return true;
+    }
+    DataInventory &inventory = DataInventory::GetInstance();
+    auto data = std::make_shared<std::vector<HalDvppData>>(samples);
+    if (inventory.Inject(std::move(data), deviceId))
+    {
+        return true;
+    }
+    if (inventory.GetPtr<std::vector<HalDvppData>>(deviceId) != nullptr)
+    {
+        return true;
+    }
+    return false;
+}
+
 bool PersistReportData(const std::string &devicePath, const std::vector<DvppReportData> &report)
 {
     if (report.empty())
@@ -160,7 +181,8 @@ bool DvppProcessor::Process()
     INFO("DvppProcessor Process, dir is %", profPath_);
     auto deviceList = File::GetFilesWithPrefix(profPath_, Analysis::Common::DEVICE_PREFIX);
     std::sort(deviceList.begin(), deviceList.end());
-    std::vector<HalDvppData> samples;
+    // 数据中心路径：一次 GetAll，循环内按 deviceId 取该设备样本。
+    const DvppInventory allSamples = dataInventory.GetAll<std::vector<HalDvppData>>();
     std::vector<DvppReportData> report;
     for (const auto &devicePath : deviceList)
     {
@@ -169,29 +191,54 @@ bool DvppProcessor::Process()
         {
             continue;
         }
-        auto deviceSamples = LoadDeviceSamples(devicePath);
-        if (deviceSamples.empty())
+        const auto *deviceSamples = FindInventorySamples(deviceId, allSamples);
+        std::vector<HalDvppData> dbSamples;
+        if (deviceSamples == nullptr)
+        {
+            dbSamples = LoadFromDb(devicePath);
+            deviceSamples = &dbSamples;
+            if (!PublishInventorySamples(deviceId, dbSamples))
+            {
+                WARN("Publish DVPP inventory samples failed, device path is %.", devicePath);
+            }
+        }
+        if (deviceSamples->empty())
         {
             continue;
         }
-        auto deviceReport = BuildReportData(deviceSamples, deviceId);
+        auto deviceReport = BuildReportData(*deviceSamples, deviceId);
         if (!PersistReportData(devicePath, deviceReport))
         {
             WARN("Persist DVPP report data failed, device path is %.", devicePath);
         }
         report.insert(report.end(), deviceReport.begin(), deviceReport.end());
-        samples.insert(samples.end(), deviceSamples.begin(), deviceSamples.end());
     }
-    if (samples.empty())
+    if (report.empty())
     {
         INFO("No DVPP data, device count is %.", deviceList.size());
         return true;
     }
-    if (!SaveToDataInventory<DvppReportData>(std::move(report), PROCESSOR_NAME_DVPP))
+    return SaveToDataInventory<DvppReportData>(std::move(report), PROCESSOR_NAME_DVPP);
+}
+
+const std::vector<HalDvppData> *DvppProcessor::FindInventorySamples(uint16_t deviceId, const DvppInventory &all) const
+{
+    if (all == nullptr)
     {
-        return false;
+        return nullptr;
     }
-    return SaveToDataInventory<HalDvppData>(std::move(samples), PROCESSOR_NAME_DVPP);
+    const auto it = all->find(deviceId);
+    if (it == all->end() || it->second == nullptr)
+    {
+        return nullptr;
+    }
+    return it->second.get();
+}
+
+// sqlite 路径（过渡期保留，后续清理时整组删除）。
+std::vector<HalDvppData> DvppProcessor::LoadFromDb(const std::string &devicePath) const
+{
+    return LoadDeviceSamples(devicePath);
 }
 }  // namespace Domain
 }  // namespace Analysis

@@ -17,6 +17,7 @@
 
 #include "analysis/csrc/domain/data_process/system/npu_op_mem_rec_summary_processor.h"
 
+#include "analysis/csrc/domain/entities/hal/include/hal_host_runtime.h"
 #include "analysis/csrc/domain/services/environment/context.h"
 #include "analysis/csrc/infrastructure/dfx/error_code.h"
 
@@ -83,14 +84,28 @@ std::vector<NpuOpMemRecSummaryData> NpuOpMemRecSummaryProcessor::FormatData(
     return formatData;
 }
 
-bool NpuOpMemRecSummaryProcessor::Process()
+// 数据中心路径：直接取 host 侧发布的 NpuOpMemRecordRow 样本。
+bool NpuOpMemRecSummaryProcessor::LoadFromInventory(OriDataFormat &oriData) const
 {
     DataInventory &dataInventory = DataInventory::GetInstance();
+    const auto inventoryRows = dataInventory.GetHostPtr<std::vector<NpuOpMemRecordRow>>();
+    if (inventoryRows == nullptr)
+    {
+        return false;
+    }
+    oriData.reserve(inventoryRows->size());
+    for (const auto &row : *inventoryRows)
+    {
+        oriData.emplace_back(row.component, static_cast<double>(row.timestamp), row.totalAllocateMemory,
+                             row.totalReserveMemory, row.deviceType);
+    }
+    return true;
+}
 
-    Utils::ProfTimeRecord timeRecord;
-    Utils::SyscntConversionParams params;
+// sqlite 路径（过渡期保留，后续清理时整组删除）。
+bool NpuOpMemRecSummaryProcessor::LoadFromDb(std::string dbPath, OriDataFormat &oriData) const
+{
     DBInfo npuOpMemRecDB("task_memory.db", "NpuOpMemRec");
-    std::string dbPath = Utils::File::PathJoin({profPath_, HOST, SQLITE, npuOpMemRecDB.dbName});
     if (!npuOpMemRecDB.ConstructDBRunner(dbPath) || npuOpMemRecDB.dbRunner == nullptr)
     {
         ERROR("Create % connection failed.", dbPath);
@@ -102,6 +117,27 @@ bool NpuOpMemRecSummaryProcessor::Process()
     {
         return status == NOT_EXIST;
     }
+    oriData = LoadData(npuOpMemRecDB);
+    return true;
+}
+
+bool NpuOpMemRecSummaryProcessor::Process()
+{
+    DataInventory &dataInventory = DataInventory::GetInstance();
+
+    Utils::ProfTimeRecord timeRecord;
+    Utils::SyscntConversionParams params;
+    std::string dbPath = Utils::File::PathJoin({profPath_, HOST, SQLITE, "task_memory.db"});
+    OriDataFormat oriData;
+    if (!LoadFromInventory(oriData) && !LoadFromDb(dbPath, oriData))
+    {
+        return false;
+    }
+    if (oriData.empty())
+    {
+        WARN("No NpuOpMemRec data in %.", dbPath);
+        return true;
+    }
     if (!Context::GetInstance().GetSyscntConversionParams(params, HOST_ID, profPath_))
     {
         ERROR("GetSyscntConversionParams failed, profPath is %.", profPath_);
@@ -111,12 +147,6 @@ bool NpuOpMemRecSummaryProcessor::Process()
     {
         ERROR("Failed to obtain the time in start_info and end_info.");
         return false;
-    }
-    auto oriData = LoadData(npuOpMemRecDB);
-    if (oriData.empty())
-    {
-        WARN("No NpuOpMemRec data in %.", dbPath);
-        return true;
     }
     std::vector<NpuOpMemRecSummaryData> processedData = FormatData(oriData, timeRecord, params);
     if (processedData.empty())

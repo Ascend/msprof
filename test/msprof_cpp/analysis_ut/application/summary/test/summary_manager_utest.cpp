@@ -59,6 +59,7 @@ TEST(SummaryManagerUTest, ShouldBuildOnlySelectedDeliverable)
 
     TopoBuildContext context;
     context.scopeContexts["export"] = std::make_shared<Analysis::Infra::Context>();
+    context.scopeContexts["host"] = std::make_shared<Analysis::Infra::Context>();
     DataInventory::GetInstance().Reset();
     context.profPath = PROF_PATH;
     RuntimeProcessCollection processes;

@@ -25,6 +25,8 @@
 #include <vector>
 
 #include "analysis/csrc/domain/valueobject/include/task_id.h"
+#include "analysis/csrc/infrastructure/dfx/error_code.h"
+#include "analysis/csrc/infrastructure/utils/utils.h"
 
 namespace Analysis
 {
@@ -83,6 +85,27 @@ struct Mc2CommInfo
     std::string groupName;
     std::vector<uint32_t> commStreamIds;  // 由 LoadHostData 将逗号分隔串解析后的展开流
 };
+
+// 解析 comm_stream_ids 的逗号分隔串：跳过空段，非法值告警后忽略。
+inline std::vector<uint32_t> ParseCommStreamIds(const std::string &text)
+{
+    std::vector<uint32_t> ids;
+    for (const auto &item : Utils::Split(text, ","))
+    {
+        if (item.empty())
+        {
+            continue;
+        }
+        uint32_t id = 0;
+        if (Utils::StrToU32(id, item) != ANALYSIS_OK)
+        {
+            WARN("comm_stream_ids contains invalid number: %", item);
+            continue;
+        }
+        ids.emplace_back(id);
+    }
+    return ids;
+}
 }  // namespace Domain
 }  // namespace Analysis
 

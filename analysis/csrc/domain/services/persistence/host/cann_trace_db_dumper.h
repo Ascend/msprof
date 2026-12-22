@@ -50,13 +50,11 @@ class CANNTraceDBDumper
 
    public:
     // 创建时传入host路径。
-    // publishInventory 为是否把落库行同步发布到数据中心（false：仅解析不分析、单测等场景不发布）。
     // publishBuffer 为 CANN trace 三张表（TaskInfo/HostTask/GeFusionOpInfo）的写侧汇聚缓冲：
     // 本类按分析树线程多实例并行落库，同一张表由多个实例各写一部分行，而数据中心要求
     // 同一 (类型, 键) 只有单一生产者，所以各实例只把样本追加到缓冲，由 HostTraceWorker
-    // 在全部落库任务结束后统一注入一次。缓冲为空且 publishInventory 为 true 时退化为实例内直接发布。
-    explicit CANNTraceDBDumper(std::string hostFilePath, bool publishInventory = false,
-                               HostCannTracePublishBufferPtr publishBuffer = nullptr);
+    // 在全部落库任务结束后统一注入一次。
+    explicit CANNTraceDBDumper(std::string hostFilePath, HostCannTracePublishBufferPtr publishBuffer = nullptr);
 
     // 提供DumpData方法，调用后执行落盘操作，成功返回True，失败返回False。
     bool DumpData(TreeAnalyzer analyzer);
@@ -90,7 +88,6 @@ class CANNTraceDBDumper
     const uint32_t poolSize_ = 4;
     std::string hostFilePath_;
     std::atomic<bool> result_;
-    bool publishInventory_ = false;
     HostCannTracePublishBufferPtr publishBuffer_;
 };
 }  // namespace Domain

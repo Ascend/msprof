@@ -21,6 +21,8 @@
 #include <algorithm>
 #include <cmath>
 
+#include "analysis/csrc/domain/services/association/calculator/hccl/include/hccl_calculator.h"
+#include "analysis/csrc/domain/services/association/calculator/hccl/include/kfc_calculator.h"
 #include "analysis/csrc/domain/services/environment/context.h"
 
 namespace Analysis
@@ -35,7 +37,39 @@ const std::string HCCL_OP_REPORT_TABLE = "HcclOpReport";
 const std::string KFC_OP_REPORT_TABLE = "KfcOpReport";
 const std::string HCCL_STATISTIC_DB_NAME = "hccl_single_device.db";
 
+namespace
+{
+template <typename Stat>
+void AppendStatisticRows(OriHcclDataFormat& rows, const std::vector<Stat>& stats)
+{
+    rows.reserve(rows.size() + stats.size());
+    for (const auto& stat : stats)
+    {
+        rows.emplace_back(stat.opType, std::to_string(stat.count), stat.totalTime / 1000.0, stat.min / 1000.0,
+                          stat.avg / 1000.0, stat.max / 1000.0);
+    }
+}
+
+// 数据中心路径：从预取的 inventory 全量统计行里按 deviceId 取（缺失或空返回 false，调用方回退 sqlite 路径）。
+template <typename Stat, typename AllStats>
+bool AppendStatisticsForDevice(OriHcclDataFormat& rows, uint16_t deviceId, const AllStats& all)
+{
+    if (all == nullptr)
+    {
+        return false;
+    }
+    const auto it = all->find(deviceId);
+    if (it == all->end() || it->second == nullptr || it->second->empty())
+    {
+        return false;
+    }
+    AppendStatisticRows(rows, *it->second);
+    return true;
+}
+}  // namespace
+
 HcclStatisticProcessor::HcclStatisticProcessor(const std::string& profPaths) : DataProcessor(profPaths) {}
+// sqlite 路径：单张报表（HcclOpReport / KfcOpReport）回退读库。
 OriHcclDataFormat HcclStatisticProcessor::LoadData(const DBInfo& dbInfo, const std::string& dbPath)
 {
     OriHcclDataFormat oriData;
@@ -118,6 +152,9 @@ bool HcclStatisticProcessor::Process()
     }
     bool flag = true;
     std::vector<HcclStatisticData> res;
+    // 预取一次，避免在设备循环里每个设备都整表加锁复制。
+    const auto hcclAll = dataInventory.GetAll<std::vector<HcclStatistics>>();
+    const auto kfcAll = dataInventory.GetAll<std::vector<KfcOpStatistics>>();
     auto deviceList = File::GetFilesWithPrefix(profPath_, DEVICE_PREFIX);
     for (const auto& devicePath : deviceList)
     {
@@ -127,9 +164,19 @@ bool HcclStatisticProcessor::Process()
             ERROR("the invalid deviceId cannot to be identified.");
             return false;
         }
-        OriHcclDataFormat oriData = LoadReportData(devicePath, HCCL_OP_REPORT_TABLE, flag);
-        auto kfcData = LoadReportData(devicePath, KFC_OP_REPORT_TABLE, flag);
-        oriData.insert(oriData.end(), kfcData.begin(), kfcData.end());
+        OriHcclDataFormat oriData;
+        // HcclStatistics 与 KfcOpStatistics 是两份独立数据（HcclCalculator 总会注入，KfcCalculator 上游缺失时不注入），
+        // 因此按类型分别判断是否回退读库，不能把两者当成一个整体。
+        if (!AppendStatisticsForDevice<HcclStatistics>(oriData, deviceId, hcclAll))
+        {
+            auto hcclData = LoadReportData(devicePath, HCCL_OP_REPORT_TABLE, flag);
+            oriData.insert(oriData.end(), hcclData.begin(), hcclData.end());
+        }
+        if (!AppendStatisticsForDevice<KfcOpStatistics>(oriData, deviceId, kfcAll))
+        {
+            auto kfcData = LoadReportData(devicePath, KFC_OP_REPORT_TABLE, flag);
+            oriData.insert(oriData.end(), kfcData.begin(), kfcData.end());
+        }
         if (oriData.empty())
         {
             INFO("Hccl Statistics original data is empty, skip this device. DBPath is %", devicePath);

@@ -798,32 +798,45 @@ bool SaveDvppData(DBInfo& msprofDB, const std::string& profPath)
     using DvppDataFormat = std::vector<
         std::tuple<uint16_t, double, uint16_t, uint16_t, uint16_t, double, double, double, double, double, double>>;
     (void)profPath;
-    auto dvppData = dataInventory.GetPtr<std::vector<HalDvppData>>();
-    if (dvppData == nullptr)
+    const auto dvppAll = dataInventory.GetAll<std::vector<HalDvppData>>();
+    if (dvppAll == nullptr)
     {
         WARN("DVPP data not exist.");
         return true;
     }
+    size_t total = 0;
+    for (const auto& entry : *dvppAll)
+    {
+        total += entry.second == nullptr ? 0 : entry.second->size();
+    }
     DvppDataFormat res;
-    if (!Reserve(res, dvppData->size()))
+    if (!Reserve(res, total))
     {
         ERROR("Reserve for DVPP data failed.");
         return false;
     }
-    for (const auto& item : *dvppData)
+    for (const auto& entry : *dvppAll)
     {
-        uint16_t dvppId = 0;
-        uint16_t engineType = 0;
-        uint16_t engineId = 0;
-        (void)Utils::StrToU16(dvppId, item.dvppId);
-        (void)Utils::StrToU16(engineType, item.engineType);
-        (void)Utils::StrToU16(engineId, item.engineId);
-        double procUtilization = 0.0;
-        double allUtilization = 0.0;
-        (void)StrToPercentRatio(procUtilization, item.procUtilization);
-        (void)StrToPercentRatio(allUtilization, item.allUtilization);
-        res.emplace_back(static_cast<uint16_t>(item.deviceId), item.timestamp, dvppId, engineType, engineId,
-                         item.procTime, item.lastTime, item.procFrame, item.lastFrame, procUtilization, allUtilization);
+        if (entry.second == nullptr)
+        {
+            continue;
+        }
+        for (const auto& item : *entry.second)
+        {
+            uint16_t dvppId = 0;
+            uint16_t engineType = 0;
+            uint16_t engineId = 0;
+            (void)Utils::StrToU16(dvppId, item.dvppId);
+            (void)Utils::StrToU16(engineType, item.engineType);
+            (void)Utils::StrToU16(engineId, item.engineId);
+            double procUtilization = 0.0;
+            double allUtilization = 0.0;
+            (void)StrToPercentRatio(procUtilization, item.procUtilization);
+            (void)StrToPercentRatio(allUtilization, item.allUtilization);
+            res.emplace_back(static_cast<uint16_t>(item.deviceId), item.timestamp, dvppId, engineType, engineId,
+                             item.procTime, item.lastTime, item.procFrame, item.lastFrame, procUtilization,
+                             allUtilization);
+        }
     }
     return SaveData(res, TABLE_NAME_DVPP, msprofDB);
 }

@@ -98,32 +98,24 @@ MemcpyRecord GenerateMemcpyRecordByTimestamp(MEMCPY_ASYNC_FORMAT &memcpyRecordMa
     return tmpMemcpyRecord;
 }
 
-MemcpyInfoDumper::MemcpyInfoDumper(const std::string &hostPath, bool publishInventory)
-    : BaseDumper<MemcpyInfoDumper>(hostPath, "MemcpyInfo"), publishInventory_(publishInventory)
+MemcpyInfoDumper::MemcpyInfoDumper(const std::string &hostPath) : BaseDumper<MemcpyInfoDumper>(hostPath, "MemcpyInfo")
 {
     MAKE_SHARED0_NO_OPERATION(database_, RuntimeDB);
 }
 
 bool MemcpyInfoDumper::DumpData(const MemcpyInfos &memcpyInfos)
 {
-    pendingSamples_.clear();
-    // 落库逻辑完全复用 BaseDumper::DumpData：建表/INSERT 语句与原有行为不变。
-    if (!BaseDumper<MemcpyInfoDumper>::DumpData(memcpyInfos))
+    std::vector<MemcpyInfoRow> samples;
+    const bool saved = BaseDumper<MemcpyInfoDumper>::DumpData(memcpyInfos, &samples);
+    if (!samples.empty())
     {
-        pendingSamples_.clear();
-        return false;
-    }
-    if (publishInventory_ && !pendingSamples_.empty())
-    {
-        // 发布失败只影响优化效果（读方回退读库），不影响落库结果。
         if (!Infra::DataInventory::GetInstance().Inject(
-                std::make_shared<std::vector<MemcpyInfoRow>>(std::move(pendingSamples_)), Common::HOST_ID))
+                std::make_shared<std::vector<MemcpyInfoRow>>(std::move(samples)), Common::HOST_ID))
         {
-            ERROR("Inject MemcpyInfo samples failed, host data");
+            ERROR("Inject MemcpyInfoRow samples failed, host data");
         }
     }
-    pendingSamples_.clear();
-    return true;
+    return saved;
 }
 
 std::vector<MemcpyAsyncTask> MemcpyInfoDumper::GetMemcpyAsyncTasks()
@@ -156,7 +148,7 @@ std::vector<MemcpyAsyncTask> MemcpyInfoDumper::GetMemcpyAsyncTasks()
     return MemcpyAsyncTasks;
 }
 
-MemcpyInfoData MemcpyInfoDumper::GenerateData(const MemcpyInfos &memcpyInfos)
+MemcpyInfoData MemcpyInfoDumper::GenerateData(const MemcpyInfos &memcpyInfos, std::vector<MemcpyInfoRow> *samples)
 {
     MemcpyInfoData data;
     if (!Utils::Reserve(data, memcpyInfos.size()))
@@ -180,11 +172,22 @@ MemcpyInfoData MemcpyInfoDumper::GenerateData(const MemcpyInfos &memcpyInfos)
         data.emplace_back(UINT32_MAX, UINT16_MAX, UINT32_MAX, UINT32_MAX, UINT16_MAX, UINT64_MAX, UINT16_MAX);
     }
     // 与落库行同源同量、零过滤（含兜底行）：按读方 SQL 列序生成数据中心样本。
-    pendingSamples_.reserve(data.size());
+    if (samples == nullptr)
+    {
+        return data;
+    }
+    (*samples).reserve(data.size());
     for (const auto &row : data)
     {
-        pendingSamples_.push_back(MemcpyInfoRow{std::get<0>(row), std::get<1>(row), std::get<2>(row), std::get<3>(row),
-                                                std::get<4>(row), std::get<5>(row), std::get<6>(row)});
+        uint32_t streamId = 0;
+        uint32_t batchId = 0;
+        uint32_t taskId = 0;
+        uint32_t contextId = 0;
+        uint16_t deviceId = 0;
+        int64_t dataSize = 0;
+        uint16_t memcpyDirection = 0;
+        std::tie(streamId, batchId, taskId, contextId, deviceId, dataSize, memcpyDirection) = row;
+        (*samples).push_back(MemcpyInfoRow{streamId, batchId, taskId, contextId, deviceId, dataSize, memcpyDirection});
     }
     return data;
 }

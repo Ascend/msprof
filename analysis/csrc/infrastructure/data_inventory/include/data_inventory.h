@@ -78,19 +78,7 @@ class DataInventory : public Utils::Singleton<DataInventory>
     template <typename T>
     bool Inject(std::shared_ptr<T>&& ptr, uint16_t deviceId = Common::INVALID_DEVICE_ID)
     {
-        return Store(std::move(ptr), deviceId, false);
-    }
-
-    /**
-     * @brief 不存在才写入；已存在时视为成功（幂等）
-     *
-     * @param ptr 数据实例；必须 `std::move` 传入，所有权同 `Inject` 一并转移
-     * @note 用于多入口并发写同一份数据的场景：首写生效，其余跳过。
-     */
-    template <typename T>
-    bool InjectIfAbsent(std::shared_ptr<T>&& ptr, uint16_t deviceId = Common::INVALID_DEVICE_ID)
-    {
-        return Store(std::move(ptr), deviceId, true);
+        return Store(std::move(ptr), deviceId);
     }
 
     /**
@@ -215,7 +203,7 @@ class DataInventory : public Utils::Singleton<DataInventory>
 
    private:
     template <typename T>
-    bool Store(std::shared_ptr<T>&& ptr, uint16_t deviceId, bool ignoreExisting)
+    bool Store(std::shared_ptr<T>&& ptr, uint16_t deviceId)
     {
         if (ptr == nullptr)
         {
@@ -224,7 +212,7 @@ class DataInventory : public Utils::Singleton<DataInventory>
         std::shared_ptr<CustomType<T>> container;
         MAKE_SHARED0_RETURN_VALUE(container, CustomType<T>, false);
         container->data = std::move(ptr);
-        return InputToData(typeid(T), deviceId, container, ignoreExisting);
+        return InputToData(typeid(T), deviceId, container);
     }
 
     template <typename T>
@@ -244,7 +232,7 @@ class DataInventory : public Utils::Singleton<DataInventory>
         const std::shared_ptr<T> data = Cast<T>(ptr);
         return std::shared_ptr<const T>(data);
     }
-    bool InputToData(std::type_index idx, uint16_t deviceId, BaseTypePtr ptr, bool ignoreExisting);
+    bool InputToData(std::type_index idx, uint16_t deviceId, BaseTypePtr ptr);
     bool ReplaceRaw(std::type_index idx, uint16_t deviceId, BaseTypePtr ptr);
     BaseTypePtr GetRawPtr(std::type_index idx, uint16_t deviceId) const;
 

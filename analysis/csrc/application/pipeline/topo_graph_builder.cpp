@@ -232,7 +232,7 @@ ProcessCreator CreateHost(const TopoBuildContext& context)
             }
             // host 侧落库节点把数据同时发布到本 scope 的数据中心（host 侧键为 HOST_ID），
             // 供后续 export 侧节点避免「写完立即读回中间库」。
-            KernelParserWorker worker(path, true);
+            KernelParserWorker worker(path);
             return worker.Run(false) == ANALYSIS_OK;
         });
 }

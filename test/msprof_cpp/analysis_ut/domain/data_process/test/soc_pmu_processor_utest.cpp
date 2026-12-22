@@ -17,11 +17,13 @@
 #include <gtest/gtest.h>
 
 #include <cstdint>
+#include <memory>
 #include <string>
 #include <tuple>
 #include <vector>
 
 #include "analysis/csrc/domain/data_process/system/soc_pmu_processor.h"
+#include "analysis/csrc/domain/entities/hal/include/hal_soc_pmu.h"
 #include "analysis/csrc/infrastructure/db/include/database.h"
 #include "analysis/csrc/infrastructure/db/include/db_runner.h"
 #include "analysis/csrc/infrastructure/utils/file.h"
@@ -179,6 +181,48 @@ TEST_F(SocPmuProcessorUTest, InvalidSummarySchemaFailsWithoutInjectingData)
     inventory.Reset();
     EXPECT_FALSE(processor.Run(Application::PROCESSOR_NAME_SOC_PMU));
     EXPECT_EQ(nullptr, inventory.GetPtr<std::vector<SocPmuSummaryData>>());
+}
+
+// inventory 命中（SocPmuSummaryRow）与 DB 回退路径产出的 summary 行应一致。
+TEST_F(SocPmuProcessorUTest, InventoryHitMatchesDbPath)
+{
+    ASSERT_TRUE(WriteSummary("device_0", {{11, WIDE_TASK_ID, 0.8, 0.2}, {3, 4, 0.0, 0.0}}));
+    const std::vector<std::vector<std::string>> expected{{"11", "4045620583", "0.8", "0.2"}, {"3", "4", "0", "0"}};
+    SocPmuProcessor processor(root);
+    Infra::DataInventory& inventory = Infra::DataInventory::GetInstance();
+    inventory.Reset();
+    ASSERT_TRUE(processor.Run(Application::PROCESSOR_NAME_SOC_PMU));
+    const auto dbData = inventory.GetPtr<std::vector<SocPmuSummaryData>>();
+    ASSERT_NE(dbData, nullptr);
+    ASSERT_EQ(dbData->size(), 1U);
+    EXPECT_EQ(expected, dbData->front().rows);
+    EXPECT_FALSE(dbData->front().hasOpName);
+
+    inventory.Reset();
+    auto rows = std::make_shared<std::vector<SocPmuSummaryRow>>();
+    SocPmuSummaryRow first;
+    first.taskType = 0;
+    first.streamId = 11;
+    first.taskId = WIDE_TASK_ID;
+    first.hitRate = 0.8;
+    first.missRate = 0.2;
+    rows->push_back(first);
+    SocPmuSummaryRow second;
+    second.taskType = 0;
+    second.streamId = 3;
+    second.taskId = 4;
+    second.hitRate = 0.0;
+    second.missRate = 0.0;
+    rows->push_back(second);
+    ASSERT_TRUE(inventory.Inject(std::move(rows), 0));
+
+    ASSERT_TRUE(processor.Run(Application::PROCESSOR_NAME_SOC_PMU));
+    const auto invData = inventory.GetPtr<std::vector<SocPmuSummaryData>>();
+    ASSERT_NE(invData, nullptr);
+    ASSERT_EQ(invData->size(), 1U);
+    EXPECT_EQ(invData->front().deviceId, dbData->front().deviceId);
+    EXPECT_EQ(invData->front().hasOpName, dbData->front().hasOpName);
+    EXPECT_EQ(invData->front().rows, expected);
 }
 }  // namespace
 }  // namespace Domain

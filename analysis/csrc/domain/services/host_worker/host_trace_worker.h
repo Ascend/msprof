@@ -48,12 +48,7 @@ class HostTraceWorker
 
    public:
     // hostPath为采集侧落盘host二进制数据路径
-    // publishInventory为是否把落库数据同时发布到数据中心：挂载在拓扑节点上时传 true，
-    // 仅解析（如 Python 侧 init parse）或单测场景传 false，退化为只落库。
-    explicit HostTraceWorker(const std::string &hostPath, bool publishInventory = false)
-        : hostPath_(hostPath), publishInventory_(publishInventory)
-    {
-    }
+    explicit HostTraceWorker(const std::string &hostPath) : hostPath_(hostPath) {}
     // 启动整个流程
     bool Run();
 
@@ -98,7 +93,6 @@ class HostTraceWorker
     std::vector<std::pair<uint32_t, std::shared_ptr<TreeNode>>> treeNodes_;
     std::set<uint32_t> threadIds_;
     std::string hostPath_;
-    bool publishInventory_ = false;
     CANNWarehouses cannWarehouses_;
     HostCannTracePublishBufferPtr cannTracePublishBuffer_;
 };

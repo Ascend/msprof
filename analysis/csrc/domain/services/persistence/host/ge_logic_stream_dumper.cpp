@@ -51,41 +51,43 @@ bool FormatLogicStreamInfo(const std::vector<std::shared_ptr<ParserAdditionalInf
     return true;
 }
 
-GeLogicStreamDumper::GeLogicStreamDumper(const std::string &hostPath, bool publishInventory)
-    : BaseDumper<GeLogicStreamDumper>(hostPath, "GeLogicStreamInfo"), publishInventory_(publishInventory)
+GeLogicStreamDumper::GeLogicStreamDumper(const std::string &hostPath)
+    : BaseDumper<GeLogicStreamDumper>(hostPath, "GeLogicStreamInfo")
 {
     MAKE_SHARED0_NO_OPERATION(database_, GeLogicStreamDB);
 }
 
 bool GeLogicStreamDumper::DumpData(const GeLogicStreamRows &rows)
 {
-    pendingSamples_.clear();
-    // 落库逻辑完全复用 BaseDumper::DumpData：建表/INSERT 语句与原有行为不变。
-    if (!BaseDumper<GeLogicStreamDumper>::DumpData(rows))
-    {
-        pendingSamples_.clear();
-        return false;
-    }
-    if (publishInventory_ && !pendingSamples_.empty())
+    StreamMap samples;
+    const bool saved = BaseDumper<GeLogicStreamDumper>::DumpData(rows, &samples);
+    if (!samples.empty())
     {
         // 发布失败只影响优化效果（读方回退读库），不影响落库结果。
-        if (!Infra::DataInventory::GetInstance().Inject(
-                std::make_shared<std::vector<HostGeLogicStreamRow>>(std::move(pendingSamples_)), Common::HOST_ID))
+        if (!Infra::DataInventory::GetInstance().Inject(std::make_shared<StreamMap>(std::move(samples)),
+                                                        Common::HOST_ID))
         {
-            ERROR("Inject GeLogicStreamInfo samples failed, host data");
+            ERROR("Inject StreamMap failed, host data");
         }
     }
-    pendingSamples_.clear();
-    return true;
+    return saved;
 }
 
-GeLogicStreamRows GeLogicStreamDumper::GenerateData(const GeLogicStreamRows &rows)
+GeLogicStreamRows GeLogicStreamDumper::GenerateData(const GeLogicStreamRows &rows, StreamMap *samples)
 {
-    // 与落库行同源同量、零过滤：按读方 SQL 列序（physic_stream, logic_stream）生成数据中心样本。
-    pendingSamples_.reserve(rows.size());
-    for (const auto &row : rows)
+    // 与落库行同源同量、零过滤：在 samples 里组装 StreamMap（同一 physic_stream 先出现者生效）。
+    if (samples != nullptr)
     {
-        pendingSamples_.push_back(HostGeLogicStreamRow{std::get<0>(row), std::get<1>(row)});
+        for (const auto &row : rows)
+        {
+            uint32_t physicStream = 0;
+            uint32_t logicStream = 0;
+            std::tie(physicStream, logicStream) = row;
+            if (samples->find(physicStream) == samples->end())
+            {
+                (*samples)[physicStream] = logicStream;
+            }
+        }
     }
     return rows;
 }

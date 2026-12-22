@@ -38,18 +38,12 @@ bool FormatLogicStreamInfo(const std::vector<std::shared_ptr<ParserAdditionalInf
 class GeLogicStreamDumper : public BaseDumper<GeLogicStreamDumper>
 {
    public:
-    // publishInventory 为是否把落库行同步发布到数据中心（false：仅解析不分析、单测等场景不发布）；
     // ge_logic_stream_info.db GeLogicStreamInfo 是 host 全局数据，发布键固定为 Common::HOST_ID。
-    explicit GeLogicStreamDumper(const std::string &hostPath, bool publishInventory = false);
+    explicit GeLogicStreamDumper(const std::string &hostPath);
 
-    // 落库（建表/INSERT 语句与 BaseDumper 完全一致）并在落库成功后把同一批行发布到数据中心。
     bool DumpData(const GeLogicStreamRows &rows);
-    GeLogicStreamRows GenerateData(const GeLogicStreamRows &rows);
-
-   private:
-    bool publishInventory_ = false;
-    // GenerateData 与落库行同源同量生成的样本，落库成功后由 DumpData 发布并清空。
-    std::vector<HostGeLogicStreamRow> pendingSamples_;
+    // 生成落库行；samples != nullptr 时同时组装 StreamMap（physic_stream => logic_stream，先出现者生效）。
+    GeLogicStreamRows GenerateData(const GeLogicStreamRows &rows, StreamMap *samples = nullptr);
 };
 }  // namespace Domain
 }  // namespace Analysis

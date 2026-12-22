@@ -193,6 +193,7 @@ TEST_F(ChipTransV6AssemblerUTest, ShouldExportTimelineFromV6PcieData)
 
     TopoBuildContext context;
     context.scopeContexts["export"] = std::make_shared<Analysis::Infra::Context>();
+    context.scopeContexts["host"] = std::make_shared<Analysis::Infra::Context>();
     Analysis::Infra::DataInventory::GetInstance().Reset();
     std::vector<TopoNodeId> roots;
     Analysis::Infra::RuntimeProcessCollection graph;

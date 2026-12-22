@@ -37,18 +37,13 @@ using HashDataMap = std::unordered_map<uint64_t, std::string>;
 class HashDBDumper final : public BaseDumper<HashDBDumper>
 {
    public:
-    // publishInventory 为是否把落库行同步发布到数据中心（false：仅解析不分析、单测等场景不发布）；
     // ge_hash.db GeHashInfo 是 host 全局数据，发布键固定为 Common::HOST_ID。
-    explicit HashDBDumper(const std::string& hostFilePath, bool publishInventory = false);
+    explicit HashDBDumper(const std::string& hostFilePath);
 
-    // 落库（建表/INSERT 语句与 BaseDumper 完全一致）并在落库成功后把同一批行发布到数据中心。
     bool DumpData(const HashDataMap& hashData);
-    std::vector<std::tuple<std::string, std::string>> GenerateData(const HashDataMap& hashData);
-
-   private:
-    bool publishInventory_ = false;
-    // GenerateData 与落库行同源同量生成的样本，落库成功后由 DumpData 发布并清空。
-    std::vector<HostGeHashRow> pendingSamples_;
+    // 生成落库行；samples != nullptr 时同时组装 GeHashMap（hash_key => hash_value，后者覆盖前者）。
+    std::vector<std::tuple<std::string, std::string>> GenerateData(const HashDataMap& hashData,
+                                                                   GeHashMap* samples = nullptr);
 };
 }  // namespace Domain
 }  // namespace Analysis

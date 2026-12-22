@@ -104,7 +104,7 @@ std::string FormatOpStateText(const std::string &opState)
     return "";
 }
 
-// publishInventory 为 true 且没有写侧汇聚缓冲时（单实例/单测），直接以 Common::HOST_ID 注入数据中心；
+// 没有写侧汇聚缓冲时（单实例/单测），直接以 Common::HOST_ID 注入数据中心；
 // 发布失败只影响优化效果（读方回退读库），不影响落库结果。
 template <typename SampleType>
 void InjectHostSamples(std::vector<SampleType> &samples, const char *tableName)
@@ -261,12 +261,8 @@ void AddHcclOpDumpData(HCCLOpsDumpData &data, const std::shared_ptr<Analysis::Do
                       opType, connectionId, kfcConnectionIds, relay, retry, dataType, algType, count, groupName);
 }
 }  // namespace
-CANNTraceDBDumper::CANNTraceDBDumper(std::string hostFilePath, bool publishInventory,
-                                     HostCannTracePublishBufferPtr publishBuffer)
-    : hostFilePath_(std::move(hostFilePath)),
-      result_(true),
-      publishInventory_(publishInventory),
-      publishBuffer_(std::move(publishBuffer))
+CANNTraceDBDumper::CANNTraceDBDumper(std::string hostFilePath, HostCannTracePublishBufferPtr publishBuffer)
+    : hostFilePath_(std::move(hostFilePath)), result_(true), publishBuffer_(std::move(publishBuffer))
 {
 }
 
@@ -397,7 +393,6 @@ void CANNTraceDBDumper::DumpHostTasks(const HostTasks &hostTasks)
     // 落库成功后把同一批行写数据中心（零过滤）：读方 HostTaskProcessor 走
     // LoadHostData::ReadHostRuntimeFromDB，读库列序为 stream_id, request_id, batch_id, task_id,
     // context_ids, model_id, task_type, kernel_name, connection_id, device_id，这里按该列序平移。
-    if (publishInventory_ || publishBuffer_ != nullptr)
     {
         std::vector<HostRuntimeTaskRow> samples;
         if (!Utils::Reserve(samples, data.size()))
@@ -461,7 +456,6 @@ void CANNTraceDBDumper::DumpOpDesc(const HostTasks &computeTasks)
     }
     // 落库成功后把同一批行写数据中心（零过滤）：按读方 SQL 的列序组织，
     // 并把 op_state 的 CASE 表达式结果直接落到样本里（写方与中间库两侧语义一致）。
-    if (publishInventory_ || publishBuffer_ != nullptr)
     {
         std::vector<HostGeTaskInfoRow> samples;
         if (!Utils::Reserve(samples, data.size()))
@@ -829,7 +823,6 @@ void CANNTraceDBDumper::DumpGeFusionOps(const GeFusionOpInfos &geFusionOps)
         return;
     }
     // 落库成功后把同一批行写数据中心（零过滤）：内存列按读方 SQL 的 /1024.0 复现为 KB 文本。
-    if (publishInventory_ || publishBuffer_ != nullptr)
     {
         std::vector<HostGeFusionOpRow> samples;
         if (!Utils::Reserve(samples, data.size()))

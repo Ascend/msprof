@@ -22,11 +22,13 @@
 #include <map>
 #include <set>
 #include <string>
+#include <tuple>
 #include <utility>
 #include <vector>
 
 #include "analysis/csrc/domain/services/environment/context.h"
 #include "analysis/csrc/infrastructure/data_inventory/include/data_inventory.h"
+#include "analysis/csrc/infrastructure/dfx/error_code.h"
 #include "analysis/csrc/infrastructure/utils/utils.h"
 
 namespace Analysis
@@ -53,36 +55,34 @@ std::string FormatCommStreamIds(const ParserMc2CommInfo &payload)
 }
 }  // namespace
 
-Mc2CommInfoDumper::Mc2CommInfoDumper(const std::string &hostPath, CaptureStreamInfoData captureData,
-                                     bool publishInventory)
-    : BaseDumper<Mc2CommInfoDumper>(hostPath, "Mc2CommInfo"),
-      captureData_(std::move(captureData)),
-      hostPath_(hostPath),
-      publishInventory_(publishInventory)
+Mc2CommInfoDumper::Mc2CommInfoDumper(const std::string &hostPath, CaptureStreamInfoData captureData)
+    : BaseDumper<Mc2CommInfoDumper>(hostPath, "Mc2CommInfo"), captureData_(std::move(captureData)), hostPath_(hostPath)
 {
     MAKE_SHARED0_NO_OPERATION(database_, Mc2CommInfoDB);
 }
 
 bool Mc2CommInfoDumper::DumpData(const Mc2RawData &mc2Data)
 {
-    pendingSamples_.clear();
-    // 落库逻辑完全复用 BaseDumper::DumpData：建表/INSERT 语句与原有行为不变。
-    if (!BaseDumper<Mc2CommInfoDumper>::DumpData(mc2Data))
-    {
-        pendingSamples_.clear();
-        return false;
-    }
-    if (publishInventory_ && !pendingSamples_.empty())
+    Mc2CommInfoSamples samples;
+    const bool saved = BaseDumper<Mc2CommInfoDumper>::DumpData(mc2Data, &samples);
+    if (!samples.rows.empty())
     {
         // 发布失败只影响优化效果（读方回退读库），不影响落库结果。
         if (!Infra::DataInventory::GetInstance().Inject(
-                std::make_shared<std::vector<Mc2CommInfoRow>>(std::move(pendingSamples_)), Common::HOST_ID))
+                std::make_shared<std::vector<Mc2CommInfoRow>>(std::move(samples.rows)), Common::HOST_ID))
         {
             ERROR("Inject Mc2CommInfo samples failed, host data");
         }
     }
-    pendingSamples_.clear();
-    return true;
+    if (!samples.commInfo.empty())
+    {
+        if (!Infra::DataInventory::GetInstance().Inject(
+                std::make_shared<std::vector<Mc2CommInfo>>(std::move(samples.commInfo)), Common::HOST_ID))
+        {
+            ERROR("Inject Mc2CommInfo full samples failed, host data");
+        }
+    }
+    return saved;
 }
 
 // 适配15 16 level0 device无streamId场景
@@ -96,9 +96,8 @@ bool Mc2CommInfoDumper::NeedMapInvalidStreamId() const
     return ctx.IsLevel0(Utils::File::PathJoin({hostPath_, ".."}));
 }
 
-Mc2CommInfoData Mc2CommInfoDumper::GenerateData(const Mc2RawData &mc2Data)
+Mc2CommInfoData Mc2CommInfoDumper::GenerateData(const Mc2RawData &mc2Data, Mc2CommInfoSamples *samples)
 {
-    pendingSamples_.clear();
     std::map<uint32_t, std::set<uint32_t>> captureStreamMap;
     for (const auto &capture : captureData_)
     {
@@ -190,10 +189,26 @@ Mc2CommInfoData Mc2CommInfoDumper::GenerateData(const Mc2RawData &mc2Data)
               MSPROF_COMM_STREAM_MAX_NUM);
     }
     // 与落库行同源同量、零过滤：按读方 SQL 列序（aicpu_kfc_stream_id, comm_stream_ids）生成数据中心样本。
-    pendingSamples_.reserve(output.size());
-    for (const auto &row : output)
+    if (samples != nullptr)
     {
-        pendingSamples_.push_back(Mc2CommInfoRow{std::get<4>(row), std::get<5>(row)});
+        samples->rows.reserve(output.size());
+        samples->commInfo.reserve(output.size());
+        for (const auto &row : output)
+        {
+            std::string groupName;
+            uint32_t rankSize = 0;
+            uint32_t aicpuKfcStreamId = 0;
+            std::string commStreamIds;
+            std::tie(groupName, rankSize, std::ignore, std::ignore, aicpuKfcStreamId, commStreamIds) = row;
+
+            samples->rows.push_back(Mc2CommInfoRow{aicpuKfcStreamId, commStreamIds});
+            Mc2CommInfo info;
+            info.groupName = groupName;
+            info.rankSize = static_cast<int64_t>(rankSize);
+            info.aicpuKfcStreamId = aicpuKfcStreamId;
+            info.commStreamIds = ParseCommStreamIds(commStreamIds);
+            samples->commInfo.push_back(std::move(info));
+        }
     }
     return output;
 }

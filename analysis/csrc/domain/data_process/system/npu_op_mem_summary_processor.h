@@ -58,6 +58,10 @@ class NpuOpMemSummaryProcessor : public DataProcessor
         std::tuple<std::string, int64_t, double, double, uint64_t, uint64_t, uint64_t, uint64_t, std::string>>;
 
     bool Process() override;
+    // 数据中心路径：命中返回 true（oriData 可能为空 → 调用方按空数据跳过）。
+    bool LoadFromInventory(OriDataFormat &oriData) const;
+    // sqlite 路径（过渡期保留，后续清理时整组删除）。
+    bool LoadFromDb(std::string dbPath, OriDataFormat &oriData) const;
     static OriDataFormat LoadData(const DBInfo &npuOpMemDB);
     std::vector<NpuOpMemSummaryData> FormatData(const OriDataFormat &oriData, const Utils::ProfTimeRecord &timeRecord,
                                                 const Utils::SyscntConversionParams &params) const;

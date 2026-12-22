@@ -25,7 +25,7 @@ namespace Analysis
 namespace Infra
 {
 
-bool DataInventory::InputToData(std::type_index idx, uint16_t deviceId, BaseTypePtr ptr, bool ignoreExisting)
+bool DataInventory::InputToData(std::type_index idx, uint16_t deviceId, BaseTypePtr ptr)
 {
     if (ptr == nullptr)
     {
@@ -37,11 +37,8 @@ bool DataInventory::InputToData(std::type_index idx, uint16_t deviceId, BaseType
     auto ret = data_.emplace(std::make_pair(idx, deviceId), ptr);
     if (!ret.second)
     {
-        if (!ignoreExisting)
-        {
-            WARN("duplicated data type: %, deviceId: %", idx.name(), static_cast<uint32_t>(deviceId));
-        }
-        return ignoreExisting;
+        WARN("duplicated data type: %, deviceId: %", idx.name(), static_cast<uint32_t>(deviceId));
+        return false;
     }
     return true;
 }

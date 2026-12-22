@@ -154,16 +154,6 @@ TEST_F(DataInventoryUTest, ShouldRejectDuplicatedTypeAndDevice)
     EXPECT_EQ(*device0, 100);  // 首写值保持不变
 }
 
-TEST_F(DataInventoryUTest, ShouldKeepFirstValueWhenInjectIfAbsent)
-{
-    ASSERT_TRUE(dataInventory_.InjectIfAbsent(std::make_shared<int>(100), 0));  // 测试数据100
-    EXPECT_TRUE(dataInventory_.InjectIfAbsent(std::make_shared<int>(200), 0));  // 已存在视为成功
-
-    auto device0 = dataInventory_.GetPtr<int>(0);
-    ASSERT_TRUE(device0);
-    EXPECT_EQ(*device0, 100);  // 首写生效
-}
-
 TEST_F(DataInventoryUTest, ShouldReturnAllDevicesInOrder)
 {
     auto device0 = std::make_shared<std::vector<int>>();
@@ -296,35 +286,4 @@ TEST_F(DataInventoryUTest, ShouldCloneBeforeModifySharedData)
     auto stored = dataInventory_.GetPtr<std::vector<int>>(0);
     ASSERT_TRUE(stored);
     EXPECT_EQ(stored->size(), 3ul);
-}
-
-TEST_F(DataInventoryUTest, ShouldKeepSingleWinnerUnderConcurrentInjectIfAbsent)
-{
-    constexpr int kThreads = 8;  // 并发线程数
-    std::atomic<int> successCount{0};
-    std::vector<std::thread> workers;
-    workers.reserve(kThreads);
-    for (int i = 0; i < kThreads; ++i)
-    {
-        workers.emplace_back(
-            [this, i, &successCount]()
-            {
-                if (dataInventory_.InjectIfAbsent(std::make_shared<int>(i), 0))
-                {
-                    ++successCount;
-                }
-            });
-    }
-    for (auto &worker : workers)
-    {
-        worker.join();
-    }
-
-    // 幂等语义：每个调用都视为成功，但同一 (type, deviceId) 只保留首写者
-    EXPECT_EQ(successCount.load(), kThreads);
-    EXPECT_EQ(dataInventory_.Size(), 1ul);
-    auto stored = dataInventory_.GetPtr<int>(0);
-    ASSERT_TRUE(stored);
-    EXPECT_GE(*stored, 0);
-    EXPECT_LT(*stored, kThreads);  // 存下来的必须是某个线程写入的值，没有被并发写坏
 }

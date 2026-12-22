@@ -113,6 +113,34 @@ struct NpuOpMemRawRow
     std::string deviceType;
 };
 
+// task_memory.db NpuOpMem，读方 SQL：
+// SELECT name, size, allocation_time, duration, allocation_total_allocated, allocation_total_reserved,
+//        release_total_allocated, release_total_reserved, device_type FROM NpuOpMem
+// 与 NpuOpMemRawRow 同构：只发布读方 SQL 需要的列（跳过 operator_id / release_time 等未读列）。
+struct NpuOpMemLifecycleRow
+{
+    std::string name;
+    int64_t size;
+    uint64_t allocationTime;
+    int64_t duration;
+    uint64_t allocationTotalAllocated;
+    uint64_t allocationTotalReserved;
+    uint64_t releaseTotalAllocated;
+    uint64_t releaseTotalReserved;
+    std::string deviceType;
+};
+
+// task_memory.db NpuOpMemRec，读方 SQL：
+// SELECT component, timestamp, total_allocate_memory, total_reserve_memory, device_type FROM NpuOpMemRec
+struct NpuOpMemRecordRow
+{
+    std::string component;
+    uint64_t timestamp;
+    uint64_t totalAllocateMemory;
+    uint64_t totalReserveMemory;
+    std::string deviceType;
+};
+
 // runtime.db HostTask 表，读方（HostTaskProcessor 经 LoadHostData::ReadHostRuntimeFromDB）SQL：
 // SELECT stream_id, request_id, batch_id, task_id, context_ids, model_id, task_type, kernel_name,
 // connection_id, device_id FROM HostTask

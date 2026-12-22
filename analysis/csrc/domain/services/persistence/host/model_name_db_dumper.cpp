@@ -30,35 +30,28 @@ namespace Analysis
 namespace Domain
 {
 using HashData = Analysis::Domain::Host::Cann::HashData;
-ModelNameDBDumper::ModelNameDBDumper(const std::string &hostFilePath, bool publishInventory)
-    : BaseDumper<ModelNameDBDumper>(hostFilePath, "ModelName"), publishInventory_(publishInventory)
+ModelNameDBDumper::ModelNameDBDumper(const std::string &hostFilePath)
+    : BaseDumper<ModelNameDBDumper>(hostFilePath, "ModelName")
 {
     MAKE_SHARED0_NO_OPERATION(database_, GeModelInfoDB);
 }
 
 bool ModelNameDBDumper::DumpData(const GraphIdMaps &graphIdMaps)
 {
-    pendingSamples_.clear();
-    // 落库逻辑完全复用 BaseDumper::DumpData：建表/INSERT 语句与原有行为不变。
-    if (!BaseDumper<ModelNameDBDumper>::DumpData(graphIdMaps))
+    std::vector<HostGeModelNameRow> samples;
+    const bool saved = BaseDumper<ModelNameDBDumper>::DumpData(graphIdMaps, &samples);
+    if (!samples.empty())
     {
-        pendingSamples_.clear();
-        return false;
-    }
-    if (publishInventory_ && !pendingSamples_.empty())
-    {
-        // 发布失败只影响优化效果（读方回退读库），不影响落库结果。
         if (!Infra::DataInventory::GetInstance().Inject(
-                std::make_shared<std::vector<HostGeModelNameRow>>(std::move(pendingSamples_)), Common::HOST_ID))
+                std::make_shared<std::vector<HostGeModelNameRow>>(std::move(samples)), Common::HOST_ID))
         {
-            ERROR("Inject ModelName samples failed, host data");
+            ERROR("Inject HostGeModelNameRow samples failed, host data");
         }
     }
-    pendingSamples_.clear();
-    return true;
+    return saved;
 }
 
-ModelNameData ModelNameDBDumper::GenerateData(const GraphIdMaps &graphIdMaps)
+ModelNameData ModelNameDBDumper::GenerateData(const GraphIdMaps &graphIdMaps, std::vector<HostGeModelNameRow> *samples)
 {
     ModelNameData data;
     if (Utils::Reserve(data, graphIdMaps.size()))
@@ -73,15 +66,21 @@ ModelNameData ModelNameDBDumper::GenerateData(const GraphIdMaps &graphIdMaps)
     }
     // 与落库行同源同量、零过滤：按读方 SQL 列序生成数据中心样本
     // （中间库按 uint32 绑定，读方按 uint64 读取，这里保持 uint64）。
-    pendingSamples_.clear();
-    if (!Utils::Reserve(pendingSamples_, data.size()))
+    if (samples == nullptr)
+    {
+        return data;
+    }
+    if (!Utils::Reserve((*samples), data.size()))
     {
         ERROR("Reserve for ModelName samples failed.");
         return data;
     }
     for (const auto &row : data)
     {
-        pendingSamples_.push_back({static_cast<uint64_t>(std::get<0>(row)), std::get<1>(row)});
+        uint32_t modelId = 0;
+        std::string modelName;
+        std::tie(modelId, modelName) = row;
+        (*samples).push_back({static_cast<uint64_t>(modelId), modelName});
     }
     return data;
 }

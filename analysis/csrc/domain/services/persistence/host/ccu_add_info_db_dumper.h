@@ -30,18 +30,13 @@ namespace Domain
 class CCUAddInfoDBDumper final
 {
    public:
-    // publishInventory 为是否把落库行同步发布到数据中心（false：仅解析不分析、单测等场景不发布）；
     // host 侧 CCU 附加信息整个 profile 只有一份，发布键固定为 Common::HOST_ID。
-    explicit CCUAddInfoDBDumper(std::string hostPath, bool publishInventory = false)
-        : hostPath_(std::move(hostPath)), publishInventory_(publishInventory)
-    {
-    }
+    explicit CCUAddInfoDBDumper(std::string hostPath) : hostPath_(std::move(hostPath)) {}
 
     bool DumpData(const Host::Cann::CCUInfoData& data) const;
 
    private:
     std::string hostPath_;
-    bool publishInventory_ = false;
 };
 
 }  // namespace Domain

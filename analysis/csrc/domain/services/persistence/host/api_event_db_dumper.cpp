@@ -39,35 +39,29 @@ using HashData = Analysis::Domain::Host::Cann::HashData;
 using TypeData = Analysis::Domain::Host::Cann::TypeData;
 const std::string GE_STEP_INFO_API_TYPE = "step_info";
 
-ApiEventDBDumper::ApiEventDBDumper(const std::string &hostFilePath, bool publishInventory)
-    : BaseDumper<ApiEventDBDumper>(hostFilePath, "ApiData"), publishInventory_(publishInventory)
+ApiEventDBDumper::ApiEventDBDumper(const std::string &hostFilePath)
+    : BaseDumper<ApiEventDBDumper>(hostFilePath, "ApiData")
 {
     MAKE_SHARED0_NO_OPERATION(database_, ApiEventDB);
 }
 
 bool ApiEventDBDumper::DumpData(const ApiData &apiTraces)
 {
-    pendingSamples_.clear();
-    // 落库逻辑完全复用 BaseDumper::DumpData：建表/INSERT 语句与原有行为不变。
-    if (!BaseDumper<ApiEventDBDumper>::DumpData(apiTraces))
-    {
-        pendingSamples_.clear();
-        return false;
-    }
-    if (publishInventory_ && !pendingSamples_.empty())
+    std::vector<HostApiEventRow> samples;
+    const bool saved = BaseDumper<ApiEventDBDumper>::DumpData(apiTraces, &samples);
+    if (!samples.empty())
     {
         // 发布失败只影响优化效果（读方回退读库），不影响落库结果。
         if (!Infra::DataInventory::GetInstance().Inject(
-                std::make_shared<std::vector<HostApiEventRow>>(std::move(pendingSamples_)), Common::HOST_ID))
+                std::make_shared<std::vector<HostApiEventRow>>(std::move(samples)), Common::HOST_ID))
         {
             ERROR("Inject ApiData samples failed, host data");
         }
     }
-    pendingSamples_.clear();
-    return true;
+    return saved;
 }
 
-EventData ApiEventDBDumper::GenerateData(const ApiData &apiTraces)
+EventData ApiEventDBDumper::GenerateData(const ApiData &apiTraces, std::vector<HostApiEventRow> *samples)
 {
     EventData data;
     if (!Utils::Reserve(data, apiTraces.size()))
@@ -114,18 +108,25 @@ EventData ApiEventDBDumper::GenerateData(const ApiData &apiTraces)
                           trace->threadId, itemId, trace->beginTime, trace->endTime, traceEvent->id, traceEvent->key);
     }
     // 与落库行同源同量、零过滤：按读方 SQL 列序生成数据中心样本（GenerateData 已剔除的行不会落库）。
-    pendingSamples_.clear();
-    if (!Utils::Reserve(pendingSamples_, data.size()))
+    if (samples != nullptr)
     {
-        ERROR("Reserve for ApiData samples failed.");
-        return data;
-    }
-    for (const auto &row : data)
-    {
-        // 列序与读方 SQL 一致：struct_type, id, level, thread_id, item_id, start, end, connection_id, key
-        pendingSamples_.push_back({std::get<0>(row), std::get<1>(row), std::get<2>(row), std::get<3>(row),
-                                   std::get<4>(row), std::get<5>(row), std::get<6>(row),
-                                   static_cast<uint64_t>(std::get<7>(row)), std::get<8>(row)});
+        samples->reserve(data.size());
+        for (const auto &row : data)
+        {
+            // 列序与读方 SQL 一致：struct_type, id, level, thread_id, item_id, start, end, connection_id, key
+            std::string structType;
+            std::string id;
+            std::string level;
+            uint32_t threadId = 0;
+            std::string itemId;
+            uint64_t startTime = 0;
+            uint64_t endTime = 0;
+            uint32_t connectionId = 0;
+            uint64_t key = 0;
+            std::tie(structType, id, level, threadId, itemId, startTime, endTime, connectionId, key) = row;
+            samples->push_back({structType, id, level, threadId, itemId, startTime, endTime,
+                                static_cast<uint64_t>(connectionId), key});
+        }
     }
     return data;
 }

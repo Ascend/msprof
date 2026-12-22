@@ -187,7 +187,7 @@ class KfcCalculator : public HcclCalculator
     const std::vector<KfcOpStatistics>& GetMc2OpReportData() const { return mc2OpReportData_; }
 
    private:
-    uint32_t ProcessEntry(const Context& context) override;
+    uint32_t ProcessEntry(const Infra::Context& context) override;
 
     // 上游数据组装（对齐 Python get_kfc_op_data / get_kfc_info_with_task_by_stream_ids /
     // get_ascend_task_with_kfc_defaults / get_mc2_comm_info_data / get_aicpu_master_stream_hccl_task）

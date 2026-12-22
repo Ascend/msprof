@@ -91,9 +91,13 @@
 #include "analysis/csrc/domain/entities/hal/include/hal_npu_module_mem.h"
 #include "analysis/csrc/domain/entities/hal/include/hal_pmu.h"
 #include "analysis/csrc/domain/entities/hal/include/hal_qos.h"
+#include "analysis/csrc/domain/entities/hal/include/hal_soc_pmu.h"
 #include "analysis/csrc/domain/entities/hal/include/hal_trace.h"
 #include "analysis/csrc/domain/entities/hal/include/hal_ub.h"
 #include "analysis/csrc/domain/entities/viewer_data/system/include/dvpp_data.h"
+#include "analysis/csrc/domain/services/association/calculator/hccl/include/hccl_calculator.h"
+#include "analysis/csrc/domain/services/association/calculator/hccl/include/kfc_calculator.h"
+#include "analysis/csrc/domain/services/calculator/l2_cache/l2_cache_task_calculator.h"
 
 using namespace Analysis::Common;
 
@@ -109,11 +113,11 @@ namespace Domain
     REGISTER_PROCESSOR(Processor, Name, Mandatory, Dependencies);                   \
     REGISTER_TOPO_NODE_DEPENDENT_DATA(TOPO_NODE(DATA_PROCESSING, Name), __VA_ARGS__)
 
-REGISTER_PROCESSOR(HashInitProcessor, PROCESSOR_NAME_HASH, true, TOPO_DEPS());
-// hash_init 优先消费 host dumper 发布的样本（GeHashInfo / GeLogicStreamInfo 行数据），
-// 缺失时才回退读中间库；此处声明以保住样本不被 ReleaseUnused 提前释放。
-REGISTER_TOPO_NODE_DEPENDENT_DATA(TOPO_NODE(DATA_PROCESSING, PROCESSOR_NAME_HASH), std::vector<HostGeHashRow>,
-                                  std::vector<HostGeLogicStreamRow>);
+// host 全局数据（GeHashMap / StreamMap）已由 HOST 阶段的 LoadHostGlobalData 单例节点统一加载并注册；
+// HASH_INIT 节点等待该节点，作为下游依赖锚点保留（不再自行加载/注册）。
+// 它要校验这两类数据的存在性，因此必须把它们声明为依赖数据（否则 LoadHostGlobalData 跑完就被当作无用数据回收）。
+REGISTER_PROCESSOR_WITH_DATA(HashInitProcessor, PROCESSOR_NAME_HASH, true,
+                             TOPO_DEPS(TOPO_NODE(HOST_PROCESSING, "LoadHostGlobalData")), GeHashMap, StreamMap);
 
 REGISTER_PROCESSOR_WITH_DATA(ApiProcessor, PROCESSOR_NAME_API, true, TOPO_DEPS(), std::vector<HostApiEventRow>);
 
@@ -226,10 +230,12 @@ REGISTER_PROCESSOR_WITH_DATA(SocBandwidthProcessor, PROCESSOR_NAME_SOC, true,
 REGISTER_PROCESSOR_WITH_DATA(PageFaultProcessor, PROCESSOR_NAME_PAGE_FAULT, true,
                              TOPO_DEPS(TOPO_NODE(DEVICE_PERSISTENCE, "SocPmuPersistence")),
                              std::vector<HostGeTaskInfoRow>);
-REGISTER_PROCESSOR(L2CacheProcessor, PROCESSOR_NAME_L2_CACHE, true,
-                   TOPO_DEPS(TOPO_NODE(DEVICE_PERSISTENCE, "L2CachePersistence")));
-REGISTER_PROCESSOR(SocPmuProcessor, PROCESSOR_NAME_SOC_PMU, true,
-                   TOPO_DEPS(TOPO_NODE(DEVICE_PERSISTENCE, "SocPmuPersistence")));
+REGISTER_PROCESSOR_WITH_DATA(L2CacheProcessor, PROCESSOR_NAME_L2_CACHE, true,
+                             TOPO_DEPS(TOPO_NODE(DEVICE_PERSISTENCE, "L2CachePersistence")),
+                             std::vector<L2CacheSummaryRow>);
+REGISTER_PROCESSOR_WITH_DATA(SocPmuProcessor, PROCESSOR_NAME_SOC_PMU, true,
+                             TOPO_DEPS(TOPO_NODE(DEVICE_PERSISTENCE, "SocPmuPersistence")),
+                             std::vector<SocPmuSummaryRow>);
 
 REGISTER_PROCESSOR_WITH_DATA(AicpuProcessor, PROCESSOR_NAME_AICPU, true,
                              TOPO_DEPS(TOPO_NODE(DATA_PROCESSING, PROCESSOR_NAME_TASK),
@@ -268,9 +274,11 @@ REGISTER_PROCESSOR_WITH_DATA(NpuOpMemProcessor, PROCESSOR_NAME_NPU_OP_MEM, true,
                              TOPO_DEPS(TOPO_NODE(DATA_PROCESSING, PROCESSOR_NAME_HASH)), GeHashMap,
                              std::vector<NpuOpMemRawRow>);
 
-REGISTER_PROCESSOR(NpuOpMemSummaryProcessor, PROCESSOR_NAME_NPU_OP_MEM_SUMMARY, true, TOPO_DEPS());
+REGISTER_PROCESSOR_WITH_DATA(NpuOpMemSummaryProcessor, PROCESSOR_NAME_NPU_OP_MEM_SUMMARY, true, TOPO_DEPS(),
+                             std::vector<NpuOpMemLifecycleRow>);
 
-REGISTER_PROCESSOR(NpuOpMemRecSummaryProcessor, PROCESSOR_NAME_NPU_OP_MEM_REC_SUMMARY, true, TOPO_DEPS());
+REGISTER_PROCESSOR_WITH_DATA(NpuOpMemRecSummaryProcessor, PROCESSOR_NAME_NPU_OP_MEM_REC_SUMMARY, true, TOPO_DEPS(),
+                             std::vector<NpuOpMemRecordRow>);
 
 REGISTER_PROCESSOR_WITH_DATA(NpuModuleMemProcessor, PROCESSOR_NAME_NPU_MODULE_MEM, true,
                              TOPO_DEPS(TOPO_NODE(DEVICE_PERSISTENCE, "NpuModuleMemPersistence")),
@@ -288,8 +296,9 @@ REGISTER_PROCESSOR(FusionTaskProcessor, PROCESSOR_NAME_FUSION_TASK, true, TOPO_D
 REGISTER_PROCESSOR_WITH_DATA(ModelNameProcessor, PROCESSOR_NAME_MODEL_NAME, true, TOPO_DEPS(),
                              std::vector<HostGeModelNameRow>);
 
-REGISTER_PROCESSOR(HcclStatisticProcessor, PROCESSOR_NAME_COMM_STATISTIC, true,
-                   TOPO_DEPS(TOPO_NODE(DEVICE_PERSISTENCE, "DeviceHcclPersistence")));
+REGISTER_PROCESSOR_WITH_DATA(HcclStatisticProcessor, PROCESSOR_NAME_COMM_STATISTIC, true,
+                             TOPO_DEPS(TOPO_NODE(DEVICE_PERSISTENCE, "DeviceHcclPersistence")),
+                             std::vector<HcclStatistics>, std::vector<KfcOpStatistics>);
 
 REGISTER_PROCESSOR_WITH_DATA(TaskAssociationProcessor, PROCESSOR_NAME_TASK_ASSOCIATION, true,
                              TOPO_DEPS(TOPO_NODE(DATA_PROCESSING, PROCESSOR_NAME_COMPUTE_TASK_INFO),

@@ -18,7 +18,12 @@
 
 #include "analysis/csrc/application/database/db_constant.h"
 #include "analysis/csrc/domain//data_process/ai_task/hccl_statistic_processor.h"
+#include "analysis/csrc/domain/services/association/calculator/hccl/include/hccl_calculator.h"
+#include "analysis/csrc/domain/services/association/calculator/hccl/include/kfc_calculator.h"
 #include "analysis/csrc/domain/services/environment/context.h"
+#include "analysis/csrc/infrastructure/data_inventory/include/data_inventory.h"
+#include "analysis/csrc/infrastructure/db/include/database.h"
+#include "analysis/csrc/infrastructure/db/include/db_runner.h"
 #include "analysis/csrc/infrastructure/dfx/error_code.h"
 #include "gtest/gtest.h"
 #include "mockcpp/mockcpp.hpp"
@@ -277,4 +282,134 @@ TEST_F(HcclStatisticProcessorUTest, TestRunShouldReturnFalseWhenSaveToDataInvent
         EXPECT_FALSE(processor.Run(PROCESSOR_NAME_COMM_STATISTIC));
     }
     MOCKER_CPP(&DataProcessor::SaveToDataInventory<HcclStatisticData>).reset();
+}
+
+namespace
+{
+const OriHcclDataFormat KFC_DATA = {{"kfc_db_op", "7", 7000, 100, 1000, 2000}};
+
+void CreateKfcMetricData(const std::string& dbPath, const OriHcclDataFormat& data)
+{
+    std::shared_ptr<HCCLSingleDeviceDB> database;
+    MAKE_SHARED0_RETURN_VOID(database, HCCLSingleDeviceDB);
+    std::shared_ptr<DBRunner> dbRunner;
+    MAKE_SHARED_RETURN_VOID(dbRunner, DBRunner, dbPath);
+    auto cols = database->GetTableCols("KfcOpReport");
+    dbRunner->CreateTable("KfcOpReport", cols);
+    dbRunner->InsertData("KfcOpReport", data);
+}
+}  // namespace
+
+// HCCL 数据来自 inventory（命中），KfcOpStatistics 未注入：只回退读 KfcOpReport，不读 HcclOpReport。
+TEST_F(HcclStatisticProcessorUTest, InventoryHcclHitFallsBackOnlyKfcReportFromDb)
+{
+    CreateKfcMetricData(File::PathJoin({PROF_PATH_A, DEVICE_SUFFIX, SQLITE_SUFFIX, DB_SUFFIX}), KFC_DATA);
+
+    auto hcclStats = std::make_shared<std::vector<HcclStatistics>>();
+    HcclStatistics stat;
+    stat.opType = "hccl_inventory_op";
+    stat.count = 3;
+    stat.totalTime = 3000.0;
+    stat.min = 100.0;
+    stat.max = 2000.0;
+    stat.avg = 1000.0;
+    hcclStats->push_back(stat);
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
+    ASSERT_TRUE(dataInventory.Inject(std::move(hcclStats), 0));
+
+    auto processor = HcclStatisticProcessor(PROF_PATH_A);
+    ASSERT_TRUE(processor.Run(PROCESSOR_NAME_COMM_STATISTIC));
+    auto res = dataInventory.GetPtr<std::vector<HcclStatisticData>>();
+    ASSERT_NE(res, nullptr);
+    ASSERT_EQ(res->size(), 2UL);
+    bool hasHcclInventory = false;
+    bool hasKfcDb = false;
+    bool hasHcclDb = false;
+    for (const auto& data : *res)
+    {
+        if (data.opType == "hccl_inventory_op")
+        {
+            hasHcclInventory = true;
+            EXPECT_EQ(data.count, "3");
+            EXPECT_NEAR(data.totalTime, 3.0, 1e-6);
+        }
+        if (data.opType == "kfc_db_op")
+        {
+            hasKfcDb = true;
+            EXPECT_NEAR(data.totalTime, 7.0, 1e-6);
+        }
+        if (data.opType == "hcom_allReduce_")
+        {
+            hasHcclDb = true;
+        }
+    }
+    EXPECT_TRUE(hasHcclInventory);
+    EXPECT_TRUE(hasKfcDb);
+    EXPECT_FALSE(hasHcclDb);
+}
+
+// 空向量按未命中处理：两类都回退 DB，结果与纯 DB 路径一致。
+TEST_F(HcclStatisticProcessorUTest, EmptyInventoryVectorsFallBackToDb)
+{
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
+    ASSERT_TRUE(dataInventory.Inject(std::make_shared<std::vector<HcclStatistics>>(), 0));
+    ASSERT_TRUE(dataInventory.Inject(std::make_shared<std::vector<KfcOpStatistics>>(), 0));
+
+    auto processor = HcclStatisticProcessor(PROF_PATH_A);
+    ASSERT_TRUE(processor.Run(PROCESSOR_NAME_COMM_STATISTIC));
+    auto res = dataInventory.GetPtr<std::vector<HcclStatisticData>>();
+    ASSERT_NE(res, nullptr);
+    ASSERT_EQ(res->size(), HCCL_DATA.size());
+    bool found = false;
+    for (const auto& data : *res)
+    {
+        if (data.opType == "hcom_allReduce_")
+        {
+            found = true;
+            EXPECT_EQ(data.count, "842");
+            EXPECT_NEAR(data.totalTime, 1227513.040, 1e-3);
+        }
+    }
+    EXPECT_TRUE(found);
+}
+
+// KFC 数据来自 inventory（命中），HcclStatistics 未注入：只回退读 HcclOpReport。
+TEST_F(HcclStatisticProcessorUTest, InventoryKfcHitFallsBackOnlyHcclReportFromDb)
+{
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
+    auto kfcStats = std::make_shared<std::vector<KfcOpStatistics>>();
+    KfcOpStatistics stat;
+    stat.opType = "kfc_inventory_op";
+    stat.count = 2;
+    stat.totalTime = 4000.0;
+    stat.min = 100.0;
+    stat.max = 1000.0;
+    stat.avg = 500.0;
+    kfcStats->push_back(stat);
+    ASSERT_TRUE(dataInventory.Inject(std::move(kfcStats), 0));
+
+    auto processor = HcclStatisticProcessor(PROF_PATH_A);
+    ASSERT_TRUE(processor.Run(PROCESSOR_NAME_COMM_STATISTIC));
+    auto res = dataInventory.GetPtr<std::vector<HcclStatisticData>>();
+    ASSERT_NE(res, nullptr);
+    ASSERT_EQ(res->size(), HCCL_DATA.size() + 1);
+    bool hasKfcInventory = false;
+    bool hasHcclDb = false;
+    for (const auto& data : *res)
+    {
+        if (data.opType == "kfc_inventory_op")
+        {
+            hasKfcInventory = true;
+            EXPECT_NEAR(data.totalTime, 4.0, 1e-6);
+        }
+        if (data.opType == "hcom_allReduce_")
+        {
+            hasHcclDb = true;
+        }
+    }
+    EXPECT_TRUE(hasKfcInventory);
+    EXPECT_TRUE(hasHcclDb);
 }

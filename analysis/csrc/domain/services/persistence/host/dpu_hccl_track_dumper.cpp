@@ -28,37 +28,30 @@ namespace Analysis
 {
 namespace Domain
 {
-DpuHcclTrackDumper::DpuHcclTrackDumper(const std::string &hostPath, bool publishInventory)
-    : BaseDumper<DpuHcclTrackDumper>(hostPath, "DPUHcclTrack"), publishInventory_(publishInventory)
+DpuHcclTrackDumper::DpuHcclTrackDumper(const std::string &hostPath)
+    : BaseDumper<DpuHcclTrackDumper>(hostPath, "DPUHcclTrack")
 {
     MAKE_SHARED0_NO_OPERATION(database_, DPUDB);
 }
 
 bool DpuHcclTrackDumper::DumpData(const std::vector<std::shared_ptr<ParserAdditionalInfo>> &records)
 {
-    pendingSamples_.clear();
-    // 落库逻辑完全复用 BaseDumper::DumpData：建表/INSERT 语句与原有行为不变。
-    if (!BaseDumper<DpuHcclTrackDumper>::DumpData(records))
+    std::vector<DpuHcclTrackRow> samples;
+    const bool saved = BaseDumper<DpuHcclTrackDumper>::DumpData(records, &samples);
+    if (!samples.empty())
     {
-        pendingSamples_.clear();
-        return false;
-    }
-    if (publishInventory_ && !pendingSamples_.empty())
-    {
-        // 发布失败只影响优化效果（读方回退读库），不影响落库结果。
         if (!Infra::DataInventory::GetInstance().Inject(
-                std::make_shared<std::vector<DpuHcclTrackRow>>(std::move(pendingSamples_)), Common::HOST_ID))
+                std::make_shared<std::vector<DpuHcclTrackRow>>(std::move(samples)), Common::HOST_ID))
         {
-            ERROR("Inject DPUHcclTrack samples failed, host data");
+            ERROR("Inject DpuHcclTrackRow samples failed, host data");
         }
     }
-    pendingSamples_.clear();
-    return true;
+    return saved;
 }
 
-DpuHcclTrackDbRows DpuHcclTrackDumper::GenerateData(const std::vector<std::shared_ptr<ParserAdditionalInfo>> &records)
+DpuHcclTrackDbRows DpuHcclTrackDumper::GenerateData(const std::vector<std::shared_ptr<ParserAdditionalInfo>> &records,
+                                                    std::vector<DpuHcclTrackRow> *samples)
 {
-    pendingSamples_.clear();
     DpuHcclTrackDbRows rows;
     if (!Utils::Reserve(rows, records.size()))
     {
@@ -93,33 +86,65 @@ DpuHcclTrackDbRows DpuHcclTrackDumper::GenerateData(const std::vector<std::share
     // 与落库行同源同量、零过滤：按读方 SQL 列序生成数据中心样本。
     // 落库行与建表列序一致，读方 SQL 取用前 23 列（跳过 role、ccl_tag）+ notify_id；
     // 中间库列均为 INTEGER/TEXT，读方窄类型（uint16）取用，这里做同样的截断。
-    pendingSamples_.reserve(rows.size());
+    if (samples == nullptr)
+    {
+        return rows;
+    }
+    (*samples).reserve(rows.size());
     for (const auto &row : rows)
     {
-        pendingSamples_.push_back(DpuHcclTrackRow{static_cast<uint16_t>(std::get<0>(row)),
-                                                  static_cast<uint16_t>(std::get<1>(row)),
-                                                  std::get<2>(row),
-                                                  std::get<3>(row),
-                                                  std::get<4>(row),
-                                                  std::get<5>(row),
-                                                  std::get<6>(row),
-                                                  std::get<7>(row),
-                                                  static_cast<uint16_t>(std::get<8>(row)),
-                                                  static_cast<uint16_t>(std::get<9>(row)),
-                                                  std::get<10>(row),
-                                                  std::get<11>(row),
-                                                  std::get<12>(row),
-                                                  std::get<13>(row),
-                                                  std::get<14>(row),
-                                                  std::get<15>(row),
-                                                  std::get<16>(row),
-                                                  static_cast<uint16_t>(std::get<17>(row)),
-                                                  std::get<18>(row),
-                                                  std::get<19>(row),
-                                                  std::get<20>(row),
-                                                  std::get<21>(row),
-                                                  std::get<22>(row),
-                                                  std::get<25>(row)});
+        uint32_t npuDeviceId = 0;
+        uint32_t dpuDeviceId = 0;
+        uint32_t threadId = 0;
+        uint64_t startTime = 0;
+        uint64_t endTime = 0;
+        std::string opName;
+        std::string groupName;
+        std::string groupNameId;
+        uint32_t localRank = 0;
+        uint32_t remoteRank = 0;
+        uint32_t rankSize = 0;
+        std::string srcAddr;
+        std::string dstAddr;
+        uint64_t dataSize = 0;
+        uint32_t streamId = 0;
+        uint32_t taskId = 0;
+        uint32_t aicpuTaskId = 0;
+        uint32_t planeId = 0;
+        std::string opType;
+        std::string dataType;
+        std::string linkType;
+        std::string transportType;
+        std::string rdmaType;
+        std::string notifyId;
+        std::tie(npuDeviceId, dpuDeviceId, threadId, startTime, endTime, opName, groupName, groupNameId, localRank,
+                 remoteRank, rankSize, srcAddr, dstAddr, dataSize, streamId, taskId, aicpuTaskId, planeId, opType,
+                 dataType, linkType, transportType, rdmaType, std::ignore, std::ignore, notifyId, std::ignore,
+                 std::ignore) = row;
+        (*samples).push_back(DpuHcclTrackRow{static_cast<uint16_t>(npuDeviceId),
+                                             static_cast<uint16_t>(dpuDeviceId),
+                                             threadId,
+                                             startTime,
+                                             endTime,
+                                             opName,
+                                             groupName,
+                                             groupNameId,
+                                             static_cast<uint16_t>(localRank),
+                                             static_cast<uint16_t>(remoteRank),
+                                             rankSize,
+                                             srcAddr,
+                                             dstAddr,
+                                             dataSize,
+                                             streamId,
+                                             taskId,
+                                             aicpuTaskId,
+                                             static_cast<uint16_t>(planeId),
+                                             opType,
+                                             dataType,
+                                             linkType,
+                                             transportType,
+                                             rdmaType,
+                                             notifyId});
     }
     return rows;
 }
