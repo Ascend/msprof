@@ -7,7 +7,7 @@ This use case uses a ResNet50 training model as an example to demonstrate how to
 ### 1.1 Environment Requirements
 
 - The Ascend NPU driver and CANN software (including the Toolkit and ops packages) are installed. For details, see [CANN Quick Installation](https://www.hiascend.com/en/cann/download).
-- PyTorch, torch_npu, and torchvision versions compatible with CANN are installed. For container environment setup and dependency installation, see the [msProf Quick Start](../quick_start/msprof_quick_start.md#21-environment-setup-mandatory).
+- PyTorch, TorchNPU, and torchvision versions compatible with CANN are installed. For container environment setup and dependency installation, see the [msProf Quick Start](../quick_start/msprof_quick_start.md#21-environment-setup-mandatory).
 - The MindStudio Insight visualization and analysis tool is installed. For details, see the [MindStudio download](https://www.hiascend.com/en/developer/software/mindstudio/download) page on the Ascend community website.
 
 ### 1.2 Configuring Environment Variables

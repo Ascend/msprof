@@ -83,7 +83,7 @@ In non-cluster scenarios, results are displayed as shown in [Figure 1](#en-us_to
 |Result Size|Result data size (MB)|
 |device_info|Device information|
 |AI Core Number|Number of AI Cores|
-|AICPU Number|Number of AICPUs|
+|AI CPU Number|Number of AI CPUs|
 |Control CPU Number|Number of Control CPUs|
 |Control CPU Type|Control CPU type|
 |Device Id|Device ID|
@@ -573,7 +573,7 @@ In cluster or multi-rank communication scenarios, performance tuning suggestions
 
     The analysis suggestions are as follows:
 
-    1. Execution duration ratios of the three link types.
+    1. Execution time ratios of the three link types.
     2. Specific status of each link type:
         1. Average link information: Includes total transmission duration, average bandwidth, and average large packet transmission rate. Tuning suggestions are provided based on this information.
         2. Slowest link information: If the link bandwidth is less than 20% of the average bandwidth, the tool outputs information regarding the slowest link, including transmission duration, transmission size, transmission bandwidth, bandwidth usage, and large packet ratio. Tuning suggestions are provided based on this information.

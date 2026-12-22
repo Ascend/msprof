@@ -37,7 +37,7 @@ with torch_npu.profiler.profile(
 
 **Parameters**
 
-- `profile_level`: Specify `ProfilerLevel.Level1` to collect complete data for HCCL communication operators, including communication time, communication volume, and fine-grained information about internal operator subtasks (such as `memcpy`). The default `Level0` collects only compute operators and does not include communication details.
+- `profiler_level`: Specify `ProfilerLevel.Level1` to collect complete data for HCCL communication operators, including communication time, communication volume, and fine-grained information about internal operator subtasks (such as `memcpy`). The default `Level0` collects only compute operators and does not include communication details.
 - `with_stack=True`: Records call stacks to facilitate tracing the upstream source of misaligned tensors.
 - `schedule`: Ensure that `active` covers a sufficient number of steps. In this case, it needs to cover multiple steps to compare `AllReduce` execution duration between normal and abnormal steps.
 

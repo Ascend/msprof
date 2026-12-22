@@ -492,10 +492,10 @@ op\_summary\_\*.csv文件根据msprof采集参数取值不同，文件呈现结�
 |aic_fixpipe_ratio|fixpipe类型指令（L0C->OUT/L1搬运类指令）的cycle数在total cycle数中的占用比。Atlas 200I/500 A2推理产品、Atlas训练系列产品和Atlas推理系列产品不支持该字段。|
 |*_mte1_time(us)|mte1类型指令（L1->L0A/L0B搬运类指令）耗时，单位us。|
 |*_mte1_ratio|mte1类型指令（L1->L0A/L0B搬运类指令）的cycle数在total cycle数中的占用比。|
-|*_mte2_time(us)|mte2类型指令（DDR->AICORE搬运类指令）耗时，单位us。|
-|*_mte2_ratio|mte2类型指令（DDR->AICORE搬运类指令）的cycle数在total cycle数中的占用比。|
-|*_mte3_time(us)|mte3类型指令（AICORE->DDR搬运类指令）耗时，单位us。|
-|*_mte3_ratio|mte3类型指令（AICORE->DDR搬运类指令）的cycle数在total cycle数中的占用比。|
+|*_mte2_time(us)|mte2类型指令（DDR->AI Core搬运类指令）耗时，单位us。|
+|*_mte2_ratio|mte2类型指令（DDR->AI Core搬运类指令）的cycle数在total cycle数中的占用比。|
+|*_mte3_time(us)|mte3类型指令（AI Core->DDR搬运类指令）耗时，单位us。|
+|*_mte3_ratio|mte3类型指令（AI Core->DDR搬运类指令）的cycle数在total cycle数中的占用比。|
 |*_icache_miss_rate|icache是为instruction预留的L2 Cache，icache_miss_rate数值高代表AI Core读取指令的效率低。|
 |memory_bound|用于识别AI Core执行算子计算过程是否存在Memory瓶颈，由mte2_ratio/max(mac_ratio, vec_ratio)计算得出。计算结果小于1，表示没有Memory瓶颈；计算结果大于1则表示AI Core在执行Task过程中大部分时间都在做内存搬运而不是计算，且数值越大Memory瓶颈越严重。|
 |cube_utilization(%)|cube算子利用率，查看cube算子在单位时间内的运算次数是否达到理论上限，越接近于100%则表示越接近理论上限。计算公式：`cube_utilization = total_cycles / (freq * core_num * task_duration)`。|
@@ -659,10 +659,10 @@ op\_summary\_\*.csv文件根据msprof采集参数取值不同，文件呈现结�
 |scalar_exe_ratio|scalar类型指令（标量类运算指令）的cycle数在total cycle数中的占用比。|
 |mte1_exe_time(us)|mte1类型指令（L1->L0A/L0B搬运类指令）耗时，单位us。|
 |mte1_exe_ratio|mte1类型指令（L1->L0A/L0B搬运类指令）的cycle数在total cycle数中的占用比。|
-|mte2_exe_time(us)|mte2类型指令（DDR->AICORE搬运类指令）耗时，单位us。|
-|mte2_exe_ratio|mte2类型指令（DDR->AICORE搬运类指令）的cycle数在total cycle数中的占用比。|
-|mte3_exe_time(us)|mte3类型指令（AICORE->DDR搬运类指令）耗时，单位us。|
-|mte3_exe_ratio|mte3类型指令（AICORE->DDR搬运类指令）的cycle数在total cycle数中的占用比。|
+|mte2_exe_time(us)|mte2类型指令（DDR->AI Core搬运类指令）耗时，单位us。|
+|mte2_exe_ratio|mte2类型指令（DDR->AI Core搬运类指令）的cycle数在total cycle数中的占用比。|
+|mte3_exe_time(us)|mte3类型指令（AI Core->DDR搬运类指令）耗时，单位us。|
+|mte3_exe_ratio|mte3类型指令（AI Core->DDR搬运类指令）的cycle数在total cycle数中的占用比。|
 |fixpipe_exe_time(us)|fixpipe类型指令（L0C->OUT/L1搬运类指令）耗时，单位us。|
 |fixpipe_exe_ratio|fixpipe类型指令（L0C->OUT/L1搬运类指令）的cycle数在total cycle数中的占用比。|
 |memory_bound|用于识别AI Core执行算子计算过程是否存在Memory瓶颈，由mte2_ratio/max(mac_ratio, vec_ratio)计算得出。计算结果小于1，表示没有Memory瓶颈；计算结果大于1则表示AI Core在执行Task过程中大部分时间都在做内存搬运而不是计算，且数值越大Memory瓶颈越严重。|
@@ -1467,8 +1467,8 @@ ai\_core\_utilization\_\*.csv文件内容格式示例如下：
 |mac_ratio|cube类型指令（矩阵类运算指令）的cycle数在total cycle数中的占用比。|
 |scalar_ratio|scalar类型指令（标量类运算指令）的cycle数在total cycle数中的占用比。|
 |mte1_ratio|mte1类型指令（L1->L0A/L0B搬运类指令）的cycle数在total cycle数中的占用比。|
-|mte2_ratio|mte2类型指令（DDR->AICORE搬运类指令）的cycle数在total cycle数中的占用比。|
-|mte3_ratio|mte3类型指令（AICORE->DDR搬运类指令）的cycle数在total cycle数中的占用比。Atlas A2系列产品不支持该字段。Atlas A3系列产品不支持该字段。|
+|mte2_ratio|mte2类型指令（DDR->AI Core搬运类指令）的cycle数在total cycle数中的占用比。|
+|mte3_ratio|mte3类型指令（AI Core->DDR搬运类指令）的cycle数在total cycle数中的占用比。Atlas A2系列产品不支持该字段。Atlas A3系列产品不支持该字段。|
 |icache_miss_rate|icache是为instruction预留的L2 Cache，icache_miss_rate数值高代表AI Core读取指令的效率低。|
 |fixpipe_ratio|fixpipe类型指令（L0C->OUT/L1搬运类指令）的cycle数在total cycle数中的占用比。|
 |memory_bound|用于识别AI Core执行算子计算过程是否存在Memory瓶颈，由mte2_ratio/max(mac_ratio, vec_ratio)计算得出。计算结果小于1，表示没有Memory瓶颈；计算结果大于1则表示AI Core在执行Task过程中大部分时间都在做内存搬运而不是计算，且数值越大Memory瓶颈越严重。Atlas A2系列产品不支持该字段。Atlas A3系列产品不支持该字段。|
@@ -1629,10 +1629,10 @@ ai\_vector\_core\_utilization\_\*.csv文件内容格式示例如下：
 |mac_ratio|代表cube类型指令（fp16及s16矩阵类运算指令）的cycle数在total cycle数中的占用比。|
 |scalar_ratio|代表scalar类型指令（标量类运算指令）的cycle数在total cycle数中的占用比。|
 |mte1_ratio|代表mte1类型指令（L1->L0A/L0B搬运类指令）的cycle数在total cycle数中的占用比。|
-|mte2_ratio|代表mte2类型指令（DDR->AICORE搬运类指令）的cycle数在total cycle数中的占用比。（Atlas 200I/500 A2推理产品）|
-|mte2_ratio|代表mte2类型指令（片上内存->AICORE搬运类指令）的cycle数在total cycle数中的占用比。（Atlas A2系列产品）（Atlas A3系列产品）|
-|mte3_ratio|代表mte3类型指令（AICORE->DDR搬运类指令）的cycle数在total cycle数中的占用比。（Atlas 200I/500 A2推理产品）|
-|mte3_ratio|代表mte3类型指令（AICORE->片上内存搬运类指令）的cycle数在total cycle数中的占用比。（Atlas A2系列产品）（Atlas A3系列产品）|
+|mte2_ratio|代表mte2类型指令（DDR->AI Core搬运类指令）的cycle数在total cycle数中的占用比。（Atlas 200I/500 A2推理产品）|
+|mte2_ratio|代表mte2类型指令（片上内存->AI Core搬运类指令）的cycle数在total cycle数中的占用比。（Atlas A2系列产品）（Atlas A3系列产品）|
+|mte3_ratio|代表mte3类型指令（AI Core->DDR搬运类指令）的cycle数在total cycle数中的占用比。（Atlas 200I/500 A2推理产品）|
+|mte3_ratio|代表mte3类型指令（AI Core->片上内存搬运类指令）的cycle数在total cycle数中的占用比。（Atlas A2系列产品）（Atlas A3系列产品）|
 |icache_miss_rate|代表icache缺失率，即未命中指令的L1 cache，数值越小越好。|
 |memory_bound|用于识别AI Vector Core执行算子计算过程是否存在Memory瓶颈，由mte2_ratio/max(mac_ratio, vec_ratio)计算得出。计算结果小于1，表示没有Memory瓶颈；计算结果大于1则表示有Memory瓶颈，且数值越大瓶颈越严重。|
 
@@ -1643,7 +1643,7 @@ ai\_vector\_core\_utilization\_\*.csv文件内容格式示例如下：
 
 #### aicpu（AI CPU算子详细耗时）<a name="ZH-CN_TOPIC_0000002509383191"></a>
 
-aicpu算子详细耗时数据无timeline信息，summary信息在aicpu\_\*.csv文件汇总。
+AI CPU算子详细耗时数据无timeline信息，summary信息在aicpu\_\*.csv文件汇总。
 
 **产品支持情况<a name="zh-cn_topic_0000001752101817_section91616487538"></a>**
 
@@ -1684,9 +1684,9 @@ AI CPU数据aicpu\_\*.csv文件内容格式示例如下：
 |Node|任务的节点名。|
 |Compute_time(us)|计算耗时，单位us。|
 |Memcpy_time(us)|内存拷贝耗时，单位us。|
-|Task_time(us)|AICPU算子执行时间，包括算子预处理、计算耗时、内存拷贝耗时，单位us。|
+|Task_time(us)|AI CPU算子执行时间，包括算子预处理、计算耗时、内存拷贝耗时，单位us。|
 |Dispatch_time(us)|分发耗时，单位us。|
-|Total_time(us)|从内核态记录的Task开始和结束的时间，包含了Dispatch_time、AICPU框架调度时间和AICPU算子执行时间，单位us。|
+|Total_time(us)|从内核态记录的Task开始和结束的时间，包含了Dispatch_time、AI CPU框架调度时间和AI CPU算子执行时间，单位us。|
 |Stream ID|该Task所处的Stream ID。|
 |Task ID|Task任务的ID。|
 

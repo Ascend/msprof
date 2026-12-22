@@ -7,7 +7,7 @@
 ### 1.1 环境要求
 
 - 已安装昇腾NPU驱动和CANN软件（包含Toolkit和ops包），请参见《[CANN 快速安装](https://www.hiascend.com/zh/cann/download)》。
-- 已安装与CANN版本配套的PyTorch、torch_npu和torchvision；容器环境准备及依赖安装可参考《[msProf 快速入门](../quick_start/msprof_quick_start.md#21-环境准备必做)》。
+- 已安装与CANN版本配套的PyTorch、TorchNPU和torchvision；容器环境准备及依赖安装可参考《[msProf 快速入门](../quick_start/msprof_quick_start.md#21-环境准备必做)》。
 - 已安装MindStudio Insight可视化分析工具，请参见昇腾社区MindStudio[下载](https://www.hiascend.com/zh/developer/software/mindstudio/download)页面。
 
 ### 1.2 配置环境变量
