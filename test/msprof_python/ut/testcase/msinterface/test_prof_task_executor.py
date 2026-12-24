@@ -36,29 +36,27 @@ NAMESPACE = 'msinterface.prof_task_executor'
 
 def build_options(command='import', **kwargs):
     return replace(CommandOptions(
-        input_root='/root', command=command, command_type=None, cluster_flag=False,
+        input_root='/root', command=command, command_type=None,
         export_mode=None, model_id=None, iteration_id=None, iteration_count=1,
-        export_format=None, reports_path='', clear_mode=False), **kwargs)
+        reports_path='', clear_mode=False), **kwargs)
 
 
 class TestProfTaskExecutor(unittest.TestCase):
     def test_execute_should_rebuild_import_command_context(self):
-        options = build_options(command='import', cluster_flag=True)
-        task = build_prof_task(0, '/root/PROF_1', '', ['d0'], ('d0',), True)
+        options = build_options(command='import')
+        task = build_prof_task(0, '/root/PROF_1', '', ['d0'], ('d0',))
         with mock.patch('msinterface.msprof_import.ImportCommand') as command_class:
             instance = command_class.return_value
             execute_prof_task(task, options)
         args = command_class.call_args.args[0]
         self.assertEqual(args.collection_path, '/root/PROF_1')
-        self.assertTrue(args.cluster_flag)
-        instance._execute_prof_task.assert_called_once_with(task.to_path_table(options.command))
+        instance._execute_prof_task.assert_called_once_with(task.to_path_table())
 
     def test_execute_should_rebuild_export_command_context(self):
         options = build_options(command='export', command_type='summary', export_mode=1, model_id=2,
-                                iteration_id=3, iteration_count=4, export_format='csv',
-                                reports_path='/reports.json', clear_mode=True)
+                                iteration_id=3, iteration_count=4, reports_path='/reports.json', clear_mode=True)
         task = build_prof_task(0, '/root/PROF_1', '/root/PROF_1/host', [],
-                               ('/root/PROF_1/host',), True)
+                               ('/root/PROF_1/host',))
         with mock.patch('msinterface.msprof_export.ExportCommand') as command_class, \
                 mock.patch(NAMESPACE + '.ProfilingScene') as scene:
             execute_prof_task(task, options)
@@ -68,11 +66,10 @@ class TestProfTaskExecutor(unittest.TestCase):
         self.assertEqual(args.model_id, 2)
         self.assertEqual(args.iteration_id, 3)
         self.assertEqual(args.iteration_count, 4)
-        self.assertEqual(args.export_format, 'csv')
         self.assertEqual(args.reports_path, '/reports.json')
         self.assertTrue(args.clear_mode)
         scene.return_value.set_mode.assert_called_once_with(ExportMode(1))
-        command_class.return_value._execute_prof_task.assert_called_once_with(task.to_path_table(options.command))
+        command_class.return_value._execute_prof_task.assert_called_once_with(task.to_path_table())
 
 
 class TestRunProfTask(unittest.TestCase):
@@ -80,7 +77,7 @@ class TestRunProfTask(unittest.TestCase):
 
     def setUp(self):
         self.options = build_options()
-        self.task = build_prof_task(7, '/root/PROF_7', '', ['d0'], ('d0',), True)
+        self.task = build_prof_task(7, '/root/PROF_7', '', ['d0'], ('d0',))
 
     def _run_worker(self, execute_error=None, cancel=False):
         result = mock.Mock()

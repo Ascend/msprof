@@ -27,7 +27,6 @@ from common_func.file_manager import FileOpen
 from common_func.ms_constant.number_constant import NumberConstant
 from common_func.ms_constant.str_constant import StrConstant
 from common_func.msprof_common import MsProfCommonConstant
-from common_func.msvp_common import create_json
 from common_func.file_manager import check_file_writable
 from common_func.file_slice_helper import FileSliceHelper
 from common_func.path_manager import PathManager
@@ -157,10 +156,7 @@ class MsprofDataStorage:
             summary_file_path = FileSliceHelper.make_export_file_name(params)
             check_file_writable(summary_file_path)
             helper = FileSliceHelper(params, headers, data)
-            if params.get(StrConstant.PARAM_EXPORT_FORMAT) == StrConstant.EXPORT_CSV:
-                return helper.slice_and_dump_summary_data_as_csv()
-            if params.get(StrConstant.PARAM_EXPORT_FORMAT) == StrConstant.EXPORT_JSON:
-                return create_json(summary_file_path, headers, data, save_old_file=False)
+            return helper.slice_and_dump_summary_data_as_csv()
         if data:
             return data
         return json.dumps(

@@ -52,12 +52,10 @@ class CommandOptions:
     input_root: str
     command: str  # import / export
     command_type: Optional[str]  # summary / timeline / db
-    cluster_flag: bool
     export_mode: Optional[int]
     model_id: Optional[int]
     iteration_id: Optional[int]  # 原始请求值，保留 None
     iteration_count: int
-    export_format: Optional[str]
     reports_path: str
     clear_mode: bool
 
@@ -74,18 +72,14 @@ class ProfTask:
     device_paths: Tuple[str, ...]  # 本次待执行 device
     all_result_paths: Tuple[str, ...]  # 内存估算覆盖的完整 PROF 输入
     raw_bytes: Optional[int]  # None 表示无法可靠估算
-    is_cluster: bool  # 沿用原业务的集群场景上下文，不代表实际多机多卡，也不参与并行准入
 
-    def to_path_table(self, command: str) -> dict:
+    def to_path_table(self) -> dict:
         """在原业务调用边界生成映射，避免重复存储可变的路径状态。"""
-        paths = {
+        return {
             StrConstant.HOST_PATH: self.host_path,
             StrConstant.DEVICE_PATH: list(self.device_paths),
             'collection_path': self.prof_path,
         }
-        if command == 'import':
-            paths['is_cluster'] = self.is_cluster
-        return paths
 
 
 @dataclass(frozen=True)
@@ -134,7 +128,7 @@ class ProfTaskCollector:
         )
         root_valid = [entry for entry in root_entries if entry[2]]
         if root_valid:
-            task = self._build_task(0, options.input_root, root_valid, False)
+            task = self._build_task(0, options.input_root, root_valid)
             return DiscoveryResult([task], 1, self._valid_data_count([task]))
         tasks = []
         for _name, prof_path, _metadata in root_entries:
@@ -147,14 +141,14 @@ class ProfTaskCollector:
                     warn(self._file_name, self._INVALID_DIR_TEMPLATE % prof_path)
             if not valid_members:
                 continue
-            tasks.append(self._build_task(len(tasks), prof_path, valid_members, True))
+            tasks.append(self._build_task(len(tasks), prof_path, valid_members))
         return DiscoveryResult(tasks, len(tasks), self._valid_data_count(tasks))
 
     @staticmethod
     def _valid_data_count(tasks: List[ProfTask]) -> int:
         return sum(int(bool(task.host_path)) + len(task.device_paths) for task in tasks)
 
-    def _build_task(self: any, task_id: int, prof_path: str, valid_members: list, is_cluster: bool) -> ProfTask:
+    def _build_task(self: any, task_id: int, prof_path: str, valid_members: list) -> ProfTask:
         host_path = ''
         device_paths = []
         for sub_dir, valid_sub_path, _contain in valid_members:
@@ -163,7 +157,7 @@ class ProfTaskCollector:
             else:
                 device_paths.append(valid_sub_path)
         all_result_paths = tuple(([host_path] if host_path else []) + device_paths)
-        return build_prof_task(task_id, prof_path, host_path, device_paths, all_result_paths, is_cluster)
+        return build_prof_task(task_id, prof_path, host_path, device_paths, all_result_paths)
 
 
 def build_prof_task(
@@ -172,7 +166,6 @@ def build_prof_task(
     host_path: str,
     device_paths: list,
     all_result_paths: Tuple[str, ...],
-    is_cluster: bool,
 ) -> ProfTask:
     """按已校验成员构造任务；集群路径复用同一构造规则。"""
     return ProfTask(
@@ -182,7 +175,6 @@ def build_prof_task(
         device_paths=tuple(device_paths),
         all_result_paths=all_result_paths,
         raw_bytes=None,
-        is_cluster=is_cluster,
     )
 
 
@@ -430,7 +422,7 @@ def _parse_cpu_list(value: str) -> Optional[int]:
 
 
 def _parallel_task_supported(task: ProfTask, options: CommandOptions) -> bool:
-    """仅限定并行命令范围；原集群场景标记不参与准入，合法性和芯片适配沿用原解析链。"""
+    """仅限定并行命令范围；合法性和芯片适配沿用原解析链。"""
     if not task.all_result_paths or options.command not in ('import', 'export'):
         return False
     if options.command == 'export' and options.command_type not in ('summary', 'timeline', 'db', 'all'):

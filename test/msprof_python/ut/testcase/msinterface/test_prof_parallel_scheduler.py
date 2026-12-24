@@ -47,9 +47,9 @@ NAMESPACE = 'msinterface.prof_parallel_scheduler'
 
 def build_options():
     return CommandOptions(
-        input_root='/root', command='import', command_type=None, cluster_flag=False,
+        input_root='/root', command='import', command_type=None,
         export_mode=None, model_id=None, iteration_id=None, iteration_count=1,
-        export_format=None, reports_path='', clear_mode=False,
+        reports_path='', clear_mode=False,
     )
 
 
@@ -61,7 +61,6 @@ def make_task(task_id):
         device_paths=('d0',),
         all_result_paths=('d0',),
         raw_bytes=100,
-        is_cluster=True,
     )
 
 

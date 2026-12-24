@@ -46,7 +46,6 @@ FEATURE_REASON_CODES = {
 
 @dataclass(frozen=True)
 class CommandCapability:
-    supported_formats: FrozenSet[Optional[str]]
     applicable_features: FrozenSet[str]
     supported_features: FrozenSet[str]
 
@@ -66,31 +65,25 @@ TIMELINE_FEATURES = TIMELINE_SUMMARY_FEATURES | frozenset({PipelineFeature.REPOR
 # 仅声明 C 支持的命令选项，参数合法性由 Python 入口校验。
 COMMAND_CAPABILITIES = {
     (PipelineCommand.EXPORT, "timeline"): CommandCapability(
-        supported_formats=frozenset({None}),
         applicable_features=TIMELINE_FEATURES,
         supported_features=frozenset({PipelineFeature.REPORTS_FILTER}),
     ),
     (PipelineCommand.EXPORT, "summary"): CommandCapability(
-        supported_formats=frozenset({"csv"}),
         applicable_features=TIMELINE_SUMMARY_FEATURES,
         supported_features=frozenset(),
     ),
     (PipelineCommand.EXPORT, "all"): CommandCapability(
         # all 一次产出 timeline、summary 与 db，是 timeline 与 summary 的合并导出。
         # summary 的适用特征被 timeline 覆盖、实际支持特征为空集，故合并后
-        # 适用/支持特征与 timeline 完全一致，唯一差异是 summary 恒为 csv：
-        # --format 仅为兼容保留，不参与选择，因此这里只声明 csv。
-        supported_formats=frozenset({"csv"}),
+        # 适用/支持特征与 timeline 完全一致。
         applicable_features=TIMELINE_FEATURES,
         supported_features=frozenset({PipelineFeature.REPORTS_FILTER}),
     ),
     (PipelineCommand.EXPORT, "db"): CommandCapability(
-        supported_formats=frozenset({None}),
         applicable_features=frozenset(),
         supported_features=frozenset(),
     ),
     (PipelineCommand.IMPORT, None): CommandCapability(
-        supported_formats=frozenset({None}),
         applicable_features=frozenset(),
         supported_features=frozenset(),
     ),

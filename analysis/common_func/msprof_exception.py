@@ -35,8 +35,6 @@ class ProfException(Exception):
     PROF_INVALID_DATA_ERROR = 8
     PROF_INVALID_STEP_TRACE_ERROR = 9
     PROF_SYSTEM_EXIT = 10
-    PROF_CLUSTER_DIR_ERROR = 11
-    PROF_CLUSTER_INVALID_DB = 12
     PROF_DB_RECORD_EXCEED_LIMIT = 13
 
     def __init__(self: any, code: int, message: str = '', callback: any = error) -> None:

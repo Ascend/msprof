@@ -118,7 +118,6 @@ def test_v62_binary_to_summary_and_timeline(tmp_path, monkeypatch):
                     "device_id": "0",
                     "data_type": data_type,
                     "export_type": mode,
-                    "export_format": "csv" if mode == "summary" else "json",
                     "export_dump_folder": mode,
                 }
             )
@@ -203,7 +202,6 @@ def test_direct_channel_export_handles_empty_data(tmp_path, monkeypatch, chip, d
             "device_id": "0",
             "data_type": data_type,
             "export_type": "summary",
-            "export_format": "csv",
             "export_dump_folder": "summary",
         }
     )

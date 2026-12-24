@@ -118,8 +118,6 @@ class FileSliceHelper:
 
         if params.get(StrConstant.PARAM_EXPORT_TYPE) == MsProfCommonConstant.SUMMARY:
             file_suffix = StrConstant.FILE_SUFFIX_CSV
-            if params.get(StrConstant.PARAM_EXPORT_FORMAT) == StrConstant.EXPORT_JSON:
-                file_suffix = StrConstant.FILE_SUFFIX_JSON
         elif params.get(StrConstant.PARAM_EXPORT_TYPE) == MsProfCommonConstant.TIMELINE:
             file_suffix = StrConstant.FILE_SUFFIX_JSON
 

@@ -35,14 +35,12 @@ NAMESPACE = 'common_func.file_slice_helper'
 PARAMS_SUMMARY = {
     StrConstant.PARAM_DATA_TYPE: "test",
     StrConstant.PARAM_EXPORT_TYPE: "summary",
-    StrConstant.PARAM_EXPORT_FORMAT: "csv",
     StrConstant.PARAM_RESULT_DIR: "test",
     StrConstant.PARAM_EXPORT_DUMP_FOLDER: "summary"
 }
 PARAMS_TIMELINE = {
     StrConstant.PARAM_DATA_TYPE: "test",
     StrConstant.PARAM_EXPORT_TYPE: "timeline",
-    StrConstant.PARAM_EXPORT_FORMAT: "csv",
     StrConstant.PARAM_RESULT_DIR: "test",
     StrConstant.PARAM_EXPORT_DUMP_FOLDER: "timeline"
 }
@@ -182,21 +180,10 @@ class TestFileSliceHelper(unittest.TestCase):
                             "abc_0_1_1_slice_0_20230905200300")
         ProfilingScene().set_mode(ExportMode.ALL_EXPORT)
 
-    def test_make_export_file_name_should_return_json_name_when_give_summary_json(self):
+    def test_make_export_file_name_should_return_csv_name_when_give_summary(self):
         params = {
             "data_type": "abc", "device_id": "0", "model_id": "1", "iter_id": "1",
-            "export_type": "summary", "export_format": "json", "project": "",
-            StrConstant.PARAM_EXPORT_DUMP_FOLDER: ""
-        }
-        with mock.patch(NAMESPACE + '.FileSliceHelper.get_export_prefix_file_name',
-                        return_value="abc_0_1_1_slice_0_20230905200300"):
-            self.assertEqual(FileSliceHelper.make_export_file_name(params),
-                            "abc_0_1_1_slice_0_20230905200300.json")
-
-    def test_make_export_file_name_should_return_csv_name_when_give_summary_csv(self):
-        params = {
-            "data_type": "abc", "device_id": "0", "model_id": "1", "iter_id": "1",
-            "export_type": "summary", "export_format": "csv", "project": "",
+            "export_type": "summary", "project": "",
             StrConstant.PARAM_EXPORT_DUMP_FOLDER: ""
         }
         with mock.patch(NAMESPACE + '.FileSliceHelper.get_export_prefix_file_name',

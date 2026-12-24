@@ -60,9 +60,9 @@ class TestCppPipelineRunner(unittest.TestCase):
             (self.request, 0x0F),
             (replace(self.request, reports_path="/reports.json"), 0x0F),
             (replace(self.request, command_type="db"), 0x07),
-            (replace(self.request, command_type="summary", export_format="csv"), 0x17),
+            (replace(self.request, command_type="summary"), 0x17),
             # all 一次产出 timeline 与 summary（0x18），叠加解析位与统一 db 位后为 0x1F。
-            (replace(self.request, command_type="all", export_format="csv"), 0x1F),
+            (replace(self.request, command_type="all"), 0x1F),
             (replace(self.request, command="import", command_type=None), 0x07),
             (replace(self.request, host_path=""), 0x0E),
             (replace(self.request, device_paths=()), 0x0D),
@@ -451,7 +451,7 @@ class TestPipelineCommandIntegration(unittest.TestCase):
         ProfilingScene().set_mode(self.old_mode)
 
     def test_import_routes_success_and_fallback(self):
-        command = ImportCommand(Namespace(collection_path="/root", cluster_flag=False))
+        command = ImportCommand(Namespace(collection_path="/root"))
         for allowed in (True, False):
             with self.subTest(allowed=allowed):
                 with (
@@ -473,7 +473,7 @@ class TestPipelineCommandIntegration(unittest.TestCase):
         parse.assert_not_called()
 
     def test_repeated_import_fallback_runs_native_device_parse_each_time(self):
-        command = ImportCommand(Namespace(collection_path="/root", cluster_flag=False))
+        command = ImportCommand(Namespace(collection_path="/root"))
         with (
             mock.patch("msinterface.msprof_import.try_full_cpp_pipeline", return_value=False) as run,
             mock.patch.object(command, "_parse_data") as parse,
@@ -486,8 +486,8 @@ class TestPipelineCommandIntegration(unittest.TestCase):
         self.assertEqual(native.call_count, 2)
         native.assert_any_call(self.path_table["host"])
 
-    def test_import_discovery_preserves_collection_and_cluster(self):
-        command = ImportCommand(Namespace(collection_path="/root", cluster_flag=False))
+    def test_import_discovery_preserves_collection(self):
+        command = ImportCommand(Namespace(collection_path="/root"))
         def scan(path, *_args, **_kwargs):
             if path == "/root":
                 return [("PROF_0", "/root/PROF_0", False)]
@@ -515,7 +515,6 @@ class TestPipelineCommandIntegration(unittest.TestCase):
                 model_id=2,
                 reports_path="/reports.json",
                 clear_mode=True,
-                export_format=None,
             ),
         )
         ProfilingScene().set_mode(ExportMode.STEP_EXPORT)
@@ -540,12 +539,11 @@ class TestPipelineCommandIntegration(unittest.TestCase):
         )
 
     def test_export_default_iteration_does_not_become_selection(self):
-        command = ExportCommand("summary", Namespace(collection_path="/root", export_format="csv"))
+        command = ExportCommand("summary", Namespace(collection_path="/root"))
         with mock.patch("msinterface.msprof_export.try_full_cpp_pipeline", return_value=True) as run:
             self.assertTrue(command._try_full_cpp_pipeline(self.path_table))
         request = run.call_args.args[0]
         self.assertFalse(request.has_export_selection)
-        self.assertEqual(request.export_format, "csv")
 
     def test_export_discovery_routes_success_fallback_and_failure(self):
         for outcome in (True, False, ProfException(8)):

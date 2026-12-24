@@ -114,11 +114,10 @@ class DtoData:
 
 class TestExportCommand(unittest.TestCase):
     def test_soc_pmu_summary_uses_native_data_check(self):
-        for export_format, native in (("csv", True), ("csv", False), ("json", True), ("json", False)):
-            with self.subTest(export_format=export_format, native=native):
+        for native in (True, False):
+            with self.subTest(native=native):
                 command = ExportCommand.__new__(ExportCommand)
                 command.command_type = MsProfCommonConstant.SUMMARY
-                command.export_format = export_format
                 command.list_map = {}
                 item = {"export_type": ExportDataType.SOC_PMU,
                         "handler": SystemDataCheckManager.contain_soc_pmu_data}
@@ -260,7 +259,7 @@ class TestExportCommand(unittest.TestCase):
     def test_start_view_exports_native_summary_when_enabled(self):
         for native_enabled in (True, False):
             with self.subTest(native_enabled=native_enabled):
-                command = ExportCommand('summary', Namespace(collection_path='test', export_format='csv'))
+                command = ExportCommand('summary', Namespace(collection_path='test'))
                 with mock.patch.object(command, '_check_export_timeline_with_so', return_value=False), \
                         mock.patch.object(command, '_check_export_summary_with_so', return_value=native_enabled), \
                         mock.patch.object(command, '_view_data') as view_data, \
@@ -272,7 +271,7 @@ class TestExportCommand(unittest.TestCase):
 
     def test_start_summary_view_should_skip_python_csv_export_when_reports_passed(self):
         command = ExportCommand('summary',
-                                Namespace(collection_path='test', export_format='csv', reports_path='test/reports.json'))
+                                Namespace(collection_path='test', reports_path='test/reports.json'))
         path_table = {'collection_path': 'test', 'host': 'test/host', 'device': ['test/device_0']}
         with mock.patch.object(command, '_check_export_summary_with_so', return_value=True), \
                 mock.patch.object(command, '_view_data') as view_data, \
@@ -286,7 +285,7 @@ class TestExportCommand(unittest.TestCase):
         output_summary.return_value.export.assert_called_once_with(MsProfCommonConstant.SUMMARY)
 
     def test_start_summary_view_should_keep_python_summary_export_without_reports(self):
-        command = ExportCommand('summary', Namespace(collection_path='test', export_format='csv'))
+        command = ExportCommand('summary', Namespace(collection_path='test'))
         path_table = {'collection_path': 'test', 'host': 'test/host', 'device': ['test/device_0']}
         with mock.patch.object(command, '_check_export_summary_with_so', return_value=True), \
                 mock.patch.object(command, '_view_data') as view_data, \
@@ -299,7 +298,7 @@ class TestExportCommand(unittest.TestCase):
 
     def test_start_summary_view_should_fall_back_to_python_when_native_summary_unavailable(self):
         command = ExportCommand('summary',
-                                Namespace(collection_path='test', export_format='csv', reports_path='test/reports.json'))
+                                Namespace(collection_path='test', reports_path='test/reports.json'))
         path_table = {'collection_path': 'test', 'host': 'test/host', 'device': ['test/device_0']}
         with mock.patch.object(command, '_check_export_summary_with_so', return_value=False), \
                 mock.patch.object(command, '_view_data') as view_data, \
@@ -885,20 +884,8 @@ class TestExportCommand(unittest.TestCase):
             InfoConfReader()._info_json = {}
             InfoConfReader()._sample_json = {}
 
-    def test_all_command_should_always_use_csv_format(self):
-        for export_format in (None, StrConstant.EXPORT_CSV, StrConstant.EXPORT_JSON):
-            args = Namespace(collection_path="test", export_format=export_format)
-            test = ExportCommand("all", args)
-            self.assertEqual(test.export_format, StrConstant.EXPORT_CSV)
-
-    def test_single_command_should_keep_requested_format(self):
-        args = Namespace(collection_path="test", export_format=StrConstant.EXPORT_JSON)
-        self.assertEqual(ExportCommand("summary", args).export_format, StrConstant.EXPORT_JSON)
-        args = Namespace(collection_path="test", export_format=None)
-        self.assertIsNone(ExportCommand("timeline", args).export_format)
-
     def test_start_view_should_switch_command_type_for_each_deliverable(self):
-        args = Namespace(collection_path="test", export_format=StrConstant.EXPORT_JSON)
+        args = Namespace(collection_path="test")
         test = ExportCommand("all", args)
         observed = []
 
@@ -928,13 +915,11 @@ class TestExportCommand(unittest.TestCase):
             [call.args[0] for call in export_mock.call_args_list],
             [MsProfCommonConstant.TIMELINE, MsProfCommonConstant.SUMMARY],
         )
-        # all 恒按 csv 产出 summary，即便调用方请求 json
-        self.assertEqual(test.export_format, StrConstant.EXPORT_CSV)
         # pass 结束后恢复原 command_type，避免污染后续 PROF 任务
         self.assertEqual(test.command_type, MsProfCommonConstant.ALL)
 
     def test_start_view_should_restore_command_type_when_pass_raises(self):
-        args = Namespace(collection_path="test", export_format=StrConstant.EXPORT_CSV)
+        args = Namespace(collection_path="test")
         test = ExportCommand("all", args)
         path_table = {
             'collection_path': 'test',
@@ -950,7 +935,7 @@ class TestExportCommand(unittest.TestCase):
         self.assertEqual(test.command_type, MsProfCommonConstant.ALL)
 
     def test_start_summary_view_should_cover_every_device(self):
-        args = Namespace(collection_path="test", export_format=StrConstant.EXPORT_CSV)
+        args = Namespace(collection_path="test")
         test = ExportCommand("all", args)
         seen = []
 
@@ -976,7 +961,7 @@ class TestExportCommand(unittest.TestCase):
         export_mock.assert_called_once_with(MsProfCommonConstant.SUMMARY)
 
     def test_start_all_view_should_export_timeline_and_summary_in_one_cpp_call(self):
-        args = Namespace(collection_path="test", export_format=None)
+        args = Namespace(collection_path="test")
         test = ExportCommand("all", args)
         path_table = {
             'collection_path': 'test',
@@ -1023,7 +1008,7 @@ class TestExportCommand(unittest.TestCase):
         self.assertEqual(test.command_type, MsProfCommonConstant.ALL)
 
     def test_start_all_view_should_fall_back_to_separate_export_when_summary_unsupported(self):
-        args = Namespace(collection_path="test", export_format=None)
+        args = Namespace(collection_path="test")
         test = ExportCommand("all", args)
         path_table = {
             'collection_path': 'test',
@@ -1052,7 +1037,7 @@ class TestExportCommand(unittest.TestCase):
         readme_mock.assert_called_once_with('test')
 
     def test_start_all_view_should_keep_single_cpp_export_when_timeline_unsupported(self):
-        args = Namespace(collection_path="test", export_format=None)
+        args = Namespace(collection_path="test")
         test = ExportCommand("all", args)
         path_table = {
             'collection_path': 'test',
@@ -1078,7 +1063,7 @@ class TestExportCommand(unittest.TestCase):
         summary_export.assert_called_once_with('test', '')
 
     def test_start_all_view_should_skip_python_csv_export_when_merged_with_reports(self):
-        args = Namespace(collection_path="test", export_format=None, reports_path="test/reports.json")
+        args = Namespace(collection_path="test", reports_path="test/reports.json")
         test = ExportCommand("all", args)
         path_table = {
             'collection_path': 'test',
@@ -1123,7 +1108,7 @@ class TestExportCommand(unittest.TestCase):
         self.assertEqual([mock.call(os.path.realpath('capture/host'))] * 3, load.call_args_list)
 
     def test_start_view_should_export_host_view_when_timeline_stays_in_python(self):
-        command = ExportCommand(MsProfCommonConstant.TIMELINE, Namespace(collection_path="test", export_format=None))
+        command = ExportCommand(MsProfCommonConstant.TIMELINE, Namespace(collection_path="test"))
         path_table = {'collection_path': 'test', 'host': 'test/host', 'device': ['test/device_0']}
         with mock.patch.object(command, '_view_data') as view_data, \
                 mock.patch.object(command, '_check_export_timeline_with_so', return_value=False), \

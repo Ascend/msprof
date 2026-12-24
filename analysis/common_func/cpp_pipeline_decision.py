@@ -70,7 +70,6 @@ class CppPipelineDecisionRequest:
     host_path: str = ""
     device_paths: Tuple[str, ...] = ()
     export_mode: ExportMode = ExportMode.ALL_EXPORT
-    export_format: Optional[str] = None
     reports_path: str = ""
     model_id: Optional[int] = None
     iteration_id: Optional[int] = None
@@ -535,15 +534,6 @@ class CppPipelineDecider:
                     "REPORTS_PATH_INVALID",
                     "The reports file is missing or unreadable.",
                     {"path": request.reports_path},
-                )
-            )
-        if request.export_format not in capability.supported_formats:
-            issues.append(
-                DecisionIssue(
-                    DecisionDimension.COMMAND,
-                    "EXPORT_FORMAT_UNSUPPORTED",
-                    "The requested output format is not supported by the C command capability.",
-                    {"format": request.export_format},
                 )
             )
         # 新增功能需同步启用条件、原因码及命令适用范围；此处顺序决定原因输出顺序。

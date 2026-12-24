@@ -24,7 +24,7 @@ params = {'core_data_type': 'ai_core_pmu_events',
           'project': '', 'device_id': '0',
           'job_id': 'job_default',
           'export_type': 'summary', 'iter_id': 1,
-          'export_format': 'csv', 'model_id': 1}
+          'model_id': 1}
 
 
 class TestAclReport(unittest.TestCase):

@@ -110,7 +110,7 @@ TEST_F(CCUAddInfoDBDumperUTest, ShouldPreserveRemoteRanksWhenPublishingWaitSigna
     CCUInfoData data;
     data.waitSignalRecords.push_back({0, "11", "20", 0, 2, 1, 1, 8, 1, 39, 2, 210, 3, 4, 17});
     data.waitSignalRecords.push_back({0, "11", "20", 0, 2, 1, 1, 8, 1, 39, 2, 210, 3, 5, 0});
-    CCUAddInfoDBDumper dumper(HOST_PATH, true);
+    CCUAddInfoDBDumper dumper(HOST_PATH);
     ASSERT_TRUE(dumper.DumpData(data));
 
     const auto rows = DataInventory::GetInstance().GetHostPtr<std::vector<CcuWaitSignalRow>>();

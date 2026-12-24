@@ -33,7 +33,6 @@ from msinterface.msprof_analyze import AnalyzeCommand
 from msinterface.msprof_export import ExportCommand
 from msinterface.msprof_import import ImportCommand
 from msinterface.msprof_query import QueryCommand
-from msinterface.msprof_query_summary_manager import QueryDataType
 
 
 class MsprofEntrance:
@@ -193,11 +192,17 @@ class MsprofEntrance:
         return parser_tuple
 
     def _query_parser(self: any, query_parser: any) -> None:
-        data_type_values = list(map(int, QueryDataType))
+        data_type_values = list(range(0, 11))
         data_type_tips = ", ".join(map(str, data_type_values))
         self._add_collect_path_argument(query_parser)
         query_parser.add_argument(
-            '--id', dest='id', default=None, metavar='<id>', type=int, help='<Optional> the npu device ID'
+            '--id',
+            dest='id',
+            default=None,
+            metavar='<id>',
+            type=int,
+            help='<Optional> Deprecated. This option has no effect and will be removed in a future version. '
+            'It is not recommended to use it.',
         )
         query_parser.add_argument(
             '--data-type',
@@ -206,10 +211,17 @@ class MsprofEntrance:
             metavar='<data_type>',
             type=int,
             choices=data_type_values,
-            help='<Optional> the data type to query, support {}.'.format(data_type_tips),
+            help='<Optional> Deprecated. This option has no effect and will be removed in a future version. '
+            'It is not recommended to use it. The supported values are {}.'.format(data_type_tips),
         )
         query_parser.add_argument(
-            '--model-id', dest='model_id', default=None, metavar='<model_id>', type=int, help='<Optional> the model ID'
+            '--model-id',
+            dest='model_id',
+            default=None,
+            metavar='<model_id>',
+            type=int,
+            help='<Optional> Deprecated. This option has no effect and will be removed in a future version. '
+            'It is not recommended to use it.',
         )
         query_parser.add_argument(
             '--iteration-id',
@@ -217,7 +229,8 @@ class MsprofEntrance:
             default=None,
             metavar='<iteration_id>',
             type=int,
-            help='<Optional> the iteration ID',
+            help='<Optional> Deprecated. This option has no effect and will be removed in a future version. '
+            'It is not recommended to use it.',
         )
 
     def _add_export_argument(self: any, parser: any) -> None:
@@ -258,7 +271,8 @@ class MsprofEntrance:
             metavar='<export_format>',
             choices=['csv', 'json'],
             type=str,
-            help='<Optional> the format for export, supports csv and json.',
+            help='<Optional> Deprecated. This option has no effect and will be removed in a future version. '
+            'It is not recommended to use it; summary data is always exported in csv format.',
         )
         self._add_export_argument(timeline_parser)
         self._add_reports_argument(timeline_parser)
@@ -275,8 +289,8 @@ class MsprofEntrance:
             metavar='<export_format>',
             choices=['csv', 'json'],
             type=str,
-            # 该参数保留仅为兼容既有调用方传入；all 恒按 csv 产出 summary。
-            help='<Optional> reserved for compatibility. All export always produces csv summary data.',
+            help='<Optional> Deprecated. This option has no effect and will be removed in a future version. '
+            'It is not recommended to use it; summary data is always exported in csv format.',
         )
 
     def _import_parser(self: any, import_parser: any) -> None:
@@ -286,7 +300,8 @@ class MsprofEntrance:
             dest='cluster_flag',
             action='store_true',
             default=False,
-            help='<Optional> the cluster scene flag',
+            help='<Optional> Deprecated. This option has no effect and will be removed in a future version. '
+            'It is not recommended to use it.',
         )
 
     def _analyze_parser(self: any, analyze_parser: any) -> None:

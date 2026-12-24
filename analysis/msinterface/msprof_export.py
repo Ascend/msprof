@@ -268,10 +268,6 @@ class ExportCommand:
             self.iteration_id = NumberConstant.DEFAULT_ITER_ID
         self.iteration_count = getattr(args, "iteration_count", NumberConstant.DEFAULT_ITER_COUNT)
         self.sample_config = {}
-        self.export_format = getattr(args, "export_format", None)
-        if self.command_type == MsProfCommonConstant.ALL:
-            # all 恒按 csv 产出 summary；--format 仅为兼容既有调用方保留，不参与选择。
-            self.export_format = StrConstant.EXPORT_CSV
         self.list_map = {
             'export_type_list': [],
             'devices_list': '',
@@ -697,7 +693,6 @@ class ExportCommand:
             StrConstant.PARAM_DEVICE_ID: device_id,
             StrConstant.PARAM_EXPORT_TYPE: self.command_type,
             StrConstant.PARAM_ITER_ID: self.iteration_range,
-            StrConstant.PARAM_EXPORT_FORMAT: self.export_format,
             StrConstant.PARAM_MODEL_ID: self.list_map.get("model_id"),
             StrConstant.PARAM_EXPORT_DUMP_FOLDER: self.command_type,
         }
@@ -721,12 +716,10 @@ class ExportCommand:
             input_root=self.collection_path,
             command='export',
             command_type=self.command_type,
-            cluster_flag=False,
             export_mode=ProfilingScene().get_mode(),
             model_id=self.list_map.get('model_id'),
             iteration_id=self._requested_iteration_id,
             iteration_count=self.iteration_count,
-            export_format=self.export_format,
             reports_path=self.reports_path,
             clear_mode=self.clear_mode,
         )
@@ -734,7 +727,7 @@ class ExportCommand:
     def _serial_prof_task(self: any, task: any) -> None:
         """父进程串行回调：沿用原实例并按原目录循环重置临时状态。"""
         self.list_map['devices_list'] = ''
-        self._execute_prof_task(task.to_path_table('export'))
+        self._execute_prof_task(task.to_path_table())
 
     def _execute_prof_task(self, path_table: dict) -> None:
         """单个 PROF 的原执行块（host 平台分析 + C++ 判定 + 子进程导出）。"""
@@ -762,7 +755,7 @@ class ExportCommand:
 
     def _write_output_readme(self, collection_path: str) -> None:
         """补写 mindstudio_profiler_output/README.txt；C 直接产出的交付件不经 Python 汇总。"""
-        MsprofOutputSummary(collection_path, self.export_format).write_readme()
+        MsprofOutputSummary(collection_path).write_readme()
 
     def _try_full_cpp_pipeline(self, path_table: dict) -> bool:
         if not path_table.get(StrConstant.HOST_PATH) and not path_table.get(StrConstant.DEVICE_PATH):
@@ -772,7 +765,6 @@ class ExportCommand:
             self.command_type,
             path_table,
             export_mode=ProfilingScene().get_mode(),
-            export_format=self.export_format,
             reports_path=self.reports_path,
             model_id=self.list_map['model_id'],
             iteration_id=self._requested_iteration_id,
@@ -866,8 +858,6 @@ class ExportCommand:
         """
         有so文件，且是全导，可以使用C++来导出summary
         """
-        if self.export_format == StrConstant.EXPORT_JSON:
-            return False
         return ExportSummaryScene(self.command_type, ProfilingScene().is_all_export()).is_cpp_enable()
 
     def _check_and_split_json_trace(self, result_dir: str) -> None:
@@ -911,7 +901,7 @@ class ExportCommand:
             self._write_output_readme(collection_path)
             return
         self._view_devices(path_table)
-        MsprofOutputSummary(collection_path, self.export_format).export(self.command_type)
+        MsprofOutputSummary(collection_path).export(self.command_type)
 
     def _start_summary_view(self, path_table: dict):
         """summary 交付件：host 视图 + device 侧导出（C 优先）+ 交付件汇总。"""
@@ -924,7 +914,7 @@ class ExportCommand:
         # 原生 summary 已产出且按 reports 过滤时，不再补导 Python 侧 CSV
         if not (summary_in_cpp and self.reports_path):
             self._view_devices(path_table)
-        MsprofOutputSummary(collection_path, self.export_format).export(self.command_type)
+        MsprofOutputSummary(collection_path).export(self.command_type)
 
     def _start_all_view(self, path_table: dict):
         """all：timeline 与 summary 都能走 C 导出时合并成一次 C 导出，否则各走一遍既有流程。"""
@@ -945,7 +935,7 @@ class ExportCommand:
         if not self.reports_path:
             self._view_devices(path_table)
         # README 由 MsprofOutputSummary 汇总时统一写，这里不再重复
-        MsprofOutputSummary(collection_path, self.export_format).export(MsProfCommonConstant.SUMMARY)
+        MsprofOutputSummary(collection_path).export(MsProfCommonConstant.SUMMARY)
 
     def _view_host(self, path_table: dict):
         """host 视图需要按 ALL_EXPORT 准备信息，结束后恢复原导出场景。"""

@@ -28,10 +28,9 @@ NAMESPACE = 'msinterface.msprof_query'
 
 class TestQueryCommand(unittest.TestCase):
     def test_process_should_warn_when_all_children_are_invalid(self):
-        args = Namespace(collection_path="test", id=None, data_type=None, model_id=None, iteration_id=None)
+        args = Namespace(collection_path="test")
         command = QueryCommand(args)
         with mock.patch.object(command, 'check_argument_valid'), \
-                mock.patch.object(command, '_check_cluster_query', return_value=False), \
                 mock.patch.object(command, '_get_query_data', return_value=[]), \
                 mock.patch(NAMESPACE + '.warn') as warning:
             command.process()
@@ -66,7 +65,7 @@ class TestQueryCommand(unittest.TestCase):
 
         self.assertIs(context.exception, expected_error)
 
-    args_dic = {"collection_path": "123", "id": None, "data_type": None, "model_id": None, "iteration_id": None}
+    args_dic = {"collection_path": "123"}
     args = Namespace(**args_dic)
 
     def test_check_argument_valid(self):
@@ -158,18 +157,7 @@ class TestQueryCommand(unittest.TestCase):
         args = Namespace(**args_dic)
         with mock.patch(NAMESPACE + '.QueryCommand.check_argument_valid'), \
              mock.patch(NAMESPACE + '.QueryCommand._get_query_data', return_value=[[0, 1, 2, 3], ]), \
-             mock.patch(NAMESPACE + '.QueryCommand._is_query_summary_data', return_value=False), \
              mock.patch(NAMESPACE + '.QueryCommand._format_print'):
-            key = QueryCommand(args)
-            key.process()
-
-    def test_process_2(self):
-        args_dic = {"collection_path": "123", "data_type": 0, "id": None, "model_id": None, "iteration_id": None}
-        args = Namespace(**args_dic)
-        with mock.patch(NAMESPACE + '.QueryCommand.check_argument_valid'), \
-             mock.patch(NAMESPACE + '.QueryCommand._is_query_summary_data', return_value=True), \
-             mock.patch('msinterface.msprof_query_summary_manager.MsprofQuerySummaryManager.check_rank_device_id',
-                        return_value=True):
             key = QueryCommand(args)
             key.process()
 

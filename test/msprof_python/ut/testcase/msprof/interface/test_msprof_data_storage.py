@@ -101,7 +101,7 @@ class TestMsprofDataStorage(unittest.TestCase):
     def test_export_summary_data_1(self):
         headers = 2
         data = [2]
-        params = {"export_format": "csv"}
+        params = {}
         with mock.patch(NAMESPACE + '.FileSliceHelper.make_export_file_name', return_value="test_01_1"), \
                 mock.patch(NAMESPACE + '.check_file_writable'), \
                 mock.patch(NAMESPACE + '.FileSliceHelper.slice_and_dump_summary_data_as_csv', return_value=1) as dump_csv:
@@ -110,21 +110,10 @@ class TestMsprofDataStorage(unittest.TestCase):
         dump_csv.assert_called_once_with()
         self.assertEqual(result, 1)
 
-    def test_export_summary_data_2(self):
-        headers = 1
-        data = [1]
-        params = {"export_format": "json"}
-        with mock.patch(NAMESPACE + '.FileSliceHelper.make_export_file_name', return_value="test_0111"), \
-                mock.patch(NAMESPACE + '.check_file_writable'), \
-                mock.patch(NAMESPACE + '.create_json', return_value=1):
-            key = MsprofDataStorage()
-            result = key.export_summary_data(headers, data, params)
-        self.assertEqual(result, 1)
-
     def test_export_summary_data_3(self):
         headers = None
         data = 2
-        params = {"export_format": "1"}
+        params = {}
         key = MsprofDataStorage()
         result = key.export_summary_data(headers, data, params)
         self.assertEqual(result, 2)
@@ -154,7 +143,7 @@ class TestMsprofDataStorage(unittest.TestCase):
             res = key.export_timeline_data_to_json(result, params)
         params = {
             "data_type": 'str', "device_id": 1, "model_id": 1, "iter_id": 1,
-            "export_type": "summary", "export_format": "json", "project": 123
+            "export_type": "summary", "project": 123
         }
         with mock.patch(NAMESPACE + '.check_file_writable'), \
                 mock.patch('os.path.exists', return_value=True), \

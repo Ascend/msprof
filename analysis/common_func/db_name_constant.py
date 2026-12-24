@@ -76,12 +76,9 @@ class DBNameConstant(metaclass=ABCMeta):
     DB_STARS_CHIP_TRANS = "chip_trans.db"
     DB_LOW_POWER = "lowpower.db"
     DB_BIU_PERF = "biu_perf.db"
-    DB_CLUSTER_RANK = "cluster_rank.db"
-    DB_CLUSTER_STEP_TRACE = 'cluster_step_trace.db'
     DB_CLUSTER_DATA_PREPROCESS = 'data_preprocess.db'
     DB_CLUSTER_HCCL = "cluster_hccl.db"
     DB_PARALLEL = "parallel.db"
-    DB_CLUSTER_PARALLEL = "cluster_parallel.db"
     DB_NPU_MEM = "npu_mem.db"
     DB_SYNC_ACL_NPU = "sync_acl_npu.db"
     DB_FREQ = "freq.db"
@@ -124,8 +121,6 @@ class DBNameConstant(metaclass=ABCMeta):
     TABLE_AI_CPU_FROM_TS = "AiCpuFromTs"
     TABLE_AI_CPU_DP = "AiCpuDP"
     TABLE_ALL_REDUCE = "all_reduce"
-    TABLE_CLUSTER_STEP_TRACE = "ClusterStepTrace_{}"
-    TABLE_CLUSTER_ALL_REDUCE = "AllReduce_{}"
     TABLE_EVENT_COUNTER = "EventCounter"
     TABLE_EVENT_COUNT = "EventCount"
     TABLE_GE_LOAD_TABLE = "GELoad"
@@ -301,7 +296,6 @@ class DBNameConstant(metaclass=ABCMeta):
     TABLE_BIU_INSTR_STATUS = "BiuInstrStatus"
 
     # cluster
-    TABLE_CLUSTER_RANK = "ClusterRank"
     TABLE_DATA_QUEUE = "DataQueue"
     TABLE_HCCL_OPERATOR_EXE = "HcclOperatorExe"
     TABLE_PARALLEL_STRATEGY = "ParallelStrategy"
@@ -310,7 +304,6 @@ class DBNameConstant(metaclass=ABCMeta):
     TABLE_CLUSTER_DATA_PARALLEL = "ClusterDataParallel"
     TABLE_CLUSTER_MODEL_PARALLEL = "ClusterModelParallel"
     TABLE_CLUSTER_PIPELINE_PARALLEL = "ClusterPipelineParallel"
-    TABLE_CLUSTER_PARALLEL_STRATEGY = "ClusterParallelStrategy"
     TABLE_HOST_QUEUE = "HostQueue"
 
     # ccu

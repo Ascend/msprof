@@ -107,7 +107,6 @@ class TestCCUMissionViewer(unittest.TestCase):
                   'device_id': 0,
                   'export_type': 'timeline',
                   'iter_id': 1,
-                  'export_format': None,
                   'model_id': 4294967295,
                   'export_dump_folder': 'timeline'}
         configs = {'handler': '_get_ccu_mission_data',
@@ -130,7 +129,6 @@ class TestCCUMissionViewer(unittest.TestCase):
                   'device_id': 0,
                   'export_type': 'timeline',
                   'iter_id': 1,
-                  'export_format': None,
                   'model_id': 4294967295,
                   'export_dump_folder': 'timeline'}
         with mock.patch(NAMESPACE + '.CCUViewerMissionModel.check_table', return_value=True):
@@ -241,7 +239,6 @@ class TestCCUMissionViewer(unittest.TestCase):
                   'device_id': 0,
                   'export_type': 'timeline',
                   'iter_id': 1,
-                  'export_format': None,
                   'model_id': 4294967295,
                   'export_dump_folder': 'timeline'}
         with mock.patch(NAMESPACE + '.CCUViewerMissionModel.check_table', return_value=True):

@@ -42,12 +42,12 @@ def workspace_temp_dir():
 
 def build_options(command='import', **kwargs):
     return replace(CommandOptions(
-        input_root='/root', command=command, command_type=None, cluster_flag=False,
+        input_root='/root', command=command, command_type=None,
         export_mode=None, model_id=None, iteration_id=None, iteration_count=1,
-        export_format=None, reports_path='', clear_mode=False), **kwargs)
+        reports_path='', clear_mode=False), **kwargs)
 
 
-def build_task(task_id, prof_path, raw_bytes=100, is_cluster=True):
+def build_task(task_id, prof_path, raw_bytes=100):
     return ProfTask(
         task_id=task_id,
         prof_path=prof_path,
@@ -55,7 +55,6 @@ def build_task(task_id, prof_path, raw_bytes=100, is_cluster=True):
         device_paths=('device_0',),
         all_result_paths=('device_0',),
         raw_bytes=raw_bytes,
-        is_cluster=is_cluster,
     )
 
 
@@ -72,13 +71,10 @@ class TestProfTaskCollector(unittest.TestCase):
         self.assertEqual(len(result.tasks), 1)
         task = result.tasks[0]
         self.assertEqual(task.prof_path, '/root')
-        self.assertFalse(task.is_cluster)
-        self.assertEqual(task.to_path_table('import')['host'], '/root/host')
-        self.assertEqual(task.to_path_table('import')['device'], ['/root/device_0'])
-        self.assertFalse(task.to_path_table('import')['is_cluster'])
-        task.to_path_table('import')['device'].clear()
+        self.assertEqual(task.to_path_table()['host'], '/root/host')
+        self.assertEqual(task.to_path_table()['device'], ['/root/device_0'])
+        task.to_path_table()['device'].clear()
         self.assertEqual(task.device_paths, ('/root/device_0',))
-        self.assertNotIn('is_cluster', task.to_path_table('export'))
         self.assertEqual(result.valid_prof_count, 1)
         self.assertEqual(result.valid_data_count, 2)
 
@@ -109,11 +105,9 @@ class TestProfTaskCollector(unittest.TestCase):
 
         warning.assert_any_call('test_file', ProfTaskCollector._INVALID_DIR_TEMPLATE % '/root/ordinary_dir')
         self.assertEqual([os.path.basename(task.prof_path) for task in result.tasks], ['ordinary_dir', 'PROF_2', 'PROF_1'])
-        self.assertTrue(all(task.is_cluster for task in result.tasks))
-        self.assertTrue(all(task.to_path_table('import')['is_cluster'] for task in result.tasks))
         self.assertEqual(result.valid_prof_count, 3)
         self.assertEqual(result.valid_data_count, 3)
-        self.assertEqual(result.tasks[0].to_path_table('import')['collection_path'], '/root/ordinary_dir')
+        self.assertEqual(result.tasks[0].to_path_table()['collection_path'], '/root/ordinary_dir')
 
     def test_collect_should_warn_and_skip_prof_without_valid_members(self):
         options = build_options()
@@ -296,12 +290,11 @@ class TestSystemResourceProbe(unittest.TestCase):
 
 
 class TestParallelTaskEligibility(unittest.TestCase):
-    def test_parallel_scope_depends_on_command_not_cluster_context(self):
+    def test_parallel_scope_depends_on_command(self):
         task = build_task(0, '/root/capture')
         for command in ('import', 'export'):
             options = build_options(command=command, command_type='db')
             self.assertTrue(_parallel_task_supported(task, options))
-            self.assertTrue(_parallel_task_supported(replace(task, is_cluster=False), options))
             self.assertFalse(_parallel_task_supported(task, replace(options, command='query')))
             if command == 'export':
                 self.assertFalse(_parallel_task_supported(task, replace(options, command_type='unknown')))
@@ -350,7 +343,7 @@ class TestProfResourcePlanner(unittest.TestCase):
                 self.assertLessEqual(plan.max_workers, MAX_PROF_PROCESSES)
 
     def test_import_and_export_use_fixed_cpu_budget(self):
-        tasks = [build_task(i, '/root/capture_%d' % i, is_cluster=False) for i in range(2)]
+        tasks = [build_task(i, '/root/capture_%d' % i) for i in range(2)]
         for command, kind in (('import', None), ('export', 'summary'), ('export', 'timeline'), ('export', 'db')):
             with self.subTest(command=command, kind=kind):
                 options = build_options(command=command, command_type=kind)

@@ -39,11 +39,9 @@ def execute_prof_task(task: any, options: any) -> None:
     """重建命令上下文并执行单个任务，不重扫目录或重复集群后处理。"""
     args = Namespace(
         collection_path=task.prof_path,
-        cluster_flag=options.cluster_flag,
         model_id=options.model_id,
         iteration_id=options.iteration_id,
         iteration_count=options.iteration_count,
-        export_format=options.export_format,
         reports_path=options.reports_path,
         clear_mode=options.clear_mode,
     )
@@ -56,7 +54,7 @@ def execute_prof_task(task: any, options: any) -> None:
 
         command = ExportCommand(options.command_type, args)
         ProfilingScene().set_mode(ExportMode(options.export_mode))
-    command._execute_prof_task(task.to_path_table(options.command))
+    command._execute_prof_task(task.to_path_table())
 
 
 def run_prof_task(task: any, options: any, worker_conn: any, parent_identity: any = None) -> None:

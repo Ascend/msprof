@@ -48,7 +48,7 @@ python3 get_msprof_info.py -dir <dir> [--help]
 
 |参数|可选/必选|说明|
 |--|--|--|
-|-dir或--collection-dir|必选|收集到的Profiling数据目录。非集群场景须指定为PROF\_XXX目录下的host或device\_{id}目录；集群场景须指定为PROF\_XXX目录的父目录。|
+|-dir或--collection-dir|必选|收集到的Profiling数据目录。须指定为PROF\_XXX目录下的host或device\_{id}目录。|
 |-h或--help|可选|显示帮助信息，仅在获取使用方式时使用。|
 
 **使用示例**
@@ -57,26 +57,18 @@ python3 get_msprof_info.py -dir <dir> [--help]
 2. 切换至“get\_msprof\_info.py”脚本所在目录。
 3. 执行“get\_msprof\_info.py”脚本，命令示例如下。
 
-    - 非集群场景
-
-        ```bash
-        python3 get_msprof_info.py -dir /home/1/PROF_000001_20220129014731273_KEDKPORHMAGPGD/device_0
-        ```
-
-    - 集群场景
-
-        ```bash
-        python3 get_msprof_info.py -dir /home/1/
-        ```
+    ```bash
+    python3 get_msprof_info.py -dir /home/1/PROF_000001_20220129014731273_KEDKPORHMAGPGD/device_0
+    ```
 
 **输出说明<a name="zh-cn_topic_0000001276273570_section1320820550911"></a>**
 
-非集群场景会打印输出结果，如[图1](#zh-cn_topic_0000001276273570_fig1935196101)所示，各字段含义如[表3](#zh-cn_topic_0000001276273570_table293151916103)所示；集群场景在-dir参数指定目录下生成/query/cluster\_info.json文件保存集群场景各节点信息，如[图2](#zh-cn_topic_0000001276273570_fig095121901016)所示，各字段含义如[表4](#zh-cn_topic_0000001276273570_table1095119171010)所示。
+执行该命令后会打印输出结果，如[图1](#zh-cn_topic_0000001276273570_fig1935196101)所示，各字段含义如[表3](#zh-cn_topic_0000001276273570_table293151916103)所示。
 
-**图 1**  设备信息（非集群场景）<a name="zh-cn_topic_0000001276273570_fig1935196101"></a>
-![](../figures/设备信息（非集群场景）.png "设备信息（非集群场景）")
+**图 1**  设备信息<a name="zh-cn_topic_0000001276273570_fig1935196101"></a>
+![](../figures/设备信息.png "设备信息")
 
-**表 3**  字段说明（非集群场景）<a name="zh-cn_topic_0000001276273570_table293151916103"></a>
+**表 3**  字段说明<a name="zh-cn_topic_0000001276273570_table293151916103"></a>
 
 |字段|**说明**|
 |--|--|
@@ -110,19 +102,6 @@ python3 get_msprof_info.py -dir <dir> [--help]
 |analysis_version|解析版本信息。|
 |collection_version|采集版本信息。|
 |drv_version|驱动版本信息。|
-
-**图 2**  设备信息（集群场景）<a name="zh-cn_topic_0000001276273570_fig095121901016"></a>
-![](../figures/设备信息（集群场景）.png "设备信息（集群场景）")
-
-**表 4**  字段说明（集群场景）<a name="zh-cn_topic_0000001276273570_table1095119171010"></a>
-
-|字段|说明|
-|--|--|
-|Rank Id|集群场景的节点标识ID，集群场景下设备的唯一标识。|
-|Device Id|设备ID，集群场景下不作为设备唯一标识。|
-|Prof Dir|集群场景下当前Rank Id对应设备上的PROF_XXX目录。|
-|Device Dir|集群场景PROF_XXX目录下的device_{id}目录。|
-|Models|模型信息，包含当前Rank Id对应设备的所有模型ID（Model ID）及该模型下的迭代次数（Iterations）。|
 
 ## 性能数据文件分片
 
@@ -252,7 +231,7 @@ python3 msprof.py import -dir <dir> [--cluster]
 |参数|**可选/必选**|说明|
 |--|--|--|
 |import|必选|通过import方式解析性能数据。使用import方式解析性能数据时，即使原始性能数据目录中已经生成.db文件，该方式会重新生成.db文件。|
-|--cluster|集群场景时必选|解析集群场景的性能数据并进行汇总。仅配置import参数时支持。<br>**-dir**参数需指定PROF\_XXX目录的父目录，指定后的解析结果在PROF_XXX目录的同级目录下生成sqlite目录。|
+|--cluster|可选（已废弃）|已废弃，后续版本将删除，不建议使用。该参数已不生效，传入后不会按集群场景解析和汇总数据。|
 |-dir或--collection-dir|必选|收集到的性能数据目录。须指定为PROF\_XXX目录或PROF\_XXX目录的父目录，例如：*/home/profiler_data/PROF_XXX*。|
 |-h或--help|可选|显示帮助信息，仅在获取使用方式时使用。|
 
@@ -322,10 +301,10 @@ python3 msprof.py query -dir <dir>
 |参数|**可选/必选**|说明|
 |--|--|--|
 |-dir或--collection-dir|必选|收集到的性能数据目录。须指定为PROF\_XXX目录或PROF\_XXX目录的父目录，例如：/home/profiler_data/PROF_XXX|
-|--data-type|可选|数据类型。用于MindStudio对接，用户无需配置。取值为：<br/>&#8226; 0：集群场景，可查询当前数据是否为集群场景采集的数据。<br/>&#8226; 1：迭代轨迹数据，每轮迭代的详细数据，包括FP/BP计算时间、迭代更新拖尾和迭代间隙。<br/>&#8226; 2：计算量，AI Core上的浮点运算数。<br/>&#8226; 3：数据准备，训练数据发送至Device以及Device侧读取训练数据。<br/>&#8226; 4：并行度调优建议。<br/>&#8226; 5：并行度数据，主要展示纯通信耗时和计算耗时。<br/>&#8226; 6：通信慢卡慢链路数据及优化建议。<br/>&#8226; 7：通信矩阵数据及优化建议。<br/>&#8226; 8：Host侧系统及进程的CPU、内存的性能指标。<br/>&#8226; 9：通信耗时使能关键路径分析。<br/>&#8226; 10：通信矩阵使能关键路径分析。|
-|--id|可选|集群场景时指定集群节点的Rank ID，非集群场景指定设备ID。用于MindStudio对接，用户无需配置。|
-|--model-id|可选|模型ID。<br/>用于MindStudio对接，用户无需配置。|
-|--iteration-id|可选|指定以Graph为粒度统计的迭代ID（每个Graph执行一次，Iteration ID加1，当一个脚本被编译为多个Graph时，该ID与脚本层面的Step ID不一致）。默认值为1。<br/>用于MindStudio对接，用户无需配置。|
+|--data-type|可选（已废弃）|已废弃，后续版本将删除，不建议使用。该参数已不生效，不再按数据类型查询集群数据。|
+|--id|可选（已废弃）|已废弃，后续版本将删除，不建议使用。该参数已不生效。|
+|--model-id|可选（已废弃）|已废弃，后续版本将删除，不建议使用。该参数已不生效。|
+|--iteration-id|可选（已废弃）|已废弃，后续版本将删除，不建议使用。该参数已不生效。|
 |-h或--help|可选|显示帮助信息，仅在获取使用方式时使用。|
 
 **使用示例<a name="zh-cn_topic_0000001312709849_section13391201510441"></a>**
@@ -358,7 +337,7 @@ msprof工具的查询功能获取到的信息如[表2](#zh-cn_topic_000000131270
 |Model ID|模型ID。|
 |Iteration Number|总迭代数。|
 |Top Time Iteration|耗时最长的5个迭代。|
-|Rank ID|集群场景的节点标识ID。|
+|Rank ID|节点标识ID。|
 
 ### 导出性能数据
 
@@ -420,7 +399,7 @@ msprof工具的查询功能获取到的信息如[表2](#zh-cn_topic_000000131270
     python3 msprof.py export all -dir <dir> [-reports <reports_sample_config.json>] [--model-id <model-id>] [--iteration-id <iteration_id>] [--iteration-count <iteration_count>] [--clear]
     ```
 
-    该命令在一次解析流程内同时产出timeline、summary和db三类交付件，避免重复解析。summary固定为csv格式，`--format`仅为兼容保留，传入后不生效。
+    该命令在一次解析流程内同时产出timeline、summary和db三类交付件，避免重复解析。summary固定为csv格式，`--format`已废弃，后续版本将删除，不建议使用，传入后不生效。
 
 **参数说明<a name="zh-cn_topic_0000001265069834_section039513131005"></a>**
 
@@ -433,7 +412,7 @@ msprof工具的查询功能获取到的信息如[表2](#zh-cn_topic_000000131270
 |--model-id|可选|模型ID。需配置为正整数。与--iteration-id必须同时配置，导出该Model下指定计算迭代的性能数据。--model-id与--iteration-id均未配置时，默认导出所有性能数据。<br/>&#8226; 对于Atlas A2系列产品和Atlas A3系列产品，支持--model-id 4294967295，为Step模式，即--iteration-id配置的值以Step为粒度解析。仅支持解析MindSpore（版本号大于等于2.3）框架的性能数据。<br/>&#8226;--model-id配置为其他值时，指定以Graph为粒度统计的迭代ID（每个Graph执行一次，Iteration ID加1，当一个脚本被编译为多个Graph时，该ID与脚本层面的Step ID不一致）。|
 |--iteration-id|可选|迭代ID。需配置为正整数。与--model-id必须同时配置，导出该Model下指定计算迭代的性能数据。--model-id与--iteration-id均未配置时，默认导出所有性能数据。<br>&#8226; 对于Atlas A2系列产品和Atlas A3系列产品，支持--model-id 4294967295，表示指定以Step为粒度统计的迭代ID（每执行完成一个Step，Iteration ID加1）。仅支持解析MindSpore（版本号大于等于2.3）框架的性能数据。<br/>&#8226; --model-id配置为其他值时，指定以Graph为粒度统计的迭代ID（每个Graph执行一次，Iteration ID加1，当一个脚本被编译为多个Graph时，该ID与脚本层面的Step ID不一致）。|
 |--iteration-count|可选|导出连续迭代的个数，取值范围为1~5的整数，根据--iteration-id配置的值为起始Step，导出连续数量的Step，比如配置--iteration-count为3，--iteration-id为1，则导出Step为1、2、3。|
-|--format|可选|summary数据文件的导出格式，支持csv和json两种格式，默认值为csv。仅配置summary参数时支持；配置export all时该参数仅用于兼容保留，summary固定按csv格式导出。<br/>本文中summary文件介绍均以csv文件为例。|
+|--format|可选（已废弃）|已废弃，后续版本将删除，不建议使用。该参数已不生效，summary数据文件固定按csv格式导出。<br/>本文中summary文件介绍均以csv文件为例。|
 |--clear|可选|数据精简模式，开启后将在导出性能数据后删除PROF_XXX/device_{id}下的sqlite目录，以节省存储空间。配置该参数时表示开启数据精简模式，未配置表示关闭，默认关闭。|
 |-h或--help|可选|显示帮助信息，仅在获取使用方式时使用。|
 

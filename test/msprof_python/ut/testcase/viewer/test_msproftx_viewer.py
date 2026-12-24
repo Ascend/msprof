@@ -51,7 +51,7 @@ class TestMsprofTxViewer(unittest.TestCase):
                'db': 'msproftx.db',
                'unused_cols': []}
     params = {'data_type': 'msprof_tx', 'project': 'D:\\Job\\analyzer_testcase\\origin_data\\1910_mini_no_ai_core',
-              'device_id': '0', 'job_id': 'job_default', 'export_type': 'summary', 'iter_id': 1, 'export_format': 'csv',
+              'device_id': '0', 'job_id': 'job_default', 'export_type': 'summary', 'iter_id': 1,
               'model_id': 1}
 
 

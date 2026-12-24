@@ -45,7 +45,7 @@ python3 get_msprof_info.py -dir <dir> [--help]
 
 |Option|Mandatory (Yes/No)|Description|
 |--|--|--|
-|-dir or --collection-dir|Yes|Specifies the directory of collected profile data. In non-cluster scenarios, set this option to the `host` or `device_{id}` directory within the `PROF_XXX` directory. In cluster scenarios, set it to the parent directory of the `PROF_XXX` directory.|
+|-dir or --collection-dir|Yes|Specifies the directory of collected profile data. Set this option to the `host` or `device_{id}` directory within the `PROF_XXX` directory.|
 |-h or --help|No|Displays the help information. This option is used only to obtain usage instructions.|
 
 **Examples**
@@ -54,26 +54,18 @@ python3 get_msprof_info.py -dir <dir> [--help]
 2. Go to the directory of `get_msprof_info.py`.
 3. Run `get_msprof_info.py`. Example commands are as follows:
 
-    - Non-cluster scenarios
-
-        ```bash
-        python3 get_msprof_info.py -dir /home/1/PROF_000001_20220129014731273_KEDKPORHMAGPGD/device_0
-        ```
-
-    - Cluster scenarios
-
-        ```bash
-        python3 get_msprof_info.py -dir /home/1/
-        ```
+    ```bash
+    python3 get_msprof_info.py -dir /home/1/PROF_000001_20220129014731273_KEDKPORHMAGPGD/device_0
+    ```
 
 **Output Description<a name="en-us_topic_0000001276273570_section1320820550911"></a>**
 
-In non-cluster scenarios, results are displayed as shown in [Figure 1](#en-us_topic_0000001276273570_fig1935196101). Field descriptions are provided in [Table 3](#en-us_topic_0000001276273570_table293151916103). In cluster scenarios, a `/query/cluster_info.json` file is generated in the directory specified by the `-dir` option to store node information, as shown in [Figure 2](#en-us_topic_0000001276273570_fig095121901016). Field descriptions are provided in [Table 4](#en-us_topic_0000001276273570_table1095119171010).
+The command displays the results as shown in [Figure 1](#en-us_topic_0000001276273570_fig1935196101). Field descriptions are provided in [Table 3](#en-us_topic_0000001276273570_table293151916103).
 
-**Figure 1** Device information (non-cluster scenarios)<a name="en-us_topic_0000001276273570_fig1935196101"></a>
-![](../figures/device_info_(non-cluster_scenarios).png "Device information (non-cluster scenarios)")
+**Figure 1** Device information<a name="en-us_topic_0000001276273570_fig1935196101"></a>
+![](../figures/device_info.png "Device information")
 
-**Table 3** Fields (non-cluster scenarios)<a name="en-us_topic_0000001276273570_table293151916103"></a>
+**Table 3** Fields<a name="en-us_topic_0000001276273570_table293151916103"></a>
 
 |Field|**Description**|
 |--|--|
@@ -107,19 +99,6 @@ In non-cluster scenarios, results are displayed as shown in [Figure 1](#en-us_to
 |analysis_version|Parsing version information|
 |collection_version|Collection version information|
 |drv_version|Driver version information|
-
-**Figure 2** Device information (cluster scenarios)<a name="en-us_topic_0000001276273570_fig095121901016"></a>
-![](../figures/device_info_(cluster_scenarios).png "Device information (cluster scenarios)")
-
-**Table 4** Fields (cluster scenarios)<a name="en-us_topic_0000001276273570_table1095119171010"></a>
-
-|Field|Description|
-|--|--|
-|Rank Id|Node ID that uniquely identifies a device in cluster scenarios|
-|Device Id|Device ID, which is not used as a unique device identifier in cluster scenarios|
-|Prof Dir|The `PROF_XXX` directory on the device with the current Rank ID in cluster scenarios|
-|Device Dir|The `device_{id}` directory in the `PROF_XXX` directory in cluster scenarios|
-|Models|Model information, including all model IDs on the device with the current Rank ID and the number of iterations for each model|
 
 ## Profile Data File Slicing
 
@@ -243,7 +222,7 @@ python3 msprof.py import -dir <dir> [--cluster]
 |Parameter/Option|**Mandatory (Yes/No)**|Description|
 |--|--|--|
 |import|Yes|Parses profile data in `import` mode. When the profile data is parsed using the import method, a new .db file will be regenerated even if one already exists in the raw profile data directory.|
-|--cluster|Required in cluster scenarios|Parses and aggregates performance data in cluster scenarios. Supported only when the import parameter is configured.<br>The **-dir** parameter must be specified as the PROF_XXX parent directory. After specification, the parsing result generates a sqlite directory at the same level as the PROF_XXX directory.|
+|--cluster|Optional (deprecated)|Deprecated. This option will be removed in a future version and is not recommended. It has no effect; cluster scenario data is not parsed or aggregated when it is specified.|
 |-dir or --collection-dir|Yes|Specifies the directory of the collected profile data. It must be `PROF_XXX` or its parent directory, such as `/home/profiler_data/PROF_XXX`.|
 |-h or --help|No|Displays the help information. This option is used only to obtain usage instructions.|
 
@@ -310,10 +289,10 @@ python3 msprof.py query -dir <dir>
 |Option|**Mandatory (Yes/No)**|Description|
 |--|--|--|
 |-dir or --collection-dir|Yes|Specifies the directory of the collected profile data. It must be `PROF_XXX` or its parent directory, such as `/home/profiler_data/PROF_XXX`.|
-|--data-type|No|Specifies the data type. This option is used for interconnection with MindStudio and does not need to be specified. Valid values:<br>&#8226; `0`: cluster data. You can query whether the current data is collected in a cluster scenario.<br>&#8226; `1`: iteration trace data, which is detailed data of each iteration, including the FP/BP elapsed time, iteration refresh lag, and iteration interval.<br>&#8226; `2`: compute volume, which is the number of floating-point operations on AI Core.<br>&#8226; `3`: data preparation, including sending training data to the device and reading it on the device.<br>&#8226; `4`: parallelism tuning suggestions.<br>&#8226; `5`: parallelism data, including the pure communication duration and computation duration.<br>&#8226; `6`: slow communication rank and link data and tuning suggestions.<br>&#8226; `7`: communication matrix data and tuning suggestions.<br>&#8226; `8`: CPU and memory performance metrics of the host-side system and processes.<br>&#8226; `9`: communication duration with critical path analysis enabled.<br>&#8226; `10`: communication matrix with critical path analysis enabled.|
-|--id|No|Specifies the rank ID of a cluster node in cluster scenarios, and device ID in non-cluster scenarios. This option is used for interconnection with MindStudio and does not need to be specified.|
-|--model-id|No|Specifies the model ID.<br>This option is used for interconnection with MindStudio and does not need to be specified.|
-|--iteration-id|No|Specifies the iteration ID for graph-based statistics collection. The iteration ID is incremented by 1 each time a graph is executed. When a script is compiled into multiple graphs, the iteration ID is different from the step ID at the script layer. Default value: `1`.<br>This option is used for interconnection with MindStudio and does not need to be specified.|
+|--data-type|Optional (deprecated)|Deprecated. This option will be removed in a future version and is not recommended. It has no effect; cluster data is no longer queried by data type.|
+|--id|Optional (deprecated)|Deprecated. This option will be removed in a future version and is not recommended. It has no effect.|
+|--model-id|Optional (deprecated)|Deprecated. This option will be removed in a future version and is not recommended. It has no effect.|
+|--iteration-id|Optional (deprecated)|Deprecated. This option will be removed in a future version and is not recommended. It has no effect.|
 |-h or --help|No|Displays the help information. This option is used only to obtain usage instructions.|
 
 **Example<a name="en-us_topic_0000001312709849_section13391201510441"></a>**
@@ -346,7 +325,7 @@ After the command for querying profile data is executed, the results will be pri
 |Model ID|Model ID|
 |Iteration Number|Total number of iterations|
 |Top Time Iteration|Top five iterations with the longest durations|
-|Rank ID|Node ID in the cluster scenario|
+|Rank ID|Node ID|
 
 ### Exporting Profile Data
 
@@ -405,7 +384,7 @@ Before exporting profile data, you need to [parse profile data](#parsing-profile
     python3 msprof.py export all -dir <dir> [-reports <reports_sample_config.json>] [--model-id <model-id>] [--iteration-id <iteration_id>] [--iteration-count <iteration_count>] [--clear]
     ```
 
-    This command produces timeline, summary, and DB deliverables in a single parsing pass, avoiding repeated parsing. The summary is always CSV; `--format` is accepted only for compatibility and has no effect.
+    This command produces timeline, summary, and DB deliverables in a single parsing pass, avoiding repeated parsing. The summary is always CSV; `--format` is deprecated, will be removed in a future version, and is not recommended. It has no effect.
 
 **Command-line Options<a name="en-us_topic_0000001265069834_section039513131005"></a>**
 
@@ -418,7 +397,7 @@ Before exporting profile data, you need to [parse profile data](#parsing-profile
 |--model-id|Optional|Model ID. It must be configured as a positive integer. It must be configured together with `--iteration-id` to export the performance data of the specified computation iteration under this Model. When neither `--model-id` nor `--iteration-id` is configured, all performance data is exported by default.<br/>&#8226; For Atlas A2 products and Atlas A3 products, `--model-id 4294967295` is supported, which is the Step mode, that is, the value configured for `--iteration-id` is parsed at the Step granularity. Only performance data of the MindSpore framework (version 2.3 or later) is supported for parsing.<br/>&#8226; When `--model-id` is configured with other values, it specifies the iteration ID counted at the Graph granularity (each time a Graph is executed, the Iteration ID increases by 1; when a script is compiled into multiple Graphs, this ID is inconsistent with the Step ID at the script level).|
 |--iteration-id|Optional|Iteration ID. It must be configured as a positive integer. It must be configured together with `--model-id` to export the performance data of the specified computation iteration under this Model. When neither `--model-id` nor `--iteration-id` is configured, all performance data is exported by default.<br>&#8226; For Atlas A2 products and Atlas A3 products, `--model-id 4294967295` is supported, indicating the iteration ID counted at the Step granularity (each time a Step is completed, the Iteration ID increases by 1). Only performance data of the MindSpore framework (version 2.3 or later) is supported for parsing.<br/>&#8226; When `--model-id` is configured with other values, it specifies the iteration ID counted at the Graph granularity (each time a Graph is executed, the Iteration ID increases by 1; when a script is compiled into multiple Graphs, this ID is inconsistent with the Step ID at the script level).|
 |--iteration-count|No|Specifies the number of consecutive iterations for which data will be exported. The value ranges from 1 to 5. The value of `--iteration-id` is used as the starting step. For example, if `--iteration-count` is `3` and `--iteration-id` is `1`, data for steps 1, 2, and 3 will be exported.|
-|--format|No|Specifies the format of the exported summary data file. The value can be `csv` (default) or `json`. This option is supported only when the `summary` parameter is configured.<br>This document uses CSV files as examples for all summary file descriptions.|
+|--format|Optional (deprecated)|Deprecated. This option will be removed in a future version and is not recommended. It has no effect; summary data is always exported in CSV format.<br>This document uses CSV files as examples for all summary file descriptions.|
 |--clear|No|Sets the data clearance mode. After this option is enabled, the `sqlite` directory in `PROF_XXX/device_{id}` is deleted (after profile data is exported) to save storage space. When this option is specified, the data clearance mode is enabled. This option is not specified by default.|
 |-h or --help|No|Displays the help information. This option is used only to obtain usage instructions.|
 

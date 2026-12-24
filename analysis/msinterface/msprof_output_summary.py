@@ -77,9 +77,8 @@ class MsprofOutputSummary:
     MSPROFTX_DEVICE_START_TIME_HEADER = "Device Start_time(us)"
     MSPROFTX_DEVICE_END_TIME_HEADER = "Device End_time(us)"
 
-    def __init__(self: any, output: str, export_format: str) -> None:
+    def __init__(self: any, output: str) -> None:
         self._output = output
-        self._export_format = export_format
         self._output_dir = ""
         self._log_dir = ""
         self._msproftx_device_data_dict = {}
@@ -202,9 +201,7 @@ class MsprofOutputSummary:
         """
         get summary or timeline's suffix, ".csv" or ".json"
         """
-        if command_type == MsProfCommonConstant.SUMMARY and self._export_format == StrConstant.EXPORT_JSON:
-            return StrConstant.FILE_SUFFIX_JSON
-        if command_type == MsProfCommonConstant.SUMMARY and self._export_format == StrConstant.EXPORT_CSV:
+        if command_type == MsProfCommonConstant.SUMMARY:
             return StrConstant.FILE_SUFFIX_CSV
         if command_type == MsProfCommonConstant.TIMELINE:
             return StrConstant.FILE_SUFFIX_JSON
@@ -221,36 +218,7 @@ class MsprofOutputSummary:
         return True
 
     def _export_msprof_summary(self):
-        # summary 是 json格式的时候，按文件拷贝
-        if self._export_format == StrConstant.EXPORT_JSON:
-            sub_dirs = get_path_dir(self._output)
-            for sub_dir in sub_dirs:
-                self._copy_summary_data(sub_dir, StrConstant.FILE_SUFFIX_JSON)
-            return
-        else:
-            self._merge_summary()
-
-    def _copy_summary_data(self, folder_name: str, file_suffix: str, is_merge_summary=False):
-        """
-        拷贝summary文件夹下所有数据到output目录下，host可以看作一种特殊的device
-        """
-        if not (folder_name == self.MSPROF_HOST or folder_name.startswith(self.DEVICE_PREFIX)):
-            return
-        summary_path = os.path.realpath(os.path.join(self._output, folder_name, MsProfCommonConstant.SUMMARY))
-        if not os.path.exists(summary_path):
-            return
-        file_list = self.get_newest_file_list(os.listdir(summary_path), file_suffix)
-        for file_name in file_list:
-            # host 和device 的 csv合并
-            if is_merge_summary is False:
-                params = {
-                    StrConstant.PARAM_RESULT_DIR: self._output,
-                    StrConstant.PARAM_DATA_TYPE: self._get_file_name(file_name),
-                    StrConstant.PARAM_EXPORT_TYPE: MsProfCommonConstant.SUMMARY,
-                    StrConstant.PARAM_EXPORT_FORMAT: StrConstant.EXPORT_JSON,
-                    StrConstant.PARAM_EXPORT_DUMP_FOLDER: PathManager.MINDSTUDIO_PROFILER_OUTPUT,
-                }
-                shutil.copy(os.path.join(summary_path, file_name), FileSliceHelper.make_export_file_name(params))
+        self._merge_summary()
 
     def _merge_summary(self):
         """
@@ -264,7 +232,6 @@ class MsprofOutputSummary:
             if not DataCheckManager.contain_info_json_data(sub_path):
                 continue
             summary_file_set.update(self._get_summary_file_name(sub_path))
-            self._copy_summary_data(sub_dir, StrConstant.FILE_SUFFIX_JSON, True)
 
         error = "Output: An exception occurs when multiple processes process the summary file. The error is %s"
         pool = multiprocessing.Pool(processes=4)  # pylint: disable=R1732
@@ -297,7 +264,6 @@ class MsprofOutputSummary:
         params = {
             StrConstant.PARAM_DATA_TYPE: targe_name,
             StrConstant.PARAM_EXPORT_TYPE: MsProfCommonConstant.SUMMARY,
-            StrConstant.PARAM_EXPORT_FORMAT: self._export_format,
             StrConstant.PARAM_RESULT_DIR: self._output,
             StrConstant.PARAM_EXPORT_DUMP_FOLDER: PathManager.MINDSTUDIO_PROFILER_OUTPUT,
         }
@@ -469,7 +435,6 @@ class MsprofOutputSummary:
         params = {
             StrConstant.PARAM_DATA_TYPE: targe_name,
             StrConstant.PARAM_EXPORT_TYPE: MsProfCommonConstant.TIMELINE,
-            StrConstant.PARAM_EXPORT_FORMAT: self._export_format,
             StrConstant.PARAM_RESULT_DIR: self._output,
             StrConstant.PARAM_EXPORT_DUMP_FOLDER: PathManager.MINDSTUDIO_PROFILER_OUTPUT,
         }
@@ -497,7 +462,6 @@ class MsprofOutputSummary:
                 StrConstant.PARAM_RESULT_DIR: self._output,
                 StrConstant.PARAM_DATA_TYPE: self._get_file_name(os.path.basename(file_list[0])),
                 StrConstant.PARAM_EXPORT_TYPE: MsProfCommonConstant.TIMELINE,
-                StrConstant.PARAM_EXPORT_FORMAT: self._export_format,
                 StrConstant.PARAM_EXPORT_DUMP_FOLDER: PathManager.MINDSTUDIO_PROFILER_OUTPUT,
             }
             shutil.copy(

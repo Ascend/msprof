@@ -19,7 +19,6 @@ import unittest
 from unittest import mock
 
 from common_func.msprof_common import MsProfCommonConstant
-from common_func.ms_constant.str_constant import StrConstant
 from common_func.info_conf_reader import InfoConfReader
 from common_func.cpp_enable_scene import ExportSummaryScene
 from common_func.system_data_check_manager import SystemDataCheckManager
@@ -38,7 +37,6 @@ class TestPcieSummaryRouting(unittest.TestCase):
                              if entry['export_type'] == entry_type)
         command = ExportCommand.__new__(ExportCommand)
         command.command_type = MsProfCommonConstant.SUMMARY
-        command.export_format = StrConstant.EXPORT_CSV
         command.reports_path = ''
         command.list_map = {}
         with mock.patch.object(
@@ -55,7 +53,7 @@ class TestPcieSummaryRouting(unittest.TestCase):
             command._start_summary_view({'collection_path': 'PROF_test'})
             native_export.assert_called_once_with('PROF_test', '')
             self.assertEqual(command.list_map['export_type_list'], [])
-            output.assert_called_once_with('PROF_test', StrConstant.EXPORT_CSV)
+            output.assert_called_once_with('PROF_test')
             output.return_value.export.assert_called_once_with(MsProfCommonConstant.SUMMARY)
             self.assertEqual(summary_entry['handler'], getattr(SystemDataCheckManager, f'contain_{report}_summary_data'))
 

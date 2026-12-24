@@ -24,7 +24,6 @@ from common_func.msprof_common import MsProfCommonConstant
 from common_func.msprof_exception import ProfException
 from common_func.path_manager import PathManager
 from common_func.ms_constant.number_constant import NumberConstant
-from msmodel.step_trace.cluster_step_trace_model import ClusterStepTraceModel
 from profiling_bean.basic_info.query_data_bean import QueryDataBean
 from profiling_bean.db_dto.hwts_rec_dto import HwtsRecDto
 from profiling_bean.db_dto.step_trace_dto import StepTraceDto
@@ -51,44 +50,6 @@ class MsprofQueryData:
     def __init__(self: any, project_path: str) -> None:
         self.project_path = project_path
         self.data = []
-
-    @classmethod
-    def query_cluster_data(cls: any, collection_path: str, cluster_info_list: list) -> list:
-        cluster_query_data = []
-        with ClusterStepTraceModel(collection_path, []) as cluster_step_trace:
-            for cluster_info in cluster_info_list:
-                if cluster_info[3] == Constant.DEFAULT_INVALID_VALUE:
-                    rank_or_device_id = cluster_info[1]
-                else:
-                    rank_or_device_id = cluster_info[3]
-                step_table_name = DBNameConstant.TABLE_CLUSTER_STEP_TRACE.format(rank_or_device_id)
-                model_info_list = cluster_step_trace.get_model_info(step_table_name)
-                if not model_info_list:
-                    data = [
-                        cluster_info[0],
-                        cluster_info[1],
-                        cluster_info[4],
-                        cluster_info[2],
-                        'N/A',
-                        'N/A',
-                        'N/A',
-                        cluster_info[3],
-                    ]
-                    cluster_query_data.append(data)
-                    continue
-                for model_info in model_info_list:
-                    data = [
-                        cluster_info[0],
-                        cluster_info[1],
-                        cluster_info[4],
-                        cluster_info[2],
-                        model_info[0],
-                        model_info[1],
-                        model_info[2],
-                        cluster_info[3],
-                    ]
-                    cluster_query_data.append(data)
-        return cluster_query_data
 
     @classmethod
     def get_job_basic_info(cls: any) -> list:

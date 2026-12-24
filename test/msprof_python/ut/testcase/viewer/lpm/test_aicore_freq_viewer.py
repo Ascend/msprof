@@ -54,7 +54,7 @@ class TestAiCoreFreqViewer(TestDirCRBaseModel):
         self.params = {
             "data_type": "msprof",
             "project": self.PROF_HOST_DIR,
-            "device_id": 7, "export_type": "timeline", "iter_id": [4294967295, 1, 1], "export_format": "",
+            "device_id": 7, "export_type": "timeline", "iter_id": [4294967295, 1, 1],
             "model_id": 4294967295
         }
         self.apis_data = [

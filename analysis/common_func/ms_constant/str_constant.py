@@ -52,7 +52,6 @@ class StrConstant:
     PARAM_MODEL_ID = "model_id"
     PARAM_ITER_ID = "iter_id"
     PARAM_EXPORT_TYPE = "export_type"
-    PARAM_EXPORT_FORMAT = "export_format"
     PARAM_EXPORT_DUMP_FOLDER = "export_dump_folder"
 
     # constant within sample config
@@ -85,8 +84,6 @@ class StrConstant:
     HOST_MEM_SAMPLING_INTV = "host_mem_profiling_sampling_interval"
 
     # msvp export type
-    EXPORT_JSON = "json"
-    EXPORT_CSV = "csv"
     FILE_SUFFIX_JSON = ".json"
     FILE_SUFFIX_CSV = ".csv"
     DATA_TYPE = "data_type"
@@ -419,11 +416,6 @@ class StrConstant:
     UB_TRANSIT_ITEMS = ["Ub_Inline_Write", "Ub_Write_Or_Read"]
     COMMUNICATION_TIME_INFO = "Communication Time Info"
     COMMUNICATION_BANDWIDTH_INFO = "Communication Bandwidth Info"
-    SLOW_RANK_SUGGESTION = "Slow Rank Suggestion"
-    SLOW_LINK_SUGGESTION = "Slow Link Suggestion"
-    MATRIX_SUGGESTION = "Matrix Suggestion"
-    SUGGESTION = "Suggestion"
-    SUGGESTION_HEADER = "Suggestion: "
     OP_NAME = "op_name"
     LINK_INFO = "link_info"
     TIME_RATIO = "Time Ratio"

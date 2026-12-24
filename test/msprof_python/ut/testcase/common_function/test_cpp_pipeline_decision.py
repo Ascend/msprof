@@ -92,36 +92,33 @@ class TestCppPipelineDecider(unittest.TestCase):
         self.assertTrue(result.can_run_in_cpp)
         self.assertEqual(result.issues, ())
 
-    def test_all_capability_matches_timeline_except_format(self):
+    def test_all_capability_matches_timeline(self):
         # all = timeline + summary，而 summary 的适用特征是 timeline 的子集、
-        # 实际支持特征为空集，因此合并后与 timeline 一致，唯一差异是 summary 恒为 csv。
+        # 实际支持特征为空集，因此合并后与 timeline 一致。
         # 该断言用于防止能力表各自改动后两者漂移。
         timeline = DEFAULT_CAPABILITY_REGISTRY.command_capabilities[(PipelineCommand.EXPORT, "timeline")]
         all_capability = DEFAULT_CAPABILITY_REGISTRY.command_capabilities[(PipelineCommand.EXPORT, "all")]
         self.assertEqual(all_capability.applicable_features, timeline.applicable_features)
         self.assertEqual(all_capability.supported_features, timeline.supported_features)
-        self.assertEqual(all_capability.supported_formats, frozenset({"csv"}))
-        self.assertTrue(all_capability.supported_formats != timeline.supported_formats)
 
     def test_pcie_is_supported_by_native_pipeline_for_all_commands(self):
         for chip in (ChipModel.CHIP_V4_1_0, ChipModel.CHIP_V6_1_0):
-            for command, command_type, export_format in (
-                    (PipelineCommand.IMPORT, None, None),
-                    (PipelineCommand.EXPORT, "timeline", None),
-                    (PipelineCommand.EXPORT, "summary", "csv"),
-                    (PipelineCommand.EXPORT, "all", "csv"),
-                    (PipelineCommand.EXPORT, "db", None)):
+            for command, command_type in (
+                    (PipelineCommand.IMPORT, None),
+                    (PipelineCommand.EXPORT, "timeline"),
+                    (PipelineCommand.EXPORT, "summary"),
+                    (PipelineCommand.EXPORT, "all"),
+                    (PipelineCommand.EXPORT, "db")):
                 with self.subTest(chip=chip, command=command, command_type=command_type):
                     path_facts = replace(self.path_facts, chip_model=chip, raw_tags=frozenset({DataTag.PCIE.name}))
-                    request = replace(self.request, command=command, command_type=command_type,
-                                      export_format=export_format)
+                    request = replace(self.request, command=command, command_type=command_type)
                     result = self.decide(request, facts=replace(self.facts, result_paths=(path_facts,)))
                     self.assertTrue(result.can_run_in_cpp, result.issues)
                     self.assertEqual(result.issues, ())
 
-    def test_pcie_summary_csv_keeps_fallback_for_unsupported_data_tags(self):
+    def test_pcie_summary_keeps_fallback_for_unsupported_data_tags(self):
         tags = frozenset({DataTag.PCIE.name, DataTag.MEMORY_OP.name})
-        request = replace(self.request, command_type="summary", export_format="csv")
+        request = replace(self.request, command_type="summary")
         for chip in (ChipModel.CHIP_V4_1_0, ChipModel.CHIP_V6_1_0):
             with self.subTest(chip=chip):
                 path_facts = replace(self.path_facts, chip_model=chip, raw_tags=tags)
@@ -131,36 +128,25 @@ class TestCppPipelineDecider(unittest.TestCase):
 
     def test_llc_is_supported_by_native_pipeline_for_all_commands(self):
         for chip in (ChipModel.CHIP_V4_1_0, ChipModel.CHIP_V6_1_0):
-            for command, command_type, export_format in (
-                    (PipelineCommand.IMPORT, None, None),
-                    (PipelineCommand.EXPORT, "timeline", None),
-                    (PipelineCommand.EXPORT, "db", None),
-                    (PipelineCommand.EXPORT, "all", "csv"),
-                    (PipelineCommand.EXPORT, "summary", "csv")):
+            for command, command_type in (
+                    (PipelineCommand.IMPORT, None),
+                    (PipelineCommand.EXPORT, "timeline"),
+                    (PipelineCommand.EXPORT, "db"),
+                    (PipelineCommand.EXPORT, "all"),
+                    (PipelineCommand.EXPORT, "summary")):
                 with self.subTest(chip=chip, command=command, command_type=command_type):
                     path_facts = replace(self.path_facts, chip_model=chip, raw_tags=frozenset({DataTag.LLC.name}))
-                    request = replace(self.request, command=command, command_type=command_type,
-                                      export_format=export_format)
+                    request = replace(self.request, command=command, command_type=command_type)
                     result = self.decide(request, facts=replace(self.facts, result_paths=(path_facts,)))
                     self.assertTrue(result.can_run_in_cpp, result.issues)
 
     def test_hbm_summary_is_supported_by_native_pipeline(self):
         for chip in (ChipModel.CHIP_V4_1_0, ChipModel.CHIP_V6_1_0):
             path_facts = replace(self.path_facts, chip_model=chip, raw_tags=frozenset({DataTag.HBM.name}))
-            request = replace(self.request, command=PipelineCommand.EXPORT, command_type="summary",
-                              export_format="csv")
+            request = replace(self.request, command=PipelineCommand.EXPORT, command_type="summary")
             with self.subTest(chip=chip):
                 result = self.decide(request, facts=replace(self.facts, result_paths=(path_facts,)))
                 self.assertTrue(result.can_run_in_cpp, result.issues)
-
-    def test_hbm_json_summary_keeps_python_fallback(self):
-        path_facts = replace(self.path_facts, chip_model=ChipModel.CHIP_V6_1_0,
-                             raw_tags=frozenset({DataTag.HBM.name}))
-        request = replace(self.request, command=PipelineCommand.EXPORT, command_type="summary",
-                          export_format="json")
-        result = self.decide(request, facts=replace(self.facts, result_paths=(path_facts,)))
-        self.assertFalse(result.can_run_in_cpp)
-        self.assertIn("EXPORT_FORMAT_UNSUPPORTED", self.reason_codes(result))
 
     def test_netdev_is_supported_by_native_pipeline_on_v4(self):
         path_facts = replace(self.path_facts, chip_model=ChipModel.CHIP_V4_1_0,
@@ -187,17 +173,12 @@ class TestCppPipelineDecider(unittest.TestCase):
     def test_command_and_feature_boundaries(self):
         cases = (
             ({"command": PipelineCommand.IMPORT, "command_type": None}, set()),
-            ({"command_type": "summary", "export_format": "csv"}, set()),
-            ({"command_type": "summary", "export_format": "json"}, {"EXPORT_FORMAT_UNSUPPORTED"}),
+            ({"command_type": "summary"}, set()),
             ({"clear_mode": True}, {"CLEAR_UNSUPPORTED"}),
             ({"model_id": 0}, {"EXPORT_SELECTION_UNSUPPORTED"}),
-            # all 的格式能力由 timeline 与 summary 共同决定，恒为 csv。
-            ({"command_type": "all", "export_format": "csv"}, set()),
-            ({"command_type": "all", "export_format": "json"}, {"EXPORT_FORMAT_UNSUPPORTED"}),
-            # all 未归一格式时不支持：调用方必须在判定前把格式落定为 csv。
-            ({"command_type": "all", "export_format": None}, {"EXPORT_FORMAT_UNSUPPORTED"}),
-            ({"command_type": "all", "export_format": "csv", "clear_mode": True}, {"CLEAR_UNSUPPORTED"}),
-            ({"command_type": "all", "export_format": "csv", "iteration_id": 1}, {"EXPORT_SELECTION_UNSUPPORTED"}),
+            ({"command_type": "all"}, set()),
+            ({"command_type": "all", "clear_mode": True}, {"CLEAR_UNSUPPORTED"}),
+            ({"command_type": "all", "iteration_id": 1}, {"EXPORT_SELECTION_UNSUPPORTED"}),
         )
         for options, expected in cases:
             with self.subTest(options=options):
@@ -219,17 +200,16 @@ class TestCppPipelineDecider(unittest.TestCase):
 
     def test_reports_path_is_ignored_for_commands_without_reports_filter(self):
         cases = (
-            (PipelineCommand.IMPORT, None, None),
-            (PipelineCommand.EXPORT, "summary", "csv"),
-            (PipelineCommand.EXPORT, "db", None),
+            (PipelineCommand.IMPORT, None),
+            (PipelineCommand.EXPORT, "summary"),
+            (PipelineCommand.EXPORT, "db"),
         )
-        for command, command_type, export_format in cases:
+        for command, command_type in cases:
             with self.subTest(command=command, command_type=command_type):
                 request = replace(
                     self.request,
                     command=command,
                     command_type=command_type,
-                    export_format=export_format,
                     reports_path="/not/exist/reports.json",
                 )
                 result = self.decide(request)
