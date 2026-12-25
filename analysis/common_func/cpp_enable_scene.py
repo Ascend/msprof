@@ -137,7 +137,7 @@ class DeviceParseScene(CppEnableScene):
     Parse scene: check whether cpp parse is enabled
     """
 
-    SCENE_CHIP_WHITELIST = [ChipModel.CHIP_V4_1_0, ChipModel.CHIP_V6_1_0]
+    SCENE_CHIP_WHITELIST = [ChipModel.CHIP_V4_1_0, ChipModel.CHIP_V6_1_0, ChipModel.CHIP_V6_1_1]
 
 
 class ExportDBScene(CppEnableScene):

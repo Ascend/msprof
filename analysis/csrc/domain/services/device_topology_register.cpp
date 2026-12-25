@@ -230,22 +230,23 @@ REGISTER_TOPO_NODE_DEFINITION(DeviceDefinition<LpmInfoParser>(TOPO_NODE(DEVICE_P
                                                               TOPO_DEPS(), {CHIP_V4_1_0}));
 
 REGISTER_TOPO_NODE_DEFINITION(DeviceDefinition<HbmParser>(TOPO_NODE(DEVICE_PROCESSING, "HbmParser"), true, TOPO_DEPS(),
-                                                          {CHIP_V4_1_0, CHIP_V6_1_0}));
+                                                          {CHIP_V4_1_0, CHIP_V6_1_0, CHIP_V6_1_1}));
 
 REGISTER_TOPO_NODE_DEFINITION(DeviceDefinition<NetDevStatsParser>(TOPO_NODE(DEVICE_PROCESSING, "NetDevStatsParser"),
                                                                   true, TOPO_DEPS(), {CHIP_V4_1_0}));
 
 REGISTER_TOPO_NODE_DEFINITION(DeviceDefinition<LlcParser>(TOPO_NODE(DEVICE_PROCESSING, "LlcParser"), true, TOPO_DEPS(),
-                                                          {CHIP_V4_1_0, CHIP_V6_1_0}));
+                                                          {CHIP_V4_1_0, CHIP_V6_1_0, CHIP_V6_1_1}));
 
 REGISTER_TOPO_NODE_DEFINITION(DeviceDefinition<PcieParser>(TOPO_NODE(DEVICE_PROCESSING, "PcieParser"), true,
-                                                           TOPO_DEPS(), {CHIP_V4_1_0, CHIP_V6_1_0}));
+                                                           TOPO_DEPS(), {CHIP_V4_1_0, CHIP_V6_1_0, CHIP_V6_1_1}));
 
 REGISTER_TOPO_NODE_DEFINITION(DeviceDefinition<NpuMemParser>(TOPO_NODE(DEVICE_PROCESSING, "NpuMemParser"), true,
-                                                             TOPO_DEPS(), {CHIP_V4_1_0, CHIP_V6_1_0}));
+                                                             TOPO_DEPS(), {CHIP_V4_1_0, CHIP_V6_1_0, CHIP_V6_1_1}));
 
 REGISTER_TOPO_NODE_DEFINITION(DeviceDefinition<NpuModuleMemParser>(TOPO_NODE(DEVICE_PROCESSING, "NpuModuleMemParser"),
-                                                                   true, TOPO_DEPS(), {CHIP_V4_1_0, CHIP_V6_1_0}));
+                                                                   true, TOPO_DEPS(),
+                                                                   {CHIP_V4_1_0, CHIP_V6_1_0, CHIP_V6_1_1}));
 
 REGISTER_TOPO_NODE_DEFINITION(DeviceDefinition<QosParser>(TOPO_NODE(DEVICE_PROCESSING, "QosParser"), false, TOPO_DEPS(),
                                                           {CHIP_V4_1_0}));
@@ -260,7 +261,7 @@ REGISTER_TOPO_NODE_DEFINITION(DeviceDefinition<StarsSocParserV6>(TOPO_NODE(DEVIC
 
 REGISTER_TOPO_NODE_DEFINITION(
     DeviceDefinition<StarsSocProfileParser>(TOPO_NODE(DEVICE_PROCESSING, "StarsSocProfileParser"), false, TOPO_DEPS(),
-                                            {CHIP_V4_1_0, CHIP_V1_1_1, CHIP_V6_1_0}));
+                                            {CHIP_V4_1_0, CHIP_V1_1_1, CHIP_V6_1_0, CHIP_V6_1_1}));
 
 REGISTER_TOPO_NODE_DEFINITION(
     DeviceDefinition<TsTrackParser>(TOPO_NODE(DEVICE_PROCESSING, "TsTrackParser"), true,
@@ -271,10 +272,10 @@ REGISTER_TOPO_NODE_DEFINITION(DeviceDefinition<UbParser>(TOPO_NODE(DEVICE_PROCES
                                                          {CHIP_V6_1_0, CHIP_V6_1_1}));
 
 REGISTER_TOPO_NODE_DEFINITION(DeviceDefinition<L2CacheParser>(TOPO_NODE(DEVICE_PROCESSING, "L2CacheParser"), true,
-                                                              TOPO_DEPS(), {CHIP_V4_1_0, CHIP_V6_1_0}));
+                                                              TOPO_DEPS(), {CHIP_V4_1_0, CHIP_V6_1_0, CHIP_V6_1_1}));
 
 REGISTER_TOPO_NODE_DEFINITION(DeviceDefinition<SocPmuParser>(TOPO_NODE(DEVICE_PROCESSING, "SocPmuParser"), true,
-                                                             TOPO_DEPS(), {CHIP_V4_1_0, CHIP_V6_1_0}));
+                                                             TOPO_DEPS(), {CHIP_V4_1_0, CHIP_V6_1_0, CHIP_V6_1_1}));
 
 // Device inputs and modeling.
 REGISTER_TOPO_NODE_DEFINITION(DeviceDefinition<DeviceTaskProcess>(TOPO_NODE(DEVICE_PROCESSING, "DeviceTaskProcess"),
@@ -354,13 +355,13 @@ REGISTER_TOPO_NODE_DEPENDENT_DATA(TOPO_NODE(DEVICE_PROCESSING, "PmuAssociation")
 REGISTER_TOPO_NODE_DEFINITION(DeviceDefinition<L2CacheTaskCalculator>(
     TOPO_NODE(DEVICE_PROCESSING, "L2CacheTaskCalculator"), true,
     TOPO_DEPS(TOPO_NODE(DEVICE_PROCESSING, "L2CacheParser"), TOPO_NODE(DEVICE_PROCESSING, "SocPmuParser")),
-    {CHIP_V4_1_0, CHIP_V6_1_0}));
+    {CHIP_V4_1_0, CHIP_V6_1_0, CHIP_V6_1_1}));
 REGISTER_TOPO_NODE_DEPENDENT_DATA(TOPO_NODE(DEVICE_PROCESSING, "L2CacheTaskCalculator"), std::vector<HalL2CacheRaw>,
                                   std::vector<HalSocPmu>);
 
 // Persistence.
 REGISTER_TOPO_NODE_DEFINITION(DeviceDefinition<AccPmuPersistence>(
-    TOPO_NODE(DEVICE_PERSISTENCE, "AccPmuPersistence"), true, TOPO_DEPS(), {CHIP_V4_1_0, CHIP_V6_1_0},
+    TOPO_NODE(DEVICE_PERSISTENCE, "AccPmuPersistence"), true, TOPO_DEPS(), {CHIP_V4_1_0, CHIP_V6_1_0, CHIP_V6_1_1},
     ChipDependencies({"StarsSocParser", "StarsSocParserV6", "StarsSocProfileParser"})));
 REGISTER_TOPO_NODE_DEPENDENT_DATA(TOPO_NODE(DEVICE_PERSISTENCE, "AccPmuPersistence"), std::vector<HalLogData>,
                                   HalSocProfileData);
@@ -405,7 +406,7 @@ REGISTER_TOPO_NODE_DEPENDENT_DATA(TOPO_NODE(DEVICE_PERSISTENCE, "LpmInfoPersiste
 
 REGISTER_TOPO_NODE_DEFINITION(DeviceDefinition<HbmPersistence>(TOPO_NODE(DEVICE_PERSISTENCE, "HbmPersistence"), true,
                                                                TOPO_DEPS(TOPO_NODE(DEVICE_PROCESSING, "HbmParser")),
-                                                               {CHIP_V4_1_0, CHIP_V6_1_0}));
+                                                               {CHIP_V4_1_0, CHIP_V6_1_0, CHIP_V6_1_1}));
 REGISTER_TOPO_NODE_DEPENDENT_DATA(TOPO_NODE(DEVICE_PERSISTENCE, "HbmPersistence"), std::vector<HalHbmData>);
 
 REGISTER_TOPO_NODE_DEFINITION(DeviceDefinition<NetDevStatsPersistence>(
@@ -414,26 +415,26 @@ REGISTER_TOPO_NODE_DEFINITION(DeviceDefinition<NetDevStatsPersistence>(
 REGISTER_TOPO_NODE_DEPENDENT_DATA(TOPO_NODE(DEVICE_PERSISTENCE, "NetDevStatsPersistence"),
                                   std::vector<HalNetDevStatsData>);
 REGISTER_TOPO_NODE_DEFINITION(DeviceDefinition<DvppParser>(TOPO_NODE(DEVICE_PROCESSING, "DvppParser"), true, {},
-                                                           {CHIP_V4_1_0, CHIP_V6_1_0}));
+                                                           {CHIP_V4_1_0, CHIP_V6_1_0, CHIP_V6_1_1}));
 REGISTER_TOPO_NODE_DEFINITION(DeviceDefinition<DvppPersistence>(TOPO_NODE(DEVICE_PERSISTENCE, "DvppPersistence"), true,
                                                                 TOPO_DEPS(TOPO_NODE(DEVICE_PROCESSING, "DvppParser")),
-                                                                {CHIP_V4_1_0, CHIP_V6_1_0}));
+                                                                {CHIP_V4_1_0, CHIP_V6_1_0, CHIP_V6_1_1}));
 REGISTER_TOPO_NODE_DEPENDENT_DATA(TOPO_NODE(DEVICE_PERSISTENCE, "DvppPersistence"), std::vector<HalDvppData>);
 
 REGISTER_TOPO_NODE_DEFINITION(DeviceDefinition<LlcPersistence>(TOPO_NODE(DEVICE_PERSISTENCE, "LlcPersistence"), true,
                                                                TOPO_DEPS(TOPO_NODE(DEVICE_PROCESSING, "LlcParser")),
-                                                               {CHIP_V4_1_0, CHIP_V6_1_0}));
+                                                               {CHIP_V4_1_0, CHIP_V6_1_0, CHIP_V6_1_1}));
 REGISTER_TOPO_NODE_DEPENDENT_DATA(TOPO_NODE(DEVICE_PERSISTENCE, "LlcPersistence"), std::vector<HalLlcData>);
 
 REGISTER_TOPO_NODE_DEFINITION(DeviceDefinition<L2CachePersistence>(
     TOPO_NODE(DEVICE_PERSISTENCE, "L2CachePersistence"), true,
-    TOPO_DEPS(TOPO_NODE(DEVICE_PROCESSING, "L2CacheTaskCalculator")), {CHIP_V4_1_0, CHIP_V6_1_0}));
+    TOPO_DEPS(TOPO_NODE(DEVICE_PROCESSING, "L2CacheTaskCalculator")), {CHIP_V4_1_0, CHIP_V6_1_0, CHIP_V6_1_1}));
 REGISTER_TOPO_NODE_DEPENDENT_DATA(TOPO_NODE(DEVICE_PERSISTENCE, "L2CachePersistence"), std::vector<HalL2CacheRaw>,
                                   std::vector<HalSocPmu>, std::vector<L2CacheSummaryRow>);
 
 REGISTER_TOPO_NODE_DEFINITION(DeviceDefinition<PciePersistence>(TOPO_NODE(DEVICE_PERSISTENCE, "PciePersistence"), true,
                                                                 TOPO_DEPS(TOPO_NODE(DEVICE_PROCESSING, "PcieParser")),
-                                                                {CHIP_V4_1_0, CHIP_V6_1_0}));
+                                                                {CHIP_V4_1_0, CHIP_V6_1_0, CHIP_V6_1_1}));
 REGISTER_TOPO_NODE_DEPENDENT_DATA(TOPO_NODE(DEVICE_PERSISTENCE, "PciePersistence"), std::vector<HalPcieData>);
 
 REGISTER_TOPO_NODE_DEFINITION(DeviceDefinition<MetricSummaryPersistence>(
@@ -445,44 +446,46 @@ REGISTER_TOPO_NODE_DEPENDENT_DATA(TOPO_NODE(DEVICE_PERSISTENCE, "MetricSummaryPe
 
 REGISTER_TOPO_NODE_DEFINITION(DeviceDefinition<NpuMemPersistence>(
     TOPO_NODE(DEVICE_PERSISTENCE, "NpuMemPersistence"), true, TOPO_DEPS(TOPO_NODE(DEVICE_PROCESSING, "NpuMemParser")),
-    {CHIP_V4_1_0, CHIP_V6_1_0}));
+    {CHIP_V4_1_0, CHIP_V6_1_0, CHIP_V6_1_1}));
 REGISTER_TOPO_NODE_DEPENDENT_DATA(TOPO_NODE(DEVICE_PERSISTENCE, "NpuMemPersistence"), std::vector<HalNpuMemData>);
 
 REGISTER_TOPO_NODE_DEFINITION(DeviceDefinition<NpuModuleMemPersistence>(
     TOPO_NODE(DEVICE_PERSISTENCE, "NpuModuleMemPersistence"), true,
-    TOPO_DEPS(TOPO_NODE(DEVICE_PROCESSING, "NpuModuleMemParser")), {CHIP_V4_1_0, CHIP_V6_1_0}));
+    TOPO_DEPS(TOPO_NODE(DEVICE_PROCESSING, "NpuModuleMemParser")), {CHIP_V4_1_0, CHIP_V6_1_0, CHIP_V6_1_1}));
 REGISTER_TOPO_NODE_DEPENDENT_DATA(TOPO_NODE(DEVICE_PERSISTENCE, "NpuModuleMemPersistence"),
                                   std::vector<HalNpuModuleMemData>);
 
 REGISTER_TOPO_NODE_DEFINITION(DeviceDefinition<QosPersistence>(
-    TOPO_NODE(DEVICE_PERSISTENCE, "QosPersistence"), false, TOPO_DEPS(), {CHIP_V4_1_0, CHIP_V6_1_0},
+    TOPO_NODE(DEVICE_PERSISTENCE, "QosPersistence"), false, TOPO_DEPS(), {CHIP_V4_1_0, CHIP_V6_1_0, CHIP_V6_1_1},
     ChipDependencies({"QosParser", "StarsSocProfileParser"})));
 REGISTER_TOPO_NODE_DEPENDENT_DATA(TOPO_NODE(DEVICE_PERSISTENCE, "QosPersistence"), std::vector<HalQosBwData>,
                                   HalSocProfileData);
 
 REGISTER_TOPO_NODE_DEFINITION(DeviceDefinition<LowPowerPersistence>(
     TOPO_NODE(DEVICE_PERSISTENCE, "LowPowerPersistence"), true,
-    TOPO_DEPS(TOPO_NODE(DEVICE_PROCESSING, "StarsSocProfileParser")), {CHIP_V6_1_0}));
+    TOPO_DEPS(TOPO_NODE(DEVICE_PROCESSING, "StarsSocProfileParser")), {CHIP_V6_1_0, CHIP_V6_1_1}));
 REGISTER_TOPO_NODE_DEPENDENT_DATA(TOPO_NODE(DEVICE_PERSISTENCE, "LowPowerPersistence"), HalSocProfileData);
 
-REGISTER_TOPO_NODE_DEFINITION(DeviceDefinition<ChipTransPersistence>(
-    TOPO_NODE(DEVICE_PERSISTENCE, "ChipTransPersistence"), false,
-    TOPO_DEPS(TOPO_NODE(DEVICE_PROCESSING, "StarsSocProfileParser")), {CHIP_V4_1_0, CHIP_V1_1_1, CHIP_V6_1_0}));
+REGISTER_TOPO_NODE_DEFINITION(
+    DeviceDefinition<ChipTransPersistence>(TOPO_NODE(DEVICE_PERSISTENCE, "ChipTransPersistence"), false,
+                                           TOPO_DEPS(TOPO_NODE(DEVICE_PROCESSING, "StarsSocProfileParser")),
+                                           {CHIP_V4_1_0, CHIP_V1_1_1, CHIP_V6_1_0, CHIP_V6_1_1}));
 REGISTER_TOPO_NODE_DEPENDENT_DATA(TOPO_NODE(DEVICE_PERSISTENCE, "ChipTransPersistence"), HalSocProfileData);
 
 REGISTER_TOPO_NODE_DEFINITION(DeviceDefinition<InterSocPersistence>(
     TOPO_NODE(DEVICE_PERSISTENCE, "InterSocPersistence"), false,
-    TOPO_DEPS(TOPO_NODE(DEVICE_PROCESSING, "StarsSocProfileParser")), {CHIP_V4_1_0, CHIP_V6_1_0}));
+    TOPO_DEPS(TOPO_NODE(DEVICE_PROCESSING, "StarsSocProfileParser")), {CHIP_V4_1_0, CHIP_V6_1_0, CHIP_V6_1_1}));
 REGISTER_TOPO_NODE_DEPENDENT_DATA(TOPO_NODE(DEVICE_PERSISTENCE, "InterSocPersistence"), HalSocProfileData);
 
-REGISTER_TOPO_NODE_DEFINITION(DeviceDefinition<SioPersistence>(
-    TOPO_NODE(DEVICE_PERSISTENCE, "SioPersistence"), false,
-    TOPO_DEPS(TOPO_NODE(DEVICE_PROCESSING, "StarsSocProfileParser")), {CHIP_V4_1_0, CHIP_V1_1_1, CHIP_V6_1_0}));
+REGISTER_TOPO_NODE_DEFINITION(DeviceDefinition<SioPersistence>(TOPO_NODE(DEVICE_PERSISTENCE, "SioPersistence"), false,
+                                                               TOPO_DEPS(TOPO_NODE(DEVICE_PROCESSING,
+                                                                                   "StarsSocProfileParser")),
+                                                               {CHIP_V4_1_0, CHIP_V1_1_1, CHIP_V6_1_0, CHIP_V6_1_1}));
 REGISTER_TOPO_NODE_DEPENDENT_DATA(TOPO_NODE(DEVICE_PERSISTENCE, "SioPersistence"), HalSocProfileData);
 
 REGISTER_TOPO_NODE_DEFINITION(DeviceDefinition<SocPmuPersistence>(
     TOPO_NODE(DEVICE_PERSISTENCE, "SocPmuPersistence"), true, TOPO_DEPS(TOPO_NODE(DEVICE_PROCESSING, "SocPmuParser")),
-    {CHIP_V4_1_0, CHIP_V6_1_0}));
+    {CHIP_V4_1_0, CHIP_V6_1_0, CHIP_V6_1_1}));
 REGISTER_TOPO_NODE_DEPENDENT_DATA(TOPO_NODE(DEVICE_PERSISTENCE, "SocPmuPersistence"), std::vector<HalSocPmu>);
 
 REGISTER_TOPO_NODE_DEFINITION(DeviceDefinition<StepTracePersistence>(

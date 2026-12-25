@@ -69,18 +69,18 @@ class TestConfigDataParsers(unittest.TestCase):
         self.assertIn(ChipModel.CHIP_V6_1_0, DeviceParseScene.SCENE_CHIP_WHITELIST)
         self.assertIn(ChipModel.CHIP_V4_1_0, DeviceParseScene.SCENE_CHIP_WHITELIST)
         self.assertNotIn(ChipModel.CHIP_V6_2_0, DeviceParseScene.SCENE_CHIP_WHITELIST)
-        self.assertNotIn(ChipModel.CHIP_V6_1_1, DeviceParseScene.SCENE_CHIP_WHITELIST)
+        self.assertIn(ChipModel.CHIP_V6_1_1, DeviceParseScene.SCENE_CHIP_WHITELIST)
 
-    def test_ccu_native_ownership_is_limited_to_v610(self):
+    def test_ccu_native_ownership_is_limited_to_v61(self):
         for chip in (ChipModel.CHIP_V4_1_0, ChipModel.CHIP_V6_1_0,
                      ChipModel.CHIP_V6_1_1, ChipModel.CHIP_V6_2_0):
             with self.subTest(chip=chip), mock.patch.object(ChipManager(), "chip_id", chip):
                 for parser in ("CCUMissionParser", "CCUChannelParser"):
                     self.assertEqual(
                         ConfigDataParsers._load_can_cpp_parse_or_calculate_device_data(parser),
-                        chip == ChipModel.CHIP_V6_1_0)
+                        chip in (ChipModel.CHIP_V6_1_0, ChipModel.CHIP_V6_1_1))
 
-    def test_v610_should_handle_device_parser_whitelist(self):
+    def test_v61_should_handle_device_parser_whitelist(self):
         parsers = ("CCUMissionParser", "CCUChannelParser", "ParsingUBData", "LowPowerParser",
                    "SocProfilerParser", "SioParser", "StarsChipTransParser", "StarsQosParser",
                    "NpuMemParser", "NpuModuleMemParser")
@@ -90,7 +90,7 @@ class TestConfigDataParsers(unittest.TestCase):
                         mock.patch.object(ChipManager(), "chip_id", chip):
                     self.assertEqual(
                         ConfigDataParsers._load_can_cpp_parse_or_calculate_device_data(parser),
-                        chip == ChipModel.CHIP_V6_1_0)
+                        chip in (ChipModel.CHIP_V6_1_0, ChipModel.CHIP_V6_1_1))
 
     @staticmethod
     def _parser_names(parsers):
@@ -175,7 +175,7 @@ class TestConfigDataParsers(unittest.TestCase):
     def test_hbm_and_netdev_native_ownership_matches_supported_chips(self):
         for chip in ChipModel:
             with self.subTest(chip=chip), mock.patch.object(ChipManager(), "chip_id", chip):
-                expected_hbm = chip in (ChipModel.CHIP_V4_1_0, ChipModel.CHIP_V6_1_0)
+                expected_hbm = chip in (ChipModel.CHIP_V4_1_0, ChipModel.CHIP_V6_1_0, ChipModel.CHIP_V6_1_1)
                 self.assertEqual(ConfigDataParsers._load_can_cpp_parse_or_calculate_device_data(
                     "ParsingHBMData"), expected_hbm)
                 self.assertEqual(ConfigDataParsers._load_can_cpp_parse_or_calculate_device_data(
@@ -193,8 +193,7 @@ class TestConfigDataParsers(unittest.TestCase):
                         mock.patch.object(InfoConfReader(), "is_all_export_version", return_value=True):
                     parser_names = self._parser_names(ConfigDataParsers.get_parsers(
                         ConfigManager.DATA_PARSERS, str(chip.value), True))
-                    if chip != ChipModel.CHIP_V6_1_1:
-                        self.assertEqual("ParsingHBMData" in parser_names, not cpp_enabled)
+                    self.assertEqual("ParsingHBMData" in parser_names, not cpp_enabled)
                     expected_netdev = chip == ChipModel.CHIP_V4_1_0 and not cpp_enabled
                     self.assertEqual("NetDevStatsParser" in parser_names, expected_netdev)
 
@@ -207,12 +206,12 @@ class TestConfigDataParsers(unittest.TestCase):
         for chip in (ChipModel.CHIP_V6_1_0, ChipModel.CHIP_V6_1_1):
             with self.subTest(chip=chip), mock.patch.object(ChipManager(), "chip_id", chip):
                 self.assertEqual(ConfigDataParsers._load_can_cpp_parse_or_calculate_device_data("TstrackParser"),
-                                 chip == ChipModel.CHIP_V6_1_0)
+                                 chip in (ChipModel.CHIP_V6_1_0, ChipModel.CHIP_V6_1_1))
 
     def test_device_cpp_should_handle_npu_memory_parsers_only_on_supported_chips(self):
         for chip, expected in ((ChipModel.CHIP_V4_1_0, True),
                                (ChipModel.CHIP_V6_1_0, True),
-                               (ChipModel.CHIP_V6_1_1, False),
+                               (ChipModel.CHIP_V6_1_1, True),
                                (ChipModel.CHIP_V6_2_0, False)):
             for parser in ("NpuMemParser", "NpuModuleMemParser"):
                 with self.subTest(chip=chip, parser=parser), \
@@ -249,7 +248,7 @@ class TestConfigDataParsers(unittest.TestCase):
                     self.assertEqual("ParsingPcieData" in names, expected_python)
 
     def test_get_parsers_should_keep_llc_and_pcie_on_unsupported_chips(self):
-        for chip in (ChipModel.CHIP_V3_3_0, ChipModel.CHIP_V6_1_1, ChipModel.CHIP_V6_2_0):
+        for chip in (ChipModel.CHIP_V3_3_0, ChipModel.CHIP_V6_2_0):
             with self.subTest(chip=chip), \
                     mock.patch("common_func.cpp_enable_scene.check_so_valid", return_value=True), \
                     mock.patch.object(CannCalculatorScene, "is_cpp_enable", return_value=False), \
@@ -261,6 +260,17 @@ class TestConfigDataParsers(unittest.TestCase):
                     ConfigManager.DATA_PARSERS, str(chip.value), True))
                 self.assertIn("NonMiniLLCParser", names)
                 self.assertIn("ParsingPcieData", names)
+
+    def test_v61_native_routes_include_existing_persistence_inputs(self):
+        native_parsers = (
+            "ParsingHBMData", "NonMiniLLCParser", "SocPmuParser", "L2CacheParser",
+            "ParsingPcieData", "LowPowerParser", "SocProfilerParser", "SioParser", "StarsChipTransParser",
+            "StarsQosParser", "NpuMemParser", "NpuModuleMemParser",
+        )
+        for chip in (ChipModel.CHIP_V6_1_0, ChipModel.CHIP_V6_1_1):
+            for parser in native_parsers:
+                with self.subTest(chip=chip, parser=parser), mock.patch.object(ChipManager(), "chip_id", chip):
+                    self.assertTrue(ConfigDataParsers._load_can_cpp_parse_or_calculate_device_data(parser))
 
     def test_load_can_cpp_parse_or_calculate_device_data_should_handle_ascend_tasks_for_v6_1(self):
         with mock.patch('framework.config_data_parsers.ChipManager') as chip_manager:
@@ -283,4 +293,4 @@ class TestConfigDataParsers(unittest.TestCase):
                 with self.subTest(chip=chip, parser=parser), \
                         mock.patch.object(ChipManager(), "chip_id", chip):
                     self.assertEqual(ConfigDataParsers._load_can_cpp_parse_or_calculate_device_data(parser),
-                                     chip == ChipModel.CHIP_V6_1_0)
+                                     chip in (ChipModel.CHIP_V6_1_0, ChipModel.CHIP_V6_1_1))

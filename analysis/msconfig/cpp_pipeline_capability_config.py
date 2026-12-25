@@ -208,12 +208,13 @@ V6_DEVICE_TAGS = frozenset(
     }
 )
 
-# 当前全 C 流程仅放行 V4/V6_1_0，其他芯片待对应 SO 能力交付后再补充注册。
+# 当前全 C 流程放行 V4 与 V6_1 系列中已完成解析、持久化和导出注册的芯片。
 DEFAULT_CAPABILITY_REGISTRY = CapabilityRegistry(
     version="1.0",
     command_capabilities=COMMAND_CAPABILITIES,
     supported_tags_by_chip={
         ChipModel.CHIP_V4_1_0: {DataPosition.HOST: V4_HOST_TAGS, DataPosition.DEVICE: V4_DEVICE_TAGS},
         ChipModel.CHIP_V6_1_0: {DataPosition.HOST: V6_HOST_TAGS, DataPosition.DEVICE: V6_DEVICE_TAGS},
+        ChipModel.CHIP_V6_1_1: {DataPosition.HOST: V6_HOST_TAGS, DataPosition.DEVICE: V6_DEVICE_TAGS},
     },
 )

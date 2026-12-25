@@ -2345,11 +2345,47 @@ TEST_F(UnifiedPipelinePlanUTest, HbmAndNetDevNativeOwnershipKeepsChipBoundary)
         EXPECT_TRUE(TopoNodeRegistry::SupportsChip(*definition, CHIP_V4_1_0));
         const bool supportsV6 = std::string(name).find("Hbm") == 0;
         EXPECT_EQ(supportsV6, TopoNodeRegistry::SupportsChip(*definition, CHIP_V6_1_0));
-        EXPECT_FALSE(TopoNodeRegistry::SupportsChip(*definition, CHIP_V6_1_1));
+        EXPECT_EQ(supportsV6, TopoNodeRegistry::SupportsChip(*definition, CHIP_V6_1_1));
         for (const auto chip : {CHIP_V1_1_1, CHIP_V3_3_0, CHIP_V6_2_0})
         {
             EXPECT_FALSE(TopoNodeRegistry::SupportsChip(*definition, chip));
         }
+    }
+}
+
+TEST_F(UnifiedPipelinePlanUTest, V61ChipRegistrationsCoverConfiguredNativeParsers)
+{
+    const std::vector<std::pair<TopoNodeStage, std::string>> nodes = {
+        {TopoNodeStage::DEVICE_PROCESSING, "DvppParser"},
+        {TopoNodeStage::DEVICE_PERSISTENCE, "DvppPersistence"},
+        {TopoNodeStage::DEVICE_PROCESSING, "HbmParser"},
+        {TopoNodeStage::DEVICE_PERSISTENCE, "HbmPersistence"},
+        {TopoNodeStage::DEVICE_PROCESSING, "L2CacheParser"},
+        {TopoNodeStage::DEVICE_PROCESSING, "L2CacheTaskCalculator"},
+        {TopoNodeStage::DEVICE_PERSISTENCE, "L2CachePersistence"},
+        {TopoNodeStage::DEVICE_PROCESSING, "LlcParser"},
+        {TopoNodeStage::DEVICE_PERSISTENCE, "LlcPersistence"},
+        {TopoNodeStage::DEVICE_PROCESSING, "NpuMemParser"},
+        {TopoNodeStage::DEVICE_PERSISTENCE, "NpuMemPersistence"},
+        {TopoNodeStage::DEVICE_PROCESSING, "NpuModuleMemParser"},
+        {TopoNodeStage::DEVICE_PERSISTENCE, "NpuModuleMemPersistence"},
+        {TopoNodeStage::DEVICE_PROCESSING, "PcieParser"},
+        {TopoNodeStage::DEVICE_PERSISTENCE, "PciePersistence"},
+        {TopoNodeStage::DEVICE_PROCESSING, "SocPmuParser"},
+        {TopoNodeStage::DEVICE_PERSISTENCE, "SocPmuPersistence"},
+        {TopoNodeStage::DEVICE_PROCESSING, "StarsSocProfileParser"},
+        {TopoNodeStage::DEVICE_PERSISTENCE, "AccPmuPersistence"},
+        {TopoNodeStage::DEVICE_PERSISTENCE, "LowPowerPersistence"},
+        {TopoNodeStage::DEVICE_PERSISTENCE, "QosPersistence"},
+        {TopoNodeStage::DEVICE_PERSISTENCE, "ChipTransPersistence"},
+        {TopoNodeStage::DEVICE_PERSISTENCE, "InterSocPersistence"},
+        {TopoNodeStage::DEVICE_PERSISTENCE, "SioPersistence"},
+    };
+    for (const auto& id : nodes)
+    {
+        const auto* definition = TopoNodeRegistry::Find({id.first, id.second});
+        ASSERT_NE(definition, nullptr) << id.second;
+        EXPECT_TRUE(TopoNodeRegistry::SupportsChip(*definition, CHIP_V6_1_1)) << id.second;
     }
 }
 
@@ -2502,7 +2538,8 @@ TEST_F(UnifiedPipelinePlanUTest, LlcAndPcieNativeOwnershipKeepsChipBoundary)
         ASSERT_NE(definition, nullptr);
         EXPECT_TRUE(TopoNodeRegistry::SupportsChip(*definition, CHIP_V4_1_0));
         EXPECT_TRUE(TopoNodeRegistry::SupportsChip(*definition, CHIP_V6_1_0));
-        for (const auto chip : {CHIP_V1_1_1, CHIP_V3_3_0, CHIP_V6_1_1, CHIP_V6_2_0})
+        EXPECT_TRUE(TopoNodeRegistry::SupportsChip(*definition, CHIP_V6_1_1));
+        for (const auto chip : {CHIP_V1_1_1, CHIP_V3_3_0, CHIP_V6_2_0})
         {
             EXPECT_FALSE(TopoNodeRegistry::SupportsChip(*definition, chip));
         }
@@ -2552,9 +2589,9 @@ TEST_F(UnifiedPipelinePlanUTest, FullParseSelectsChipSpecificDefinitions)
     const auto profile = keys.at({TopoNodeStage::DEVICE_PROCESSING, "StarsSocProfileParser", "device_0"});
     const auto& qosDependencies = graph.at(qos).processDependence;
     EXPECT_NE(std::find(qosDependencies.begin(), qosDependencies.end(), profile), qosDependencies.end());
-    EXPECT_EQ(keys.count({TopoNodeStage::DEVICE_PROCESSING, "StarsSocProfileParser", "device_1"}), 0U);
-    EXPECT_EQ(keys.count({TopoNodeStage::DEVICE_PERSISTENCE, "LowPowerPersistence", "device_1"}), 0U);
-    EXPECT_EQ(keys.count({TopoNodeStage::DEVICE_PERSISTENCE, "QosPersistence", "device_1"}), 0U);
+    EXPECT_EQ(keys.count({TopoNodeStage::DEVICE_PROCESSING, "StarsSocProfileParser", "device_1"}), 1U);
+    EXPECT_EQ(keys.count({TopoNodeStage::DEVICE_PERSISTENCE, "LowPowerPersistence", "device_1"}), 1U);
+    EXPECT_EQ(keys.count({TopoNodeStage::DEVICE_PERSISTENCE, "QosPersistence", "device_1"}), 1U);
 }
 
 TEST_F(UnifiedPipelinePlanUTest, SelectedTaskAndAicpuIncludeTaskInitializationWithoutLogModeling)

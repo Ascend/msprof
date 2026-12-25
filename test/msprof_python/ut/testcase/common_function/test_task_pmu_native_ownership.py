@@ -26,8 +26,8 @@ from profiling_bean.prof_enum.data_tag import DataTag
 
 
 class TestTaskPmuNativeOwnership(unittest.TestCase):
-    SUPPORTED = (ChipModel.CHIP_V4_1_0, ChipModel.CHIP_V6_1_0)
-    CHIPS = SUPPORTED + (ChipModel.CHIP_V6_1_1, ChipModel.CHIP_V6_2_0, ChipModel.CHIP_V1_1_1)
+    SUPPORTED = (ChipModel.CHIP_V4_1_0, ChipModel.CHIP_V6_1_0, ChipModel.CHIP_V6_1_1)
+    CHIPS = SUPPORTED + (ChipModel.CHIP_V6_2_0, ChipModel.CHIP_V1_1_1)
 
     def test_summary_ownership_uses_native_scene_without_chip_limit(self):
         for chip in self.CHIPS:

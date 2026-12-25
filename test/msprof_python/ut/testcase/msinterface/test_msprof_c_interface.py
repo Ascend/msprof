@@ -198,3 +198,23 @@ class TestMsprofCInterface(unittest.TestCase):
         ):
             msprof_c_interface.dump_device_data('/tmp/PROF_0/device_0')
         run_sub.assert_not_called()
+
+    def test_dump_device_data_supports_chip_v6_1_1(self):
+        chip_mgr = mock.Mock()
+        chip_mgr.is_chip_v4.return_value = False
+        chip_mgr.is_chip_v6_1.return_value = False
+        chip_mgr.is_chip_v6_1_1.return_value = True
+        scene = mock.Mock()
+        scene.is_all_export.return_value = True
+        info_conf = mock.Mock()
+        info_conf.is_all_export_version.return_value = True
+        with (
+            mock.patch(NAMESPACE + '.ChipManager', return_value=chip_mgr),
+            mock.patch(NAMESPACE + '.ConfigMgr.is_ai_core_sample_based', return_value=False),
+            mock.patch(NAMESPACE + '.ProfilingScene', return_value=scene),
+            mock.patch(NAMESPACE + '.InfoConfReader', return_value=info_conf),
+            mock.patch(NAMESPACE + '.DeviceParseScene.is_cpp_enable', return_value=True),
+            mock.patch(NAMESPACE + '.run_in_subprocess') as run_sub,
+        ):
+            msprof_c_interface.dump_device_data('/tmp/PROF_0/device_0')
+        run_sub.assert_called_once_with(_dump_device_data, '/tmp/PROF_0/device_0')

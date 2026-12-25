@@ -161,14 +161,19 @@ class TestCppPipelineDecider(unittest.TestCase):
         self.assertFalse(result.can_run_in_cpp)
         self.assertIn("DATA_TAG_UNSUPPORTED", self.reason_codes(result))
 
-    def test_llc_and_pcie_do_not_enable_unsupported_chips(self):
-        for chip in (ChipModel.CHIP_V3_3_0, ChipModel.CHIP_V6_1_1, ChipModel.CHIP_V6_2_0):
+    def test_llc_and_pcie_enable_v61_but_not_other_unsupported_chips(self):
+        for chip in (ChipModel.CHIP_V3_3_0, ChipModel.CHIP_V6_2_0):
             with self.subTest(chip=chip):
                 path_facts = replace(self.path_facts, chip_model=chip,
                                      raw_tags=frozenset({DataTag.LLC.name, DataTag.PCIE.name}))
                 result = self.decide(facts=replace(self.facts, result_paths=(path_facts,)))
                 self.assertFalse(result.can_run_in_cpp)
                 self.assertIn("CHIP_UNSUPPORTED", self.reason_codes(result))
+
+        path_facts = replace(self.path_facts, chip_model=ChipModel.CHIP_V6_1_1,
+                             raw_tags=frozenset({DataTag.LLC.name, DataTag.PCIE.name}))
+        result = self.decide(facts=replace(self.facts, result_paths=(path_facts,)))
+        self.assertTrue(result.can_run_in_cpp, result.issues)
 
     def test_command_and_feature_boundaries(self):
         cases = (

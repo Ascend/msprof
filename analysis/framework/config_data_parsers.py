@@ -182,7 +182,7 @@ class ConfigDataParsers:
         load can cpp parse
         :param section: parser name config in the config file
         """
-        if ChipManager().chip_id == ChipModel.CHIP_V6_1_0 and section in [
+        if ChipManager().chip_id in (ChipModel.CHIP_V6_1_0, ChipModel.CHIP_V6_1_1) and section in [
             "AscendTaskCalculator",
             "StarsLogCalCulator",
             "FftsPmuCalculator",
