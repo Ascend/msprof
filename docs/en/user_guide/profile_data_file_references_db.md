@@ -1171,9 +1171,9 @@ The `--msproftx` option controls the table output, while the mstx APIs control t
 
 ## `COMMUNICATION_SCHEDULE_TASK_INFO`
 
-Stores communication scheduling information. Currently, only the description of AICPU communication operators is supported.
+Stores communication scheduling information. Currently, only the description of AI CPU communication operators is supported.
 
-There is no enable or disable option for this table. It is generated automatically during the export of `msprof_{timestamp}.db`. The collection environment must contain AICPU communication operators.
+There is no enable or disable option for this table. It is generated automatically during the export of `msprof_{timestamp}.db`. The collection environment must contain AI CPU communication operators.
 
 **Table 1** Format
 

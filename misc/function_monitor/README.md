@@ -10,7 +10,7 @@
 
  **使用流程**
 
-1. 通过 Python 装饰器或 with 语句实现对指定函数的执行时间及 CPU PMU 指标采集，支持基于耗时阈值进行数据过滤，并将采集结果持久化写入日志文件。
+1. 通过 Python 装饰器或 with 语句实现对指定函数的执行时间及 CPU PMU 指标的采集，支持基于耗时阈值进行数据过滤，并将采集结果持久化写入日志文件。
 2. 将采集的日志文件进行后处理，转换为 Chrome Trace Json 格式。
 3. 导入[MindStudio Insight](https://gitcode.com/Ascend/msinsight/blob/master/docs/zh/user_guide/overview.md)，进行可视化展示，分析函数执行耗时与 CPU PMU 指标之间的关系。
 
@@ -39,7 +39,7 @@
 
 当前系统支持的 perf event 列表可通过 `perf list` 命令查看，详细说明可参考 [perf event官方文档](https://man7.org/linux/man-pages/man1/perf-list.1.html)，用户可根据实际需求选择要采集的 perf event。
 
-![Perf Event](./figures/perf_event.png "Perf Event")
+![perf list命令输出的可用性能事件列表，列出各事件名称与简要说明，供选择需采集的perf event](./figures/perf_event.png "Perf Event")
 
 ### 方式一：通过函数装饰器进行采集
 
@@ -202,7 +202,7 @@ python log2trace.py --input function_monitor_12345.log --output function_monitor
 
 将转换后的 Chrome Trace Json 文件导入 MindStudio Insight 可视化工具，即可展示函数执行时间及 CPU PMU 指标的采集情况。
 
-![Function Monitor](./figures/function_monitor.png "Function Monitor")
+![MindStudio Insight时间线视图，彩色色块表示函数执行事件与耗时，Args面板显示CPU PMU指标](./figures/function_monitor.png "Function Monitor")
 
 其中，每个色块表示一个函数执行事件，包含函数名称、执行耗时等信息，Args 里包含了函数执行过程中的 CPU PMU 指标信息，如 Page Fault 次数、LLC 缓存 Miss 次数等。
 

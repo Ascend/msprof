@@ -1528,7 +1528,7 @@ File results vary depending on the `--aic-metrics` option value. The complete fi
 |scalar_ratio|Ratio of cycles taken to execute Scalar instructions to the total cycles.|
 |mte1_ratio|Ratio of cycles taken to execute MTE1 instructions (L1-to-L0A/L0B transfer) to the total cycles.|
 |mte2_ratio|Ratio of cycles taken to execute MTE2 instructions (DDR-to-AI Core transfer) to the total cycles.|
-|mte3_ratio|Ratio of cycles of mte3-type instructions (AICORE->DDR data transfer instructions) to the total cycles. Atlas A2 products do not support this field. Atlas A3 products do not support this field.|
+|mte3_ratio|Ratio of cycles of mte3-type instructions (AI Core->DDR data transfer instructions) to the total cycles. Atlas A2 products do not support this field. Atlas A3 products do not support this field.|
 |icache_miss_rate|iCache is the L2 cache dedicated to instructions. A high `icache_miss_rate` value indicates low instruction-read efficiency for the AI Core.|
 |fixpipe_ratio|Ratio of cycles taken to execute fixpipe instructions (L0C-to-OUT/L1 transfer) to the total cycles.|
 |memory_bound|Used to identify whether a memory bottleneck exists when the AI Core executes operator computation. It is calculated as mte2_ratio/max(mac_ratio, vec_ratio). A result less than 1 indicates no memory bottleneck. A result greater than 1 indicates that the AI Core spends most of its time on memory transfer rather than computation during Task execution, and the larger the value, the more severe the memory bottleneck. Atlas A2 products do not support this field. Atlas A3 products do not support this field.|
@@ -1689,10 +1689,10 @@ The following example shows the content format of `ai_vector_core_utilization_*.
 |mac_ratio|Ratio of cycles taken to execute Cube instructions (fp16 and s16) to the total cycles.|
 |scalar_ratio|Ratio of cycles taken to execute Scalar instructions to the total cycles.|
 |mte1_ratio|Ratio of cycles taken to execute MTE1 instructions (L1-to-L0A/L0B transfer) to the total cycles.|
-|mte2_ratio|Represents the ratio of cycles of mte2-type instructions (DDR->AICORE transfer instructions) to the total cycles. (Atlas 200I/500 A2 inference products)|
-|mte2_ratio|Represents the ratio of cycles of mte2-type instructions (on-chip memory->AICORE transfer instructions) to the total cycles. (Atlas A2 products) (Atlas A3 products)|
-|mte3_ratio|Represents the ratio of cycles of mte3-type instructions (AICORE->DDR transfer instructions) to the total cycles. (Atlas 200I/500 A2 inference products)|
-|mte3_ratio|Represents the ratio of cycles of mte3-type instructions (AICORE->on-chip memory transfer instructions) to the total cycles. (Atlas A2 products) (Atlas A3 products)|
+|mte2_ratio|Represents the ratio of cycles of mte2-type instructions (DDR->AI Core transfer instructions) to the total cycles. (Atlas 200I/500 A2 inference products)|
+|mte2_ratio|Represents the ratio of cycles of mte2-type instructions (on-chip memory->AI Core transfer instructions) to the total cycles. (Atlas A2 products) (Atlas A3 products)|
+|mte3_ratio|Represents the ratio of cycles of mte3-type instructions (AI Core->DDR transfer instructions) to the total cycles. (Atlas 200I/500 A2 inference products)|
+|mte3_ratio|Represents the ratio of cycles of mte3-type instructions (AI Core->on-chip memory transfer instructions) to the total cycles. (Atlas A2 products) (Atlas A3 products)|
 |icache_miss_rate|iCache miss rate (L1 instruction cache misses). A smaller value indicates better performance.|
 |memory_bound|Memory bound used to identify memory bottlenecks during AI Vector Core operator execution. It is calculated as: `mte2_ratio/max(mac_ratio, vec_ratio)`. A value less than 1 indicates no memory bottleneck. A value greater than 1 indicates a memory bottleneck. Higher values signify more severe memory bottlenecks.|
 

@@ -72,7 +72,7 @@ with torch_npu.profiler.profile(
 
 **时间**：4.11（耗时约 1 天）
 
-**当前现状和分析**：确认泄漏持续累积后，需要定位具体是哪个算子或代码路径导致了泄漏。
+**现状和分析**：确认泄漏持续累积后，需要定位具体是哪个算子或代码路径导致了泄漏。
 
 **操作动作**：分析 `operator_memory.csv` 中各算子的内存申请与释放记录，结合 `with_stack=True` 记录的调用栈，筛选出申请后未释放的算子。
 
@@ -81,13 +81,13 @@ with torch_npu.profiler.profile(
 - `aten::empty` 算子申请了约 47MB 内存但全程未记录到对应的释放操作。
 - 调用栈显示该 `aten::empty` 来自 `custom_attention_forward` 算子内部的中间 Tensor 分配。
 
-进一步代码审查发现，B版本中 `custom_attention_forward` 的 KV-cache 实现存在引用计数问题：中间 tensor 被 cache 内部引用后，Python 侧引用计数未正确递减，导致 step 结束后 tensor 不会被 GC 回收，累积在内存池中。
+进一步代码审查发现，B版本中 `custom_attention_forward` 的 KV-cache 实现存在引用计数问题：中间 Tensor 被 cache 内部引用后，Python 侧引用计数未正确递减，导致 step 结束后 Tensor 不会被 GC 回收，累积在内存池中。
 
 ## 3. 问题根因
 
-B版本 `custom_attention_forward` 算子的 KV-cache 实现存在引用计数错误，导致每 step 产生的中间 tensor（约 47MB）无法被垃圾回收，持续累积在内存中。经过 471 个 step 后，累积泄漏量达到 ~22GB，触发 OOM。
+B版本 `custom_attention_forward` 算子的 KV-cache 实现存在引用计数错误，导致每 step 产生的中间 Tensor（约 47MB）无法被垃圾回收，持续累积在内存中。经过 471 个 step 后，累积泄漏量达到 ~22GB，触发 OOM。
 
-该问题属于算子 bug：KV-cache 内部对中间 tensor 的引用管理不当。该故障模式需补充至故障模式库。
+该问题属于算子 bug：KV-cache 内部对中间 Tensor 的引用管理不当。该故障模式需补充至故障模式库。
 
 ## 4. 定位方法论总结
 

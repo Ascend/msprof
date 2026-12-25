@@ -1,6 +1,6 @@
 # msProf 快速入门
 
-<br>
+本文档介绍msProf性能数据采集与分析工具，涵盖环境准备、数据采集、结果查看和可视化性能分析的基本流程，适用于需要完成昇腾AI处理器性能分析的开发者。
 
 ## 1. 概述
 
@@ -83,7 +83,7 @@ cd ~ && curl -fLO --retry 3 https://inst.obs.cn-north-4.myhuaweicloud.com/env/ct
 ~/ctr_in.py ${MY_STUDY_VAR_CANN_IMAGE}
 ```
 
-**预期结果**：终端进入类似以下 root Shell 提示符，表示容器已成功启动：
+**预期结果**：终端进入类似以下 root shell 提示符，表示容器已成功启动：
 
 ```text
 [root@xxxxxx ~]#
@@ -118,7 +118,7 @@ python3 -c 'import torch, torch_npu, torchvision; assert torch.npu.is_available(
 
 #### 2.2.1 准备模型训练代码
 
-在容器内执行以下命令，将示例训练代码写入 `~/train.py`。该示例使用随机数据训练 2 个 epoch，仅用于生成性能数据。
+在容器内执行以下命令，将示例训练代码写入 `~/train.py`。该示例使用随机数据训练 2 个 Epoch，仅用于生成性能数据。
 
 ```bash
 cat > ~/train.py << 'EOF'

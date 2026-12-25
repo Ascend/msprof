@@ -26,7 +26,7 @@ with torch_npu.profiler.profile(
     activities=[torch_npu.profiler.ProfilerActivity.CPU, torch_npu.profiler.ProfilerActivity.NPU],
     schedule=torch_npu.profiler.schedule(wait=1, warmup=1, active=5, repeat=1),
     on_trace_ready=torch_npu.profiler.tensorboard_trace_handler(output_dir),
-    profile_level=torch_npu.profiler.ProfilerLevel.Level1,
+    profiler_level=torch_npu.profiler.ProfilerLevel.Level1,
     with_stack=True,
 ):
     ...
@@ -34,7 +34,7 @@ with torch_npu.profiler.profile(
 
 **Parameters**
 
-- `profile_level`: Specify `ProfilerLevel.Level1` to collect complete data for HCCL communication operators, including communication time, communication volume, and fine-grained information about internal operator subtasks (such as `memcpy`). The default `Level0` collects only computation operators and does not include communication details.
+- `profiler_level`: Specify `ProfilerLevel.Level1` to collect complete data for HCCL communication operators, including communication time, communication volume, and fine-grained information about internal operator subtasks (such as `memcpy`). The default `Level0` collects only computation operators and does not include communication details.
 - `with_stack=True`: Records call stacks to facilitate tracing the upstream source of misaligned tensors.
 - `schedule`: Ensure that `active` covers a sufficient number of steps. In this case, it needs to cover multiple steps to compare `AllReduce` execution time between normal and abnormal steps.
 

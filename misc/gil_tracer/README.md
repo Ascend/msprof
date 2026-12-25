@@ -158,7 +158,7 @@ python gil_trace_convert.py --input GIL_12345_rank_0.json --output GIL_12345_ran
 
 **单独采集**
 
-![GIL Trace](./figures/gil_tracer.PNG "GIL Trace")
+![单独采集的GIL事件时间线：take_gil等待、hold_gil持有、drop_gil释放三类色块沿时间轴交替排列](./figures/gil_tracer.PNG "GIL Trace")
 
 其中，每个色块表示一个 GIL 事件，分为三种类型：
 
@@ -168,9 +168,9 @@ python gil_trace_convert.py --input GIL_12345_rank_0.json --output GIL_12345_ran
 
 **与 Profiler 数据联合呈现**
 
-使用 API 接口同时采集 GIL 和 Profiler 数据，可将两者的采集数据联合展示在 MindStudio Insight 中，方便分析和优化 Python 多线程性能问题。
+使用 API 接口同时采集 GIL 和 Profiler 数据，可将两者的采集数据联合展示在 MindStudio Insight 中，方便分析和优化 Python 多线程性能。
 
-![GIL Trace with Profiler](./figures/profiler_gil_tracer.PNG "GIL Trace with Profiler")
+![GIL事件与Profiler数据在MindStudio Insight中联合展示的时间线视图：两类数据按同一时间轴对齐，便于对照分析](./figures/profiler_gil_tracer.PNG "GIL Trace with Profiler")
 
 ## 安全说明
 

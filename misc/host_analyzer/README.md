@@ -2,7 +2,7 @@
 
 ## 简介
 
-当前AI训练、推理业务场景中，Host侧（CPU）的任务下发（如算子调度、内存分配）与Device侧（NPU）的任务执行是异步进行的。当Host侧任务下发耗时超过Device侧任务执行耗时时，Device会因等待新任务而处于空闲状态，形成性能瓶颈，即HostBound问题。
+当前AI训练、推理业务场景中，Host侧（CPU）的任务下发（如算子调度、内存分配）与Device侧（NPU）的任务执行是异步进行的。当Host侧任务下发耗时超过Device侧任务执行耗时，Device会因等待新任务而处于空闲状态，形成性能瓶颈，即HostBound问题。
 
 针对以上问题，我们设计了Host侧的诊断调优工具，提供简单、易用的绑核能力，通过将进程和线程分别绑定在不同CPU上执行以减少互相之间的干扰与资源竞争。
 
@@ -18,7 +18,7 @@
 
 提供自定义绑核能力，根据用户输入JSON中的配置方案完成进程/线程级绑核；缺省输入时以经验最优方案进行绑核：
 
-为每张卡的关键线程acl_thread/release_thread单独分配一个CPU核，dev[i]_sq_task单独分配一个CPU核（宿主机可绑，未查询到时跳过），算子相关中断sq_send_trigger_irq和cq_update_irq各单独分配一个CPU核（需要拥有/proc目录写权限，权限不足时跳过），其余推理线程共同分配到6个CPU核上，即每张NPU卡绑定到11个CPU核（分配CPU时考虑NPU亲和性及跨NUMA内存访问时延）。
+为每张卡的关键线程acl_thread/release_thread单独分配一个CPU核，dev[i]_sq_task单独分配一个CPU核（宿主机可绑，未查询到时跳过），算子下发硬件中断sq_send_trigger_irq和cq_update_irq各单独分配一个CPU核（需要拥有/proc目录写权限，权限不足时跳过），其余推理线程共同分配到6个CPU核上，即每张NPU卡绑定到11个CPU核（分配CPU时考虑NPU亲和性及跨NUMA内存访问时延）。
 
 #### 命令格式
 

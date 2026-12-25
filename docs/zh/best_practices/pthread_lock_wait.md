@@ -1,12 +1,12 @@
-# Pthread线程锁等待
+# pthread线程锁等待
 
-本文档介绍Pthread线程锁等待问题，梳理问题现象与使用perf、strace、MSOSRT工具的定位过程及锁粒度设计、锁类型配置不当的根因，适用于遇到线程锁竞争导致训练性能下降的开发者。
+本文档介绍Pthread线程锁等待问题，梳理问题现象与使用Perf、Strace、MSOSRT工具的定位过程及锁粒度设计、锁类型配置不当的根因，适用于遇到线程锁竞争导致训练性能下降的开发者。
 
 ## 1. 问题背景
 
 在 PyTorch 大模型分布式训练场景中，[DataLoader、pin_memory](https://docs.pytorch.org/docs/2.12/data.html#torch.utils.data.DataLoader) 模块采用多线程生产者-消费者模型，使用 pthread 互斥锁（pthread_mutex_t）保护共享队列的并发访问。
 
-训练运行在多卡 NPU 服务器上，数据加载线程池配置为 16 个 worker 线程，主线程负责从队列中取数据喂给 NPU 计算。随着 batch size 增大和数据预处理逻辑复杂化，训练性能出现下降。
+训练运行在多卡 NPU 服务器上，数据加载线程池配置为 16 个 worker 线程，主线程负责从队列中取数据喂给 NPU 计算。随着 Batch size 增大和数据预处理逻辑复杂化，训练性能出现下降。
 
 ## 2. 问题来源
 
@@ -33,7 +33,7 @@
 
 如下图所示：
 
-![线程锁等待](../figures/profiler_case_pthread_trace.png)
+![性能采样火焰图中pthread_mutex_lock调用栈占比最高的热点，反映线程锁等待的热点分布](../figures/profiler_case_pthread_trace.png)
 
 ## 4. 定位过程
 
@@ -87,7 +87,7 @@
          Pid: 2328177, Tid: 2328177, Function: free, StartTime: 1725398330504550000, Duration: 56386880
          ```
 
-    6. 若用户选择导出文件的方式，用户进程执行结束后，在`MSOSRT_EXPORT_PATH`路径下会生成检测结果，生成结果文件：`msosrt_trace_{进程号}_{进程名}.csv`，如`msosrt_trace_2328177_python3.csv`，文件内容包含pid、tid、函数名、开始执行时间和耗时等信息，如下所示：
+    6. 若用户选择导出文件的方式，用户进程执行结束后，在`MSOSRT_EXPORT_PATH`路径下会生成检测结果，生成结果文件：`msosrt_trace_{进程号}_{进程名}.csv`，如`msosrt_trace_2328177_python3.csv`，文件内容包含PID、TID、函数名、开始执行时间和耗时等信息，如下所示：
 
        | Pid | Tid | Function | StartTime(ns) | Duration(ns) |
        | --- | --- | --- | --- | --- |

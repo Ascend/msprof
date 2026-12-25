@@ -22,7 +22,7 @@
 - 当遇到数据采集失败、host目录为空等问题时，建议优先查看PLOG中的ERROR/WARNING日志以快速定位原因。
 - 参考文档：[昇腾环境变量参考](https://gitcode.com/cann/docs/blob/master/docs/zh/env-vars/intro.md)。
 
-- **Q：Ascend 950PR&950DT 系列产品 上msprof采集成功，但PLOG偶尔出现 `There is jfc event and it must be acked, jfc_comp=xxx, comp=xxx` 错误，是否影响Profiling数据？**
+- **Q：Ascend 950PR&950DT系列产品上msProf采集成功，但PLOG偶尔出现 `There is jfc event and it must be acked, jfc_comp=xxx, comp=xxx` 错误，是否影响Profiling数据？**
 - A：PLOG报错中的 `xxx` 是数值占位符，实际值可能随运行场景变化。该问题由UB内部组件析构顺序导致。此PLOG报错不影响功能使用，Profiling数据可以正常解析并通过校验，后续版本会修复。
 
 - **Q：使用msProf采集算子数据，host目录为空没有数据？**
@@ -44,7 +44,7 @@
   ./mindstudio-profiler_26.0.0_aarch64.run --install
   ```
 
-- **Q: 在vLLM Ascend推理场景下，用vLLM Ascend Profiler采集数据时性能开销较大（超过 10%），该怎么处理？**
+- **Q：在vLLM Ascend推理场景下，用vLLM Ascend Profiler采集数据时性能开销较大（超过 10%），该怎么处理？**
 - A：这个问题，主要是因为Profiling数据采集线程会和推理线程争抢CPU核心。可以从以下两方面处理：
   - 改用msProf的动态Profiler，attach到指定进程上采集数据，具体用法可参考《[msProf动态采集性能数据](https://gitcode.com/cann/oam-tools/blob/master/docs/zh/user_guide/profiling/msprof_cmd/dynamically.md)》。
   - 给Profiling数据采集线程绑核，让该线程固定运行在指定的其他CPU核心上，不再和推理线程抢占资源。具体操作可参考《[Host诊断调优工具](../../../misc/host_analyzer/README.md)》。

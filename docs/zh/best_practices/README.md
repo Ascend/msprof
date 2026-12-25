@@ -4,7 +4,7 @@
 
 **基础案例**
 
-- [ResNet50推理模型性能分析](basic_cases.md)
+- [ResNet50训练模型性能分析](basic_cases.md)
 
 **Host侧**
 
@@ -18,7 +18,7 @@
   - [CPU线程频繁切换](cpu_thread_frequent_switching.md)
   - [GIL锁抢占问题分析](gil_lock_preemption.md)
   - [IRQ中断问题分析](irq_interruption.md)
-  - [内核进程频繁切换](kernel_thread_switching.md)
+  - [内核线程频繁切换](kernel_thread_switching.md)
   - [Pthread线程锁等待](pthread_lock_wait.md)
   - [Python GC回收高耗时](python_gc_high_latency.md)
   - [系统调用高耗时函数](syscall_high_latency.md)

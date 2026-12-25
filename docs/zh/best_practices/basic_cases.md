@@ -7,7 +7,7 @@
 ### 1.1 环境要求
 
 - 已安装昇腾NPU驱动和CANN软件（包含Toolkit和ops包），请参见《[CANN 快速安装](https://www.hiascend.com/zh/cann/download)》。
-- 已安装与CANN版本配套的PyTorch、torch_npu和torchvision；容器环境准备及依赖安装可参考《[msProf 快速入门](../quick_start/msprof_quick_start.md#21-环境准备必做)》。
+- 已安装与CANN版本配套的PyTorch、TorchNPU和torchvision；容器环境准备及依赖安装可参考《[msProf 快速入门](../quick_start/msprof_quick_start.md#21-环境准备必做)》。
 - 已安装MindStudio Insight可视化分析工具，请参见昇腾社区MindStudio[下载](https://www.hiascend.com/zh/developer/software/mindstudio/download)页面。
 
 ### 1.2 配置环境变量
@@ -36,7 +36,7 @@ npu-smi info
 
 请参照《[msProf 快速入门：准备模型训练代码](../quick_start/msprof_quick_start.md#221-准备模型训练代码)》，在已配置好Python依赖和CANN环境的Linux终端中执行该节命令，生成`~/train.py`，然后返回本文继续采集。
 
-该示例使用随机数据训练2个epoch，仅用于生成性能数据。脚本默认自动选择空闲NPU；如需指定设备，请按照快速入门中的说明修改设备编号。
+该示例使用随机数据训练2个Epoch，仅用于生成性能数据。脚本默认自动选择空闲NPU；如需指定设备，请按照快速入门中的说明修改设备编号。
 
 ## 2. 使用工具
 

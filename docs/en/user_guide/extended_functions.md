@@ -75,7 +75,7 @@ The command displays the results as shown in [Figure 1](#en-us_topic_00000012762
 |Result Size|Result data size (MB)|
 |device_info|Device information|
 |AI Core Number|Number of AI Cores|
-|AICPU Number|Number of AICPUs|
+|AI CPU Number|Number of AI CPUs|
 |Control CPU Number|Number of Control CPUs|
 |Control CPU Type|Control CPU type|
 |Device Id|Device ID|

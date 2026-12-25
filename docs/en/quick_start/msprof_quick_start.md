@@ -220,7 +220,7 @@ PROF_XXX
 └── mindstudio_profiler_output   # Aggregated profile data from the host and each device
     ├── msprof_{timestamp}.json  # Timeline data in Chrome Trace format
     ├── op_statistic_{timestamp}.csv  # Statistics aggregated by operator type
-    ├── op_summary_{timestamp}.csv  # Detailed data for AICore and AICPU operators
+    ├── op_summary_{timestamp}.csv  # Detailed data for AICore and AI CPU operators
     └── ...
 ```
 
@@ -239,7 +239,7 @@ You can sort the data by `Total Time(us)` in descending order and focus first on
 
 Records detailed execution information for each operator task. The fields may vary depending on the product version and collection parameters. The following example is for reference only.
 
-You can sort the data by `Task Duration(us)` in descending order to locate long-running tasks, and then check `Task Type` to view the distribution of tasks on AI Core and AICPU.
+You can sort the data by `Task Duration(us)` in descending order to locate long-running tasks, and then check `Task Type` to view the distribution of tasks on AI Core and AI CPU.
 
 ![op_summary CSV file](../figures/en-us_image_0000002502718556.png)
 <div style="text-align: center;">

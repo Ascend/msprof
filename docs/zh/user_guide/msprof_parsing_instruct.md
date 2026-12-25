@@ -151,6 +151,12 @@ msprof --export=on --output=/home/profiler_data/PROF_XXX
 
 **使用示例（--reports参数）<a name="zh-cn_topic_0000001265229686_section1128153151819"></a>**
 
+> [!NOTE]
+>
+> - --reports参数需要与--export同时配置，通过指定reports\_sample\_config.json文件并配置文件中`json_process`、`csv_process`、`db_process`字段下的参数，从而实现控制json、csv和db文件及文件内性能数据的输出。
+> - 不支持软链接，文件大小最大阈值为64MB，文件路径加上文件名长度最大阈值为1024字符。
+> - 支持在任意有读写权限的目录下自行创建reports\_sample\_config.json文件。
+
 指定的性能数据文件目录为/home/profiler\_data/PROF\_XXX目录，传入用户自定义的reports\_sample\_config.json配置文件，执行导出命令。
 
 ```bash
@@ -159,14 +165,10 @@ msprof --export=on --output=/home/profiler_data/PROF_XXX --reports=${INSTALL_DIR
 
 `${INSTALL_DIR}` 请替换为CANN软件安装后文件存储路径。若安装的是Toolkit软件包，以root安装举例，则安装后文件存储路径为：`/usr/local/Ascend/cann`。
 
-> [!NOTE]
->
->- --reports参数指定的是reports\_sample\_config.json文件。需要与--export同时配置，仅支持--type=text，`json_process`、`csv_process`、`db_process`分别控制json文件的timeline数据、csv文件的summary数据和db文件的数据库交付件；未配置的指定交付件json表示该类交付件不导出。
->- 不支持软链接，文件大小最大阈值为64MB，文件路径加上文件名长度最大阈值为1024字符。
-
 reports\_sample\_config.json文件默认保存在`${INSTALL_DIR}/tools/profiler/profiler_tool/analysis/msconfig/`目录下，内容如下：
 
-支持在任意有读写权限的目录下自行创建reports\_sample\_config.json文件。
+<details>
+<summary><b>单击展开示例</b></summary>
 
 ```json
 {
@@ -208,14 +210,24 @@ reports\_sample\_config.json文件默认保存在`${INSTALL_DIR}/tools/profiler/
     "op_statistic": true,
     "npu_memory": true,
     "npu_module_memory": true,
+    "operator_memory": true,
+    "memory_record": true,
+    "ddr": true,
+    "hccs": true,
+    "nic": true,
+    "roce": true,
     "api_statistic": true,
     "fusion_op": true,
     "task_time": true,
     "step_trace": true,
+    "msprof_tx": true,
     "page_fault": true,
     "aicpu": true,
     "dp": true,
-    "aicpu_mi": true
+    "aicpu_mi": true,
+    "host_network_usage": true,
+    "os_runtime_statistic": true,
+    "ccu_channel": true
   },
   "db_process": {
     "ascend_hardware": true,
@@ -253,63 +265,67 @@ reports\_sample\_config.json文件默认保存在`${INSTALL_DIR}/tools/profiler/
 }
 ```
 
-以上为控制相应性能数据的开关，可配置开启（true）或关闭（false或删除字段）。控制的性能数据包括msprof\_\*.json文件的timeline数据层级（包括CANN、Ascend Hardware、AI Core Freq、片上内存、Communication、Overlap Analysis、NPU\_MEM层级等）、msprof\_\*.csv文件的summary交付件，以及msprof\_\*.db文件中各数据表对应的交付件。
+</details><br>
 
-`csv_process`的每个键对应一个csv交付件：op\_summary、comm\_statistic、op\_statistic、npu\_memory、npu\_module\_memory、api\_statistic、fusion\_op、task\_time、step\_trace、page\_fault、aicpu、dp、aicpu\_mi、hbm、ub、llc\_read\_write，其中aicpu、dp、aicpu\_mi三个模块交付件由同一个aicpu开关控制导出；示例文件中未配置hbm、ub、llc\_read\_write三个键，需要导出这三个交付件时请自行补充。
+以上为控制相应性能数据的开关，每个参数可配置：
 
-`db_process`的每个键对应一个数据域，选中即导出该域的全部数据库交付件，键名含义见下表。一个域可能包含多个交付件，例如`ascend_hardware`同时导出Task、加速器任务、内存拷贝和Task PMU指标，因为这些表的记录都以`TASK.globalTaskId`关联任务，只导出其中一张表会留下无法关联的任务ID。使用枚举列的域会一并导出枚举表。`db_process`的任一键都始终导出StringIds表，用于还原表中的字符串ID。
+- true：开启，表示输出对应性能数据或文件。
+- false：关闭（或删除字段），表示不输出。
 
-| 键 | 数据域 | 包含的数据库交付件 |
-| --- | --- | --- |
-| ascend_hardware | Ascend Hardware硬件执行 | Task信息、加速器任务信息、内存拷贝信息、Task PMU指标、枚举表 |
-| cann_api | CANN API | CANN API、枚举表 |
-| osrt_api | OSRT API | OS Runtime API |
-| hccl | HCCL通信 | 通信信息、枚举表 |
-| ccu | CCU | CCU任务 |
-| dpu | DPU | DPU带宽 |
-| overlap_analysis | Overlap分析 | Overlap分析、枚举表 |
-| ddr | DDR | DDR带宽 |
-| hbm | HBM | HBM带宽 |
-| llc | LLC | LLC带宽 |
-| npu_mem | NPU内存 | NPU内存、算子内存、模块内存 |
-| sio | SIO | SIO带宽 |
-| hccs | HCCS | HCCS带宽 |
-| pcie | PCIe | PCIe带宽 |
-| nic | NIC | NIC带宽 |
-| roce | RoCE | RoCE带宽 |
-| netdev_stats | 网卡统计 | 网卡统计 |
-| qos | QoS | QoS |
-| ub | UB | UB带宽 |
-| soc | SOC | SOC带宽 |
-| acc_pmu | 加速器PMU | 加速器PMU |
-| aicore_freq | AI Core频率 | AI Core频率 |
-| sample_pmu | 采样PMU | 采样PMU（timeline）、采样PMU（summary） |
-| cpu_usage | CPU使用率 | CPU使用率 |
-| cpu_freq | CPU频率 | CPU频率 |
-| host_pmu | Host PMU计数器 | HOST_PMU_EVENTS、HOST_PMU_COUNTER_INFO、HOST_PMU_COUNTER_DATA |
-| disk_usage | 磁盘使用率 | 磁盘使用率 |
-| network_usage | 网络使用率 | 网络使用率 |
-| mem_usage | 内存使用率 | 内存使用率 |
-| host_info | Host信息 | Host信息 |
-| npu_info | NPU信息 | NPU信息 |
-| session_time_info | Session时间信息 | Session时间信息 |
-| host_platform | Host平台信息 | Host平台信息（CPU指标、NUMA层级等） |
-| msproftx | msproftx打点 | msproftx打点、枚举表 |
-| ftrace | 通用ftrace事件 | 通用ftrace事件、枚举表 |
-| meta_data | 元数据表 | 元数据表 |
+控制的性能数据对应关系如下：
+
+- `json_process`对应msprof\_{timestamp}.json文件的timeline数据层级，包括：CANN、Ascend Hardware、AI Core Freq、片上内存、Communication、Overlap Analysis、NPU\_MEM等层级。
+
+- `csv_process`对应csv文件，包括：op\_summary、communication\_statistic、op\_statistic、npu\_mem、npu\_module\_mem、operator\_memory、memory\_record、ddr、hccs、nic、roce、api\_statistic、fusion\_op、task\_time、step\_trace、msprof\_tx、page\_fault、aicpu、dp、aicpu\_mi、host\_network\_usage、os\_runtime\_statistic、ccu\_channel等csv文件。
+
+- `db_process`对应msprof\_\{timestamp}.db文件中各数据表，参数与数据对应关系见下表。
+
+  `db_process`的每个参数对应一个数据域，一个域可能包含多个数据，例如`ascend_hardware`同时导出Task、加速器任务、内存拷贝和Task PMU指标，因为这些表的记录都以`TASK.globalTaskId`关联任务，只导出其中一张表会留下无法关联的任务ID。使用枚举列的域会一并导出枚举表。`db_process`的任一参数都始终导出StringIds表，用于还原表中的字符串ID。
+
+  | 键               | 数据域                  | 包含的数据库交付件                                           |
+  | ---------------- | ----------------------- | ------------------------------------------------------------ |
+  | ascend_hardware  | Ascend Hardware硬件执行 | Task信息、加速器任务信息、内存拷贝信息、Task PMU指标、枚举表 |
+  | cann_api         | CANN API                | CANN API、枚举表                                             |
+  | osrt_api         | OSRT API                | OS Runtime API                                               |
+  | hccl             | HCCL通信                | 通信信息、枚举表                                             |
+  | ccu              | CCU                     | CCU任务                                                      |
+  | dpu              | DPU                     | DPU带宽                                                      |
+  | overlap_analysis | Overlap分析             | Overlap分析、枚举表                                          |
+  | ddr              | DDR                     | DDR带宽                                                      |
+  | hbm              | HBM                     | HBM带宽                                                      |
+  | llc              | LLC                     | LLC带宽                                                      |
+  | npu_mem          | NPU内存                 | NPU内存、算子内存、模块内存                                  |
+  | sio              | SIO                     | SIO带宽                                                      |
+  | hccs             | HCCS                    | HCCS带宽                                                     |
+  | pcie             | PCIe                    | PCIe带宽                                                     |
+  | nic              | NIC                     | NIC带宽                                                      |
+  | roce             | RoCE                    | RoCE带宽                                                     |
+  | netdev_stats     | 网卡统计                | 网卡统计                                                     |
+  | qos              | QoS                     | QoS                                                          |
+  | ub               | UB                      | UB带宽                                                       |
+  | soc              | SOC                     | SOC带宽                                                      |
+  | acc_pmu          | 加速器PMU               | 加速器PMU                                                    |
+  | aicore_freq      | AI Core频率             | AI Core频率                                                  |
+  | sample_pmu       | 采样PMU                 | 采样PMU（timeline）、采样PMU（summary）                      |
+  | cpu_usage        | CPU使用率               | CPU使用率                                                    |
+  | cpu_freq         | CPU频率                 | CPU频率                                                      |
+  | host_pmu         | Host PMU计数器          | HOST_PMU_EVENTS、HOST_PMU_COUNTER_INFO、HOST_PMU_COUNTER_DATA |
+  | disk_usage       | 磁盘使用率              | 磁盘使用率                                                   |
+  | network_usage    | 网络使用率              | 网络使用率                                                   |
+  | mem_usage        | 内存使用率              | 内存使用率                                                   |
+  | msproftx         | msproftx打点            | msproftx打点、枚举表                                         |
+  | ftrace           | 通用ftrace事件          | 通用ftrace事件、枚举表                                       |
 
 > [!NOTE]
 >
 >1. 导出以上数据的前提是原始性能数据中已存在相应数据，即相应数据已采集。
 >2. 需确保reports_sample_config.json文件格式正确，否则可能导致文件内容错误（如拼写错误，导致--reports参数不生效或导出失败）或文件读取失败（如权限问题、文件不存在等，导致--reports无法读取配置文件，中断导出进程并报错）。
->3. `meta_data`、`host_info`、`npu_info`、`session_time_info`属于数据库基础信息交付件，一般保持开启。
->4. 旧版本配置中的`task`、`compute_task_info`、`memcpy_info`、`task_pmu_info`已合并为`ascend_hardware`；`api`改为`cann_api`，`os_runtime_api`改为`osrt_api`，`communication`改为`hccl`，`ccu_mission`改为`ccu`，`sample_pmu_timeline`和`sample_pmu_summary`合并为`sample_pmu`，`npu_op_mem`和`npu_module_mem`合并为`npu_mem`，`ftrace_generic_event`改为`ftrace`，`enum`并入各数据域，其余键名不变。
 
 **输出说明**
 
 执行完**msprof --export**命令后，会在PROF\_XXX目录下生成mindstudio\_profiler\_output目录。
 
-生成的性能数据目录结构如下所示。
+生成的性能数据目录结构如下所示：
 
 - 单采集进程
 
@@ -431,7 +447,7 @@ msprof --query=on --output=/home/profiler_data/PROF_XXX
 
 msprof工具的查询功能获取到的信息如下表所示。
 
-**表 2**  Profiling数据文件信息
+**表 2** Profiling数据文件信息
 
 |字段|含义|
 |--|--|
@@ -481,7 +497,7 @@ msprof --export=on --output=/home/profiler_data/PROF_XXX --model-id=3 --iteratio
 
 **功能说明<a name="zh-cn_topic_0000001265229730_section180511375811"></a>**
 
-该功能只会进行性能数据解析，不会导出性能数据文件，导出性能数据文件功能请参见[解析并导出性能数据](#解析并导出性能数据)。大多数场景优先使用[解析并导出性能数据](#解析并导出性能数据)；仅当默认导出方式无法满足需求，需要重新生成解析结果、配合指定迭代导出，或进行脚本化集成时，再单独使用本功能。
+该功能只进行性能数据解析，不会导出性能数据文件，导出性能数据文件功能请参见[解析并导出性能数据](#解析并导出性能数据)。大多数场景优先使用[解析并导出性能数据](#解析并导出性能数据)；仅当默认导出方式无法满足需求，需要重新生成解析结果、配合指定迭代导出，或进行脚本化集成时，再单独使用本功能。
 
 一般情况下，解析性能数据功能不需要单独使用，主要有如下两种使用场景：
 
@@ -588,7 +604,7 @@ python3 msprof.py analyze [--type <type>] --rule communication -dir <dir> [--cle
 
 **参数说明<a name="zh-cn_topic_0000001631250206_section22131743164518"></a>**
 
-**表 1**  参数说明（msprof命令行方式）
+**表 1** 参数说明（msprof命令行方式）
 
 |参数|**可选/必选**| 说明                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 |--|--|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
@@ -598,7 +614,7 @@ python3 msprof.py analyze [--type <type>] --rule communication -dir <dir> [--cle
 |--output|必选| 性能数据文件目录。须指定为PROF\_XXX目录，例如：/home/HwHiAiUser/profiler_data/PROF_XXX。                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 |--clear|可选| 数据精简模式，开启后将在导出性能数据后删除PROF_XXX目录下的sqlite目录，以节省存储空间。可选on或off，默认值为off。                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 
-**表 2**  参数说明（msprof.py脚本方式）
+**表 2** 参数说明（msprof.py脚本方式）
 
 |参数|**可选/必选**|说明|
 |--|--|--|
@@ -637,10 +653,10 @@ msprof --analyze=on --output=/home/profiler_data/PROF_XXX
 
 - --type=text或--type=db以及--rule=communication
 
-**图 1**  CommAnalyzerTime<a name="zh-cn_topic_0000001631250206_fig1437311348497"></a>
+**图 1** CommAnalyzerTime<a name="zh-cn_topic_0000001631250206_fig1437311348497"></a>
 ![](../figures/CommAnalyzerTime.png "CommAnalyzerTime")
 
-**表 3**  CommAnalyzerTime
+**表 3** CommAnalyzerTime
 
 |字段|说明|
 |--|--|
@@ -653,10 +669,10 @@ msprof --analyze=on --output=/home/profiler_data/PROF_XXX
 |synchronization_time|同步时长，单位ms。节点之间进行同步需要的时长。|
 |idle_time|空闲时间，单位ms。空闲时间（idle_time） = 算子的通信总耗时（elapse_time） - 通信时长（transit_time） - 等待时长（wait_time）。|
 
-**图 2**  CommAnalyzerBandwidth<a name="zh-cn_topic_0000001631250206_fig1670544917497"></a>
+**图 2** CommAnalyzerBandwidth<a name="zh-cn_topic_0000001631250206_fig1670544917497"></a>
 ![](../figures/CommAnalyzerBandwidth.png "CommAnalyzerBandwidth")
 
-**表 4**  CommAnalyzerBandwidth
+**表 4** CommAnalyzerBandwidth
 
 |字段|说明|
 |--|--|
@@ -673,10 +689,10 @@ msprof --analyze=on --output=/home/profiler_data/PROF_XXX
 
 - --type=text或--type=db以及--rule=communication\_matrix
 
-    **图 3**  CommAnalyzerMatrix<a name="zh-cn_topic_0000001631250206_fig746925911497"></a>
+    **图 3** CommAnalyzerMatrix<a name="zh-cn_topic_0000001631250206_fig746925911497"></a>
     ![](../figures/CommAnalyzerMatrix.png "CommAnalyzerMatrix")
 
-    **表 5**  CommAnalyzerMatrix
+    **表 5** CommAnalyzerMatrix
 
 |字段|说明|
 |--|--|
@@ -691,12 +707,12 @@ msprof --analyze=on --output=/home/profiler_data/PROF_XXX
 
 - --type=text、--rule=communication
 
-    **图 4**  communication.json<a name="zh-cn_topic_0000001631250206_fig176088819116"></a>
+    **图4** communication.json<a name="zh-cn_topic_0000001631250206_fig176088819116"></a>
     ![](../figures/communication-json.png "communication-json")
 
 - --type=text、--rule=communication\_matrix
 
-    **图 5**  communication\_matrix.json<a name="zh-cn_topic_0000001631250206_fig182611711341"></a>
+    **图5** communication\_matrix.json<a name="zh-cn_topic_0000001631250206_fig182611711341"></a>
     ![](../figures/communication_matrix-json.png "communication_matrix-json")
 
 ## 7. 附录

@@ -22,11 +22,11 @@
 
 从下图中可看到step2的时间在2s左右，同时从整体的overlap统计来看，computing时间为2.95s，free时间为1.1s，free整体占比22%。
 
-![算子编译高耗时-耗时截图-前](../figures/算子编译高耗时-耗时截图-前.png)
+![优化前算子执行timeline截图，step2耗时约2s，overlap统计显示free时间占比明显偏高](../figures/算子编译高耗时-耗时截图-前.png)
 
 ## 4. 问题根因
 
-要想解决由于算子编译而引入的Host Bound问题，首先得明确在何种场景会触发算子编译行为。以此为依据来审视业务整体的算子调用，并方便后续定位。
+要想解决由于算子编译而引入的Host Bound问题，首先需明确在何种场景会触发算子编译行为，以此为依据来审视业务整体的算子调用，并方便后续定位。
 
 算子编译的本质是为了满足用户在CANN软件栈上执行相关AI任务，所提供的一种算子编译模式。在大部分用户均安装ops包的前提下，aclopCompile本质是一种保底行为，确保各种流程下至少能跑通业务。
 
@@ -38,7 +38,7 @@
 
 ## 5. 定位过程
 
-通过MindStudio Insight打开msprof.json或者trace_view.json。通过连线能力，找到compile API和实际执行算子的关系，找到对应算子。
+通过MindStudio Insight打开msprof.json或者trace_view.json。通过连线能力，确定compile API和实际执行算子的关系，确定对应算子。
 
 ![](../figures/算子编译高耗时-insight连线.png)
 

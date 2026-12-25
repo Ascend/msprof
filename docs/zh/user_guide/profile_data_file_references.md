@@ -84,8 +84,8 @@ timeline数据总表文件为msprof\_\*.json。
 
 msprof\_\*.json在“chrome://tracing”中展示如下。
 
-**图 1**  timeline汇总展示<a name="zh-cn_topic_0000001751419248_fig10608132131617"></a>
-![](../figures/timeline汇总展示.png "timeline汇总展示")
+**图 1** timeline汇总展示<a name="zh-cn_topic_0000001751419248_fig10608132131617"></a>
+![timeline数据总表在chrome://tracing中的汇总展示，含应用层、CANN层、底层NPU数据和算子详情区域](../figures/timeline汇总展示.png)
 
 如[图1](#zh-cn_topic_0000001751419248_fig10608132131617)所示，timeline汇总数据主要展示如下区域：
 
@@ -119,13 +119,13 @@ msprof\_\*.json在“chrome://tracing”中展示如下。
 > - 由于软件测量的昇腾AI处理器频率与真实频率有误差，以及Host与Device的时间同步误差，可能会出现下层算子因错位而无法连线的问题。
 > - 各层的对应关系是否呈现与对应采集场景是否采集该数据有关，请以实际情况为准。
 
-**图 2**  算子映射关系<a name="zh-cn_topic_0000001751419248_fig490591821019"></a>
-![](../figures/算子映射关系.png "算子映射关系")
+**图 2** 算子映射关系<a name="zh-cn_topic_0000001751419248_fig490591821019"></a>
+![开启Flow events后应用层算子到Ascend Hardware中NPU算子的下发执行连线映射示例](../figures/算子映射关系.png)
 
 通过单击连线两端的算子或接口，即可查看算子下发的方向。如[图3](#zh-cn_topic_0000001751419248_fig11692135416129)所示。
 
-**图 3**  算子信息<a name="zh-cn_topic_0000001751419248_fig11692135416129"></a>
-![](../figures/算子信息.png "算子信息")
+**图 3** 算子信息<a name="zh-cn_topic_0000001751419248_fig11692135416129"></a>
+![选定算子或接口的详情面板，Event(s)列显示出入方向，Link列显示映射关系两端信息](../figures/算子信息.png)
 
 其中Event\(s\)列查看该算子或接口的出入方向，Link列查看映射关系两端的信息。
 
@@ -152,8 +152,8 @@ msprof\_\*.json在“chrome://tracing”中展示如下。
 
 msprof\_\*.json下的“AI Core Freq”层级展示AI Core芯片在执行AI任务的过程中频率的变化情况，如[图4](#zh-cn_topic_0000001751419248_fig66071155154219)所示。
 
-**图 4**  查看AI Core频率<a name="zh-cn_topic_0000001751419248_fig66071155154219"></a>
-![](../figures/查看AI-Core频率.png "查看AI-Core频率")
+**图 4** 查看AI Core频率<a name="zh-cn_topic_0000001751419248_fig66071155154219"></a>
+![AI Core Freq层级频率曲线，标出高频运行与降频时段以及降频对任务性能的影响](../figures/查看AI-Core频率.png)
 
 在148089.72045898438时刻下，AI Core处于高频状态，而在170178.44116210938时刻频率降低，那么在该时间段下AI任务的性能必然下降。AI Core芯片可能因温度升高，触发保护机制，降低频率；也可能因当前无AI任务运行，AI Core进入低功耗状态而降频。
 
@@ -177,14 +177,14 @@ msprof\_\*.json下的“AI Core Freq”层级展示AI Core芯片在执行AI任�
 
 msprof\_\*.json下的“SIO”层级展示通道间传输带宽的信息。
 
-Atlas A3系列产品中，SIO数据的每条流使用两条虚拟通道，die 0和die 1。
+Atlas A3系列产品中，SIO数据的每条流使用两条虚拟通道，Die 0和Die 1。
 
-**图 5**  SIO（Atlas A3系列产品）<a name="zh-cn_topic_0000001751419248_fig1090119416103"></a>
-![](../figures/SIO.png "SIO")
+**图 5** SIO（Atlas A3系列产品）<a name="zh-cn_topic_0000001751419248_fig1090119416103"></a>
+![SIO层级色块图，横轴为时间、纵轴为dat与req等各流通道的收发带宽](../figures/SIO.png)
 
 图中色块横坐标对应时间Time，单位ms，纵坐标对应带宽Value，单位MB/s。
 
-**表 1**  字段说明
+**表 1** 字段说明
 
 |字段名|字段含义|
 |--|--|
@@ -215,8 +215,8 @@ msprof\_\*.json下的“QoS”层级展示设备QoS带宽信息。
 - Atlas A3系列产品
 <!-- end id23 -->
 
-**图 6**  QoS OTHERS<a name="zh-cn_topic_0000001751419248_fig109246157107"></a>
-![](../figures/QoS-OTHERS.png "QoS-OTHERS")
+**图 6** QoS OTHERS<a name="zh-cn_topic_0000001751419248_fig109246157107"></a>
+![QoS层级色块图，横轴为时间、纵轴为设备各通道的QoS带宽数值](../figures/QoS-OTHERS.png)
 
 图中色块横坐标对应时间Time，单位ms，纵坐标对应带宽Value，单位MB/s。
 <!-- end id21 -->
@@ -258,12 +258,12 @@ MC²实现中，内部分别在计算流、通信流上加载两个算子，两�
 
 MC²性能数据结果示例如下：
 
-**图 7**  MC²<a name="zh-cn_topic_0000001751419248_fig16795116316"></a>
-![](../figures/MC.png "MC")
+**图 7** MC²<a name="zh-cn_topic_0000001751419248_fig16795116316"></a>
+![MC²融合算子timeline，展示计算流与通信流各阶段按通信轮次流水并行执行](../figures/MC.png)
 
 [图7](#zh-cn_topic_0000001751419248_fig16795116316)展示了MatmulAllReduceAddRmsNormAicpu融合算子，内部各阶段含义介绍如[表2](#zh-cn_topic_0000001751419248_table137165193119)所示。
 
-**表 2**  字段说明<a name="zh-cn_topic_0000001751419248_table137165193119"></a>
+**表 2** 字段说明<a name="zh-cn_topic_0000001751419248_table137165193119"></a>
 
 |字段名|字段含义|
 |--|--|
@@ -291,12 +291,12 @@ msprof\_\*.json下的“Voltage Info”层级展示设备电压变压信息。
 
 变压特性曲线结果示例如下：
 
-**图 8**  电压数据分析<a name="zh-cn_topic_0000001751419248_fig12628420171"></a>
-![](../figures/电压数据分析.png "电压数据分析")
+**图 8** 电压数据分析<a name="zh-cn_topic_0000001751419248_fig12628420171"></a>
+![Voltage Info层级变压特性曲线，横轴为时间、纵轴为AI Core与互联总线电压](../figures/电压数据分析.png)
 
 [图8](#zh-cn_topic_0000001751419248_fig12628420171)展示了变压特性曲线，图中色块横坐标对应时间，单位ms，纵坐标对应电压Value，单位mV。各字段含义介绍如[表3](#zh-cn_topic_0000001751419248_table21964325014)所示。
 
-**表 3**  字段说明<a name="zh-cn_topic_0000001751419248_table21964325014"></a>
+**表 3** 字段说明<a name="zh-cn_topic_0000001751419248_table21964325014"></a>
 
 |字段名|字段含义|
 |--|--|
@@ -314,7 +314,7 @@ msprof\_\*.json下的“DPU”层级展示在DPU下算子的执行耗时信息�
 - Ascend 950PR&950DT系列产品
 - Ascend 960PR&960DT系列产品
 
-**表 4**  字段说明<a name="zh-cn_topic_0000001751419248_table21964325015"></a>
+**表 4** 字段说明<a name="zh-cn_topic_0000001751419248_table21964325015"></a>
 
 | 字段名                 | 字段含义                                                     |
 | ---------------------- | ------------------------------------------------------------ |
@@ -346,10 +346,10 @@ msprof\_\*.json下的“Fusion Task”层级展示Fusion任务数据。
 - Ascend 950PR&950DT系列产品
 - Ascend 960PR&960DT系列产品
 
-**图 9**  fusion_task<a name="zh-cn_topic_0000001751419248_fig12628420371"></a>
-![](../figures/fusion_task.png "fusion_task")
+**图 9** fusion_task<a name="zh-cn_topic_0000001751419248_fig12628420371"></a>
+![Fusion Task层级timeline，展示Fusion任务及其各小任务的调度与执行情况](../figures/fusion_task.png)
 
-**表 5**  字段说明<a name="zh-cn_topic_0000001751419248_table21964325115"></a>
+**表 5** 字段说明<a name="zh-cn_topic_0000001751419248_table21964325115"></a>
 
 | 字段名           | 字段含义                                                     |
 | ---------------- | ------------------------------------------------------------ |
@@ -369,7 +369,7 @@ msprof\_\*.json下的“Ascend Hardware”层级中的部分算子为SIMT算子�
 - Ascend 950PR&950DT系列产品
 - Ascend 960PR&960DT系列产品
 
-**表 6**  字段说明<a name="zh-cn_topic_0000001751419248_table21964325015"></a>
+**表 6** 字段说明<a name="zh-cn_topic_0000001751419248_table21964325015"></a>
 
 | 字段名           | 字段含义                                                     |
 | ---------------- | ------------------------------------------------------------ |
@@ -402,8 +402,8 @@ msprof\_\*.json下的“Ascend Hardware”层级中的部分算子为SIMT算子�
 - Atlas A2系列产品
 <!-- end id30 -->
 
-**图 10**  Ascend Hardware采集间隙<a name="zh-cn_topic_0000001751419248_fig12628420271"></a>
-![](../figures/ascend_hardware_sampling_interval.png "ascend_hardware_sampling_interval")
+**图 10** Ascend Hardware采集间隙<a name="zh-cn_topic_0000001751419248_fig12628420271"></a>
+![Ascend Hardware层级中MEM_WAIT_VALUE或CAPTURE_WAIT之后出现的空白采集间隙](../figures/ascend_hardware_sampling_interval.png)
 
 如[图10](#zh-cn_topic_0000001751419248_fig12628420271)所示在Ascend Hardware层级中，当timeline中出现MEM_WAIT_VALUE或CAPTURE_WAIT时，后续的timeline会出现一段空白的间隙，这段间隙包含两个事件：
 
@@ -416,8 +416,8 @@ msprof\_\*.json下的“Ascend Hardware”层级中的部分算子为SIMT算子�
 以下参数为采集Ascend 960PR&960DT系列产品时特有的Timeline字段，为Ascend Hardware层级的NPU数据：
 
 - `Write Latency(ns)`：任务写出HBM的损耗时间，由任务结束日志计数与任务结束计数之差并进行时间转换得到。非Ascend 960PR&960DT系列产品，该值为0，不作为参考。
-- `AIC Preprocessing Stage(ns)`、`AIV Preprocessing Stage(ns)`：在Outstanding场景下算子执行的第一个阶段时间，包含调度（Stars到AI Core、AI Vector Core的时间）、scalar运算时间和指令下发时间。
-- `AIC ComputeExecution Stage(ns)`、`AIV ComputeExecution Stage(ns)`：在Outstanding场景下算子执行的第二个阶段时间，包含算子的Cube和vector等运算。
+- `AIC Preprocessing Stage(ns)`、`AIV Preprocessing Stage(ns)`：在Outstanding场景下算子执行的第一个阶段时间，包含调度（Stars到AI Core、AI Vector Core的时间）、Scalar运算时间和指令下发时间。
+- `AIC ComputeExecution Stage(ns)`、`AIV ComputeExecution Stage(ns)`：在Outstanding场景下算子执行的第二个阶段时间，包含算子的Cube和Vector等运算。
 
 #### op\_summary（算子详细信息）<a name="ZH-CN_TOPIC_0000002477303242"></a>
 
@@ -452,7 +452,7 @@ AI Core、AI Vector Core和AI CPU算子汇总信息无timeline信息，summary�
 op\_summary\_\*.csv文件内容格式示例如下：
 
 **图 1**  op\_summary（仅为示例）<a name="zh-cn_topic_0000001686107246_fig1265041210717"></a>
-![](../figures/op_summary（仅为示例）.png "op_summary（仅为示例）")
+![op_summary_*.csv示例表，含Device_id、OP Type、Task Duration等算子耗时字段](../figures/op_summary（仅为示例）.png)
 
 Task Duration字段为算子耗时信息，可以按照Task Duration排序，找出高耗时算子；也可以按照Task Type排序，查看AI Core或AI CPU上运行的高耗时算子。
 
@@ -475,12 +475,12 @@ Task Duration字段为算子耗时信息，可以按照Task Duration排序，找
 >
 > - 工具会检测算子溢出情况，若发现算子溢出，则提示如下告警，此时该算子的计算结果不可信。
 >
->   **图 2**  算子溢出告警<a name="zh-cn_topic_0000001686107246_fig144168454163"></a>
-> ![](../figures/算子溢出告警.png "算子溢出告警")
+> **图 2**  算子溢出告警<a name="zh-cn_topic_0000001686107246_fig144168454163"></a>
+> ![算子溢出时工具给出的告警提示，提示此时该算子的计算结果不可信](../figures/算子溢出告警.png)
 
 op\_summary\_\*.csv文件根据msprof采集参数取值不同，文件呈现结果不同。完整字段如下。
 
-**表 1**  公共字段说明
+**表 1** 公共字段说明
 
 |字段名|字段含义|
 |--|--|
@@ -518,29 +518,29 @@ op\_summary\_\*.csv文件根据msprof采集参数取值不同，文件呈现结�
 > Early Start场景说明：
 >
 > - 对于Ascend 960PR&960DT系列产品，同一Stream中，前一个Task尚未执行结束时，后一个Task可能已经被调度，该调度机制称为Early Start。此时在Timeline上可能观察到同一Stream中相邻两个Task的时间区间存在重叠。
-> - 在该场景下，Task Duration(us)包含提前调度后等待前一个Task执行结束的时间。计算aicore_time(us)和aiv_time(us)时，对于采用时间戳计算执行耗时的Task，工具会扣除这部分等待时间，因此部分算子的核上执行耗时可能明显小于Task Duration(us)。Early Start场景下，total_cycles及依赖其计算的比例类指标无法获取到剔除等待时间后的真实值，不建议作为参考。
+> - 在该场景下，Task Duration(us)包含提前调度后等待前一个Task执行结束的时间。计算aicore_time(us)和aiv_time(us)时，工具会扣除这部分等待时间，因此部分算子的核上执行耗时可能明显小于Task Duration(us)。Early Start场景下，total_cycles及依赖其计算的比例类指标无法获取到剔除等待时间后的真实值，不建议作为参考。
 <!-- end id13 -->
 
 下列字段均在--task-time=l1、--aic-mode=task-based时生成，--task-time为l0时，不采集该字段，显示为N/A。生成的数据由aic\_metrics参数取值控制。
 
-**表 2**  字段说明（PipeUtilization）
+**表 2** 字段说明（PipeUtilization）
 
 |字段名|字段含义|
 |--|--|
 |*_vec_time(us)|vec类型指令（向量类运算指令）耗时，单位us。Atlas 200I/500 A2推理产品不支持该字段，给予默认值N/A。|
 |*_vec_ratio|vec类型指令（向量类运算指令）的cycle数在total cycle数中的占用比。Atlas 200I/500 A2推理产品不支持该字段，给予默认值N/A。|
-|*_mac_time(us)|cube类型指令（矩阵类运算指令）耗时，单位us。|
+|*_mac_time(us)|Cube类型指令（矩阵类运算指令）耗时，单位us。|
 |*_mac_ratio|cube类型指令（矩阵类运算指令）的cycle数在total cycle数中的占用比。|
 |*_scalar_time(us)|scalar类型指令（标量类运算指令）耗时，单位us。|
 |*_scalar_ratio|scalar类型指令（标量类运算指令）的cycle数在total cycle数中的占用比。|
 |aic_fixpipe_time(us)|fixpipe类型指令（L0C->OUT/L1搬运类指令）耗时，单位us。Atlas 200I/500 A2推理产品、Atlas训练系列产品和Atlas推理系列产品不支持该字段。|
 |aic_fixpipe_ratio|fixpipe类型指令（L0C->OUT/L1搬运类指令）的cycle数在total cycle数中的占用比。Atlas 200I/500 A2推理产品、Atlas训练系列产品和Atlas推理系列产品不支持该字段。|
-|*_mte1_time(us)|mte1类型指令（L1->L0A/L0B搬运类指令）耗时，单位us。|
+|*_mte1_time(us)|MTE1类型指令（L1->L0A/L0B搬运类指令）耗时，单位us。|
 |*_mte1_ratio|mte1类型指令（L1->L0A/L0B搬运类指令）的cycle数在total cycle数中的占用比。|
-|*_mte2_time(us)|mte2类型指令（DDR->AICORE搬运类指令）耗时，单位us。|
-|*_mte2_ratio|mte2类型指令（DDR->AICORE搬运类指令）的cycle数在total cycle数中的占用比。|
-|*_mte3_time(us)|mte3类型指令（AICORE->DDR搬运类指令）耗时，单位us。|
-|*_mte3_ratio|mte3类型指令（AICORE->DDR搬运类指令）的cycle数在total cycle数中的占用比。|
+|*_mte2_time(us)|MTE2类型指令（DDR->AI Core搬运类指令）耗时，单位us。|
+|*_mte2_ratio|mte2类型指令（DDR->AI Core搬运类指令）的cycle数在total cycle数中的占用比。|
+|*_mte3_time(us)|MTE3类型指令（AI Core->DDR搬运类指令）耗时，单位us。|
+|*_mte3_ratio|mte3类型指令（AI Core->DDR搬运类指令）的cycle数在total cycle数中的占用比。|
 |*_icache_miss_rate|icache是为instruction预留的L2 Cache，icache_miss_rate数值高代表AI Core读取指令的效率低。|
 |memory_bound|用于识别AI Core执行算子计算过程是否存在Memory瓶颈，由mte2_ratio/max(mac_ratio, vec_ratio)计算得出。计算结果小于1，表示没有Memory瓶颈；计算结果大于1则表示AI Core在执行Task过程中大部分时间都在做内存搬运而不是计算，且数值越大Memory瓶颈越严重。|
 |cube_utilization(%)|cube算子利用率，查看cube算子在单位时间内的运算次数是否达到理论上限，越接近于100%则表示越接近理论上限。计算公式：`cube_utilization = total_cycles / (freq * core_num * task_duration)`。|
@@ -549,7 +549,7 @@ op\_summary\_\*.csv文件根据msprof采集参数取值不同，文件呈现结�
 >
 > 对于部分产品，部分字段在该表中使用*前缀指代aic或aiv，表示该数据是在Cube Core或Vector Core上执行的结果。
 
-**表 3**  字段说明（ArithmeticUtilization）
+**表 3** 字段说明（ArithmeticUtilization）
 
 |字段名|字段含义|
 |--|--|
@@ -566,7 +566,7 @@ op\_summary\_\*.csv文件根据msprof采集参数取值不同，文件呈现结�
 >
 > 对于部分产品，部分字段在该表中使用*前缀指代aic或aiv，表示该数据是在Cube Core或Vector Core上执行的结果。
 
-**表 4**  字段说明（Memory）
+**表 4** 字段说明（Memory）
 
 |字段名|字段含义|
 |--|--|
@@ -695,7 +695,7 @@ op\_summary\_\*.csv文件根据msprof采集参数取值不同，文件呈现结�
 <!-- end id11 -->
 
 <!-- npu="310b" id41 -->
-**表 10**  字段说明（PipelineExecuteUtilization）
+**表 10** 字段说明（PipelineExecuteUtilization）
 
 |字段名|字段含义|
 |--|--|
@@ -707,10 +707,10 @@ op\_summary\_\*.csv文件根据msprof采集参数取值不同，文件呈现结�
 |scalar_exe_ratio|scalar类型指令（标量类运算指令）的cycle数在total cycle数中的占用比。|
 |mte1_exe_time(us)|mte1类型指令（L1->L0A/L0B搬运类指令）耗时，单位us。|
 |mte1_exe_ratio|mte1类型指令（L1->L0A/L0B搬运类指令）的cycle数在total cycle数中的占用比。|
-|mte2_exe_time(us)|mte2类型指令（DDR->AICORE搬运类指令）耗时，单位us。|
-|mte2_exe_ratio|mte2类型指令（DDR->AICORE搬运类指令）的cycle数在total cycle数中的占用比。|
-|mte3_exe_time(us)|mte3类型指令（AICORE->DDR搬运类指令）耗时，单位us。|
-|mte3_exe_ratio|mte3类型指令（AICORE->DDR搬运类指令）的cycle数在total cycle数中的占用比。|
+|mte2_exe_time(us)|mte2类型指令（DDR->AI Core搬运类指令）耗时，单位us。|
+|mte2_exe_ratio|mte2类型指令（DDR->AI Core搬运类指令）的cycle数在total cycle数中的占用比。|
+|mte3_exe_time(us)|mte3类型指令（AI Core->DDR搬运类指令）耗时，单位us。|
+|mte3_exe_ratio|mte3类型指令（AI Core->DDR搬运类指令）的cycle数在total cycle数中的占用比。|
 |fixpipe_exe_time(us)|fixpipe类型指令（L0C->OUT/L1搬运类指令）耗时，单位us。|
 |fixpipe_exe_ratio|fixpipe类型指令（L0C->OUT/L1搬运类指令）的cycle数在total cycle数中的占用比。|
 |memory_bound|用于识别AI Core执行算子计算过程是否存在Memory瓶颈，由mte2_ratio/max(mac_ratio, vec_ratio)计算得出。计算结果小于1，表示没有Memory瓶颈；计算结果大于1则表示AI Core在执行Task过程中大部分时间都在做内存搬运而不是计算，且数值越大Memory瓶颈越严重。|
@@ -751,8 +751,8 @@ AI Core和AI CPU算子调用的次数及耗时数据无timeline信息，summary�
 
 分析各类算子的调用总时间、总次数等，排查是否某类算子总耗时较长，进而分析这类算子是否有优化空间。
 
-**图 1**  op\_statistic\_\*.csv<a name="zh-cn_topic_0000001686266978_fig1654182131816"></a>
-![](../figures/op_statistic_-csv.png "op_statistic_-csv")
+**图 1** op\_statistic\_\*.csv<a name="zh-cn_topic_0000001686266978_fig1654182131816"></a>
+![op_statistic_*.csv示例表，按算子类型统计调用次数、总耗时与耗时占比](../figures/op_statistic_-csv.png)
 
 **表 1**  字段说明
 
@@ -805,8 +805,8 @@ API耗时信息统计数据timeline信息在msprof\_\*.json文件的CANN层级�
 
 msprof\_\*.json文件CANN层数据部分主要展示当前Thread下运行的接口耗时，如下图所示。
 
-**图 1**  CANN层数据<a name="zh-cn_topic_0000001656264690_fig191420493165"></a>
-![](../figures/CANN层数据.png "CANN层数据")
+**图 1** CANN层数据<a name="zh-cn_topic_0000001656264690_fig191420493165"></a>
+![msprof_*.json的CANN层timeline，展示当前Thread下各接口的调用耗时色块](../figures/CANN层数据.png)
 
 通过图中的timeline色块，可以直接观察到哪些接口耗时较长，并通过单击选中耗时较长的接口查看该接口的详细信息，如下表所示。
 
@@ -825,12 +825,12 @@ msprof\_\*.json文件CANN层数据部分主要展示当前Thread下运行的接�
 
 api\_statistic\_\*.csv文件内容格式示例如下：
 
-**图 2**  api\_statistic\_\*.csv<a name="zh-cn_topic_0000001656264690_fig881322061712"></a>
-![](../figures/api_statistic_-csv.png "api_statistic_-csv")
+**图 2** api\_statistic\_\*.csv<a name="zh-cn_topic_0000001656264690_fig881322061712"></a>
+![api_statistic_*.csv示例表，含API Name、Count、平均与最大最小耗时及方差](../figures/api_statistic_-csv.png)
 
 上图根据Time列进行降序排列，找出耗时最长的TopN算子；也可以根据最大、最小、平均耗时、方差等信息判断该算子运行是否稳定或者是否存在某次调用耗时较长的情况。例如方差数值越小，则代表算子运行越稳定；最大最小值越接近平均值且不存在个别数据差异较大的情况，则代表算子运行越稳定。
 
-**表 2**  字段说明
+**表 2** 字段说明
 
 |字段名|字段含义|
 |--|--|
@@ -876,7 +876,7 @@ msproftx采集的是用户和上层框架程序输出性能数据，数据保存
 
 相关数据如[表1](#zh-cn_topic_0000001798418925_zh-cn_topic_0290106133_table972265435020)所示。
 
-**表 1**  数据文件介绍<a name="zh-cn_topic_0000001798418925_zh-cn_topic_0290106133_table972265435020"></a>
+**表 1** 数据文件介绍<a name="zh-cn_topic_0000001798418925_zh-cn_topic_0290106133_table972265435020"></a>
 
 |文件名|说明|
 |--|--|
@@ -889,14 +889,14 @@ msproftx采集的是用户和上层框架程序输出性能数据，数据保存
 msproftx的timeline汇总数据在msprof\_\*.json的上层应用层级展示，如[图1](#zh-cn_topic_0000001798418925_fig322453919307)所示。其他层级及含义请参见[msprof（timeline数据总表）](#ZH-CN_TOPIC_0000002477303238)。
 
 **图 1**  timeline汇总数据<a name="zh-cn_topic_0000001798418925_fig322453919307"></a>
-![](../figures/timeline汇总数据.png "timeline汇总数据")
+![msprof_*.json上层应用层级中msproftx打点的timeline汇总数据](../figures/timeline汇总数据.png)
 
 **msproftx timeline数据<a name="zh-cn_topic_0000001798418925_section12121185651210"></a>**
 
 msproftx的timeline数据在msprof\_tx\_\*.json展示。如下所示。
 
-**图 2**  msproftx timeline数据<a name="zh-cn_topic_0000001798418925_fig912175631213"></a>
-![](../figures/msproftx-timeline数据.png "msproftx-timeline数据")
+**图 2** msproftx timeline数据<a name="zh-cn_topic_0000001798418925_fig912175631213"></a>
+![msprof_tx_*.json的timeline，分为msproftx打点、底层NPU数据和算子详情区域](../figures/msproftx-timeline数据.png)
 
 如[图2](#zh-cn_topic_0000001798418925_fig912175631213)所示，msproftx timeline数据主要展示如下区域：
 
@@ -927,7 +927,7 @@ msprof --export=on --output=/home/profiler_data/PROF_XXX --type=text
 
 `--type=text` 会导出 Timeline JSON 文件。在 `mindstudio_profiler_output` 目录下，选择 `msprof_*.json` 查看完整时间线，或选择 `msprof_tx_*.json` 仅查看其中的 msproftx 数据。两种文件中资源名称的展示方式见表 2。
 
-**表 2**  MSTX 命名接口及其展示效果
+**表 2** MSTX 命名接口及其展示效果
 
 |资源|命名接口|Timeline 中的展示效果|
 |--|--|--|
@@ -943,7 +943,7 @@ msprof --export=on --output=/home/profiler_data/PROF_XXX --type=text
 
 为线程或 Stream 命名时，只有文件中已有的对应轨道会更新名称。示例中，同一个 Stream 先后被命名为 `staging-stream` 和 `input-stream`，轨道显示最后一次记录的名称。没有命名记录或无法唯一匹配资源时，轨道保留默认名称。
 
-**图 3**  自定义线程名和 Stream 名<a name="mstx-track-names"></a>
+**图 3** 自定义线程名和 Stream 名<a name="mstx-track-names"></a>
 
 ![Host 线程 input-worker 和 NPU Stream input-stream 的轨道](../figures/mstx_track_names.png)
 
@@ -951,11 +951,11 @@ msprof --export=on --output=/home/profiler_data/PROF_XXX --type=text
 
 在右上角的搜索框中输入 `input-ready`，单击右箭头选中 `MSTX Event: input-ready` 打点。在下方详情面板中查看 **Args**，如[图 4](#mstx-event-name)所示。表 3 说明了这些参数在 JSON 中的含义。
 
-**图 4**  Event 命名打点详情<a name="mstx-event-name"></a>
+**图 4** Event 命名打点详情<a name="mstx-event-name"></a>
 
 ![MSTX Event: input-ready 打点的名称和参数](../figures/mstx_event_name.png)
 
-**表 3**  JSON 中命名打点的 `args` 字段
+**表 3** JSON 中命名打点的 `args` 字段
 
 |字段名|类型|含义|图 4 中的示例值|
 |--|--|--|--|
@@ -971,10 +971,10 @@ msprof\_tx summary数据文件为msprof\_tx\_\*.csv。
 
 msprof\_tx\_\*.csv文件内容格式示例如下：
 
-**图 5**  msprof\_tx summary数据<a name="zh-cn_topic_0000001798418925_fig52151315519"></a>
-![](../figures/msprof_tx-summary数据.png "msprof_tx-summary数据")
+**图 5** msprof\_tx summary数据<a name="zh-cn_topic_0000001798418925_fig52151315519"></a>
+![msprof_tx_*.csv示例表，含pid、tid、event_type、开始与结束时间等打点字段](../figures/msprof_tx-summary数据.png)
 
-**表 4**  字段说明
+**表 4** 字段说明
 
 |字段名|字段含义|
 |--|--|
@@ -1027,8 +1027,8 @@ msprof\_\*.json文件中的任务调度信息数据在Ascend Hardware中的各�
 
 msprof\_\*.json文件中的任务调度信息数据示例如下：
 
-**图 1**  Ascend Hardware<a name="zh-cn_topic_0000001679380154_fig1264110521453"></a>
-![](../figures/Ascend-Hardware.png "Ascend-Hardware")
+**图 1** Ascend Hardware<a name="zh-cn_topic_0000001679380154_fig1264110521453"></a>
+![Ascend Hardware层级各Stream的Task调度timeline，展示各加速器下的执行耗时](../figures/Ascend-Hardware.png)
 
 关键字段说明如下。
 
@@ -1057,8 +1057,8 @@ msprof\_\*.json文件中的任务调度信息数据示例如下：
 
 task\_time\_\*.csv文件内容格式示例如下：
 
-**图 2**  task\_time\_\*.csv<a name="zh-cn_topic_0000001679380154_fig77617419164"></a>
-![](../figures/task_time_-csv.png "task_time_-csv")
+**图 2** task\_time\_\*.csv<a name="zh-cn_topic_0000001679380154_fig77617419164"></a>
+![task_time_*.csv示例表，含kernel_name、kernel_type、stream_id与task耗时字段](../figures/task_time_-csv.png)
 
 可以通过查看Task的Top耗时对应的算子，根据该算子的具体实现来判断算子是否存在问题。
 
@@ -1111,14 +1111,14 @@ task\_time\_\*.csv文件内容格式示例如下：
 
 step\_trace\_\*.json文件内容格式示例如下：
 
-**图 1**  step\_trace\_\*.json<a name="zh-cn_topic_0000001706482137_fig131371629121716"></a>
-![](../figures/step_trace_-json.png "step_trace_-json")
+**图 1** step\_trace\_\*.json<a name="zh-cn_topic_0000001706482137_fig131371629121716"></a>
+![step_trace_*.json示例表，含Iteration ID、FP Start、BP End与迭代时长等字段](../figures/step_trace_-json.png)
 
 迭代轨迹数据即训练任务及AI软件栈的软件信息，实现对训练任务的性能分析。以默认的两段式梯度切分为例，通过打印出训练任务中关键节点fp\_start、bp\_end、Reduce Start、Reduce Duration\(us\)的时间，达到把一个迭代的执行情况描述清楚的目的。
 
 离线推理场景下不采集FP（训练网络迭代轨迹正向算子的开始位置）和BP（训练网络迭代轨迹反向算子的结束位置），采集结果将显示FP Start、BP End为NA且不存在timeline。
 
-![](../figures/梯度切分.png)
+![两段式梯度切分示例，标出fp_start、bp_end与两组集合通信的开始结束位置](../figures/梯度切分.png)
 
 如上图，如果需要确定梯度切分策略，则需要计算图中bp\_end - allreduce1\_end的大小。根据已获取的迭代轨迹数据，我们需要使用**第一组**集合通信时间来计算，具体公式如：（BP End – Reduce End）/ freq。
 
@@ -1145,10 +1145,10 @@ step\_trace\_\*.json文件内容格式示例如下：
 
 仅TensorFlow框架支持。
 
-**图 2**  GetNext<a name="zh-cn_topic_0000001706482137_fig989215211178"></a>
-![](../figures/GetNext.png "GetNext")
+**图 2** GetNext<a name="zh-cn_topic_0000001706482137_fig989215211178"></a>
+![GetNext时间片timeline，标出数据读取起止时间，用于判断迭代间隙成因](../figures/GetNext.png)
 
-**表 2**  GetNext字段说明
+**表 2** GetNext字段说明
 
 |字段名|字段含义|
 |--|--|
@@ -1160,8 +1160,8 @@ step\_trace\_\*.json文件内容格式示例如下：
 
 step\_trace\_\*.csv文件内容格式示例如下：
 
-**图 3**  step\_trace\_\*.csv<a name="zh-cn_topic_0000001706482137_fig1790711444171"></a>
-![](../figures/step_trace_-csv.png "step_trace_-csv")
+**图 3** step\_trace\_\*.csv<a name="zh-cn_topic_0000001706482137_fig1790711444171"></a>
+![step_trace_*.csv示例表，含Iteration ID、FP Start、BP End与集合通信时长等字段](../figures/step_trace_-csv.png)
 
 根据step\_trace\_\*.json文件的判断，可以对照step\_trace\_\*.csv文件的信息得到印证。
 
@@ -1216,11 +1216,11 @@ step\_trace\_\*.csv文件内容格式示例如下：
 
 msprof\_\*.json文件Communication层数据如下图所示。
 
-**图 1**  通信大算子信息<a name="zh-cn_topic_0000001658339478_fig18715851115013"></a>
-![](../figures/通信大算子信息.png "通信大算子信息")
+**图 1** 通信大算子信息<a name="zh-cn_topic_0000001658339478_fig18715851115013"></a>
+![Communication层大算子timeline，按通信域排列并展示各通信算子耗时](../figures/通信大算子信息.png)
 
-**图 2**  通信小算子信息<a name="zh-cn_topic_0000001658339478_fig471535125016"></a>
-![](../figures/通信小算子信息.png "通信小算子信息")
+**图 2** 通信小算子信息<a name="zh-cn_topic_0000001658339478_fig471535125016"></a>
+![Communication层小算子timeline，展示通信域内各Task的耗时分布](../figures/通信小算子信息.png)
 
 多卡、多机或集群场景时各Device之间存在通信，形成各个通信域，Communication层按照各个通信域进行排列，收集通信算子的耗时，该文件下可以直观找出耗时最长的通信算子。
 
@@ -1263,8 +1263,8 @@ msprof\_\*.json下的“Overlap Analysis”为计算及通信的流水掩盖分�
 
 计算和通信存在并行，那么可通过查看流水掩盖的重叠时间（计算和通信并行的时间）从而判断计算通信效率。
 
-**图 3**  计算及通信的流水掩盖呈现效果图<a name="zh-cn_topic_0000001658339478_fig1514136114211"></a>
-![](../figures/计算及通信的流水掩盖呈现效果图.png "计算及通信的流水掩盖呈现效果图")
+**图 3** 计算及通信的流水掩盖呈现效果图<a name="zh-cn_topic_0000001658339478_fig1514136114211"></a>
+![Overlap Analysis流水掩盖分析，对比计算时间、通信时间与未掩盖的通信时间](../figures/计算及通信的流水掩盖呈现效果图.png)
 
 **表 2**  字段说明
 
@@ -1281,12 +1281,12 @@ msprof\_\*.json下的“Overlap Analysis”为计算及通信的流水掩盖分�
 
 communication\_statistic\_\*.csv文件内容格式示例如下：
 
-**图 4**  communication\_statistic\_\*.csv<a name="zh-cn_topic_0000001658339478_fig172301674189"></a>
-![](../figures/communication_statistic_-csv.png "communication_statistic_-csv")
+**图 4** communication\_statistic\_\*.csv<a name="zh-cn_topic_0000001658339478_fig172301674189"></a>
+![communication_statistic_*.csv示例表，含OP Type、Count、总耗时与耗时占比](../figures/communication_statistic_-csv.png)
 
 communication\_statistic\_\*.csv为集合通信算子统计信息，通过集合通信算子统计信息了解该类算子的耗时，以及各通信算子在集合通信内部的耗时占比，从而判断某个算子是否存在优化空间。
 
-**表 3**  字段说明
+**表 3** 字段说明
 
 |字段名|字段含义|
 |--|--|
@@ -1331,8 +1331,8 @@ CANN算子的内存占用记录无timeline信息，summary信息在memory\_recor
 
 memory\_record\_\*.csv文件内容格式示例如下：
 
-**图 1**  memory\_record\_\*.csv<a name="zh-cn_topic_000000170451978_fig18726153033320"></a>
-![](../figures/memory_record_-csv.png "memory_record_-csv")
+**图 1** memory\_record\_\*.csv<a name="zh-cn_topic_000000170451978_fig18726153033320"></a>
+![memory_record_*.csv示例表，记录CANN层GE组件申请的内存大小及占用时间](../figures/memory_record_-csv.png)
 
 **表 1**  字段说明
 
@@ -1341,7 +1341,7 @@ memory\_record\_\*.csv文件内容格式示例如下：
 |Device_id|设备ID。|
 |Component|组件，使用CANN软件包的性能分析工具仅采集GE组件。|
 |Timestamp(us)|时间戳，记录内存占用的起始时间，单位us。|
-|Total Allocated(KB)|内存分配总额，单位KB 。|
+|Total Allocated(KB)|内存分配总额，单位KB。|
 |Total Reserved(KB)|内存预留总额，单位KB。|
 |Device|设备类型和设备ID，仅涉及NPU。|
 
@@ -1377,8 +1377,8 @@ CANN算子的内存占用明细无timeline信息，summary信息在operator\_mem
 
 operator\_memory\_\*.csv文件内容格式示例如下：
 
-**图 1**  operator\_memory\_\*.csv<a name="zh-cn_topic_0000001752279281_fig280612153313"></a>
-![](../figures/operator_memory_-csv.png "operator_memory_-csv")
+**图 1** operator\_memory\_\*.csv<a name="zh-cn_topic_0000001752279281_fig280612153313"></a>
+![operator_memory_*.csv示例表，含算子名、内存申请与释放大小及时间等字段](../figures/operator_memory_-csv.png)
 
 关键字段说明如下。
 
@@ -1401,8 +1401,8 @@ operator\_memory\_\*.csv文件内容格式示例如下：
 
 operator\_memory\_\*.csv文件中的部分信息存在空值或负值，是因为部分算子申请或释放不在性能数据采集进程的范围内，所以可能未采集到这些算子的内存申请或释放的过程。详细请参考下面示例：
 
-**图 2**  空值负值说明<a name="zh-cn_topic_0000001752279281_fig16334112284217"></a>
-![](../figures/空值负值说明.png "空值负值说明")
+**图 2** 空值负值说明<a name="zh-cn_topic_0000001752279281_fig16334112284217"></a>
+![operator_memory_*.csv示例中Size列为负值、Release列为空值的现象说明](../figures/空值负值说明.png)
 
 负值说明：上图中4873行的Size列出现了负值（内存申请Size为正值，内存释放Size为负值，如果在采集性能数据的范围内申请且释放了内存，那么Size取申请的数值），而Name列无法识别到算子名称，且其他Allocation列分配内存为空，Release列释放内存数值正常，说明该算子的内存申请在性能数据采集进程前，但内存释放在性能数据采集的范围内，所以仅采集到了内存释放的负值。另外算子名的识别仅在内存申请时进行，所以内存释放时无法识别到算子名，又因为内存申请不在采集性能数据的范围内，所以Allocation列分配内存为空。
 
@@ -1440,8 +1440,8 @@ NPU内存占用数据timeline信息在msprof\_\*.json文件的NPU MEM层级展�
 
 msprof\_\*.json文件NPU MEM层级数据如下图所示。（下图仅为示例，实际呈现以产品实现为准）
 
-**图 1**  NPU MEM层<a name="zh-cn_topic_0000001704360086_fig186331551142017"></a>
-![](../figures/NPU-MEM层.png "NPU-MEM层")
+**图 1** NPU MEM层<a name="zh-cn_topic_0000001704360086_fig186331551142017"></a>
+![NPU MEM层级timeline，展示进程级与设备级内存占用随时间的变化](../figures/NPU-MEM层.png)
 
 上图展示了进程级和设备级的内存占用情况，单位为KB，其中Memory字段表示内存占用总和。
 
@@ -1449,8 +1449,8 @@ msprof\_\*.json文件NPU MEM层级数据如下图所示。（下图仅为示例�
 
 npu\_mem\_\*.csv文件内容格式示例如下：
 
-**图 2**  npu\_mem\_\*.csv<a name="zh-cn_topic_0000001704360086_fig137821719212"></a>
-![](../figures/npu_mem_-csv.png "npu_mem_-csv")
+**图 2** npu\_mem\_\*.csv<a name="zh-cn_topic_0000001704360086_fig137821719212"></a>
+![npu_mem_*.csv示例表，列出各进程与设备的内存占用明细及Memory总和](../figures/npu_mem_-csv.png)
 
 上图为内存占用情况明细，单位为KB，其中Memory字段表示内存占用总和。
 
@@ -1486,8 +1486,8 @@ NPU组件内存占用数据无timeline信息，summary信息在npu\_module\_mem\
 
 npu\_module\_mem\_\*.csv文件内容格式示例如下：
 
-**图 1**  npu\_module\_mem\_\*.csv<a name="zh-cn_topic_0000001797276317_fig537247162117"></a>
-![](../figures/npu_module_mem_-csv.png "npu_module_mem_-csv")
+**图 1** npu\_module\_mem\_\*.csv<a name="zh-cn_topic_0000001797276317_fig537247162117"></a>
+![npu_module_mem_*.csv示例表，按Component列出各NPU组件的内存占用](../figures/npu_module_mem_-csv.png)
 
 **表 1**  字段说明
 
@@ -1530,8 +1530,8 @@ npu\_module\_mem\_\*.csv文件内容格式示例如下：
 
 数据增强数据dp\_\*.csv文件内容格式示例如下：
 
-**图 1**  dp\_\*.csv<a name="zh-cn_topic_0000001752181593_fig5210278292"></a>
-![](../figures/dp_-csv.png "dp_-csv")
+**图 1** dp\_\*.csv<a name="zh-cn_topic_0000001752181593_fig5210278292"></a>
+![dp_*.csv示例表，按Timestamp列出数据增强事件及相关耗时字段](../figures/dp_-csv.png)
 
 **表 1**  字段说明
 
@@ -1576,8 +1576,8 @@ AI Core指令占比数据timeline信息在msprof\_\*.json文件的AI Core Utiliz
 
 msprof\_\*.json文件内容格式示例如下：
 
-**图 1**  AI Core Utilization层<a name="zh-cn_topic_0000001731321225_fig8427528151814"></a>
-![](../figures/AI-Core-Utilization层.png "AI-Core-Utilization层")
+**图 1** AI Core Utilization层<a name="zh-cn_topic_0000001731321225_fig8427528151814"></a>
+![AI Core Utilization层级timeline，展示各算子执行期间的AI Core指令占比](../figures/AI-Core-Utilization层.png)
 
 **表 1**  字段说明
 
@@ -1591,8 +1591,8 @@ msprof\_\*.json文件内容格式示例如下：
 
 ai\_core\_utilization\_\*.csv文件内容格式示例如下：
 
-**图 2**  ai\_core\_utilization（仅为示例）<a name="zh-cn_topic_0000001731321225_fig12780124014279"></a>
-![](../figures/ai_core_utilization（仅为示例）.png "ai_core_utilization（仅为示例）")
+**图 2** ai\_core\_utilization（仅为示例）<a name="zh-cn_topic_0000001731321225_fig12780124014279"></a>
+![ai_core_utilization_*.csv示例表，按算子列出PipeUtilization等各项指令占比](../figures/ai_core_utilization（仅为示例）.png)
 
 根据--aic-metrics参数取值不同，文件呈现结果不同。完整字段如下。
 
@@ -1609,8 +1609,8 @@ ai\_core\_utilization\_\*.csv文件内容格式示例如下：
 |mac_ratio|cube类型指令（矩阵类运算指令）的cycle数在total cycle数中的占用比。|
 |scalar_ratio|scalar类型指令（标量类运算指令）的cycle数在total cycle数中的占用比。|
 |mte1_ratio|mte1类型指令（L1->L0A/L0B搬运类指令）的cycle数在total cycle数中的占用比。|
-|mte2_ratio|mte2类型指令（DDR->AICORE搬运类指令）的cycle数在total cycle数中的占用比。|
-|mte3_ratio|mte3类型指令（AICORE->DDR搬运类指令）的cycle数在total cycle数中的占用比。Atlas A2系列产品不支持该字段。Atlas A3系列产品不支持该字段。|
+|mte2_ratio|mte2类型指令（DDR->AI Core搬运类指令）的cycle数在total cycle数中的占用比。|
+|mte3_ratio|mte3类型指令（AI Core->DDR搬运类指令）的cycle数在total cycle数中的占用比。Atlas A2系列产品不支持该字段。Atlas A3系列产品不支持该字段。|
 |icache_miss_rate|icache是为instruction预留的L2 Cache，icache_miss_rate数值高代表AI Core读取指令的效率低。|
 |fixpipe_ratio|fixpipe类型指令（L0C->OUT/L1搬运类指令）的cycle数在total cycle数中的占用比。|
 |memory_bound|用于识别AI Core执行算子计算过程是否存在Memory瓶颈，由mte2_ratio/max(mac_ratio, vec_ratio)计算得出。计算结果小于1，表示没有Memory瓶颈；计算结果大于1则表示AI Core在执行Task过程中大部分时间都在做内存搬运而不是计算，且数值越大Memory瓶颈越严重。Atlas A2系列产品不支持该字段。Atlas A3系列产品不支持该字段。|
@@ -1641,7 +1641,7 @@ ai\_core\_utilization\_\*.csv文件内容格式示例如下：
 |main_mem_read_bw(GB/s)|主存储器读带宽速率，单位GB/s。|
 |main_mem_write_bw(GB/s)|主存储器写带宽速率，单位GB/s。Atlas 200I/500 A2推理产品不支持该字段，给予默认值N/A。|
 
-**表 5**  字段说明（MemoryL0）
+**表 5** 字段说明（MemoryL0）
 
 |字段名|字段含义|
 |--|--|
@@ -1658,7 +1658,7 @@ ai\_core\_utilization\_\*.csv文件内容格式示例如下：
 >
 > 采集AI Vector Core的MemoryL0性能指标时，采集到的数据都为0。
 
-**表 6**  字段说明（MemoryUB）
+**表 6** 字段说明（MemoryUB）
 
 |字段名|字段含义|
 |--|--|
@@ -1667,7 +1667,7 @@ ai\_core\_utilization\_\*.csv文件内容格式示例如下：
 |ub_read_bw_scalar(GB/s)|scalar从ub读带宽速率，单位GB/s。|
 |ub_write_bw_scalar(GB/s)|scalar向ub写带宽速率，单位GB/s。|
 
-**表 7**  字段说明（ResourceConflictRatio）
+**表 7** 字段说明（ResourceConflictRatio）
 
 |字段名|字段含义|
 |--|--|
@@ -1676,7 +1676,7 @@ ai\_core\_utilization\_\*.csv文件内容格式示例如下：
 |vec_resc_cflt_ratio|vec_resc_cflt_ratio类型指令执行cycle数在total cycle数中的占用比。当算子中涉及多个计算单元，应该尽量保证多个单元并发调度。当某个计算单元正在执行计算，但算子逻辑仍然往该单元下发指令，就会造成整体的算力没有得到充分应用。Atlas 200I/500 A2推理产品不支持该字段，给予默认值N/A。|
 
 <!-- npu="960,950,A3,910b,310b" id12 -->
-**表 8**  字段说明（L2Cache）
+**表 8** 字段说明（L2Cache）
 
 |字段名|字段含义|
 |--|--|
@@ -1711,7 +1711,7 @@ ai\_core\_utilization\_\*.csv文件内容格式示例如下：
 <!-- end id12 -->
 
 <!-- npu="A3,910b" id46 -->
-**表 9**  字段说明（MemoryAccess）
+**表 9** 字段说明（MemoryAccess）
 
 |字段名|字段含义|
 |--|--|
@@ -1766,8 +1766,8 @@ AI Vector Core指令占比数据无timeline信息，summary信息在ai\_vector\_
 
 ai\_vector\_core\_utilization\_\*.csv文件内容格式示例如下：
 
-**图 1**  ai\_vector\_core\_utilization\_\*.csv<a name="zh-cn_topic_0000001750641108_fig167159472016"></a>
-![](../figures/ai_vector_core_utilization_-csv.jpg "ai_vector_core_utilization_-csv")
+**图 1** ai\_vector\_core\_utilization\_\*.csv<a name="zh-cn_topic_0000001750641108_fig167159472016"></a>
+![ai_vector_core_utilization_*.csv示例表，按算子列出AI Vector Core各项指令占比](../figures/ai_vector_core_utilization_-csv.jpg)
 
 **表 1**  字段说明
 
@@ -1777,10 +1777,10 @@ ai\_vector\_core\_utilization\_\*.csv文件内容格式示例如下：
 |mac_ratio|代表cube类型指令（fp16及s16矩阵类运算指令）的cycle数在total cycle数中的占用比。|
 |scalar_ratio|代表scalar类型指令（标量类运算指令）的cycle数在total cycle数中的占用比。|
 |mte1_ratio|代表mte1类型指令（L1->L0A/L0B搬运类指令）的cycle数在total cycle数中的占用比。|
-|mte2_ratio|代表mte2类型指令（DDR->AICORE搬运类指令）的cycle数在total cycle数中的占用比。（Atlas 200I/500 A2推理产品）|
-|mte2_ratio|代表mte2类型指令（片上内存->AICORE搬运类指令）的cycle数在total cycle数中的占用比。（Atlas A2系列产品）（Atlas A3系列产品）|
-|mte3_ratio|代表mte3类型指令（AICORE->DDR搬运类指令）的cycle数在total cycle数中的占用比。（Atlas 200I/500 A2推理产品）|
-|mte3_ratio|代表mte3类型指令（AICORE->片上内存搬运类指令）的cycle数在total cycle数中的占用比。（Atlas A2系列产品）（Atlas A3系列产品）|
+|mte2_ratio|代表mte2类型指令（DDR->AI Core搬运类指令）的cycle数在total cycle数中的占用比。（Atlas 200I/500 A2推理产品）|
+|mte2_ratio|代表mte2类型指令（片上内存->AI Core搬运类指令）的cycle数在total cycle数中的占用比。（Atlas A2系列产品）（Atlas A3系列产品）|
+|mte3_ratio|代表mte3类型指令（AI Core->DDR搬运类指令）的cycle数在total cycle数中的占用比。（Atlas 200I/500 A2推理产品）|
+|mte3_ratio|代表mte3类型指令（AI Core->片上内存搬运类指令）的cycle数在total cycle数中的占用比。（Atlas A2系列产品）（Atlas A3系列产品）|
 |icache_miss_rate|代表icache缺失率，即未命中指令的L1 cache，数值越小越好。|
 |memory_bound|用于识别AI Vector Core执行算子计算过程是否存在Memory瓶颈，由mte2_ratio/max(mac_ratio, vec_ratio)计算得出。计算结果小于1，表示没有Memory瓶颈；计算结果大于1则表示有Memory瓶颈，且数值越大瓶颈越严重。|
 
@@ -1791,7 +1791,7 @@ ai\_vector\_core\_utilization\_\*.csv文件内容格式示例如下：
 
 #### aicpu（AI CPU算子详细耗时）<a name="ZH-CN_TOPIC_0000002509383191"></a>
 
-aicpu算子详细耗时数据无timeline信息，summary信息在aicpu\_\*.csv文件汇总。
+AI CPU算子详细耗时数据无timeline信息，summary信息在aicpu\_\*.csv文件汇总。
 
 **产品支持情况<a name="zh-cn_topic_0000001752101817_section91616487538"></a>**
 
@@ -1822,7 +1822,7 @@ aicpu算子详细耗时数据无timeline信息，summary信息在aicpu\_\*.csv�
 AI CPU数据aicpu\_\*.csv文件内容格式示例如下：
 
 **图 1**  aicpu\_\*.csv<a name="zh-cn_topic_0000001752101817_fig101583132201"></a>
-![](../figures/aicpu_-csv.png "aicpu_-csv")
+![aicpu_*.csv示例表，列出数据预处理上报的AI CPU算子耗时与调用次数](../figures/aicpu_-csv.png)
 
 该文件采集的是数据预处理上报的AI CPU数据，其他涉及AI CPU数据的文件采集的是全量AI CPU数据。
 
@@ -1835,9 +1835,9 @@ AI CPU数据aicpu\_\*.csv文件内容格式示例如下：
 |Node|任务的节点名。|
 |Compute_time(us)|计算耗时，单位us。|
 |Memcpy_time(us)|内存拷贝耗时，单位us。|
-|Task_time(us)|AICPU算子执行时间，包括算子预处理、计算耗时、内存拷贝耗时，单位us。|
+|Task_time(us)|AI CPU算子执行时间，包括算子预处理、计算耗时、内存拷贝耗时，单位us。|
 |Dispatch_time(us)|分发耗时，单位us。|
-|Total_time(us)|从内核态记录的Task开始和结束的时间，包含了Dispatch_time、AICPU框架调度时间和AICPU算子执行时间，单位us。|
+|Total_time(us)|从内核态记录的Task开始和结束的时间，包含了Dispatch_time、AI CPU框架调度时间和AI CPU算子执行时间，单位us。|
 |Stream ID|该Task所处的Stream ID。|
 |Task ID|Task任务的ID。|
 
@@ -1873,8 +1873,8 @@ AI CPU数据aicpu\_\*.csv文件内容格式示例如下：
 
 数据准备的队列数据aicpu\_mi\_\*.csv文件内容格式示例如下：
 
-**图 1**  aicpu\_mi\_\*.csv<a name="zh-cn_topic_0000002013989984_fig10248152262010"></a>
-![](../figures/aicpu_mi_-csv.png "aicpu_mi_-csv")
+**图 1** aicpu\_mi\_\*.csv<a name="zh-cn_topic_0000002013989984_fig10248152262010"></a>
+![aicpu_mi_*.csv示例表，列出数据准备场景下各队列的队列大小](../figures/aicpu_mi_-csv.png)
 
 **表 1**  字段说明
 
@@ -1922,8 +1922,8 @@ L2 Cache数据无timeline信息，summary信息在l2\_cache\_\*.csv文件汇总�
 
 L2 Cache数据l2\_cache\_\*.csv文件内容格式示例如下：
 
-**图 1**  l2\_cache\_\*.csv<a name="zh-cn_topic_0000001704262430_fig1350115305204"></a>
-![](../figures/l2_cache_-csv.png "l2_cache_-csv")
+**图 1** l2\_cache\_\*.csv<a name="zh-cn_topic_0000001704262430_fig1350115305204"></a>
+![l2_cache_*.csv示例表，按算子列出L2 Cache的Hit Rate与Victim Rate](../figures/l2_cache_-csv.png)
 
 <!-- npu="910,310p" id54 -->
 对于下列产品：
@@ -1939,7 +1939,7 @@ L2 Cache数据l2\_cache\_\*.csv文件内容格式示例如下：
 <!-- end id54 -->
 
 <!-- npu="A3,910b,310b" id55 -->
-对于下列产品
+对于下列产品：
 
 <!-- npu="310b" id51 -->
 - Atlas 200I/500 A2推理产品
@@ -1999,8 +1999,8 @@ L2 Cache数据l2\_cache\_\*.csv文件内容格式示例如下：
 
 模型中算子融合前后信息数据fusion\_op\_\*.csv文件内容格式示例如下：
 
-**图 1**  fusion\_op\_\*.csv<a name="zh-cn_topic_0000001704421886_fig686494418203"></a>
-![](../figures/fusion_op_-csv.png "fusion_op_-csv")
+**图 1** fusion\_op\_\*.csv<a name="zh-cn_topic_0000001704421886_fig686494418203"></a>
+![fusion_op_*.csv示例表，对比算子融合前后的算子名称与耗时](../figures/fusion_op_-csv.png)
 
 **表 1**  字段说明
 
@@ -2049,8 +2049,8 @@ L2 Cache数据l2\_cache\_\*.csv文件内容格式示例如下：
 
 static\_op\_mem\_\*.csv文件内容格式示例如下：
 
-**图 1**  static\_op\_mem\_\*.csv<a name="zh-cn_topic_0000001924444106_fig788719246226"></a>
-![](../figures/static_op_mem_-csv.png "static_op_mem_-csv")
+**图 1** static\_op\_mem\_\*.csv<a name="zh-cn_topic_0000001924444106_fig788719246226"></a>
+![static_op_mem_*.csv示例表，列出静态图各Graph子图中算子的内存占用](../figures/static_op_mem_-csv.png)
 
 单算子场景通过调用aclprofCreateConfig接口开启ACL\_PROF\_TASK\_MEMORY开关采集生成，该数据仅在模型编译阶段上报。通过该文件可以查看静态图场景下每个Graph子图下算子的内存申请情况。
 
@@ -2100,8 +2100,8 @@ static\_op\_mem\_\*.csv文件内容格式示例如下：
 
 sys\_mem\_\*.csv文件内容格式示例如下：
 
-**图 1**  sys\_mem\_\*.csv<a name="zh-cn_topic_0000001751484586_fig1844811313228"></a>
-![](../figures/sys_mem_-csv.png "sys_mem_-csv")
+**图 1** sys\_mem\_\*.csv<a name="zh-cn_topic_0000001751484586_fig1844811313228"></a>
+![sys_mem_*.csv示例表，含Memory Total等系统内存总量与已用内存字段](../figures/sys_mem_-csv.png)
 
 **表 1**  字段说明
 
@@ -2150,8 +2150,8 @@ sys\_mem\_\*.csv文件内容格式示例如下：
 
 process\_mem\_\*.csv文件内容格式示例如下：
 
-**图 1**  process\_mem\_\*.csv<a name="zh-cn_topic_0000001798284369_fig13750153752213"></a>
-![](../figures/process_mem_-csv.png "process_mem_-csv")
+**图 1** process\_mem\_\*.csv<a name="zh-cn_topic_0000001798284369_fig13750153752213"></a>
+![process_mem_*.csv示例表，按PID列出各进程的内存占用明细](../figures/process_mem_-csv.png)
 
 **表 1**  字段说明
 
@@ -2196,8 +2196,8 @@ AI CPU（执行AI CPU算子）、Ctrl CPU（执行Driver任务）利用率数据
 
 cpu\_usage\_\*.csv文件内容格式示例如下：
 
-**图 1**  cpu\_usage\_\*.csv<a name="zh-cn_topic_0000001798325329_fig1012454414220"></a>
-![](../figures/cpu_usage_-csv.png "cpu_usage_-csv")
+**图 1** cpu\_usage\_\*.csv<a name="zh-cn_topic_0000001798325329_fig1012454414220"></a>
+![cpu_usage_*.csv示例表，按Cpu Type列出AI CPU与Ctrl CPU的利用率](../figures/cpu_usage_-csv.png)
 
 **表 1**  字段说明
 
@@ -2207,7 +2207,7 @@ cpu\_usage\_\*.csv文件内容格式示例如下：
 |Cpu Type|CPU类型，包含AI CPU和Ctrl CPU。|
 |User(%)|用户态进程执行时长（多个AI CPU和Ctrl CPU的平均值）占比。|
 |Sys(%)|内核态进程执行时长（多个AI CPU和Ctrl CPU的平均值）占比。|
-|IoWait(%)|IO等待状态时长（多个AI CPU和Ctrl CPU的平均值）占比。|
+|IoWait(%)|I/O等待状态时长（多个AI CPU和Ctrl CPU的平均值）占比。|
 |Irq(%)|硬件中断时长（多个AI CPU和Ctrl CPU的平均值）占比。|
 |Soft(%)|软件中断时长（多个AI CPU和Ctrl CPU的平均值）占比。|
 |Idle(%)|空闲状态时长（多个AI CPU和Ctrl CPU的平均值）占比。|
@@ -2245,7 +2245,7 @@ cpu\_usage\_\*.csv文件内容格式示例如下：
 process\_cpu\_usage\_\*.csv文件内容格式示例如下：
 
 **图 1**  process\_cpu\_usage\_\*.csv<a name="zh-cn_topic_0000001751325670_fig939675212225"></a>
-![](../figures/process_cpu_usage_-csv.png "process_cpu_usage_-csv")
+![process_cpu_usage_*.csv示例表，按PID列出各进程的CPU占用率](../figures/process_cpu_usage_-csv.png)
 
 **表 1**  字段说明
 
@@ -2288,11 +2288,11 @@ process\_cpu\_usage\_\*.csv文件内容格式示例如下：
 
 msprof\_\*.json文件片上内存数据如下图所示。
 
-**图 1**  片上内存1<a name="zh-cn_topic_000000170451974_fig766519153238"></a>
-![](../figures/片上内存1.png "片上内存1")
+**图 1** 片上内存1<a name="zh-cn_topic_000000170451974_fig766519153238"></a>
+![片上内存读写速率timeline，色块横轴为时间、纵轴为DDR与HBM读写速率](../figures/片上内存1.png)
 
-**图 2**  片上内存2<a name="zh-cn_topic_000000170451974_fig128671226172320"></a>
-![](../figures/片上内存2.png "片上内存2")
+**图 2** 片上内存2<a name="zh-cn_topic_000000170451974_fig128671226172320"></a>
+![片上内存读写速率timeline示例，展示采集过程中读写速率的波动情况](../figures/片上内存2.png)
 
 上图展示了片上内存的读写速率，单位为MB/s。
 
@@ -2300,8 +2300,8 @@ msprof\_\*.json文件片上内存数据如下图所示。
 
 ddr\_\*.csv文件内容格式示例如下：
 
-**图 3**  ddr\_\*.csv<a name="zh-cn_topic_000000170451974_fig4397103862317"></a>
-![](../figures/ddr_-csv.png "ddr_-csv")
+**图 3** ddr\_\*.csv<a name="zh-cn_topic_000000170451974_fig4397103862317"></a>
+![ddr_*.csv示例表，按Metric统计项列出各时刻DDR的读写速率](../figures/ddr_-csv.png)
 
 **表 1**  字段说明
 
@@ -2316,8 +2316,8 @@ ddr\_\*.csv文件内容格式示例如下：
 
 hbm\_\*.csv文件内容格式示例如下：
 
-**图 4**  hbm\_\*.csv<a name="zh-cn_topic_000000170451974_fig13282164482314"></a>
-![](../figures/hbm_-csv.png "hbm_-csv")
+**图 4** hbm\_\*.csv<a name="zh-cn_topic_000000170451974_fig13282164482314"></a>
+![hbm_*.csv示例表，按Metric统计项列出HBM内存访问单元的读写速率](../figures/hbm_-csv.png)
 
 **表 2**  字段说明
 
@@ -2361,8 +2361,8 @@ HCCS集合通信带宽数据timeline信息在msprof\_\*.json文件的HCCS层级�
 
 msprof\_\*.json文件HCCS层级数据如下图所示。
 
-**图 1**  HCCS层<a name="zh-cn_topic_0000001752359493_fig876626102412"></a>
-![](../figures/HCCS层.png "HCCS层")
+**图 1** HCCS层<a name="zh-cn_topic_0000001752359493_fig876626102412"></a>
+![HCCS层级timeline，色块横轴为时间、纵轴为集合通信收发带宽](../figures/HCCS层.png)
 
 **表 1**  字段说明
 
@@ -2375,8 +2375,8 @@ msprof\_\*.json文件HCCS层级数据如下图所示。
 
 hccs\_\*.csv文件内容格式示例如下：
 
-**图 2**  hccs\_\*.csv<a name="zh-cn_topic_0000001752359493_fig597612312247"></a>
-![](../figures/hccs_-csv.png "hccs_-csv")
+**图 2** hccs\_\*.csv<a name="zh-cn_topic_0000001752359493_fig597612312247"></a>
+![hccs_*.csv示例表，列出各时刻HCCS收发带宽](../figures/hccs_-csv.png)
 
 **表 2**  字段说明
 
@@ -2422,8 +2422,8 @@ hccs\_\*.csv文件内容格式示例如下：
 
 msprof\_\*.json文件NIC层数据如下图所示。
 
-**图 1**  NIC层<a name="zh-cn_topic_0000001750414058_fig1930611382249"></a>
-![](../figures/NIC层.png "NIC层")
+**图 1** NIC层<a name="zh-cn_topic_0000001750414058_fig1930611382249"></a>
+![NIC层级timeline，色块横轴为时间、纵轴为网络收发速率与丢包率](../figures/NIC层.png)
 
 **表 1**  字段说明
 
@@ -2438,8 +2438,8 @@ msprof\_\*.json文件NIC层数据如下图所示。
 
 nic\_\*.csv文件内容格式示例如下：
 
-**图 2**  nic\_\*.csv<a name="zh-cn_topic_0000001750414058_fig135704512412"></a>
-![](../figures/nic_-csv.png "nic_-csv")
+**图 2** nic\_\*.csv<a name="zh-cn_topic_0000001750414058_fig135704512412"></a>
+![nic_*.csv示例表，列出各时刻网卡收发速率与丢包率](../figures/nic_-csv.png)
 
 **表 2**  字段说明
 
@@ -2492,8 +2492,8 @@ RoCE通信接口带宽数据timeline信息在msprof\_\*.json文件的RoCE层级�
 
 msprof\_\*.json文件RoCE层级数据如下图所示。
 
-**图 1**  RoCE层<a name="zh-cn_topic_0000001750572972_fig12169145011241"></a>
-![](../figures/RoCE层.png "RoCE层")
+**图 1** RoCE层<a name="zh-cn_topic_0000001750572972_fig12169145011241"></a>
+![RoCE层级timeline，色块横轴为时间、纵轴为RoCE接口收发带宽与丢包率](../figures/RoCE层.png)
 
 **表 1**  字段说明
 
@@ -2508,8 +2508,8 @@ msprof\_\*.json文件RoCE层级数据如下图所示。
 
 roce\_\*.csv文件内容格式示例如下：
 
-**图 2**  roce\_\*.csv<a name="zh-cn_topic_0000001750572972_fig8322115682418"></a>
-![](../figures/roce_-csv.png "roce_-csv")
+**图 2** roce\_\*.csv<a name="zh-cn_topic_0000001750572972_fig8322115682418"></a>
+![roce_*.csv示例表，列出各时刻RoCE接口收发带宽与丢包率](../figures/roce_-csv.png)
 
 **表 2**  字段说明
 
@@ -2562,8 +2562,8 @@ PCIe带宽数据timeline信息在msprof\_\*.json文件的PCIe层级展示，summ
 
 msprof\_\*.json文件PCIe层级数据如下图所示。
 
-**图 1**  PCIe层<a name="zh-cn_topic_0000001797493789_fig35584202518"></a>
-![](../figures/PCIe层.png "PCIe层")
+**图 1** PCIe层<a name="zh-cn_topic_0000001797493789_fig35584202518"></a>
+![PCIe层级timeline，色块横轴为时间、纵轴为PCIe收发带宽](../figures/PCIe层.png)
 
 **表 1**  字段说明
 
@@ -2578,8 +2578,8 @@ msprof\_\*.json文件PCIe层级数据如下图所示。
 
 pcie\_\*.csv文件内容格式示例如下：
 
-**图 2**  pcie\_\*.csv<a name="zh-cn_topic_0000001797493789_fig97188812514"></a>
-![](../figures/pcie_-csv.png "pcie_-csv")
+**图 2** pcie\_\*.csv<a name="zh-cn_topic_0000001797493789_fig97188812514"></a>
+![pcie_*.csv示例表，列出各时刻PCIe收发带宽](../figures/pcie_-csv.png)
 
 **表 2**  字段说明
 
@@ -2623,8 +2623,8 @@ pcie\_\*.csv文件内容格式示例如下：
 
 msprof\_\*.json文件Acc PMU层级数据如下图所示。
 
-**图 1**  Acc PMU层<a name="zh-cn_topic_0000001750723840_fig19052202251"></a>
-![](../figures/Acc-PMU层.png "Acc-PMU层")
+**图 1** Acc PMU层<a name="zh-cn_topic_0000001750723840_fig19052202251"></a>
+![Acc PMU层级timeline，展示DVPP与DSA加速器的读带宽及并发量](../figures/Acc-PMU层.png)
 
 **表 1**  字段说明
 
@@ -2670,7 +2670,7 @@ SoC传输带宽信息数据无summary信息，timeline信息在msprof\_\*.json�
 msprof\_\*.json文件Stars Soc Info层级数据如下图所示。
 
 **图 1**  Stars Soc Info层<a name="zh-cn_topic_0000001797682569_fig125031026102512"></a>
-![](../figures/Stars-Soc-Info层.png "Stars-Soc-Info层")
+![Stars Soc Info层级timeline，展示L2 Buffer等SoC链路的带宽等级信息](../figures/Stars-Soc-Info层.png)
 
 **表 1**  字段说明
 
@@ -2713,8 +2713,8 @@ msprof\_\*.json文件Stars Soc Info层级数据如下图所示。
 
 msprof\_\*.json文件Stars Chip Trans层级数据如下图所示。
 
-**图 1**  Stars Chip Trans层<a name="zh-cn_topic_0000001750882752_fig16602113442510"></a>
-![](../figures/Stars-Chip-Trans层.png "Stars-Chip-Trans层")
+**图 1** Stars Chip Trans层<a name="zh-cn_topic_0000001750882752_fig16602113442510"></a>
+![Stars Chip Trans层级timeline，展示PA Link等片间传输的流量等级](../figures/Stars-Chip-Trans层.png)
 
 **表 1**  字段说明
 
@@ -2758,8 +2758,8 @@ msprof\_\*.json文件Stars Chip Trans层级数据如下图所示。
 
 msprof\_\*.json文件LLC层级数据如下图所示。
 
-**图 1**  LLC层<a name="zh-cn_topic_0000001750960004_fig197198423259"></a>
-![](../figures/LLC层.png "LLC层")
+**图 1** LLC层<a name="zh-cn_topic_0000001750960004_fig197198423259"></a>
+![LLC层级timeline，色块横轴为时间、纵轴为三级缓存读取吞吐量](../figures/LLC层.png)
 
 **表 1**  字段说明
 
@@ -2774,8 +2774,8 @@ msprof\_\*.json文件LLC层级数据如下图所示。
 
 llc\_read\_write\_\*.csv文件内容格式示例如下：
 
-**图 2**  llc\_read\_write\_\*.csv<a name="zh-cn_topic_0000001750960004_fig1718935117257"></a>
-![](../figures/llc_read_write_-csv.png "llc_read_write_-csv")
+**图 2** llc\_read\_write\_\*.csv<a name="zh-cn_topic_0000001750960004_fig1718935117257"></a>
+![llc_read_write_*.csv示例表，列出各时刻三级缓存的读写速率](../figures/llc_read_write_-csv.png)
 
 **表 2**  字段说明
 
@@ -2820,8 +2820,8 @@ DVPP数据无timeline信息，summary信息在dvpp\_\*.csv文件汇总。
 
 dvpp\_\*.csv文件内容格式示例如下：
 
-**图 1**  dvpp\_\*.csv<a name="zh-cn_topic_0000001798325341_fig123751313132713"></a>
-![](../figures/dvpp_-csv.png "dvpp_-csv")
+**图 1** dvpp\_\*.csv<a name="zh-cn_topic_0000001798325341_fig123751313132713"></a>
+![dvpp_*.csv示例表，列出DVPP各模块的调用次数与耗时](../figures/dvpp_-csv.png)
 
 **表 1**  字段说明
 
@@ -2869,7 +2869,7 @@ AI CPU热点函数数据无timeline信息，summary信息在ai\_cpu\_top\_functi
 ai\_cpu\_top\_function\_\*.csv文件内容格式示例如下：
 
 **图 1**  ai\_cpu\_top\_function\_\*.csv<a name="zh-cn_topic_0000001798284377_fig20671163622713"></a>
-![](../figures/ai_cpu_top_function_-csv.png "ai_cpu_top_function_-csv")
+![ai_cpu_top_function_*.csv示例表，按Function列出AI CPU模块热点函数耗时](../figures/ai_cpu_top_function_-csv.png)
 
 **表 1**  字段说明
 
@@ -2913,8 +2913,8 @@ AI CPU PMU事件数据无timeline信息，summary信息在ai\_cpu\_pmu\_events\_
 
 ai\_cpu\_pmu\_events\_\*.csv文件内容格式示例如下：
 
-**图 1**  ai\_cpu\_pmu\_events\_\*.csv<a name="zh-cn_topic_0000001751325686_fig9742143132713"></a>
-![](../figures/ai_cpu_pmu_events_-csv.png "ai_cpu_pmu_events_-csv")
+**图 1** ai\_cpu\_pmu\_events\_\*.csv<a name="zh-cn_topic_0000001751325686_fig9742143132713"></a>
+![ai_cpu_pmu_events_*.csv示例表，按Event列出AI CPU各PMU事件计数值](../figures/ai_cpu_pmu_events_-csv.png)
 
 **表 1**  字段说明
 
@@ -2958,7 +2958,7 @@ Ctrl CPU热点函数数据无timeline信息，summary信息在ctrl\_cpu\_top\_fu
 ctrl\_cpu\_top\_function\_\*.csv文件内容格式示例如下：
 
 **图 1**  ctrl\_cpu\_top\_function\_\*.csv<a name="zh-cn_topic_0000001798325349_fig116201349122718"></a>
-![](../figures/ctrl_cpu_top_function_-csv.png "ctrl_cpu_top_function_-csv")
+![ctrl_cpu_top_function_*.csv示例表，按Function列出Ctrl CPU热点函数耗时](../figures/ctrl_cpu_top_function_-csv.png)
 
 **表 1**  字段说明
 
@@ -3002,8 +3002,8 @@ Ctrl CPU PMU事件数据无timeline信息，summary信息在ctrl\_cpu\_pmu\_even
 
 ctrl\_cpu\_pmu\_events\_\*.csv文件内容格式示例如下：
 
-**图 1**  ctrl\_cpu\_pmu\_events\_\*.csv<a name="zh-cn_topic_0000001751484602_fig01371555142714"></a>
-![](../figures/ctrl_cpu_pmu_events_-csv.png "ctrl_cpu_pmu_events_-csv")
+**图 1** ctrl\_cpu\_pmu\_events\_\*.csv<a name="zh-cn_topic_0000001751484602_fig01371555142714"></a>
+![ctrl_cpu_pmu_events_*.csv示例表，列出Ctrl CPU各PMU事件的计数值](../figures/ctrl_cpu_pmu_events_-csv.png)
 
 **表 1**  字段说明
 
@@ -3048,7 +3048,7 @@ TS CPU热点函数数据无timeline信息，summary信息在ts\_cpu\_top\_functi
 ts\_cpu\_top\_function\_\*.csv文件内容格式示例如下：
 
 **图 1**  ts\_cpu\_top\_function\_\*.csv<a name="zh-cn_topic_0000001798284385_fig633819114286"></a>
-![](../figures/ts_cpu_top_function_-csv.png "ts_cpu_top_function_-csv")
+![ts_cpu_top_function_*.csv示例表，按Function列出TS CPU热点函数耗时](../figures/ts_cpu_top_function_-csv.png)
 
 **表 1**  字段说明
 
@@ -3093,8 +3093,8 @@ TS CPU PMU事件数据无timeline信息，summary信息在ts\_cpu\_pmu\_events\_
 
 ts\_cpu\_pmu\_events\_\*.csv文件内容格式示例如下：
 
-**图 1**  ts\_cpu\_pmu\_events\_\*.csv<a name="zh-cn_topic_0000001751325694_fig1666014619286"></a>
-![](../figures/ts_cpu_pmu_events_-csv.png "ts_cpu_pmu_events_-csv")
+**图 1** ts\_cpu\_pmu\_events\_\*.csv<a name="zh-cn_topic_0000001751325694_fig1666014619286"></a>
+![ts_cpu_pmu_events_*.csv示例表，列出TS CPU各PMU事件的计数值](../figures/ts_cpu_pmu_events_-csv.png)
 
 **表 1**  字段说明
 
@@ -3138,8 +3138,8 @@ Host侧CPU利用率数据在msprof\_\*.json文件的CPU Usage层级展示，summ
 
 msprof\_\*.json文件CPU Usage层级数据如下图所示。
 
-**图 1**  CPU Usage层<a name="zh-cn_topic_0000001751778214_fig03894179287"></a>
-![](../figures/CPU-Usage层.png "CPU-Usage层")
+**图 1** CPU Usage层<a name="zh-cn_topic_0000001751778214_fig03894179287"></a>
+![CPU Usage层级timeline，按CPU ID展示Host侧各CPU的利用率](../figures/CPU-Usage层.png)
 
 **表 1**  字段说明
 
@@ -3154,7 +3154,7 @@ msprof\_\*.json文件CPU Usage层级数据如下图所示。
 host\_cpu\_usage\_\*.csv文件内容格式示例如下：
 
 **图 2**  host\_cpu\_usage\_\*.csv<a name="zh-cn_topic_0000001751778214_fig1156013718322"></a>
-![](../figures/host_cpu_usage_-csv.png "host_cpu_usage_-csv")
+![host_cpu_usage_*.csv示例表，列出Host侧各CPU的利用率统计数据](../figures/host_cpu_usage_-csv.png)
 
 **表 2**  字段说明
 
@@ -3197,9 +3197,9 @@ Host侧CPU频率数据在msprof\_\*.json文件的CPU Freq层级展示，无summa
 
 msprof\_\*.json文件CPU Freq层级数据如下图所示。
 
-**图 1**  CPU Freq层
+**图 1** CPU Freq层
 
-![cpu_freq](../figures/cpu_freq.png)
+![CPU Freq层级timeline，记录采集过程中各CPU在各时刻的频率](../figures/cpu_freq.png)
 
 上图中记录采集过程中每个时刻的CPU频率。
 
@@ -3241,8 +3241,8 @@ Host侧内存利用率数据timeline信息在msprof\_\*.json文件的Memory Usag
 
 msprof\_\*.json文件Memory Usage层级数据如下图所示。
 
-**图 1**  Memory Usage层<a name="zh-cn_topic_0000001751619310_fig142149295285"></a>
-![](../figures/Memory-Usage层.png "Memory-Usage层")
+**图 1** Memory Usage层<a name="zh-cn_topic_0000001751619310_fig142149295285"></a>
+![Memory Usage层级timeline，展示Host侧内存使用率随时间的变化](../figures/Memory-Usage层.png)
 
 **表 1**  字段说明
 
@@ -3255,7 +3255,7 @@ msprof\_\*.json文件Memory Usage层级数据如下图所示。
 host\_mem\_usage\_\*.csv文件内容格式示例如下：
 
 **图 2**  host\_mem\_usage\_\*.csv<a name="zh-cn_topic_0000001751619310_fig10818133753117"></a>
-![](../figures/host_mem_usage_-csv.png "host_mem_usage_-csv")
+![host_mem_usage_*.csv示例表，列出Host侧内存使用率的统计数据](../figures/host_mem_usage_-csv.png)
 
 **表 2**  字段说明
 
@@ -3298,8 +3298,8 @@ Host侧磁盘I/O利用率数据timeline信息在msprof\_\*.json文件的Disk Usa
 
 msprof\_\*.json文件Disk Usage层级数据如下图所示。
 
-**图 1**  Disk Usage层<a name="zh-cn_topic_0000001798578961_fig2438443142810"></a>
-![](../figures/Disk-Usage层.png "Disk-Usage层")
+**图 1** Disk Usage层<a name="zh-cn_topic_0000001798578961_fig2438443142810"></a>
+![Disk Usage层级timeline，展示各磁盘I/O利用率随时间的变化](../figures/Disk-Usage层.png)
 
 **表 1**  字段说明
 
@@ -3312,7 +3312,7 @@ msprof\_\*.json文件Disk Usage层级数据如下图所示。
 host\_disk\_usage\_\*.csv文件内容格式示例如下：
 
 **图 2**  host\_disk\_usage\_\*.csv<a name="zh-cn_topic_0000001798578961_fig169961347312"></a>
-![](../figures/host_disk_usage_-csv.png "host_disk_usage_-csv")
+![host_disk_usage_*.csv示例表，列出各磁盘的I/O利用率统计数据](../figures/host_disk_usage_-csv.png)
 
 **表 2**  字段说明
 
@@ -3356,8 +3356,8 @@ Host侧网络I/O利用率数据timeline信息在msprof\_\*.json文件的Network 
 
 msprof\_\*.json文件Network Usage层级数据如下图所示。
 
-**图 1**  Network Usage层<a name="zh-cn_topic_0000001798698005_fig9276175712815"></a>
-![](../figures/Network-Usage层.png "Network-Usage层")
+**图 1** Network Usage层<a name="zh-cn_topic_0000001798698005_fig9276175712815"></a>
+![Network Usage层级timeline，展示各网卡网络I/O利用率随时间的变化](../figures/Network-Usage层.png)
 
 **表 1**  字段说明
 
@@ -3369,8 +3369,8 @@ msprof\_\*.json文件Network Usage层级数据如下图所示。
 
 host\_network\_usage\_\*.csv文件内容格式示例如下：
 
-**图 2**  host\_network\_usage\_\*.csv<a name="zh-cn_topic_0000001798698005_fig16572542193015"></a>
-![](../figures/host_network_usage_-csv.png "host_network_usage_-csv")
+**图 2** host\_network\_usage\_\*.csv<a name="zh-cn_topic_0000001798698005_fig16572542193015"></a>
+![host_network_usage_*.csv示例表，列出各网卡网络I/O利用率统计数据](../figures/host_network_usage_-csv.png)
 
 **表 2**  字段说明
 
@@ -3413,8 +3413,8 @@ Host侧syscall和pthreadcall数据timeline信息在msprof\_\*.json文件的OS Ru
 
 msprof\_\*.json文件OS Runtime API层级数据如下图所示。
 
-**图 1**  OS Runtime API层<a name="zh-cn_topic_0000001751778218_fig144942132296"></a>
-![](../figures/OS-Runtime-API层.png "OS-Runtime-API层")
+**图 1** OS Runtime API层<a name="zh-cn_topic_0000001751778218_fig144942132296"></a>
+![OS Runtime API层级timeline，展示pthread_mutex_unlock等syscall调用耗时](../figures/OS-Runtime-API层.png)
 
 **表 1**  字段说明
 
@@ -3428,8 +3428,8 @@ msprof\_\*.json文件OS Runtime API层级数据如下图所示。
 
 os\_runtime\_statistic\_\*.csv文件内容格式示例如下：
 
-**图 2**  os\_runtime\_statistic\_\*.csv<a name="zh-cn_topic_0000001751778218_fig1425753011116"></a>
-![](../figures/os_runtime_statistic_-csv.png "os_runtime_statistic_-csv")
+**图 2** os\_runtime\_statistic\_\*.csv<a name="zh-cn_topic_0000001751778218_fig1425753011116"></a>
+![os_runtime_statistic_*.csv示例表，统计各syscall与pthreadcall的调用次数与耗时](../figures/os_runtime_statistic_-csv.png)
 
 **表 2**  字段说明
 
@@ -3477,7 +3477,7 @@ Host侧系统CPU利用率数据无timeline信息，summary信息在cpu\_usage\_\
 cpu\_usage\_\*.csv文件内容格式示例如下：
 
 **图 1**  cpu\_usage\_\*.csv<a name="zh-cn_topic_0000001751619314_fig514903822911"></a>
-![](../figures/cpu_usage_-csv-0.png "cpu_usage_-csv-0")
+![Host侧cpu_usage_*.csv示例表，列出Host侧系统各CPU的利用率](../figures/cpu_usage_-csv-0.png)
 
 **表 1**  字段说明
 
@@ -3525,7 +3525,7 @@ Host侧进程CPU利用率数据无timeline信息，summary信息在process\_cpu\
 process\_cpu\_usage\_\*.csv文件内容格式示例如下：
 
 **图 1**  process\_cpu\_usage\_\*.csv<a name="zh-cn_topic_0000001798578965_fig18181124942913"></a>
-![](../figures/process_cpu_usage_-csv-1.png "process_cpu_usage_-csv-1")
+![Host侧process_cpu_usage_*.csv示例表，列出Host侧各进程的CPU利用率](../figures/process_cpu_usage_-csv-1.png)
 
 **表 1**  字段说明
 
@@ -3569,7 +3569,7 @@ Host侧系统内存利用率数据无timeline信息，summary信息在sys\_mem\_
 sys\_mem\_\*.csv文件内容格式示例如下：
 
 **图 1**  sys\_mem\_\*.csv<a name="zh-cn_topic_0000001798698009_fig99825716297"></a>
-![](../figures/sys_mem_-csv-2.png "sys_mem_-csv-2")
+![Host侧sys_mem_*.csv示例表，列出Host侧系统内存利用率](../figures/sys_mem_-csv-2.png)
 
 **表 1**  字段说明
 
@@ -3620,7 +3620,7 @@ process\_mem\_\*.csv文件内容格式示例如下：
 
 **图 1**  process\_mem\_\*.csv<a name="zh-cn_topic_0000001800355893_fig31171443301"></a>
 
-![](../figures/zh-cn_image_0000002123036985.png)
+![Host侧process_mem_*.csv示例表，列出Host侧各进程的内存利用率](../figures/zh-cn_image_0000002123036985.png)
 
 **表 1**  字段说明
 
@@ -3664,8 +3664,8 @@ TLB页表缓存命中率数据，文件名为soc\_pmu\_\*.csv，该文件记录�
 
 **文件说明<a name="section13876175514481"></a>**
 
-**图 1**  soc\_pmu\_\*.csv文件<a name="fig1844571018216"></a>
-![](../figures/soc_pmu_-csv文件.png "soc_pmu_-csv文件")
+**图 1** soc\_pmu\_\*.csv文件<a name="fig1844571018216"></a>
+![soc_pmu_*.csv示例表，按算子列出TLB Miss Rate与TLB Hit Rate](../figures/soc_pmu_-csv文件.png)
 
 **表 1**  字段说明
 
@@ -3716,8 +3716,8 @@ SMMU页表错误数据，文件名为page\_fault\_\*.csv，该文件记录SMMU�
 
 **文件说明<a name="section13876175514482"></a>**
 
-**图 1**  page\_fault\_\*.csv文件<a name="fig1844571018213"></a>
-![](../figures/page_fault.png "page_fault")
+**图 1** page\_fault\_\*.csv文件<a name="fig1844571018213"></a>
+![page_fault_*.csv示例表，按算子列出SMMU页表访问错误次数Page Fault Num](../figures/page_fault.png)
 
 **表 1**  字段说明
 
@@ -3763,8 +3763,8 @@ SMMU页表错误数据，文件名为page\_fault\_\*.csv，该文件记录SMMU�
 
 msprof\_\*.json文件CCU层级数据如下图所示。
 
-**图 1**  CCU层
-![ccu_level](../figures/ccu_level.png)
+**图 1** CCU层
+![CCU层级timeline，展示集合通信硬件加速指令在各通道上的收发时序](../figures/ccu_level.png)
 
 Wait 事件的 `Notify Rank ID` 显示 Host 为该指令上报的远端 Rank ID。单个 ID 为整数，多个 ID 按上报顺序用英文逗号分隔，例如 `"17,0,17"`。未关联到有效 ID 时，Timeline 省略该字段，CSV 对应单元格留空。
 
@@ -3772,7 +3772,7 @@ Wait 事件的 `Notify Rank ID` 显示 Host 为该指令上报的远端 Rank ID�
 
 **图 1**  ccu\_mission\_\*.csv<a name="fig1844571018214"></a>
 
-![](../figures/zh-cn_image_0000002378234113.png)
+![ccu_mission_*.csv示例表，列出各集合通信指令的ID、起止时间与等待时长](../figures/zh-cn_image_0000002378234113.png)
 
 **表 1**  字段说明
 
@@ -3823,7 +3823,7 @@ Wait 事件的 `Notify Rank ID` 显示 Host 为该指令上报的远端 Rank ID�
 <!-- npu="950" id91 -->
 **图 1**  ccu\_channel\_\*.csv（Ascend 950PR&950DT系列产品）<a name="fig1844571018215"></a>
 
-![](../figures/zh-cn_image_0000002386383444.png)
+![ccu_channel_*.csv示例表，按Channel Id列出集合通信各通道的带宽](../figures/zh-cn_image_0000002386383444.png)
 
 **表 1**  Ascend 950PR&950DT系列产品字段说明
 
@@ -3890,7 +3890,7 @@ msprof_*.json文件UB层级数据如下图所示。
 
 **图 1** UB层
 
-![img](../figures/UB层.png)
+![UB层级timeline，按UB端口号展示各端口的收发带宽](../figures/UB层.png)
 
 **表 1** 字段说明
 
@@ -3904,7 +3904,7 @@ ub_*.csv文件内容格式示例如下：
 
 **图 2** ub_*.csv
 
-![img](../figures/ub_csv.png)
+![ub_*.csv示例表，按UB端口列出各端口的收发带宽数据](../figures/ub_csv.png)
 
 **表 2** 字段说明
 
@@ -3921,7 +3921,7 @@ ub_*.csv文件内容格式示例如下：
 
 目录名中的 `timestamp` 和 `random_id` 分别取自所属 `PROF_<编号>_<timestamp>_<random_id>` 目录的时间戳与随机标识，用于区分同一采集时间的不同 PROF。仅当 host 原始数据中存在可解析的 NUMA 平台数据时生成此目录。历史已生成的 `PLATFORM_{timestamp}` 目录不自动迁移。
 
-当前仅包含platform.db和metrics.csv文件，其中platform.db用于内部可视化绘图无需关注，metrics.csv记录各个numa节点在各个时间段下的带宽信息。
+当前仅包含platform.db和metrics.csv文件，其中platform.db用于内部可视化绘图无需关注，metrics.csv记录各个NUMA节点在各个时间段下的带宽信息。
 
 在性能数据采集时，配置msprof --host-sys=numa参数生成。
 

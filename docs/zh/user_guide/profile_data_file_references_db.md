@@ -18,14 +18,14 @@ msprof命令执行完成后，会生成一个汇总所有性能数据的msprof\_
 
 无对应开关，导出msprof\_\{时间戳\}.db文件时默认生成。
 
-**表 1**  格式
+**表 1** 格式
 
 |字段名|类型|含义|
 |--|--|--|
 |id|INTEGER|索引，ID|
 |name|TEXT|API类型|
 
-**表 2**  内容
+**表 2** 内容
 
 |id|name|
 |--|--|
@@ -454,7 +454,7 @@ task数据，呈现所有硬件执行的算子信息。
 |name|INTEGER|算子名，STRING_IDS(name)|
 |globalTaskId|INTEGER|索引，全局算子任务ID，用于关联TASK表|
 |blockNum|INTEGER|算子运行切分数量，对应算子运行时核数|
-|mixBlockNum|INTEGER|mix算子从加速器的BlockNum值|
+|mixBlockNum|INTEGER|mix算子从加速器的blockNum值|
 |taskType|INTEGER|Host执行该算子的加速器类型，STRING_IDS(taskType)|
 |opType|INTEGER|算子类型，STRING_IDS(opType)|
 |inputFormats|INTEGER|算子输入数据格式，STRING_IDS(inputFormats)|
@@ -513,8 +513,8 @@ task数据，呈现所有硬件执行的算子信息。
 | connectionId |INTEGER|生成host-device连线|
 | groupName   |INTEGER|通信域，STRING_IDS(groupName)，例：10.170.22.98%enp67s0f5_60000_0_1708156014257149|
 | opId        |INTEGER|索引，通信大算子Id，用于关联COMMUNICATION_TASK_INFO表|
-| relay       |INTEGER|借轨通信标识|
-| retry       |INTEGER|重传标识|
+| relay       |INTEGER|借轨通信标识，取值为：0：非重传；1：重传|
+| retry       |INTEGER|重传标识，取值为：0：非重传；1：重传|
 | dataType    |INTEGER|大算子传输的数据类型，如（INT8、FP32），ENUM_HCCL_DATA_TYPE(dataType)|
 | algType     |INTEGER|通信算子使用的算法，可分为多个阶段，STRING_IDS(algType)，如（HD-MESH）|
 | count       |NUMERIC|算子传输的dataType类型的数据量|
@@ -766,7 +766,7 @@ host侧PMU计数器的事件字典。同一个事件在多个CPU上采集时只�
 |source|INTEGER|事件来源，取值见**表 2**|
 |unit|TEXT|数值单位，`count`为计数，`ns`为纳秒|
 
-**表 2**  source取值
+**表 2** source取值
 
 |取值|来源|含义|
 |--|--|--|
@@ -778,7 +778,7 @@ host侧PMU计数器的事件字典。同一个事件在多个CPU上采集时只�
 
 ## HOST\_PMU\_COUNTER\_INFO
 
-每个事件在每组（进程，CPU）上的采集配置，一行对应一个计数器实例。
+每个事件在每组（进程、CPU）上的采集配置，一行对应一个计数器实例。
 
 **表 1**  格式
 

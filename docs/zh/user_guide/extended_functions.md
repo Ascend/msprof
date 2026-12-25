@@ -226,7 +226,7 @@ python3 msprof.py import -dir <dir> [--cluster]
 
 **参数说明<a name="zh-cn_topic_0000001265229758_section144107596381"></a>**
 
-**表 1**  解析命令参数说明
+**表 1** 解析命令参数说明
 
 |参数|**可选/必选**|说明|
 |--|--|--|
@@ -296,7 +296,7 @@ python3 msprof.py query -dir <dir>
 
 **参数说明<a name="zh-cn_topic_0000001312709849_section1358435054413"></a>**
 
-**表 1**  查询性能数据信息命令参数说明
+**表 1** 查询性能数据文件信息命令参数说明
 
 |参数|**可选/必选**|说明|
 |--|--|--|
@@ -314,7 +314,7 @@ python3 msprof.py query -dir <dir>
 
     `${INSTALL_DIR}/tools/profiler/profiler_tool/analysis/msprof`，$\{INSTALL\_DIR\}请替换为CANN软件安装后文件存储路径。若安装的Toolkit软件包，以root安装举例，则安装后文件存储路径为：/usr/local/Ascend/cann。
 
-3. 查询性能数据信息，命令行格式如下。
+3. 查询性能数据文件信息，命令行格式如下。
 
     ```bash
     python3 msprof.py query -dir /home/profiler_data/PROF_XXX
@@ -322,11 +322,11 @@ python3 msprof.py query -dir <dir>
 
 **输出说明<a name="zh-cn_topic_0000001312709849_section32716634617"></a>**
 
-执行查询性能数据信息命令后会打印显示结果。
+执行查询性能数据文件信息命令后会打印显示结果。
 
-msprof工具的查询功能获取到的信息如[表2](#zh-cn_topic_0000001312709849_table6267151610469)所示。
+msProf工具的查询功能获取到的信息如[表2](#zh-cn_topic_0000001312709849_table6267151610469)所示。
 
-**表 2**  性能数据文件信息<a name="zh-cn_topic_0000001312709849_table6267151610469"></a>
+**表 2** 性能数据文件信息<a name="zh-cn_topic_0000001312709849_table6267151610469"></a>
 
 |字段|说明|
 |--|--|
@@ -403,7 +403,7 @@ msprof工具的查询功能获取到的信息如[表2](#zh-cn_topic_000000131270
 
 **参数说明<a name="zh-cn_topic_0000001265069834_section039513131005"></a>**
 
-**表 1**  导出性能数据命令参数说明
+**表 1** 导出性能数据命令参数说明
 
 |参数|**可选/必选**|说明|
 |--|--|--|
@@ -514,7 +514,7 @@ msprof工具的查询功能获取到的信息如[表2](#zh-cn_topic_000000131270
 >- 性能数据详细介绍请参见[性能数据文件参考](profile_data_file_references.md)。
 >- mindstudio\_profiler\_output目录中的文件是根据采集的实际性能数据进行生成，如果实际的性能数据没有相关的数据文件，就不会导出对应的timeline和summary数据。
 >- 使用export命令能直接从已解析的性能数据中导出数据文件。当性能数据未解析时，单独执行export命令也能对性能数据进行解析并导出数据文件。
->- 对于被强制中断的msprof采集进程，工具会保存已采集的原始性能数据，也可以使用**export**解析并导出。
+>- 对于被强制中断的msProf采集进程，工具会保存已采集的原始性能数据，也可以使用**export**解析并导出。
 
 ### 日志说明
 
@@ -554,7 +554,7 @@ log.level字段取值范围：
 
 > [!NOTE]
 >
-> 该功能为msprof工具解析后输出调优建议的功能，已不再演进，更多分析性能数据并输出调优建议的功能请参见《[msprof-analyze](https://gitcode.com/Ascend/msprof-analyze/blob/master/docs/zh/quick_start/msprof-analyze_quick_start.md)》。
+> 该功能为msProf工具解析后输出调优建议的功能，已不再演进，更多分析性能数据并输出调优建议的功能请参见《[msprof-analyze](https://gitcode.com/Ascend/msprof-analyze/blob/master/docs/zh/quick_start/msprof-analyze_quick_start.md)》。
 
 **产品支持情况<a name="zh-cn_topic_0000002441319698_section5889102116569"></a>**
 
@@ -597,14 +597,14 @@ log.level字段取值范围：
         2. 若不存在，初步断定此迭代不存在通信瓶颈，可进一步查看总体带宽使用率情况。
 
     2. <a name="zh-cn_topic_0000002441319698_li137377801319"></a>找到通信算子等待时长比例（Wait Time Ratio）最大的卡，查看其传输前同步时长比例（Synchronization Time Ratio Before Transit）是否大于阈值（0.2）：
-        1. 如果大于，则存在慢卡（等待时长比例最小的卡），需查看慢卡的前向反向计算时间；若该慢卡的前向反向计算时间远大于其他卡，则需要检查负载是否均衡和处理器是否故障；若该卡的前向反向计算时间基本和其他卡相同，则需检查数据预处理时间；
+        1. 如果大于，则存在慢卡（等待时长比例最小的卡），需查看慢卡的前向反向计算时间；若该慢卡的前向反向计算时间远大于其他卡，则需要检查负载是否均衡和处理器是否故障；若该卡的前向反向计算时间基本和其他卡相同，则需检查数据预处理时间。
         2. 否则，存在链路异常的情况，需查看是否有链路故障或者通信量过小的情况。
 
     > [!NOTE]
     >- 等待时长比例（Wait Time Ratio） = 等待时长（Wait Time）/ \(等待时长（Wait Time） + 通信时长（Transit Time）\)，等待时长比例越大代表卡的等待时长占总通信耗时越长，通信效率越低。
     >- 传输前同步时长比例（Synchronization Time Ratio Before Transit） = 传输开始前同步时长（Synchronization Time） / \(传输开始前同步时长（Synchronization Time） + 通信时长（Transit Time）\)，同步时长（Synchronization Time）指第一次传输数据前的同步时长，传输前同步时长比例越大说明通信效率越低，可能存在慢卡的情况。
 
-    **图 1**  基于通信耗时分析<a name="zh-cn_topic_0000002441319698_fig37451988134"></a>
+    **图 1** 基于通信耗时分析<a name="zh-cn_topic_0000002441319698_fig37451988134"></a>
     ![](../figures/基于通信耗时分析.png "基于通信耗时分析")
 
 2. 基于通信矩阵分析得到优化建议。
@@ -629,5 +629,5 @@ log.level字段取值范围：
     2. <a name="zh-cn_topic_0000002441319698_li78702451587"></a>若通信包比例大于0.8，说明通信包尺寸无异常，则链路配置有问题或存在链路劣化问题，可参考[2.3](#zh-cn_topic_0000002441319698_li13870154517585)进一步查看；
     3. <a name="zh-cn_topic_0000002441319698_li13870154517585"></a>若通信包尺寸过小，说明每次通信传输的包太小，导致带宽使用率不高，存在带宽的瓶颈。
 
-    **图 2**  基于通信矩阵分析<a name="zh-cn_topic_0000002441319698_fig1087154512584"></a>
+    **图 2** 基于通信矩阵分析<a name="zh-cn_topic_0000002441319698_fig1087154512584"></a>
     ![](../figures/基于通信矩阵分析.png "基于通信矩阵分析")

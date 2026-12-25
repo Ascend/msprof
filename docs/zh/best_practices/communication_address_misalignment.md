@@ -39,7 +39,7 @@ with torch_npu.profiler.profile(
 
 各参数说明：
 
-- `profile_level`：指定为 `ProfilerLevel.Level1` 才能采集到 HCCL 通信算子的完整数据，包括通信耗时、通信量及算子内部子任务（如 memcpy）等细粒度信息。默认 `Level0` 仅采集计算算子，不含通信详情。
+- `profiler_level`：指定为 `ProfilerLevel.Level1` 才能采集到 HCCL 通信算子的完整数据，包括通信耗时、通信量及算子内部子任务（如 memcpy）等细粒度信息。默认 `Level0` 仅采集计算算子，不含通信详情。
 - `with_stack=True`：记录调用栈，便于回溯未对齐 Tensor 的上游来源。
 - `schedule`：需保证 `active` 覆盖足够的 step（本案例需覆盖多个 step 以对比正常与异常的 AllReduce 耗时）。
 

@@ -1,6 +1,6 @@
 # 系统调用高耗时函数
 
-本文档介绍大模型分布式训练中保存Checkpoint后系统调用高耗时的定位方法，通过strace与PyTorch Profiler分析futex、ioctl、malloc、free等系统调用耗时，定位到透明大页后台合并引发的内存回收问题，适用于进行大模型集群训练性能调优的开发与运维人员。
+本文档介绍大模型分布式训练中保存Checkpoint后系统调用高耗时的定位方法，通过Strace与PyTorch Profiler分析futex、ioctl、malloc、free等系统调用耗时，定位到透明大页后台合并引发的内存回收问题，适用于进行大模型集群训练性能调优的开发与运维人员。
 
 ## 1. 问题背景
 
@@ -67,14 +67,14 @@
 
    在 Profiler 交付件 trace_view.json 文件中，OS Runtime API层级数据如下图所示：
 
-   ![OS Runtime API层级数据](../figures/profiler_case_os_runtime_api.png)
+   ![trace_view.json中OS Runtime API层级耗时视图，pthread_mutex_unlock等接口调用条带明显拉长，指示Host侧系统调用耗时高](../figures/profiler_case_os_runtime_api.png)
 
    字段说明：
 
    | 字段名 | 字段含义 |
    | --- | --- |
    | Title | 选择某个组件的接口名称，例如本例选择的为pthread_mutex_unlock接口。|
-   | Start | 显示界面中时间轴上的时刻点，chrome trace自动对齐，单位ms。|
+   | Start | 显示界面中时间轴上的时刻点，Chrome trace自动对齐，单位ms。|
    | Wall Duration | 表示当前接口调用耗时，单位ms。 |
 
    os_runtime_statistic_*.csv文件内容格式示例如下：
@@ -112,7 +112,7 @@ Linux 透明大页（THP）通过自动合并小内存页为大页，减少 TLB 
 
 ## 6. 定位方法论总结
 
-优先使用全链路性能分析工具msProf的能力，获取 NPU-OS-CPU 三层性能数据，进行端到端耗时分解分析。若确认在系统调用层，使用 OS 内核工具 strace、perf 等进行系统调用追踪和采样分析。
+优先使用全链路性能分析工具msProf的能力，获取 NPU-OS-CPU 三层性能数据，进行端到端耗时分解分析。若确认在系统调用层，使用 OS 内核工具 strace、Perf 等进行系统调用追踪和采样分析。
 
 ## 7. 对工具的改进建议
 
