@@ -47,6 +47,7 @@
     "fusion_op": true,
     "task_time": true,
     "step_trace": true,
+    "msprof_tx": true,
     "page_fault": true,
     "aicpu": true,
     "dp": true,

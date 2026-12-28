@@ -152,10 +152,10 @@ REGISTER_PROCESSOR_WITH_DATA(MsprofTxDeviceProcessor, PROCESSOR_NAME_DEVICE_TX, 
                                        TOPO_NODE(DEVICE_PERSISTENCE, "AicpuPersistence")),
                              std::vector<StepTraceRow>);
 
-REGISTER_PROCESSOR(MsprofTxHostProcessor, PROCESSOR_NAME_MSTX, true, TOPO_DEPS());
+REGISTER_PROCESSOR_WITH_DATA(MsprofTxHostProcessor, PROCESSOR_NAME_MSTX, true, TOPO_DEPS(), MsprofTxHostRows);
 
 REGISTER_PROCESSOR_WITH_DATA(MstxResourceNameProcessor, PROCESSOR_NAME_MSTX_RESOURCE_NAME, false,
-                             TOPO_DEPS(TOPO_NODE(DATA_PROCESSING, PROCESSOR_NAME_HASH)), StreamMap);
+                             TOPO_DEPS(TOPO_NODE(DATA_PROCESSING, PROCESSOR_NAME_HASH)), StreamMap, MsprofTxHostRows);
 
 REGISTER_PROCESSOR_WITH_DATA(StepTraceProcessor, PROCESSOR_NAME_STEP_TRACE, true,
                              TOPO_DEPS(TOPO_NODE(DEVICE_PERSISTENCE, "TracePersistence")),

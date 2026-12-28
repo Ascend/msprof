@@ -69,6 +69,20 @@ class MsprofTxHostProcessorUTest : public testing::Test
     }
     static void TearDownTestCase() { EXPECT_TRUE(File::RemoveDir(HOST_TX_PATH, DEPTH)); }
     virtual void TearDown() { GlobalMockObject::verify(); }
+    static void SetUpHostTime()
+    {
+        nlohmann::json record = {
+            {"startCollectionTimeBegin", "1701069324370978"},
+            {"endCollectionTimeEnd", "1701069338159976"},
+            {"startClockMonotonicRaw", "36471129942580"},
+            {"pid", "10"},
+            {"hostCntvct", "65177261204177"},
+            {"CPU", {{{"Frequency", "100.000000"}}}},
+            {"hostMonotonic", "651599377155020"},
+        };
+        MOCKER_CPP(&Analysis::Domain::Environment::Context::GetInfoByDeviceId).stubs().will(returnValue(record));
+        MOCKER_CPP(&Context::GetSyscntConversionParams).stubs().will(returnValue(true));
+    }
     static void CreateMsprofTx(const std::string& dbPath)
     {
         std::shared_ptr<MsprofTxDB> database;
@@ -97,20 +111,28 @@ TEST_F(MsprofTxHostProcessorUTest, ShouldReturnTrueWhenProcessorRunSuccess)
     DataInventory& dataInventory = DataInventory::GetInstance();
     dataInventory.Reset();
     auto processor = MsprofTxHostProcessor(PROF_PATH_A);
-    nlohmann::json record = {
-        {"startCollectionTimeBegin", "1701069324370978"},
-        {"endCollectionTimeEnd", "1701069338159976"},
-        {"startClockMonotonicRaw", "36471129942580"},
-        {"pid", "10"},
-        {"hostCntvct", "65177261204177"},
-        {"CPU", {{{"Frequency", "100.000000"}}}},
-        {"hostMonotonic", "651599377155020"},
-    };
-    MOCKER_CPP(&Analysis::Domain::Environment::Context::GetInfoByDeviceId).stubs().will(returnValue(record));
-    MOCKER_CPP(&Context::GetSyscntConversionParams).stubs().will(returnValue(true));
+    SetUpHostTime();
     EXPECT_TRUE(processor.Run(PROCESSOR_NAME_MSTX));
     auto res = dataInventory.GetPtr<std::vector<MsprofTxHostData>>(Analysis::Common::HOST_ID);
     EXPECT_EQ(4ul, res->size());
+}
+
+TEST_F(MsprofTxHostProcessorUTest, HostRowsTakePriorityOverExistingDatabase)
+{
+    auto &inventory = DataInventory::GetInstance();
+    inventory.Reset();
+    auto rows = std::make_shared<MsprofTxHostRows>();
+    rows->extended.emplace_back(42U, 7U, "start/end", 19627611986934385ULL, 19627611986941564ULL, 27U, "domain",
+                                "inventory");
+    ASSERT_TRUE(inventory.Inject(std::move(rows), HOST_ID));
+    SetUpHostTime();
+
+    ASSERT_TRUE(MsprofTxHostProcessor(PROF_PATH_A).Run(PROCESSOR_NAME_MSTX));
+    const auto data = inventory.GetHostPtr<std::vector<MsprofTxHostData>>();
+    ASSERT_NE(nullptr, data);
+    ASSERT_EQ(1u, data->size());
+    EXPECT_EQ("inventory", data->front().message);
+    EXPECT_EQ(27ULL + START_CONNECTION_ID_MSTX, data->front().connectionId);
 }
 
 TEST_F(MsprofTxHostProcessorUTest, ShouldReturnFalseWhenCheckFailed)

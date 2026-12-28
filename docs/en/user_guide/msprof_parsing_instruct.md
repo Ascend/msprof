@@ -211,7 +211,8 @@ By default, the `reports_sample_config.json` file is stored in the `${INSTALL_DI
     "page_fault": true,
     "aicpu": true,
     "dp": true,
-    "aicpu_mi": true
+    "aicpu_mi": true,
+    "msprof_tx": true
   },
   "db_process": {
     "ascend_hardware": true,
@@ -251,7 +252,7 @@ By default, the `reports_sample_config.json` file is stored in the `${INSTALL_DI
 
 The above are the switches for controlling the corresponding performance data, which can be configured as enabled (`true`) or disabled (`false` or by deleting the field). The controlled performance data includes the timeline data levels of the `msprof_*.json` file (including CANN, Ascend Hardware, AI Core Freq, on-chip memory, Communication, Overlap Analysis, `NPU_MEM` levels, etc.), the summary deliverables of `msprof_*.csv` files, and the deliverable of each data table in the `msprof_*.db` file.
 
-Each key of `csv_process` corresponds to one CSV deliverable: `op_summary`, `comm_statistic`, `op_statistic`, `npu_memory`, `npu_module_memory`, `api_statistic`, `fusion_op`, `task_time`, `step_trace`, `page_fault`, `aicpu`, `dp`, `aicpu_mi`, `hbm`, `ub`, and `llc_read_write`; the `aicpu`, `dp`, and `aicpu_mi` switches are exported by the same AI CPU module. The example file does not configure the `hbm`, `ub`, and `llc_read_write` keys; add them manually if these three deliverables are required.
+Each key of `csv_process` corresponds to one CSV deliverable: `op_summary`, `comm_statistic`, `op_statistic`, `npu_memory`, `npu_module_memory`, `api_statistic`, `fusion_op`, `task_time`, `step_trace`, `page_fault`, `aicpu`, `dp`, `aicpu_mi`, `msprof_tx`, `hbm`, `ub`, and `llc_read_write`; the `aicpu`, `dp`, and `aicpu_mi` switches are exported by the same AI CPU module. The example file does not configure the `hbm`, `ub`, and `llc_read_write` keys; add them manually if these three deliverables are required.
 
 Each key of `db_process` corresponds to one data domain, and selecting it exports every database deliverable of that domain, as listed in the following table. A domain may contain several deliverables: `ascend_hardware`, for example, exports the Task, accelerator task, memory copy, and Task PMU tables, because the records of these tables all reference the task through `TASK.globalTaskId`, and exporting only one of them leaves task IDs that cannot be joined. A domain whose tables use an enumerated column also exports the enumeration tables. Every `db_process` key always exports the StringIds table, which restores the string IDs used in the tables.
 

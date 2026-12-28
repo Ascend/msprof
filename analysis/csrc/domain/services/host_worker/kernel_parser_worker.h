@@ -39,6 +39,7 @@ class KernelParserWorker
     void DumpHashData();
     // typeInfo解析落盘
     void DumpTypeInfoData();
+    void DumpMsprofTxData();
     // NPU算子内存解析、计算及落盘
     void DumpNpuOpMemData();
     // Host PMU计数器解析落盘

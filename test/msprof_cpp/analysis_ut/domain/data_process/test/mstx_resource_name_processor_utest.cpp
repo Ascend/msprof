@@ -16,6 +16,7 @@
 
 #include "analysis/csrc/domain/data_process/ai_task/hash_init_processor.h"
 #include "analysis/csrc/domain/data_process/ai_task/mstx_resource_name_processor.h"
+#include "analysis/csrc/domain/entities/hal/include/hal_host_runtime.h"
 #include "analysis/csrc/domain/services/environment/context.h"
 #include "analysis/csrc/infrastructure/utils/file.h"
 #include "gtest/gtest.h"
@@ -95,6 +96,23 @@ class MstxResourceNameProcessorUTest : public testing::Test
 
     bool RunProcessor() { return processor.Run(PROCESSOR_NAME_MSTX_RESOURCE_NAME); }
 };
+
+TEST_F(MstxResourceNameProcessorUTest, HostRowsResolveLatestValidStreamNameWithoutDatabase)
+{
+    auto rows = std::make_shared<MsprofTxHostRows>();
+    rows->resources = {
+        {123, 99, 3, 1, "4567", "0", "latest", 11, 0, 40},
+        {123, 99, 3, 1, "4567", "0", "earlier", 10, 0, 40},
+        {123, 99, 3, 0, "4567", "0", "invalid kind", 12, 0, 40},
+    };
+    ASSERT_TRUE(inventory.Inject(std::move(rows), Analysis::Common::HOST_ID));
+    ASSERT_TRUE(RunProcessor());
+    const auto names = inventory.GetPtr<MstxResourceNameData>();
+    ASSERT_NE(nullptr, names);
+    const auto *name = names->FindStreamName(123, 0, 40);
+    ASSERT_NE(nullptr, name);
+    EXPECT_EQ("latest", *name);
+}
 
 TEST_F(MstxResourceNameProcessorUTest, MissingDatabaseTableOrRowsLeaveInventoryEmpty)
 {

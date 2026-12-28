@@ -16,7 +16,10 @@
 
 #include "analysis/csrc/domain/data_process/ai_task/mstx_resource_name_processor.h"
 
+#include <algorithm>
+
 #include "analysis/csrc/domain/data_process/ai_task/hash_init_processor.h"
+#include "analysis/csrc/domain/entities/hal/include/hal_host_runtime.h"
 #include "analysis/csrc/domain/services/environment/context.h"
 #include "analysis/csrc/infrastructure/dfx/error_code.h"
 #include "analysis/csrc/infrastructure/utils/file.h"
@@ -28,7 +31,6 @@ namespace Domain
 namespace
 {
 constexpr int OS_THREAD = 1;
-constexpr int STREAM = 3;
 const std::map<int, std::string> MARK_TYPES{{2, "Device"}, {4, "Event"}, {5, "Category"}, {7, "Context"}};
 using NameRow = std::tuple<int64_t, uint32_t, int, std::string, std::string, std::string, uint64_t, int64_t, int64_t>;
 
@@ -60,11 +62,35 @@ void AddResourceName(NameRow &row, uint32_t hostPid, MstxResourceNameData &names
             names.AddThreadName(hostPid, tid, std::move(name));
         }
     }
-    else if (resourceType == STREAM && deviceId >= 0 && deviceId <= UINT16_MAX && streamId >= 0 &&
+    else if (resourceType == MSTX_STREAM_RESOURCE && deviceId >= 0 && deviceId <= UINT16_MAX && streamId >= 0 &&
              streamId <= UINT32_MAX)
     {
         names.AddStreamName(static_cast<uint32_t>(pid), static_cast<uint16_t>(deviceId),
                             static_cast<uint32_t>(streamId), std::move(identifier), std::move(name));
+    }
+}
+
+// Match the SQL filter and stable order by timestamp and insertion order.
+void LoadResourceNames(const std::vector<MstxResourceRow> &samples, std::vector<NameRow> &rows)
+{
+    std::vector<const MstxResourceRow *> ordered;
+    ordered.reserve(samples.size());
+    for (const auto &sample : samples)
+    {
+        const auto type = sample.resourceType;
+        if ((sample.identifierKind == 0 && (type == OS_THREAD || type == 2 || type == 5)) ||
+            (sample.identifierKind == 1 && (type == MSTX_STREAM_RESOURCE || type == 4 || type == 7)))
+        {
+            ordered.push_back(&sample);
+        }
+    }
+    std::stable_sort(ordered.begin(), ordered.end(), [](const MstxResourceRow *left, const MstxResourceRow *right)
+                     { return left->timestamp < right->timestamp; });
+    rows.reserve(ordered.size());
+    for (const auto *sample : ordered)
+    {
+        rows.emplace_back(sample->pid, sample->tid, sample->resourceType, sample->resourceId, sample->domainHash,
+                          sample->name, sample->timestamp, sample->deviceId, sample->streamId);
     }
 }
 }  // namespace
@@ -75,35 +101,43 @@ bool MstxResourceNameProcessor::Process()
 {
     DataInventory &dataInventory = DataInventory::GetInstance();
 
-    DBInfo db("msproftx.db", "MstxResourceName");
-    auto dbPath = Utils::File::PathJoin({profPath_, Common::HOST, Common::SQLITE, db.dbName});
-    if (!db.ConstructDBRunner(dbPath))
-    {
-        return false;
-    }
-    const auto status = CheckPathAndTable(dbPath, db, false);
-    if (status != CHECK_SUCCESS)
-    {
-        if (status != NOT_EXIST)
-        {
-            // Naming data is optional: an unreadable file must not remove the reports that only read the names.
-            WARN("SKIP MSTX resource names, can't read the db, the path is %.", dbPath);
-        }
-        return true;
-    }
-
-    // Preserve zero IDs and resolve simultaneous renames in insertion order.
-    const std::string sql =
-        "SELECT pid, tid, resource_type, resource_id, domain_hash, name, timestamp, "
-        "COALESCE(device_id, -1), COALESCE(stream_id, -1) FROM " +
-        db.tableName +
-        " WHERE (resource_type IN (1, 2, 5) AND identifier_kind = 0)"
-        " OR (resource_type IN (3, 4, 7) AND identifier_kind = 1) ORDER BY timestamp, rowid";
     std::vector<NameRow> rows;
-    if (!db.dbRunner->QueryData(sql, rows))
+    const auto samples = dataInventory.GetHostPtr<MsprofTxHostRows>();
+    if (samples)
     {
-        WARN("SKIP MSTX resource names, query failed, db path is %.", dbPath);
-        return true;
+        LoadResourceNames(samples->resources, rows);
+    }
+    else
+    {
+        DBInfo db("msproftx.db", "MstxResourceName");
+        auto dbPath = Utils::File::PathJoin({profPath_, Common::HOST, Common::SQLITE, db.dbName});
+        if (!db.ConstructDBRunner(dbPath))
+        {
+            return false;
+        }
+        const auto status = CheckPathAndTable(dbPath, db, false);
+        if (status != CHECK_SUCCESS)
+        {
+            if (status != NOT_EXIST)
+            {
+                // Naming data is optional: an unreadable file must not remove the reports that only read the names.
+                WARN("SKIP MSTX resource names, can't read the db, the path is %.", dbPath);
+            }
+            return true;
+        }
+
+        // Preserve zero IDs and resolve simultaneous renames in insertion order.
+        const std::string sql =
+            "SELECT pid, tid, resource_type, resource_id, domain_hash, name, timestamp, "
+            "COALESCE(device_id, -1), COALESCE(stream_id, -1) FROM " +
+            db.tableName +
+            " WHERE (resource_type IN (1, 2, 5) AND identifier_kind = 0)"
+            " OR (resource_type IN (3, 4, 7) AND identifier_kind = 1) ORDER BY timestamp, rowid";
+        if (!db.dbRunner->QueryData(sql, rows))
+        {
+            WARN("SKIP MSTX resource names, query failed, db path is %.", dbPath);
+            return true;
+        }
     }
     if (rows.empty())
     {

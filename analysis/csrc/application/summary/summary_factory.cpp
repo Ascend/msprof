@@ -32,6 +32,7 @@
 #include "analysis/csrc/application/summary/host_network_usage_assembler.h"
 #include "analysis/csrc/application/summary/l2_cache_summary_assembler.h"
 #include "analysis/csrc/application/summary/llc_summary_assembler.h"
+#include "analysis/csrc/application/summary/msprof_tx_summary_assembler.h"
 #include "analysis/csrc/application/summary/nic_summary_assembler.h"
 #include "analysis/csrc/application/summary/npu_memory_assembler.h"
 #include "analysis/csrc/application/summary/npu_module_mem_assembler.h"
@@ -76,6 +77,8 @@ std::unordered_map<std::string, AssemblerCreator> SummaryFactory::assemblerTable
      { MAKE_SHARED0_NO_OPERATION(assembler, TaskTimeAssembler, PROCESSOR_TASK_TIME_SUMMARY, profPath); }},
     {PROCESSOR_NAME_STEP_TRACE, [](const std::string& profPath, std::shared_ptr<SummaryAssembler>& assembler)
      { MAKE_SHARED0_NO_OPERATION(assembler, SummaryStepTraceAssembler, PROCESSOR_NAME_STEP_TRACE, profPath); }},
+    {PROCESSOR_NAME_MSTX, [](const std::string& profPath, std::shared_ptr<SummaryAssembler>& assembler)
+     { MAKE_SHARED0_NO_OPERATION(assembler, MsprofTxSummaryAssembler, PROCESSOR_NAME_MSTX, profPath); }},
     {PROCESSOR_NAME_COMM_STATISTIC, [](const std::string& profPath, std::shared_ptr<SummaryAssembler>& assembler)
      { MAKE_SHARED0_NO_OPERATION(assembler, CommStatisticAssembler, PROCESSOR_NAME_COMM_STATISTIC, profPath); }},
     {PROCESSOR_NAME_OP_STATISTIC, [](const std::string& profPath, std::shared_ptr<SummaryAssembler>& assembler)

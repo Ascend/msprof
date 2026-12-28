@@ -39,8 +39,8 @@ OriMsprofTxHostData LoadTxData(const DBInfo &msprofTxDB, const std::string &dbPa
         return data;
     }
     std::string sql{
-        "SELECT pid, tid, category, payload_type, message_type, payload_value, start_time, end_time, "
-        "event_type, message FROM " +
+        "SELECT pid, tid, category, event_type, payload_type, payload_value, start_time, end_time, "
+        "message_type, message FROM " +
         msprofTxDB.tableName};
     if (!msprofTxDB.dbRunner->QueryData(sql, data))
     {
@@ -58,7 +58,7 @@ OriMsprofTxExHostData LoadTxExData(const DBInfo &msprofTxExDB, const std::string
         ERROR("Create % connection failed.", dbPath);
         return data;
     }
-    std::string sql{"SELECT pid, tid, mark_id, start_time, end_time, event_type, domain, message FROM " +
+    std::string sql{"SELECT pid, tid, event_type, start_time, end_time, mark_id, domain, message FROM " +
                     msprofTxExDB.tableName};
     if (!msprofTxExDB.dbRunner->QueryData(sql, data))
     {
@@ -84,21 +84,30 @@ bool MsprofTxHostProcessor::Process()
         ERROR("GetSyscntConversionParams failed, profPath is %.", profPath_);
         return false;
     }
-    OriMsprofTxHostData oriTxData;
-    DBInfo msprofTxDb("msproftx.db", "MsprofTx");
-    OriMsprofTxExHostData oriTxExData;
-    DBInfo msprofTxExDb("msproftx.db", "MsprofTxEx");
-    bool notExistFlagTx = false;
-    bool notExistFlagTxEx = false;
-    if (!ProcessData<OriMsprofTxExHostData>(oriTxExData, msprofTxExDb, notExistFlagTxEx, LoadTxExData) &
-        !ProcessData<OriMsprofTxHostData>(oriTxData, msprofTxDb, notExistFlagTx, LoadTxData))
+    const auto samples = dataInventory.GetHostPtr<MsprofTxHostRows>();
+    MsprofTxHostRows dbRows;
+    if (!samples)
     {
-        ERROR("Get original data failed");
-        return false;
+        DBInfo msprofTxDb("msproftx.db", "MsprofTx");
+        DBInfo msprofTxExDb("msproftx.db", "MsprofTxEx");
+        bool notExistFlagTx = false;
+        bool notExistFlagTxEx = false;
+        if (!ProcessData<OriMsprofTxExHostData>(dbRows.extended, msprofTxExDb, notExistFlagTxEx, LoadTxExData) &
+            !ProcessData<OriMsprofTxHostData>(dbRows.marks, msprofTxDb, notExistFlagTx, LoadTxData))
+        {
+            ERROR("Get original data failed");
+            return false;
+        }
+        if (notExistFlagTx && notExistFlagTxEx)
+        {
+            WARN("msprofTx in % is not exists, return", profPath_);
+            return true;
+        }
     }
-    if (notExistFlagTx && notExistFlagTxEx)
+    const auto &oriTxData = samples ? samples->marks : dbRows.marks;
+    const auto &oriTxExData = samples ? samples->extended : dbRows.extended;
+    if (oriTxData.empty() && oriTxExData.empty())
     {
-        WARN("msprofTx in % is not exists, return", profPath_);
         return true;
     }
     std::vector<MsprofTxHostData> formatData;
@@ -126,8 +135,8 @@ void MsprofTxHostProcessor::FormatTxData(const OriMsprofTxHostData &oriTxData,
     std::string eventType;
     for (const auto &row : oriTxData)
     {
-        std::tie(tmpData.pid, tmpData.tid, tmpData.category, tmpData.payloadType, tmpData.messageType,
-                 tmpData.payloadValue, tmpData.timestamp, tmpData.end, eventType, tmpData.message) = row;
+        std::tie(tmpData.pid, tmpData.tid, tmpData.category, eventType, tmpData.payloadType, tmpData.payloadValue,
+                 tmpData.timestamp, tmpData.end, tmpData.messageType, tmpData.message) = row;
         HPFloat start = Utils::GetTimeFromHostCnt(tmpData.timestamp, params);
         HPFloat end = Utils::GetTimeFromHostCnt(tmpData.end, params);
         tmpData.eventType = GetEnumTypeValue(eventType, NAME_STR(MSTX_EVENT_TYPE_TABLE), MSTX_EVENT_TYPE_TABLE);
@@ -146,7 +155,7 @@ void MsprofTxHostProcessor::FormatTxExData(const OriMsprofTxExHostData &oriTxExD
     uint64_t markId;
     for (const auto &row : oriTxExData)
     {
-        std::tie(tmpData.pid, tmpData.tid, markId, tmpData.timestamp, tmpData.end, eventType, tmpData.domain,
+        std::tie(tmpData.pid, tmpData.tid, eventType, tmpData.timestamp, tmpData.end, markId, tmpData.domain,
                  tmpData.message) = row;
         Utils::HPFloat start = Utils::GetTimeFromHostCnt(tmpData.timestamp, params);
         Utils::HPFloat end = Utils::GetTimeFromHostCnt(tmpData.end, params);

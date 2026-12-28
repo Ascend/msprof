@@ -152,6 +152,7 @@ class ConfigDataParsers:
             "ApiEventParser",
             "CCUAddInfoParser",
             "HashDicParser",
+            "MsprofTxParser",
             "TaskTrackParser",
             "MemcpyInfoParser",
             "HcclInfoParser",

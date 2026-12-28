@@ -150,6 +150,7 @@ class TestConfigDataParsers(unittest.TestCase):
         parser_names = self._parser_names(parsers)
         self.assertIn("CaptureStreamInfoParser", parser_names)
         self.assertIn("Mc2CommInfoParser", parser_names)
+        self.assertIn("MsprofTxParser", parser_names)
 
     @mock.patch.object(DeviceParseScene, "is_cpp_enable", return_value=False)
     @mock.patch.object(CannCalculatorScene, "is_cpp_enable", return_value=True)
@@ -164,6 +165,7 @@ class TestConfigDataParsers(unittest.TestCase):
         parser_names = self._parser_names(parsers)
         self.assertNotIn("CaptureStreamInfoParser", parser_names)
         self.assertNotIn("Mc2CommInfoParser", parser_names)
+        self.assertNotIn("MsprofTxParser", parser_names)
         self.assertNotIn("RuntimeOpInfoParser", parser_names)
         self.assertIn("StaticOpMemParser", parser_names)
 

@@ -19,6 +19,8 @@
 
 #include <cstdint>
 #include <string>
+#include <tuple>
+#include <vector>
 
 namespace Analysis
 {
@@ -28,6 +30,39 @@ namespace Domain
 // 发布到数据中心（键为 Common::HOST_ID），供 export 侧 processor 免去「写完立即读回中间库」。
 // 字段序与读方 SQL 的列序严格一致，字段类型与读方 QueryData 的 tuple 类型一致
 // （中间库列为 INTEGER，窄类型与读库后的隐式截断保持一致）。
+
+// msproftx.db. The parser, SQL INSERT and SELECT share the same column order.
+// MsprofTx: pid, tid, category, event_type, payload_type, payload_value, start_time, end_time, message_type, message.
+using OriMsprofTxHostData = std::vector<
+    std::tuple<uint32_t, uint32_t, uint32_t, std::string, int32_t, uint64_t, uint64_t, uint64_t, int32_t, std::string>>;
+// MsprofTxEx: pid, tid, event_type, start_time, end_time, mark_id, domain, message.
+using OriMsprofTxExHostData =
+    std::vector<std::tuple<uint32_t, uint32_t, std::string, uint64_t, uint64_t, uint64_t, std::string, std::string>>;
+
+constexpr int MSTX_STREAM_RESOURCE = 3;
+
+struct MstxResourceRow
+{
+    uint32_t pid;
+    uint32_t tid;
+    uint32_t resourceType;
+    uint32_t identifierKind;
+    std::string resourceId;
+    std::string domainHash;
+    std::string name;
+    uint64_t timestamp;
+    int64_t deviceId;
+    int64_t streamId;
+};
+
+struct MsprofTxHostRows
+{
+    OriMsprofTxHostData marks;
+    OriMsprofTxExHostData extended;
+    std::vector<MstxResourceRow> resources;
+
+    bool Empty() const { return marks.empty() && extended.empty() && resources.empty(); }
+};
 
 // runtime.db MemcpyInfo，读方 SQL：
 // SELECT stream_id, batch_id, task_id, context_id, device_id, data_size, memcpy_direction FROM MemcpyInfo

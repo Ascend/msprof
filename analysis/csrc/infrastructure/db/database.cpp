@@ -446,6 +446,19 @@ const TableColumns MsprofTx = {
     {"message", SQL_TEXT_TYPE},
 };
 
+const TableColumns MstxResourceName = {
+    {"pid", SQL_INTEGER_TYPE},
+    {"tid", SQL_INTEGER_TYPE},
+    {"resource_type", SQL_INTEGER_TYPE},
+    {"identifier_kind", SQL_INTEGER_TYPE},
+    {"resource_id", SQL_TEXT_TYPE},
+    {"domain_hash", SQL_TEXT_TYPE},
+    {"name", SQL_TEXT_TYPE},
+    {"timestamp", SQL_INTEGER_TYPE},
+    {"device_id", SQL_INTEGER_TYPE},
+    {"stream_id", SQL_INTEGER_TYPE},
+};
+
 const TableColumns MsprofTxEx = {
     {"pid", SQL_INTEGER_TYPE},        {"tid", SQL_INTEGER_TYPE},      {"event_type", SQL_TEXT_TYPE},
     {"start_time", SQL_INTEGER_TYPE}, {"end_time", SQL_INTEGER_TYPE}, {"mark_id", SQL_INTEGER_TYPE},
@@ -1033,6 +1046,7 @@ MsprofTxDB::MsprofTxDB()
     dbName_ = "msproftx.db";
     tableColNames_["MsprofTx"] = MsprofTx;
     tableColNames_["MsprofTxEx"] = MsprofTxEx;
+    tableColNames_["MstxResourceName"] = MstxResourceName;
 }
 
 StepTraceDB::StepTraceDB()

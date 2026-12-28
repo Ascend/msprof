@@ -82,6 +82,7 @@ const std::vector<std::pair<std::string, std::string>> SUMMARY_JSON_NODE_KEYS{
     {"fusion_op", PROCESSOR_NAME_FUSION_OP},
     {"task_time", PROCESSOR_TASK_TIME_SUMMARY},
     {"step_trace", PROCESSOR_NAME_STEP_TRACE},
+    {"msprof_tx", PROCESSOR_NAME_MSTX},
     {"page_fault", PROCESSOR_NAME_PAGE_FAULT},
     {"aicpu", PROCESSOR_NAME_AICPU},
     {"dp", PROCESSOR_NAME_AICPU},

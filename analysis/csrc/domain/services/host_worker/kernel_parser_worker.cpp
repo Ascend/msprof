@@ -24,10 +24,12 @@
 #include "analysis/csrc/domain/services/modeling/npu_op_mem_calculator.h"
 #include "analysis/csrc/domain/services/parser/host/cann/addition_info_parser.h"
 #include "analysis/csrc/domain/services/parser/host/cann/hash_data.h"
+#include "analysis/csrc/domain/services/parser/host/cann/msproftx_parser.h"
 #include "analysis/csrc/domain/services/parser/host/cann/rt_add_info_center.h"
 #include "analysis/csrc/domain/services/parser/host/cann/type_data.h"
 #include "analysis/csrc/domain/services/parser/host/system/host_pmu_counter_parser.h"
 #include "analysis/csrc/domain/services/persistence/host/hash_db_dumper.h"
+#include "analysis/csrc/domain/services/persistence/host/msproftx_db_dumper.h"
 #include "analysis/csrc/domain/services/persistence/host/npu_op_mem_db_dumper.h"
 #include "analysis/csrc/domain/services/persistence/host/pmu_counter_db_dumper.h"
 #include "analysis/csrc/domain/services/persistence/host/type_info_db_dumper.h"
@@ -72,6 +74,11 @@ int KernelParserWorker::Run(bool loadEnvironment)
     }
     INFO("Start parse type info data");
     DumpTypeInfoData();
+    if (!result_)
+    {
+        return ANALYSIS_ERROR;
+    }
+    DumpMsprofTxData();
     if (!result_)
     {
         return ANALYSIS_ERROR;
@@ -157,6 +164,24 @@ void KernelParserWorker::DumpTypeInfoData()
     if (!dumpresult)
     {
         ERROR("Type info parse failed");
+        result_ = false;
+    }
+}
+
+void KernelParserWorker::DumpMsprofTxData()
+{
+    MsprofTxParser parser(Utils::File::PathJoin({hostFilePath_, "data"}));
+    MsprofTxHostRows rows;
+    if (!parser.Parse(HashData::GetInstance().GetAll(), rows))
+    {
+        ERROR("Failed to parse Host msprof_tx data.");
+        result_ = false;
+        return;
+    }
+    MsprofTxDBDumper dumper(hostFilePath_);
+    if (!dumper.DumpData(std::move(rows)))
+    {
+        ERROR("Failed to dump Host msprof_tx data.");
         result_ = false;
     }
 }

@@ -233,6 +233,10 @@ class MsprofOutputSummary:
                 continue
             summary_file_set.update(self._get_summary_file_name(sub_path))
 
+        # Native Summary owns the Host/Device TX join, including reports filtering.
+        if DataCheckManager.check_export_with_so():
+            summary_file_set.discard(self.MSPROF_TX)
+
         error = "Output: An exception occurs when multiple processes process the summary file. The error is %s"
         pool = multiprocessing.Pool(processes=4)  # pylint: disable=R1732
         for summary_file in summary_file_set:

@@ -36,6 +36,7 @@
 #include "analysis/csrc/domain/entities/viewer_data/ai_task/include/hccl_statistic_data.h"
 #include "analysis/csrc/domain/entities/viewer_data/ai_task/include/metric_summary.h"
 #include "analysis/csrc/domain/entities/viewer_data/ai_task/include/model_name_data.h"
+#include "analysis/csrc/domain/entities/viewer_data/ai_task/include/msprof_tx_host_data.h"
 #include "analysis/csrc/domain/entities/viewer_data/ai_task/include/op_statistic_data.h"
 #include "analysis/csrc/domain/entities/viewer_data/ai_task/include/step_trace_data.h"
 #include "analysis/csrc/domain/entities/viewer_data/ai_task/include/task_info_data.h"
@@ -111,6 +112,15 @@ REGISTER_SIMPLE_SUMMARY_NODE(PROCESSOR_NAME_NETWORK_USAGE, std::vector<NetWorkUs
 REGISTER_SIMPLE_SUMMARY_NODE(PROCESSOR_NAME_OSRT_API, std::vector<OSRuntimeApiData>, PROCESSOR_NAME_OSRT_API);
 REGISTER_SIMPLE_SUMMARY_NODE(PROCESSOR_NAME_CCU_CHANNEL, std::vector<CCUChannelV62SummaryData>,
                              PROCESSOR_NAME_CCU_CHANNEL);
+
+// Keep Host rows when Device TX processing fails. The assembler fills missing device times with N/A.
+REGISTER_TOPO_NODE_SEQUENCE(typeid(void), TOPO_NODE(SUMMARY_GENERATION, PROCESSOR_NAME_MSTX), true,
+                            SummaryManager::CreateSummaryAssembler(PROCESSOR_NAME_MSTX),
+                            TOPO_DEPS(TOPO_NODE(DATA_PROCESSING, PROCESSOR_NAME_MSTX),
+                                      TOPO_NODE(DATA_PROCESSING, PROCESSOR_NAME_DEVICE_TX)),
+                            nullptr, true);
+REGISTER_TOPO_NODE_DEPENDENT_DATA(TOPO_NODE(SUMMARY_GENERATION, PROCESSOR_NAME_MSTX), std::vector<MsprofTxHostData>,
+                                  std::vector<MsprofTxDeviceData>);
 
 REGISTER_TOPO_NODE_SEQUENCE(typeid(void), TOPO_NODE(SUMMARY_GENERATION, PROCESSOR_NAME_FUSION_OP), true,
                             SummaryManager::CreateSummaryAssembler(PROCESSOR_NAME_FUSION_OP),
