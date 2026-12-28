@@ -16,6 +16,10 @@
  * -------------------------------------------------------------------------
  */
 
+#include <cstdint>
+#include <utility>
+#include <vector>
+
 #include "gtest/gtest.h"
 
 #include "analysis/csrc/application/database/db_constant.h"
@@ -62,4 +66,69 @@ TEST(OverlapAnalysisProcessorUTest, WideMc2StreamIdShouldNotFilterDifferentUint1
     EXPECT_EQ(OverlapAnalysisType::COMPUTE, result->front().type);
     EXPECT_EQ(10UL, result->front().timestamp);
     EXPECT_EQ(10UL, result->front().duration);
+}
+
+TEST(OverlapAnalysisProcessorUTest, TailLoopShouldPreserveLastRecordEndAcrossCoveredCommunication)
+{
+    AscendTaskData ascendTask;
+    ascendTask.deviceId = 0;
+    ascendTask.streamId = 1;
+    ascendTask.taskId = 1;
+    ascendTask.contextId = 0;
+    ascendTask.batchId = 0;
+    ascendTask.timestamp = 15;
+    ascendTask.duration = 15;
+
+    TaskInfoData computeTask;
+    computeTask.deviceId = ascendTask.deviceId;
+    computeTask.streamId = ascendTask.streamId;
+    computeTask.taskId = ascendTask.taskId;
+    computeTask.contextId = ascendTask.contextId;
+    computeTask.batchId = ascendTask.batchId;
+    computeTask.opName = "compute_op";
+
+    CommunicationOpData commOp1;
+    commOp1.deviceId = 0;
+    commOp1.timestamp = 10;
+    commOp1.end = 20;
+    commOp1.opName = "comm_1";
+
+    CommunicationOpData commOp2;
+    commOp2.deviceId = 0;
+    commOp2.timestamp = 22;
+    commOp2.end = 24;
+    commOp2.opName = "comm_2";
+
+    CommunicationOpData commOp3;
+    commOp3.deviceId = 0;
+    commOp3.timestamp = 26;
+    commOp3.end = 35;
+    commOp3.opName = "comm_3";
+
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
+    ASSERT_TRUE(dataInventory.Inject(std::make_shared<std::vector<AscendTaskData>>(1, ascendTask)));
+    ASSERT_TRUE(dataInventory.Inject(std::make_shared<std::vector<TaskInfoData>>(1, computeTask)));
+    auto commOps = std::make_shared<std::vector<CommunicationOpData>>();
+    commOps->push_back(commOp1);
+    commOps->push_back(commOp2);
+    commOps->push_back(commOp3);
+    ASSERT_TRUE(dataInventory.Inject(std::move(commOps)));
+
+    OverlapAnalysisProcessor processor;
+    ASSERT_TRUE(processor.Run(PROCESSOR_NAME_OVERLAP_ANALYSIS));
+    auto result = dataInventory.GetPtr<std::vector<OverlapAnalysisData>>();
+    ASSERT_TRUE(result);
+
+    std::vector<std::pair<uint64_t, uint64_t>> notOverlapped;
+    for (const auto& item : *result) {
+        if (item.type == OverlapAnalysisType::COMM_NOT_OVERLAP_COMP) {
+            notOverlapped.emplace_back(item.timestamp, item.duration);
+        }
+    }
+    ASSERT_EQ(2UL, notOverlapped.size());
+    EXPECT_EQ(10UL, notOverlapped[0].first);
+    EXPECT_EQ(5UL, notOverlapped[0].second);
+    EXPECT_EQ(30UL, notOverlapped[1].first);
+    EXPECT_EQ(5UL, notOverlapped[1].second);
 }

@@ -355,7 +355,7 @@ std::vector<TimeDuration> OverlapAnalysisProcessor::GetDifferenceSet(const std::
         {
             res.emplace_back(startRecord, vecA[i].end);
         }
-        lastRecordEnd = vecA[i].end;
+        lastRecordEnd = std::max(lastRecordEnd, vecA[i].end);
         i++;
     }
     return res;
