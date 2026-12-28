@@ -93,6 +93,13 @@ def test_analyse_bin_dp():
         unittest.TestCase().assertEqual(res_1, [])
 
 
+def test_analyse_bin_dp_accumulates_all_slices():
+    # #369: multiple DP slice files should be accumulated, not overwritten by the last one
+    with mock.patch(NAMESPACE + '.ParseDpData.read_bin_data', side_effect=[[1, 2], [3, 4, 5]]):
+        res = ParseDpData.analyse_bin_dp(['slice_0', 'slice_1'])
+    unittest.TestCase().assertEqual(res, [1, 2, 3, 4, 5])
+
+
 def test_read_bin_data():
     InfoConfReader()._local_time_offset = 10.0
     data = struct.pack("=HHIQ16s64sQQ2Q", 23130, 100, 1, 2, b'test', b'test', 0, 0, 0, 0)
@@ -107,6 +114,15 @@ def test_read_bin_data():
             mock.patch(NAMESPACE + '.logging.error'):
         result = ParseDpData.read_bin_data('test')
         unittest.TestCase().assertEqual(result, [])
+
+
+def test_get_dp_judge_data_keeps_caller_order():
+    # #369 review: selecting the latest slice must not mutate the caller's ascending file list
+    files = ['test.slice_0', 'test.slice_1']
+    with mock.patch('os.path.getsize', return_value=1280):
+        result = ParseDpData.get_dp_judge_data(files)
+    unittest.TestCase().assertEqual(result, ('test.slice_1', 0))
+    unittest.TestCase().assertEqual(files, ['test.slice_0', 'test.slice_1'])
 
 
 def test_get_dp_judge_data():

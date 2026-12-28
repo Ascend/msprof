@@ -57,7 +57,7 @@ class ParseDpData:
         """
         calculate Data aging
         """
-        dp_file.sort(key=lambda x: int(x.split("_")[-1]), reverse=True)
+        dp_file = sorted(dp_file, key=lambda x: int(x.split("_")[-1]), reverse=True)
         total_size = 0
         size_list = []
         for file in dp_file:
@@ -192,7 +192,7 @@ class ParseDpData:
         origin_data = []
         try:
             for file_ in dp_files:
-                origin_data = ParseDpData.read_bin_data(file_)
+                origin_data += ParseDpData.read_bin_data(file_)
             return origin_data
         except (OSError, SystemError, ValueError, TypeError, RuntimeError) as err:
             logging.error(err, exc_info=Constant.TRACE_BACK_SWITCH)
