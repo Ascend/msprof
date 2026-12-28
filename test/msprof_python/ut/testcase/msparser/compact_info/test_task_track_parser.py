@@ -25,6 +25,7 @@ from msparser.compact_info.task_track_bean import TaskTrackChip6Bean
 from msparser.compact_info.task_track_parser import TaskTrackParser
 from profiling_bean.prof_enum.data_tag import DataTag
 from common_func.info_conf_reader import InfoConfReader
+from common_func.platform.chip_manager import ChipManager
 
 NAMESPACE = 'msparser.compact_info.task_track_parser'
 MODEL_NAMESPACE = 'msmodel.compact_info.task_track_model'
@@ -179,5 +180,39 @@ class TestTaskTrackParser(unittest.TestCase):
             check._dpu_data = []
             check.save()
             mock_flush.assert_not_called()
+            mock_dpu_flush.assert_not_called()
+
+    def test_format_task_track_data_updates_model_info_batch_id_after_flip(self):
+        InfoConfReader()._info_json = {"drvVersion": InfoConfReader().ALL_EXPORT_VERSION}
+        task_data = [
+            TaskTrackBean([23130, 5000, 1000, 270722, 12, 100, 0, 1, 10, 0, 20, 0, 100, 0, 0, 0]),
+            TaskTrackBean([23130, 5000, 1000, 270722, 12, 200, 0, 1, 0, 1, 97, 0, 0, 0, 0, 0]),
+            TaskTrackBean([23130, 5000, 1000, 270722, 12, 300, 0, 1, 10, 0, 20, 0, 200, 0, 0, 0]),
+        ]
+        with mock.patch.object(ChipManager(), 'is_chip_all_data_export', return_value=True):
+            check = TaskTrackParser(self.file_list, CONFIG)
+            check._type_hash_dict = {
+                'runtime': {
+                    '1000': 'task_track',
+                    '97': 'FLIP_TASK',
+                    '20': 'MODEL_EXECUTE',
+                },
+            }
+            check.format_task_track_data(task_data)
+            self.assertEqual(check._task_track_model_info, [[0, 1, 10, 0, 100], [0, 1, 10, 1, 200]])
+
+    def test_parse_dpu_track_clears_raw_dpu_beans_when_dpu_files_absent(self):
+        file_list = {DataTag.TASK_TRACK: ['aging.compact.task_track.slice_0']}
+        check = TaskTrackParser(file_list, CONFIG)
+        check._dpu_data = [
+            TaskTrackChip6Bean([23130, 5000, 1000, 270722, 12, 75838889645892, 4096, 0, 0, 0, 1, 123456789, 0, 0, 0, 0]),
+        ]
+        check.parse_dpu_track()
+        self.assertEqual(check._dpu_data, [])
+        with mock.patch(DPU_MODEL_NAMESPACE + '.DPUTaskModel.__init__', return_value=None), \
+                mock.patch(DPU_MODEL_NAMESPACE + '.DPUTaskModel.__enter__'), \
+                mock.patch(DPU_MODEL_NAMESPACE + '.DPUTaskModel.__exit__', return_value=False), \
+                mock.patch(DPU_MODEL_NAMESPACE + '.DPUTaskModel.flush') as mock_dpu_flush:
+            check.save()
             mock_dpu_flush.assert_not_called()
 

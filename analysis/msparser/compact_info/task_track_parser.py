@@ -65,6 +65,7 @@ class TaskTrackParser(DataParser, MsMultiProcess):
         """
         transform bean to data
         """
+        model_info_beans = []
         for data in bean_data:
             level_hash = self._type_hash_dict.get(data.level, {})
             task_type = level_hash.get(data.task_type, data.task_type)
@@ -78,12 +79,13 @@ class TaskTrackParser(DataParser, MsMultiProcess):
                 else:
                     self._task_track_data.append(data)
             if task_type in (self.TASK_MODEL_EXECUTE, self.TASK_MODEL_WAIT_COMPLETE):
-                self._task_track_model_info.append(
-                    [data.device_id, data.stream_id, data.task_id, data.batch_id, data.model_id]
-                )
+                model_info_beans.append(data)
 
         if ChipManager().is_chip_all_data_export() and InfoConfReader().is_all_export_version():
             self._task_track_data = FlipCalculator.compute_batch_id(self._task_track_data, self._task_flip_data)
+        self._task_track_model_info = [
+            [bean.device_id, bean.stream_id, bean.task_id, bean.batch_id, bean.model_id] for bean in model_info_beans
+        ]
         self._task_track_data = [
             [
                 bean.device_id,
@@ -182,6 +184,7 @@ class TaskTrackParser(DataParser, MsMultiProcess):
         track_files = self._file_list.get(DataTag.DPU_TASK_TRACK, [])
         track_files = self.group_aging_file(track_files)
         if not track_files:
+            self._dpu_data = []
             return
         bean_data = []
         for files in track_files.values():
