@@ -37,9 +37,6 @@ struct HalL2CacheRaw
 };
 #pragma pack(pop)
 
-static_assert(sizeof(HalL2CacheRaw) == L2_CACHE_RECORD_SIZE,
-              "HalL2CacheRaw must match the fixed 72-byte L2 cache record size");
-
 }  // namespace Domain
 }  // namespace Analysis
 

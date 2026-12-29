@@ -18,6 +18,14 @@
 
 #include "analysis/csrc/domain/data_process/ai_task/dpu_processor.h"
 
+#include <algorithm>
+#include <map>
+#include <tuple>
+#include <unordered_map>
+#include <vector>
+
+#include "analysis/csrc/application/timeline/connection_id_pool.h"
+#include "analysis/csrc/domain/services/association/calculator/hccl/include/kfc_calculator.h"
 #include "analysis/csrc/domain/services/environment/context.h"
 
 namespace Analysis
@@ -25,6 +33,7 @@ namespace Analysis
 namespace Domain
 {
 using namespace Analysis::Domain::Environment;
+using namespace Analysis::Application;
 using namespace Analysis::Utils;
 using namespace Analysis::Common;
 
@@ -43,6 +52,14 @@ bool LoadHostRows(std::vector<Row> &rows)
     rows = *hostRows;
     return true;
 }
+
+using TaskOpKey = std::tuple<uint32_t, uint32_t, uint32_t>;
+using AicpuOpIdIndex = std::map<uint16_t, std::map<uint32_t, int64_t>>;
+
+AicpuOpIdIndex LoadAicpuOpIdIndex(const DataInventory &inventory);
+std::vector<std::string> BuildDpuHcclFlow(const std::vector<DpuHcclTrackRow> &hcclTrackData,
+                                          const AicpuOpIdIndex &aicpuOpIdIndex, const ProfTimeRecord &record,
+                                          const SyscntConversionParams &params);
 }  // namespace
 
 DPUProcessor::DPUProcessor(const std::string &profPath) : DataProcessor(profPath) {}
@@ -89,7 +106,15 @@ bool DPUProcessor::Process()
         return false;
     }
 
-    FormatHcclTrackData(hcclTrackData, dpuData, record, params);
+    // 连线起始端，通信小算子侧的结尾端在 HcclAssembler。
+    // aicpu 任务 -> op_id 的关系按 Python HostToDevice 的 join 逻辑，用数据中心内存中的
+    // 主流任务与 is_master 通信任务现算（不依赖 KFC 计算是否运行）；无 DPU 通信行时不做该索引构建。
+    std::vector<std::string> flowIds;
+    if (!hcclTrackData.empty())
+    {
+        flowIds = BuildDpuHcclFlow(hcclTrackData, LoadAicpuOpIdIndex(DataInventory::GetInstance()), record, params);
+    }
+    FormatHcclTrackData(hcclTrackData, dpuData, record, params, flowIds);
     FormatTrackData(trackData, dpuData, record, params);
     FilterDataByStartTime(dpuData, record.startTimeNs, PROCESSOR_NAME_DPU);
 
@@ -220,10 +245,12 @@ void DPUProcessor::FormatTrackData(const std::vector<DpuTaskTrackRow> &oriData, 
 }
 
 void DPUProcessor::FormatHcclTrackData(const std::vector<DpuHcclTrackRow> &oriData, std::vector<DPUData> &dpuData,
-                                       const ProfTimeRecord &record, const SyscntConversionParams &params)
+                                       const ProfTimeRecord &record, const SyscntConversionParams &params,
+                                       const std::vector<std::string> &flowIds)
 {
-    for (const auto &sample : oriData)
+    for (size_t index = 0; index < oriData.size(); ++index)
     {
+        const auto &sample = oriData[index];
         DPUData data;
         data.npuDeviceId = sample.npuDeviceId;
         data.dpuDeviceId = sample.dpuDeviceId;
@@ -249,6 +276,11 @@ void DPUProcessor::FormatHcclTrackData(const std::vector<DpuHcclTrackRow> &oriDa
         data.transportType = sample.transportType;
         data.rdmaType = sample.rdmaType;
         data.notifyId = sample.notifyId;
+        // flow id 由 BuildDpuHcclFlow 按行下标生成，依赖库中原始起始时间，需在时间转换前设置
+        if (index < flowIds.size())
+        {
+            data.flowId = flowIds[index];
+        }
 
         HPFloat startTimestamp = Utils::GetTimeFromHostCnt(data.timestamp, params);
         HPFloat endTimestamp = Utils::GetTimeFromHostCnt(data.endTime, params);
@@ -260,5 +292,150 @@ void DPUProcessor::FormatHcclTrackData(const std::vector<DpuHcclTrackRow> &oriDa
         dpuData.push_back(data);
     }
 }
+
+namespace
+{
+// deviceId -> (stream_id, task_id, batch_id) -> op_id
+using TaskOpIndex = std::map<uint16_t, std::map<TaskOpKey, int64_t>>;
+
+void CollectMasterTaskOpIds(const std::vector<DeviceHcclTask> &tasks, std::map<TaskOpKey, int64_t> &taskOpIds)
+{
+    for (const auto &task : tasks)
+    {
+        if (task.isMaster != 0)
+        {
+            taskOpIds[TaskOpKey(task.streamId, task.taskId, task.batchId)] = task.opId;
+        }
+    }
+}
+
+void CollectMasterTaskOpIds(const std::vector<KfcTaskRecord> &tasks, std::map<TaskOpKey, int64_t> &taskOpIds)
+{
+    for (const auto &task : tasks)
+    {
+        if (task.isMaster != 0)
+        {
+            taskOpIds[TaskOpKey(task.streamId, task.taskId, task.batchId)] = task.opId;
+        }
+    }
+}
+
+// 从数据中心内存构建 aicpu 任务 -> op_id 关系：与 Python HostToDevice.load_aicpu_op_index 同源。
+// 先取 is_master 通信任务（HCCL 与 KFC 两类）的 (stream_id, task_id, batch_id) -> op_id，
+// 再与主流水任务关联到 aicpu 任务；同一 aicpu 任务关联多个 op 时取最小的 op_id。
+// 只对主流水任务出现过的设备建索引，避免为无主流水任务的设备做无谓的遍历。
+AicpuOpIdIndex LoadAicpuOpIdIndex(const DataInventory &inventory)
+{
+    AicpuOpIdIndex opIdIndex;
+    const auto masterTasks = inventory.GetAll<std::vector<MasterStreamTaskData>>();
+    if (masterTasks == nullptr)
+    {
+        return opIdIndex;
+    }
+    TaskOpIndex taskOpIds;
+    const auto hcclTasks = inventory.GetAll<std::vector<DeviceHcclTask>>();
+    if (hcclTasks != nullptr)
+    {
+        for (const auto &item : *hcclTasks)
+        {
+            if (item.second == nullptr || masterTasks->find(item.first) == masterTasks->end())
+            {
+                continue;
+            }
+            CollectMasterTaskOpIds(*item.second, taskOpIds[item.first]);
+        }
+    }
+    const auto kfcTasks = inventory.GetAll<std::vector<KfcTaskRecord>>();
+    if (kfcTasks != nullptr)
+    {
+        for (const auto &item : *kfcTasks)
+        {
+            if (item.second == nullptr || masterTasks->find(item.first) == masterTasks->end())
+            {
+                continue;
+            }
+            CollectMasterTaskOpIds(*item.second, taskOpIds[item.first]);
+        }
+    }
+    for (const auto &item : *masterTasks)
+    {
+        if (item.second == nullptr)
+        {
+            continue;
+        }
+        const auto tasksIt = taskOpIds.find(item.first);
+        if (tasksIt == taskOpIds.end())
+        {
+            continue;
+        }
+        auto &opIdMap = opIdIndex[item.first];
+        for (const auto &master : *item.second)
+        {
+            const auto opIt = tasksIt->second.find(TaskOpKey(master.streamId, master.taskId, master.batchId));
+            if (opIt == tasksIt->second.end())
+            {
+                continue;
+            }
+            // 与 Python 侧 sorted(op_ids)[0] 对齐：同一 aicpu 任务关联多个 op 时取最小的 op_id
+            const auto mapped = opIdMap.find(master.aicpuTaskId);
+            if (mapped == opIdMap.end() || opIt->second < mapped->second)
+            {
+                opIdMap[master.aicpuTaskId] = opIt->second;
+            }
+        }
+    }
+    return opIdIndex;
+}
+
+// 连线起始端 flow id。host 侧没有 iterId，用同一 (device, aicpu 任务, notifyId) 的出现次数代替，
+// 次数与 iter_id 一样从 1 开始；按起始时间排序后逐行计数并按行下标回写，避免同一
+// (device, aicpu 任务, startTime, notifyId) 的多行被合并。采集开始前已结束的 warmup 行不参与计数，
+// 与 HcclCalculator::MergeHcclTaskData 的 warmup 口径一致（终点 iterId 也按该口径从 1 开始）。
+// 该方式依赖两侧数据完整，中间丢数据时次数会错位，表现为连线断开或错配。
+std::vector<std::string> BuildDpuHcclFlow(const std::vector<DpuHcclTrackRow> &hcclTrackData,
+                                          const AicpuOpIdIndex &aicpuOpIdIndex, const ProfTimeRecord &record,
+                                          const SyscntConversionParams &params)
+{
+    std::vector<std::string> flowIds(hcclTrackData.size());
+    if (hcclTrackData.empty() || aicpuOpIdIndex.empty())
+    {
+        return flowIds;
+    }
+    std::vector<size_t> rowOrder;
+    rowOrder.reserve(hcclTrackData.size());
+    for (size_t index = 0; index < hcclTrackData.size(); ++index)
+    {
+        const DpuHcclTrackRow &row = hcclTrackData[index];
+        if (!ConnectionIdPool::IsDpuNotifyIdInRange(row.notifyId))
+        {
+            continue;
+        }
+        const auto deviceIt = aicpuOpIdIndex.find(row.npuDeviceId);
+        if (deviceIt == aicpuOpIdIndex.end() || deviceIt->second.find(row.aicpuTaskId) == deviceIt->second.end())
+        {
+            continue;
+        }
+        HPFloat endTimeRaw = Utils::GetTimeFromHostCnt(row.endTime, params);
+        HPFloat endTime = GetLocalTime(endTimeRaw, record);
+        if (endTime.Uint64() <= record.startTimeNs)
+        {
+            continue;
+        }
+        rowOrder.push_back(index);
+    }
+    std::stable_sort(rowOrder.begin(), rowOrder.end(), [&hcclTrackData](size_t left, size_t right)
+                     { return hcclTrackData[left].startTime < hcclTrackData[right].startTime; });
+    std::map<std::tuple<uint16_t, uint32_t, std::string>, uint32_t> countId;
+    for (const size_t index : rowOrder)
+    {
+        const DpuHcclTrackRow &row = hcclTrackData[index];
+        const int64_t opId = aicpuOpIdIndex.at(row.npuDeviceId).at(row.aicpuTaskId);
+        const uint32_t current = ++countId[std::make_tuple(row.npuDeviceId, row.aicpuTaskId, row.notifyId)];
+        flowIds[index] = ConnectionIdPool::GetConnectionId(ConnectionCategory::DPU_HCCL, static_cast<uint64_t>(opId),
+                                                           current, row.notifyId);
+    }
+    return flowIds;
+}
+}  // namespace
 }  // namespace Domain
 }  // namespace Analysis

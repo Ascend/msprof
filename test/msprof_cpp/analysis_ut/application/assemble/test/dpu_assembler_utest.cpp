@@ -318,3 +318,53 @@ TEST_F(DPUAssemblerUTest, ShouldReturnTrueWhenMultipleDevicesAndStreams)
     EXPECT_TRUE(result.find("Stream 1") != std::string::npos);
     EXPECT_TRUE(result.find("Stream 2") != std::string::npos);
 }
+
+// 命中 DPU 与 HCCL 小算子连线的 dpu 通信任务，额外输出一条连线起点
+TEST_F(DPUAssemblerUTest, ShouldGenerateDpuFlowStartEventWhenFlowIdNotEmpty)
+{
+    DPUAssembler assembler;
+    std::shared_ptr<std::vector<DPUData>> dataS;
+    auto data = GenerateDPUHcclTrackData();
+    ASSERT_EQ(1ul, data.size());
+    data[0].flowId = "5000-2-70000";
+    MAKE_SHARED_NO_OPERATION(dataS, std::vector<DPUData>, data);
+    dataInventory_.Inject(std::move(dataS));
+    MOCKER_CPP(&Context::GetPidFromInfoJson).stubs().will(returnValue(1000));
+    EXPECT_TRUE(assembler.Run(PROF_PATH));
+    auto files = File::GetOriginData(RESULT_PATH, {"msprof"}, {});
+    EXPECT_EQ(1ul, files.size());
+    FileReader reader(files.back());
+    std::vector<std::string> res;
+    EXPECT_EQ(Analysis::ANALYSIS_OK, reader.ReadText(res));
+    std::string result = res.back();
+    // dpu 通信任务本身不受影响
+    EXPECT_TRUE(result.find("allreduce_op") != std::string::npos);
+    // 连线起点：ph 为 s，cat 与 name 带 HostToDevice(DPU)，id 为 flow id
+    EXPECT_TRUE(result.find("\"ph\":\"s\"") != std::string::npos);
+    EXPECT_TRUE(result.find("\"cat\":\"HostToDevice(DPU)\"") != std::string::npos);
+    EXPECT_TRUE(result.find("\"name\":\"HostToDevice(DPU)5000-2-70000\"") != std::string::npos);
+    EXPECT_TRUE(result.find("\"id\":\"5000-2-70000\"") != std::string::npos);
+}
+
+// 回归保护：没有命中连线的 dpu 通信任务不输出连线起点
+TEST_F(DPUAssemblerUTest, ShouldNotGenerateDpuFlowStartEventWhenFlowIdEmpty)
+{
+    DPUAssembler assembler;
+    std::shared_ptr<std::vector<DPUData>> dataS;
+    auto data = GenerateDPUHcclTrackData();
+    ASSERT_EQ(1ul, data.size());
+    ASSERT_TRUE(data[0].flowId.empty());
+    MAKE_SHARED_NO_OPERATION(dataS, std::vector<DPUData>, data);
+    dataInventory_.Inject(std::move(dataS));
+    MOCKER_CPP(&Context::GetPidFromInfoJson).stubs().will(returnValue(1000));
+    EXPECT_TRUE(assembler.Run(PROF_PATH));
+    auto files = File::GetOriginData(RESULT_PATH, {"msprof"}, {});
+    EXPECT_EQ(1ul, files.size());
+    FileReader reader(files.back());
+    std::vector<std::string> res;
+    EXPECT_EQ(Analysis::ANALYSIS_OK, reader.ReadText(res));
+    std::string result = res.back();
+    EXPECT_TRUE(result.find("allreduce_op") != std::string::npos);
+    EXPECT_TRUE(result.find("HostToDevice(DPU)") == std::string::npos);
+    EXPECT_TRUE(result.find("\"ph\":\"s\"") == std::string::npos);
+}

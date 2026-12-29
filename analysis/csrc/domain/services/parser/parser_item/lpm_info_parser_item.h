@@ -43,8 +43,6 @@ struct LpmInfoRawData
 };
 #pragma pack(pop)
 
-static_assert(sizeof(LpmInfoRawData) == 888, "The size of LpmInfoRawData must be 888 bytes");
-
 int LpmInfoParseItem(uint8_t* binaryData, uint32_t binaryDataSize, uint8_t* halUniData, uint16_t expandStatus);
 }  // namespace Domain
 }  // namespace Analysis

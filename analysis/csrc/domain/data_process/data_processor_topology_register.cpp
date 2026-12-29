@@ -121,8 +121,13 @@ REGISTER_PROCESSOR_WITH_DATA(HashInitProcessor, PROCESSOR_NAME_HASH, true,
 
 REGISTER_PROCESSOR_WITH_DATA(ApiProcessor, PROCESSOR_NAME_API, true, TOPO_DEPS(), std::vector<HostApiEventRow>);
 
-REGISTER_PROCESSOR_WITH_DATA(DPUProcessor, PROCESSOR_NAME_DPU, true, TOPO_DEPS(), std::vector<DpuTaskTrackRow>,
-                             std::vector<DpuHcclTrackRow>);
+// DPU 连线只是可选增强：KfcCalculator 失败/跳过时 DPUProcessor 仍要执行，保证 DPU 基础数据不丢
+REGISTER_TOPO_NODE_SEQUENCE(typeid(DPUProcessor), TOPO_NODE(DATA_PROCESSING, PROCESSOR_NAME_DPU), true,
+                            CreateDataProcessorFactory<DPUProcessor>(PROCESSOR_NAME_DPU),
+                            TOPO_DEPS(TOPO_NODE(DEVICE_PROCESSING, "KfcCalculator")), nullptr, true);
+REGISTER_TOPO_NODE_DEPENDENT_DATA(TOPO_NODE(DATA_PROCESSING, PROCESSOR_NAME_DPU), std::vector<DpuTaskTrackRow>,
+                                  std::vector<DpuHcclTrackRow>, std::vector<MasterStreamTaskData>,
+                                  std::vector<DeviceHcclTask>, std::vector<KfcTaskRecord>);
 
 REGISTER_PROCESSOR_WITH_DATA(CommunicationInfoProcessor, PROCESSOR_NAME_COMMUNICATION, true,
                              TOPO_DEPS(TOPO_NODE(DATA_PROCESSING, PROCESSOR_NAME_HASH),

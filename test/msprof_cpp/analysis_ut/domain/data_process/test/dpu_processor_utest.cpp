@@ -16,9 +16,13 @@
  * -------------------------------------------------------------------------
  */
 
+#include <algorithm>
+
 #include "analysis/csrc/application/database/db_constant.h"
 #include "analysis/csrc/domain/data_process/ai_task/dpu_processor.h"
 #include "analysis/csrc/domain/data_process/data_processor.h"
+#include "analysis/csrc/application/timeline/connection_id_pool.h"
+#include "analysis/csrc/domain/services/association/calculator/hccl/include/kfc_calculator.h"
 #include "analysis/csrc/domain/services/environment/context.h"
 #include "analysis/csrc/infrastructure/db/include/db_runner.h"
 #include "analysis/csrc/infrastructure/dfx/error_code.h"
@@ -32,6 +36,9 @@ using namespace Analysis::Utils;
 using namespace Analysis::Application;
 using namespace Analysis::Test;
 using namespace Analysis::Common;
+
+// hccl_calculator.h 带入了 Analysis::Infra::Context，与测试使用的环境 Context 重名，这里显式起别名区分
+using EnvContext = Analysis::Domain::Environment::Context;
 
 const std::string DPU_DIR = "./dpu_data";
 const std::string PROF0 = File::PathJoin({DPU_DIR, "PROF_0"});
@@ -164,7 +171,7 @@ class DPUProcessorUTest : public testing::Test
 
     static void TearDownTestCase()
     {
-        Context::GetInstance().Clear();
+        EnvContext::GetInstance().Clear();
         EXPECT_TRUE(File::RemoveDir(DPU_DIR, 0));
         GlobalMockObject::verify();
     }
@@ -182,7 +189,7 @@ class DPUProcessorUTest : public testing::Test
             {"CPU", {{{"Frequency", "100.000000"}}}},
             {"hostMonotonic", "651599377155020"},
         };
-        MOCKER_CPP(&Context::GetInfoByDeviceId).stubs().will(returnValue(record));
+        MOCKER_CPP(&EnvContext::GetInfoByDeviceId).stubs().will(returnValue(record));
     }
 
     virtual void TearDown() { GlobalMockObject::verify(); }
@@ -263,15 +270,15 @@ TEST_F(DPUProcessorUTest, TestRunShouldReturnFalseWhenProcessorFail)
     DataInventory& dataInventory = DataInventory::GetInstance();
     dataInventory.Reset();
 
-    MOCKER_CPP(&Context::GetSyscntConversionParams).stubs().will(returnValue(false));
+    MOCKER_CPP(&EnvContext::GetSyscntConversionParams).stubs().will(returnValue(false));
     EXPECT_FALSE(processor.Run(PROCESSOR_NAME_DPU));
-    MOCKER_CPP(&Context::GetSyscntConversionParams).reset();
+    MOCKER_CPP(&EnvContext::GetSyscntConversionParams).reset();
 
-    MOCKER_CPP(&Context::GetSyscntConversionParams).stubs().will(returnValue(true));
-    MOCKER_CPP(&Context::GetProfTimeRecordInfo).stubs().will(returnValue(false));
+    MOCKER_CPP(&EnvContext::GetSyscntConversionParams).stubs().will(returnValue(true));
+    MOCKER_CPP(&EnvContext::GetProfTimeRecordInfo).stubs().will(returnValue(false));
     EXPECT_FALSE(processor.Run(PROCESSOR_NAME_DPU));
-    MOCKER_CPP(&Context::GetSyscntConversionParams).reset();
-    MOCKER_CPP(&Context::GetProfTimeRecordInfo).reset();
+    MOCKER_CPP(&EnvContext::GetSyscntConversionParams).reset();
+    MOCKER_CPP(&EnvContext::GetProfTimeRecordInfo).reset();
 
     MOCKER_CPP(&DataProcessor::SaveToDataInventory<DPUData>).stubs().will(returnValue(false));
     EXPECT_FALSE(processor.Run(PROCESSOR_NAME_DPU));
@@ -391,6 +398,64 @@ std::vector<DpuHcclTrackRow> ToDpuHcclTrackSamples()
     return samples;
 }
 
+// 造 DPU 连线索引依赖的数据中心内存：主流水任务 + is_master 的通信任务（HCCL）。
+// aicpu 任务 -> op_id 的关系由两类数据 join 得到（与 Python HostToDevice.load_aicpu_op_index 同源）。
+void InjectAicpuOpIdData(uint16_t deviceId, uint32_t aicpuTaskId, int64_t opId)
+{
+    DataInventory& inventory = DataInventory::GetInstance();
+    std::vector<MasterStreamTaskData> masterTasks(1);
+    masterTasks[0].streamId = 11;
+    masterTasks[0].taskId = 22;
+    masterTasks[0].batchId = 0;
+    masterTasks[0].aicpuStreamId = 1;
+    masterTasks[0].aicpuTaskId = aicpuTaskId;
+    masterTasks[0].aicpuBatchId = 0;
+    masterTasks[0].taskType = 0;
+    auto masterData = std::make_shared<std::vector<MasterStreamTaskData>>(std::move(masterTasks));
+    ASSERT_TRUE(inventory.Inject(std::move(masterData), deviceId));
+
+    std::vector<DeviceHcclTask> hcclTasks(1);
+    hcclTasks[0].opId = opId;
+    hcclTasks[0].isMaster = 1;
+    hcclTasks[0].streamId = 11;
+    hcclTasks[0].taskId = 22;
+    hcclTasks[0].batchId = 0;
+    auto hcclData = std::make_shared<std::vector<DeviceHcclTask>>(std::move(hcclTasks));
+    ASSERT_TRUE(inventory.Inject(std::move(hcclData), deviceId));
+}
+
+void AddMasterStreamTask(std::vector<MasterStreamTaskData>& masterTasks, uint32_t streamId, uint32_t taskId,
+                         uint32_t aicpuTaskId)
+{
+    MasterStreamTaskData task;
+    task.streamId = streamId;
+    task.taskId = taskId;
+    task.aicpuStreamId = 1;
+    task.aicpuTaskId = aicpuTaskId;
+    task.taskType = 0;
+    masterTasks.push_back(task);
+}
+
+void AddHcclMasterTask(std::vector<DeviceHcclTask>& hcclTasks, uint32_t streamId, uint32_t taskId, int64_t opId)
+{
+    DeviceHcclTask task;
+    task.streamId = streamId;
+    task.taskId = taskId;
+    task.opId = opId;
+    task.isMaster = 1;
+    hcclTasks.push_back(task);
+}
+
+void AddKfcMasterTask(std::vector<KfcTaskRecord>& kfcTasks, uint32_t streamId, uint32_t taskId, int64_t opId)
+{
+    KfcTaskRecord task;
+    task.streamId = streamId;
+    task.taskId = taskId;
+    task.opId = opId;
+    task.isMaster = 1;
+    kfcTasks.push_back(task);
+}
+
 void CheckDpuDataEqual(const std::vector<DPUData>& expect, const std::vector<DPUData>& actual)
 {
     ASSERT_EQ(expect.size(), actual.size());
@@ -488,4 +553,200 @@ TEST_F(DPUProcessorUTest, InventoryHitOmitsDbRead)
     ASSERT_NE(nullptr, res);
     EXPECT_EQ(TRACK_DATA.size() + HCCL_TRACK_DATA.size(), res->size());
     EXPECT_TRUE(File::RemoveDir(profPath, 0));
+}
+
+// DPU 与通信小算子连线：host 侧用 (aicpu 任务, notify id) 出现次数作为 countId，
+// 与 device 侧的 iter_id 对齐；同一 aicpu 任务多次执行时计数依次递增。
+TEST_F(DPUProcessorUTest, TestRunShouldFillFlowIdByExecutionCount)
+{
+    auto processor = DPUProcessor(PROF0);
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
+
+    // 数据中心路径注入 DPU HCCL 行；notify_id 需落在约定区间 (0xFFFF, 0xFFFFFFFF] 内才会连线
+    auto hcclTrackSamples = std::make_shared<std::vector<DpuHcclTrackRow>>(ToDpuHcclTrackSamples());
+    for (auto& sample : *hcclTrackSamples)
+    {
+        sample.notifyId = "123456";
+    }
+    ASSERT_TRUE(dataInventory.Inject(std::move(hcclTrackSamples), HOST_ID));
+
+    // 数据中心注入 aicpu 任务 -> op_id 关系：aicpu 任务 300 属于算子 5000
+    InjectAicpuOpIdData(0, 300, 5000);
+
+    EXPECT_TRUE(processor.Run(PROCESSOR_NAME_DPU));
+    auto dpuData = dataInventory.GetPtr<std::vector<DPUData>>();
+    ASSERT_NE(dpuData, nullptr);
+    std::map<std::string, uint32_t> countId;
+    for (const auto& data : *dpuData)
+    {
+        if (!data.isHccl)
+        {
+            EXPECT_TRUE(data.flowId.empty());
+            continue;
+        }
+        if (!ConnectionIdPool::IsDpuNotifyIdInRange(data.notifyId) || data.aicpuTaskId != 300)
+        {
+            // 不在区间内或关系表里没有该 aicpu 任务，不设置连线
+            EXPECT_TRUE(data.flowId.empty());
+            continue;
+        }
+        // 同一 (aicpu 任务, notify id) 的出现次数即连线序号
+        const uint32_t current = ++countId[std::to_string(data.aicpuTaskId) + "-" + data.notifyId];
+        EXPECT_EQ(ConnectionIdPool::GetConnectionId(ConnectionCategory::DPU_HCCL, 5000, current, data.notifyId), data.flowId);
+    }
+    EXPECT_EQ(2U, countId["300-123456"]);
+    dataInventory.RemoveRestData({});
+}
+
+TEST_F(DPUProcessorUTest, TestRunShouldNotFillFlowIdWithoutAicpuData)
+{
+    auto processor = DPUProcessor(PROF0);
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
+
+    auto hcclTrackSamples = std::make_shared<std::vector<DpuHcclTrackRow>>(ToDpuHcclTrackSamples());
+    for (auto& sample : *hcclTrackSamples)
+    {
+        sample.notifyId = "123456";
+    }
+    ASSERT_TRUE(dataInventory.Inject(std::move(hcclTrackSamples), HOST_ID));
+
+    EXPECT_TRUE(processor.Run(PROCESSOR_NAME_DPU));
+    auto dpuData = dataInventory.GetPtr<std::vector<DPUData>>();
+    ASSERT_NE(dpuData, nullptr);
+    // 缺少 aicpu 任务与 op_id 的关系时，不设置连线
+    for (const auto& data : *dpuData)
+    {
+        EXPECT_TRUE(data.flowId.empty());
+    }
+    dataInventory.RemoveRestData({});
+}
+
+// 多设备场景：aicpu 任务 -> op_id 关系按设备分别存放，DPU 连线要取该行 npuDeviceId 对应设备的关系，
+// 且执行次数按 (device, aicpu 任务, notifyId) 分别从 1 计数。
+TEST_F(DPUProcessorUTest, TestRunShouldFillFlowIdPerDevice)
+{
+    auto processor = DPUProcessor(PROF0);
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
+
+    auto hcclTrackSamples = std::make_shared<std::vector<DpuHcclTrackRow>>(ToDpuHcclTrackSamples());
+    for (auto& sample : *hcclTrackSamples)
+    {
+        sample.notifyId = "123456";
+    }
+    // 复制一组 npuDeviceId=1 的 DPU HCCL 行（aicpuTaskId 与 device 0 相同，验证不串设备）
+    std::vector<DpuHcclTrackRow> extraRows;
+    for (const auto& sample : *hcclTrackSamples)
+    {
+        DpuHcclTrackRow row = sample;
+        row.npuDeviceId = 1;
+        row.startTime += 1000;
+        extraRows.push_back(row);
+    }
+    hcclTrackSamples->insert(hcclTrackSamples->end(), extraRows.begin(), extraRows.end());
+    ASSERT_TRUE(dataInventory.Inject(std::move(hcclTrackSamples), HOST_ID));
+
+    InjectAicpuOpIdData(0, 300, 5000);
+    InjectAicpuOpIdData(1, 300, 6000);
+
+    EXPECT_TRUE(processor.Run(PROCESSOR_NAME_DPU));
+    auto dpuData = dataInventory.GetPtr<std::vector<DPUData>>();
+    ASSERT_NE(dpuData, nullptr);
+    std::map<std::string, uint32_t> countId;
+    for (const auto& data : *dpuData)
+    {
+        if (!data.isHccl || !ConnectionIdPool::IsDpuNotifyIdInRange(data.notifyId) || data.aicpuTaskId != 300)
+        {
+            EXPECT_TRUE(data.flowId.empty());
+            continue;
+        }
+        const int64_t opId = data.npuDeviceId == 1 ? 6000 : 5000;
+        const std::string key =
+            std::to_string(data.npuDeviceId) + "-" + std::to_string(data.aicpuTaskId) + "-" + data.notifyId;
+        const uint32_t current = ++countId[key];
+        EXPECT_EQ(ConnectionIdPool::GetConnectionId(ConnectionCategory::DPU_HCCL, opId, current, data.notifyId), data.flowId);
+    }
+    EXPECT_EQ(2U, countId["0-300-123456"]);
+    EXPECT_EQ(2U, countId["1-300-123456"]);
+    dataInventory.RemoveRestData({});
+}
+
+// is_master 行来自 KFC 侧（KfcTask）时，同样要能建立 aicpu 任务 -> op_id 关系
+TEST_F(DPUProcessorUTest, TestRunShouldFillFlowIdFromKfcTask)
+{
+    auto processor = DPUProcessor(PROF0);
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
+
+    auto hcclTrackSamples = std::make_shared<std::vector<DpuHcclTrackRow>>(ToDpuHcclTrackSamples());
+    for (auto& sample : *hcclTrackSamples)
+    {
+        sample.notifyId = "123456";
+    }
+    ASSERT_TRUE(dataInventory.Inject(std::move(hcclTrackSamples), HOST_ID));
+
+    std::vector<MasterStreamTaskData> masterTasks;
+    AddMasterStreamTask(masterTasks, 11, 22, 300);
+    ASSERT_TRUE(dataInventory.Inject(std::make_shared<std::vector<MasterStreamTaskData>>(masterTasks), 0));
+    std::vector<KfcTaskRecord> kfcTasks;
+    AddKfcMasterTask(kfcTasks, 11, 22, 6000);
+    ASSERT_TRUE(dataInventory.Inject(std::make_shared<std::vector<KfcTaskRecord>>(kfcTasks), 0));
+
+    EXPECT_TRUE(processor.Run(PROCESSOR_NAME_DPU));
+    auto dpuData = dataInventory.GetPtr<std::vector<DPUData>>();
+    ASSERT_NE(dpuData, nullptr);
+    std::map<std::string, uint32_t> countId;
+    for (const auto& data : *dpuData)
+    {
+        if (!data.isHccl || !ConnectionIdPool::IsDpuNotifyIdInRange(data.notifyId) || data.aicpuTaskId != 300)
+        {
+            EXPECT_TRUE(data.flowId.empty());
+            continue;
+        }
+        const uint32_t current = ++countId[data.notifyId];
+        EXPECT_EQ(ConnectionIdPool::GetConnectionId(ConnectionCategory::DPU_HCCL, 6000, current, data.notifyId), data.flowId);
+    }
+    EXPECT_EQ(2U, countId["123456"]);
+    dataInventory.RemoveRestData({});
+}
+
+// 同一 aicpu 任务关联多个 op 时取最小的 op_id（对齐 Python 侧 sorted(op_ids)[0]）
+TEST_F(DPUProcessorUTest, TestRunShouldUseSmallestOpIdWhenAicpuTaskHasMultipleOps)
+{
+    auto processor = DPUProcessor(PROF0);
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
+
+    auto hcclTrackSamples = std::make_shared<std::vector<DpuHcclTrackRow>>(ToDpuHcclTrackSamples());
+    for (auto& sample : *hcclTrackSamples)
+    {
+        sample.notifyId = "123456";
+    }
+    ASSERT_TRUE(dataInventory.Inject(std::move(hcclTrackSamples), HOST_ID));
+
+    std::vector<MasterStreamTaskData> masterTasks;
+    AddMasterStreamTask(masterTasks, 11, 22, 300);
+    AddMasterStreamTask(masterTasks, 12, 23, 300);
+    ASSERT_TRUE(dataInventory.Inject(std::make_shared<std::vector<MasterStreamTaskData>>(masterTasks), 0));
+    std::vector<DeviceHcclTask> hcclTasks;
+    AddHcclMasterTask(hcclTasks, 11, 22, 5000);
+    AddHcclMasterTask(hcclTasks, 12, 23, 4999);
+    ASSERT_TRUE(dataInventory.Inject(std::make_shared<std::vector<DeviceHcclTask>>(hcclTasks), 0));
+
+    EXPECT_TRUE(processor.Run(PROCESSOR_NAME_DPU));
+    auto dpuData = dataInventory.GetPtr<std::vector<DPUData>>();
+    ASSERT_NE(dpuData, nullptr);
+    std::vector<std::string> flowIds;
+    for (const auto& data : *dpuData)
+    {
+        if (!data.flowId.empty())
+        {
+            flowIds.push_back(data.flowId);
+        }
+    }
+    std::sort(flowIds.begin(), flowIds.end());
+    EXPECT_EQ((std::vector<std::string>{"4999-1-123456", "4999-2-123456"}), flowIds);
+    dataInventory.RemoveRestData({});
 }

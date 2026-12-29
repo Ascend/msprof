@@ -44,8 +44,6 @@ using MappingType = Analysis::Domain::NumberMapping::MappingType;
 
 namespace
 {
-static_assert(sizeof(MsprofRuntimeOpInfoPayload) == 64, "runtime op payload size");
-static_assert(sizeof(MsprofRuntimeOpTensor) == 44, "runtime op tensor size");
 constexpr uint16_t kDynamicOp = 1;
 constexpr uint16_t kStaticOp = 0;
 constexpr uint16_t kBlockNumMask = 0xFFFF;

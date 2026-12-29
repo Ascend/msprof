@@ -17,7 +17,11 @@
 
 import logging
 
+from collections import defaultdict
+
 from common_func.constant import Constant
+from common_func.connection_id_pool import ConnectionCategory
+from common_func.connection_id_pool import ConnectionIdPool
 from common_func.db_manager import DBManager
 from common_func.db_name_constant import DBNameConstant
 from common_func.info_conf_reader import InfoConfReader
@@ -133,6 +137,35 @@ class HcclViewModel(ViewModel):
         sql = f"select model_id, op_name, relay, retry, data_type, alg_type, count, group_name, connection_id, rank_size, start, end from {table_name}"  # nosec B608
         return DBManager.fetch_all_data(self.cur, sql, dto_class=HcclOps)
 
+    def get_hccl_master_task_op_data(self: any) -> list:
+        """
+        get hccl master task with its op identity, used to join aicpu task to the communication op
+        :return: [(stream_id, task_id, batch_id, op_id)]
+        """
+        result = []
+        for table_name in (DBNameConstant.TABLE_HCCL_TASK_SINGLE_DEVICE, DBNameConstant.TABLE_KFC_TASK):
+            if not DBManager.judge_table_exist(self.cur, table_name):
+                continue
+            sql = (
+                f"select stream_id, task_id, batch_id, op_id from {table_name} "  # nosec B608
+                "where is_master = 1"
+            )
+            result.extend(DBManager.fetch_all_data(self.cur, sql))
+        return result
+
+    def get_hccl_task_notify_data(self: any) -> list:
+        """
+        get hccl small task identity with notify id
+        :return: [(op_id, iter_id, stream_id, task_id, notify_id)]
+        """
+        result = []
+        for table_name in (DBNameConstant.TABLE_HCCL_TASK_SINGLE_DEVICE, DBNameConstant.TABLE_KFC_TASK):
+            if not DBManager.judge_table_exist(self.cur, table_name):
+                continue
+            sql = f"select op_id, iter_id, stream_id, task_id, notify_id from {table_name}"  # nosec B608
+            result.extend(DBManager.fetch_all_data(self.cur, sql))
+        return result
+
     def get_hccl_op_time_section(self: any, table_name: str = DBNameConstant.TABLE_HCCL_OP_SINGLE_DEVICE):
         if not DBManager.judge_table_exist(self.cur, table_name):
             return []
@@ -168,3 +201,31 @@ class HcclViewModel(ViewModel):
 
     def rebuild_hccl_op_report_table(self):
         self.create_table_by_name(DBNameConstant.TABLE_HCCL_OP_REPORT)
+
+    @classmethod
+    def get_hccl_notify_flow_index(cls, device_path: str) -> dict:
+        """
+        通信小算子 (stream_id, task_id, notify_id) -> 按执行次序排列的 ((op_id, iter_id), flow_id)
+
+        同一 op 内 notifyId 不重复，可区分同一 op 实例内的多条连线；
+        多次执行时该三元组相同，因此保留列表按执行次序取用。
+        """
+        with cls(
+            device_path,
+            DBNameConstant.DB_HCCL_SINGLE_DEVICE,
+            [DBNameConstant.TABLE_HCCL_OP_SINGLE_DEVICE, DBNameConstant.TABLE_HCCL_TASK_SINGLE_DEVICE],
+        ) as model:
+            if not model.check_db():
+                return {}
+            task_notify_data = model.get_hccl_task_notify_data()
+        trace_flow_index = defaultdict(list)
+        for op_id, iter_id, stream_id, task_id, notify_id in task_notify_data:
+            notify_id = ConnectionIdPool.parse_dpu_notify_id(notify_id)
+            if notify_id is None:
+                continue
+            flow_id = ConnectionIdPool.get_connection_id(ConnectionCategory.DPU_HCCL, op_id, iter_id, notify_id)
+            trace_flow_index[(stream_id, task_id, notify_id)].append(((op_id, iter_id), flow_id))
+        # 按执行次序排列，与 trace 时间顺序一致
+        for candidates in trace_flow_index.values():
+            candidates.sort(key=lambda item: item[0])
+        return trace_flow_index

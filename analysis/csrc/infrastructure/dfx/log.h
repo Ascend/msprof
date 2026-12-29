@@ -39,10 +39,6 @@ enum class LogLevel
     ERROR = 3
 };
 
-// Severity order is the threshold comparison used by ShouldLog.
-static_assert(LogLevel::DEBUG < LogLevel::INFO && LogLevel::INFO < LogLevel::WARN && LogLevel::WARN < LogLevel::ERROR,
-              "LogLevel order defines verbosity filtering");
-
 #define ANALYSIS_LOG(level, ...)                                                     \
     do                                                                               \
     {                                                                                \

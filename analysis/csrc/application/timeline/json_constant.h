@@ -70,11 +70,13 @@ enum class FlowCategory : uint8_t
 {
     DEFAULT = 0,  // 不带后缀，直接输出 HostToDevice
     KERNEL = 1,   // HostToDevice(Kernel)
-    GRAPH = 2     // HostToDevice(Graph)
+    GRAPH = 2,    // HostToDevice(Graph)
+    DPU = 3       // HostToDevice(DPU)
 };
 
 const std::string KERNEL_TO_DEVICE = "HostToDevice(Kernel)";
 const std::string GRAPH_TO_DEVICE = "HostToDevice(Graph)";
+const std::string DPU_TO_DEVICE = "HostToDevice(DPU)";
 
 // 类别名映射：DEFAULT 直接返回 HostToDevice；其余类别返回对应的完整常量名。
 // 新增类别必须在此补充分支，未配映射的取值退化为 DEFAULT，避免输出非法连线名。
@@ -86,6 +88,8 @@ inline const std::string &GetFlowCategoryName(FlowCategory category)
             return KERNEL_TO_DEVICE;
         case FlowCategory::GRAPH:
             return GRAPH_TO_DEVICE;
+        case FlowCategory::DPU:
+            return DPU_TO_DEVICE;
         case FlowCategory::DEFAULT:
         default:
             break;

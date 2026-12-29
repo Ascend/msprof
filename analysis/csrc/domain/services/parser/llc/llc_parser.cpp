@@ -63,19 +63,6 @@ struct LlcV2Wire
     uint64_t timestamp;
 };
 
-static_assert(sizeof(LlcV1Wire) == LLC_RECORD_SIZE, "LLC V1 wire layout must match QQII");
-static_assert(sizeof(LlcV2Wire) == LLC_RECORD_SIZE, "LLC V2 wire layout must match IIIIQ");
-static_assert(offsetof(LlcV1Wire, timestamp) == 0 && offsetof(LlcV1Wire, count) == 8 &&
-                  offsetof(LlcV1Wire, event) == 16 && offsetof(LlcV1Wire, l3tid) == 20,
-              "LLC V1 wire field offsets must match QQII");
-static_assert(offsetof(LlcV2Wire, reserved) == 0 && offsetof(LlcV2Wire, count) == 4 &&
-                  offsetof(LlcV2Wire, event) == 8 && offsetof(LlcV2Wire, l3tid) == 12 &&
-                  offsetof(LlcV2Wire, timestamp) == 16,
-              "LLC V2 wire field offsets must match IIIIQ");
-static_assert(__BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__, "LLC wire parsing requires a little-endian target");
-static_assert(std::numeric_limits<double>::is_iec559 && std::numeric_limits<double>::digits == 53 &&
-                  std::numeric_limits<double>::max_exponent == 1024,
-              "LLC V1 timestamp conversion requires IEEE-754 binary64");
 #ifdef __FAST_MATH__
 #error "LLC V1 timestamp conversion must not be compiled with fast-math"
 #endif

@@ -33,6 +33,16 @@ class TestPathManager(unittest.TestCase):
             count = PathManager.get_device_count("PROF_1")
             self.assertEqual(count, 2)
 
+    def test_get_device_result_dir_should_return_device_dir_when_given_host_or_device_dir(self):
+        self.assertEqual(
+            os.path.join("PROF_1", "device_2"),
+            PathManager.get_device_result_dir(os.path.join("PROF_1", "host"), 2),
+        )
+        self.assertEqual(
+            os.path.join("PROF_1", "device_2"),
+            PathManager.get_device_result_dir(os.path.join("PROF_1", "device_0"), 2),
+        )
+
     def test_del_summary_and_timeline_dir_success_when_result_dir_is_exist(self):
         shutil.rmtree(PROF_DIR, ignore_errors=True)
         os.mkdir(PROF_DIR, 0o777)
@@ -67,6 +77,5 @@ class TestPathManager(unittest.TestCase):
         level3_path = os.path.join(PROF_DIR, "level1", "level2", "level3")
         self.assertNotIn(level3_path, paths)
         shutil.rmtree(PROF_DIR, ignore_errors=True)
-
 
 

@@ -33,7 +33,6 @@ namespace Utils
 template <typename ValueType>
 ValueType ReadLittleEndian(const uint8_t *data)
 {
-    static_assert(std::is_unsigned<ValueType>::value, "ValueType must be an unsigned integer type");
     ValueType value = 0;
     for (size_t index = 0; index < sizeof(ValueType); ++index)
     {

@@ -17,6 +17,8 @@
 #ifndef ANALYSIS_APPLICATION_HCCL_ASSEMBLER_H
 #define ANALYSIS_APPLICATION_HCCL_ASSEMBLER_H
 
+#include <type_traits>
+
 #include "analysis/csrc/application/database/db_constant.h"
 #include "analysis/csrc/application/timeline/connection_id_pool.h"
 #include "analysis/csrc/application/timeline/json_assembler.h"
@@ -173,18 +175,43 @@ class HcclAssembler : public JsonAssembler
                                     data.dstRank, data.streamId, data.taskId, data.contextId, data.modelId, data.size,
                                     data.bandwidth, data.notifyId, transport, data.taskType, dataType, linkType);
             events_.push_back(event);
+            GenerateDpuHcclConnectionTrace(data, formatPid, tid);
         }
+    }
+
+    // 生成连线终点 flow 事件（ph=f、bp=e），各连线类型的 cat/name 前缀与 id 由调用方传入
+    void GenerateFlowEndEvent(uint32_t formatPid, int tid, uint64_t timestamp, const std::string &flowName,
+                              const std::string &flowId)
+    {
+        std::shared_ptr<FlowEvent> flow;
+        MAKE_SHARED_RETURN_VOID(flow, FlowEvent, formatPid, tid, DivideByPowersOfTenWithPrecision(timestamp), flowName,
+                                flowId, flowName + flowId, FLOW_END, FLOW_BP);
+        events_.push_back(flow);
+    }
+
+    // 连线结尾端，非通信小算子类型不做处理
+    template <typename T>
+    typename std::enable_if<std::is_same<T, Analysis::Domain::CommunicationTaskData>::value, void>::type
+    GenerateDpuHcclConnectionTrace(const T &data, uint32_t formatPid, int tid)
+    {
+        if (data.flowId.empty())
+        {
+            return;
+        }
+        GenerateFlowEndEvent(formatPid, tid, data.timestamp, GetFlowCategoryName(FlowCategory::DPU), data.flowId);
+    }
+
+    template <typename T>
+    typename std::enable_if<!std::is_same<T, Analysis::Domain::CommunicationTaskData>::value, void>::type
+    GenerateDpuHcclConnectionTrace(const T &, uint32_t, int)
+    {
     }
 
     template <typename T>
     void GenerateConnectionTrace(const T &data, uint32_t formatPid, int tid)
     {
-        auto connId = ConnectionIdPool::GetConnectionId(data.connectionId, ConnectionCategory::GENERAL);
-        auto traceName = HOST_TO_DEVICE + connId;
-        std::shared_ptr<FlowEvent> flow;
-        MAKE_SHARED_RETURN_VOID(flow, FlowEvent, formatPid, tid, DivideByPowersOfTenWithPrecision(data.timestamp),
-                                HOST_TO_DEVICE, connId, traceName, FLOW_END, FLOW_BP);
-        events_.push_back(flow);
+        const auto connId = ConnectionIdPool::GetConnectionId(ConnectionCategory::GENERAL, data.connectionId);
+        GenerateFlowEndEvent(formatPid, tid, data.timestamp, HOST_TO_DEVICE, connId);
     }
 
     template <typename T>

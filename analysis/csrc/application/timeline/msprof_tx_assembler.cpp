@@ -93,7 +93,7 @@ MsprofTxAssembler::MsprofTxAssembler()
 
 void MsprofTxAssembler::GenerateTxExConnectionTrace(const MsprofTxHostData& data, uint32_t pid)
 {
-    auto connId = ConnectionIdPool::GetConnectionId(data.connectionId, ConnectionCategory::MSPROF_TX);
+    auto connId = ConnectionIdPool::GetConnectionId(ConnectionCategory::MSPROF_TX, data.connectionId);
     auto name = MS_TX;
     name.append("_").append(connId);
     std::shared_ptr<FlowEvent> start;

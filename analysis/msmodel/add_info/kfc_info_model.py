@@ -17,6 +17,7 @@
 # pylint: disable=duplicate-code
 
 import logging
+from collections import defaultdict
 from collections import namedtuple
 from dataclasses import dataclass
 
@@ -28,6 +29,7 @@ from common_func.ms_constant.str_constant import StrConstant
 from common_func.msprof_object import CustomizedNamedtupleFactory
 from common_func.db_manager import DBManager
 from mscalculate.hccl.hccl_task import HcclTask, KfcOps
+from msmodel.hccl.hccl_model import HcclViewModel
 from msmodel.interface.parser_model import ParserModel
 from msmodel.interface.view_model import ViewModel
 
@@ -316,6 +318,35 @@ class KfcInfoViewModel(ViewModel):
     def get_kfc_info_dict(self: any) -> dict:
         kfc_info = self.get_kfc_info_data()
         return {item.task_id: item.stream_id for item in kfc_info}
+
+    @classmethod
+    def get_aicpu_op_index(cls, device_path: str) -> dict:
+        """
+        aicpu 任务 -> 通信大算子的 op_id（同一 aicpu 任务可能关联多个 op）
+        """
+        with cls(device_path, [DBNameConstant.TABLE_AICPU_MASTER_STREAM_HCCL_TASK]) as kfc_model:
+            if not kfc_model.check_db():
+                return {}
+            master_stream_tasks = kfc_model.get_aicpu_master_stream_hccl_task()
+        if not master_stream_tasks:
+            return {}
+        with HcclViewModel(
+            device_path,
+            DBNameConstant.DB_HCCL_SINGLE_DEVICE,
+            [DBNameConstant.TABLE_HCCL_TASK_SINGLE_DEVICE, DBNameConstant.TABLE_KFC_TASK],
+        ) as hccl_model:
+            if not hccl_model.check_db():
+                return {}
+            master_task_op_data = hccl_model.get_hccl_master_task_op_data()
+        task_op_index = {
+            (stream_id, task_id, batch_id): op_id for stream_id, task_id, batch_id, op_id in master_task_op_data
+        }
+        aicpu_op_index = defaultdict(set)
+        for data in master_stream_tasks:
+            op_id = task_op_index.get((data.stream_id, data.task_id, data.batch_id))
+            if op_id is not None:
+                aicpu_op_index[data.aicpu_task_id].add(op_id)
+        return aicpu_op_index
 
 
 @dataclass

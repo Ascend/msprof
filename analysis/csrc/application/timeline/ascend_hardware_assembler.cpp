@@ -399,7 +399,7 @@ void AscendHardwareAssembler::GenerateTaskConnectionTrace(const AscendTaskData &
     uint32_t tid;
     if (isGraphTask || opName_.find(id) != opName_.end() || aclEvent_.find(data.connectionId) != aclEvent_.end())
     {
-        connId = ConnectionIdPool::GetConnectionId(data.connectionId, ConnectionCategory::GENERAL);
+        connId = ConnectionIdPool::GetConnectionId(ConnectionCategory::GENERAL, data.connectionId);
         name = flowName + connId;
         tid = GetPhysicStreamId(data.streamId);
         std::shared_ptr<FlowEvent> end;
@@ -412,7 +412,7 @@ void AscendHardwareAssembler::GenerateTaskConnectionTrace(const AscendTaskData &
 void AscendHardwareAssembler::GenerateMemcpyAsyncConnectionTrace(const AscendTaskData &data, uint32_t formatPid)
 {
     const std::string &flowName = GetFlowCategoryName(FlowCategory::DEFAULT);
-    std::string connId = ConnectionIdPool::GetConnectionId(data.connectionId, ConnectionCategory::GENERAL);
+    std::string connId = ConnectionIdPool::GetConnectionId(ConnectionCategory::GENERAL, data.connectionId);
     std::string name = flowName + connId;
     uint32_t tid = GetPhysicStreamId(data.streamId);
     std::shared_ptr<FlowEvent> end;

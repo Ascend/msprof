@@ -413,6 +413,22 @@ def is_number(float_num: any) -> bool:
         pass
 
 
+def to_int(num: any) -> any:
+    """
+    parse a decimal integer strictly (int or digit string); return None when it is not an integer
+    """
+    if isinstance(num, bool) or num is None:
+        return None
+    if isinstance(num, int):
+        return num
+    if isinstance(num, float):
+        return int(num) if num.is_integer() else None
+    if not isinstance(num, str):
+        return None
+    text = num.strip()
+    return int(text) if text.isdigit() else None
+
+
 def is_nonzero_number(float_num: any) -> bool:
     """
     check whether s is zero number or not

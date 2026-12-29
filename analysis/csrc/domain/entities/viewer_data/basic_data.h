@@ -18,6 +18,7 @@
 #define ANALYSIS_DOMAIN_BASIC_DATA_H
 
 #include <cstdint>
+#include <string>
 
 namespace Analysis
 {
@@ -30,6 +31,13 @@ struct BasicData
    public:
     BasicData() = default;
     BasicData(uint64_t timestamp) : timestamp(timestamp) {}
+};
+// 带连线标识的视图数据：flowId 为空表示不设置连线头/尾。
+// 仅需要输出 flow 事件（如 DPU 通信算子、通信小算子）的数据类型继承它；
+// 不放进 BasicData，避免给所有视图数据（事件量很大）都增加 string 成员开销。
+struct FlowData : public BasicData
+{
+    std::string flowId;
 };
 }  // namespace Domain
 }  // namespace Analysis

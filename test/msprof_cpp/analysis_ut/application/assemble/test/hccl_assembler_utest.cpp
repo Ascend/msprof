@@ -195,3 +195,115 @@ TEST_F(HcclAssemblerUTest, ShouldReturnFalseWhenDataAssembleFail)
     MOCKER_CPP(&JsonEventSink::empty).stubs().will(returnValue(true));
     EXPECT_FALSE(assembler.Run(PROF_PATH));
 }
+
+namespace
+{
+std::size_t CountOf(const std::string &text, const std::string &sub)
+{
+    if (sub.empty())
+    {
+        return 0;
+    }
+    std::size_t count = 0;
+    std::size_t pos = text.find(sub);
+    while (pos != std::string::npos)
+    {
+        ++count;
+        pos = text.find(sub, pos + sub.size());
+    }
+    return count;
+}
+}  // namespace
+
+// 命中 dpu 连线的通信小算子，额外输出连线终点（ph 为 f，bp 为 e）
+TEST_F(HcclAssemblerUTest, ShouldGenerateDpuFlowEndEventWhenFlowIdNotEmpty)
+{
+    HcclAssembler assembler;
+    std::shared_ptr<std::vector<CommunicationOpData>> opDataS;
+    std::shared_ptr<std::vector<CommunicationTaskData>> taskS;
+    auto opData = GenerateOpData();
+    auto task = GenerateTaskData();
+    const std::string flowId = "5000-2-456";
+    for (auto &item : task)
+    {
+        item.flowId = flowId;
+    }
+    MAKE_SHARED_NO_OPERATION(opDataS, std::vector<CommunicationOpData>, opData);
+    MAKE_SHARED_NO_OPERATION(taskS, std::vector<CommunicationTaskData>, task);
+    dataInventory_.Inject(std::move(opDataS));
+    dataInventory_.Inject(std::move(taskS));
+    MOCKER_CPP(&Context::GetPidFromInfoJson).stubs().will(returnValue(10085));  // pid 10085
+    MOCKER_CPP(&Context::IsLevel0).stubs().will(returnValue(false));
+    EXPECT_TRUE(assembler.Run(PROF_PATH));
+    auto files = File::GetOriginData(RESULT_PATH, {"msprof"}, {});
+    EXPECT_EQ(1ul, files.size());
+    FileReader reader(files.back());
+    std::vector<std::string> res;
+    EXPECT_EQ(Analysis::ANALYSIS_OK, reader.ReadText(res));
+    std::string result = res.back();
+    // 两条通信小算子各有一次终点，cat/name 带 HostToDevice(DPU)，id 为 flow id
+    EXPECT_EQ(2ul, CountOf(result, "\"cat\":\"HostToDevice(DPU)\""));
+    EXPECT_EQ(2ul, CountOf(result, "\"name\":\"HostToDevice(DPU)5000-2-456\""));
+    EXPECT_EQ(2ul, CountOf(result, "\"id\":\"5000-2-456\""));
+    // 终点事件 ts 取小算子起始时间，ph 为 f，bp 为 e
+    EXPECT_TRUE(result.find("\"ph\":\"f\",\"cat\":\"HostToDevice(DPU)\",\"id\":\"5000-2-456\",\"ts\":"
+                            "\"1717575960213957.957\",\"bp\":\"e\"") != std::string::npos);
+}
+
+// 回归保护：没有命中连线的通信小算子不输出连线终点
+TEST_F(HcclAssemblerUTest, ShouldNotGenerateDpuFlowEndEventWhenFlowIdEmpty)
+{
+    HcclAssembler assembler;
+    std::shared_ptr<std::vector<CommunicationOpData>> opDataS;
+    std::shared_ptr<std::vector<CommunicationTaskData>> taskS;
+    auto opData = GenerateOpData();
+    auto task = GenerateTaskData();
+    for (const auto &item : task)
+    {
+        ASSERT_TRUE(item.flowId.empty());
+    }
+    MAKE_SHARED_NO_OPERATION(opDataS, std::vector<CommunicationOpData>, opData);
+    MAKE_SHARED_NO_OPERATION(taskS, std::vector<CommunicationTaskData>, task);
+    dataInventory_.Inject(std::move(opDataS));
+    dataInventory_.Inject(std::move(taskS));
+    MOCKER_CPP(&Context::GetPidFromInfoJson).stubs().will(returnValue(10085));  // pid 10085
+    MOCKER_CPP(&Context::IsLevel0).stubs().will(returnValue(false));
+    EXPECT_TRUE(assembler.Run(PROF_PATH));
+    auto files = File::GetOriginData(RESULT_PATH, {"msprof"}, {});
+    EXPECT_EQ(1ul, files.size());
+    FileReader reader(files.back());
+    std::vector<std::string> res;
+    EXPECT_EQ(Analysis::ANALYSIS_OK, reader.ReadText(res));
+    std::string result = res.back();
+    // 通信小算子本身与既有的 HostToDevice 终点不受影响
+    EXPECT_TRUE(result.find("\"name\":\"Notify_Wait\"") != std::string::npos);
+    EXPECT_TRUE(result.find("\"cat\":\"HostToDevice\"") != std::string::npos);
+    EXPECT_TRUE(result.find("HostToDevice(DPU)") == std::string::npos);
+}
+
+
+// 既有 HostToDevice 连线终点（GenerateConnectionTrace）：op 行按 connectionId 左移生成 id，与 DPU 连线互不影响
+TEST_F(HcclAssemblerUTest, ShouldGenerateHostToDeviceFlowEndEventForOpTrace)
+{
+    HcclAssembler assembler;
+    std::shared_ptr<std::vector<CommunicationOpData>> opDataS;
+    std::shared_ptr<std::vector<CommunicationTaskData>> taskS;
+    auto opData = GenerateOpData();
+    auto task = GenerateTaskData();
+    MAKE_SHARED_NO_OPERATION(opDataS, std::vector<CommunicationOpData>, opData);
+    MAKE_SHARED_NO_OPERATION(taskS, std::vector<CommunicationTaskData>, task);
+    dataInventory_.Inject(std::move(opDataS));
+    dataInventory_.Inject(std::move(taskS));
+    MOCKER_CPP(&Context::GetPidFromInfoJson).stubs().will(returnValue(10085));  // pid 10085
+    MOCKER_CPP(&Context::IsLevel0).stubs().will(returnValue(false));
+    ASSERT_TRUE(assembler.Run(PROF_PATH));
+    auto files = File::GetOriginData(RESULT_PATH, {"msprof"}, {});
+    ASSERT_EQ(1ul, files.size());
+    FileReader reader(files.back());
+    std::vector<std::string> res;
+    ASSERT_EQ(Analysis::ANALYSIS_OK, reader.ReadText(res));
+    const std::string &result = res.back();
+    EXPECT_EQ(1ul, CountOf(result, "\"ph\":\"f\",\"cat\":\"HostToDevice\",\"id\":\"11862699671552\""));
+    EXPECT_EQ(1ul, CountOf(result, "\"name\":\"HostToDevice11862699671552\""));
+    EXPECT_EQ(0ul, CountOf(result, "HostToDevice(DPU)"));
+}

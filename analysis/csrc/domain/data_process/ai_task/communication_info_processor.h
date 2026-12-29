@@ -21,6 +21,7 @@
 #include <unordered_map>
 #include <vector>
 
+#include "analysis/csrc/application/timeline/connection_id_pool.h"
 #include "analysis/csrc/domain/data_process/data_processor.h"
 #include "analysis/csrc/domain/entities/hal/include/hal_ai_task.h"
 #include "analysis/csrc/domain/entities/hal/include/hal_hccl.h"
@@ -125,6 +126,8 @@ class CommunicationInfoProcessor : public DataProcessor
     bool ProcessKfcData(const std::string& devicePath, std::vector<CommunicationTaskData>& taskData,
                         std::vector<CommunicationOpData>& opFormatData, CommunicationData& communicationData,
                         bool taskFromInventory, bool opFromInventory);
+    // 连线结尾端：notify id 在约定区间内即设置，是否连得上由 dpu 侧是否设置起点决定
+    void FillDpuHcclFlowId(std::vector<CommunicationTaskData>& taskFormatData);
 };
 }  // namespace Domain
 }  // namespace Analysis

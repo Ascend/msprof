@@ -25,7 +25,7 @@ namespace Analysis
 {
 namespace Domain
 {
-struct DPUData : public BasicData
+struct DPUData : public FlowData
 {
     bool isHccl = false;
     uint16_t npuDeviceId = UINT16_MAX;

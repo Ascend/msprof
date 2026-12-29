@@ -283,6 +283,38 @@ class TestHCCLModel(TestDirCRBaseModel):
                                   [DBNameConstant.TABLE_HCCL_TASK_SINGLE_DEVICE])
             check.get_hccl_op_time_section()
 
+    def test_get_hccl_master_task_op_data_should_union_hccl_and_kfc_master_rows(self):
+        with mock.patch(NAMESPACE + '.DBManager.judge_table_exist', return_value=True), \
+                mock.patch(NAMESPACE + '.DBManager.fetch_all_data',
+                           side_effect=[[(11, 1, 0, 5000)], [(69, 0, 0, 200)]]) as fetch:
+            model = HcclViewModel(
+                "", DBNameConstant.DB_HCCL_SINGLE_DEVICE,
+                [DBNameConstant.TABLE_HCCL_TASK_SINGLE_DEVICE, DBNameConstant.TABLE_KFC_TASK]
+            )
+            result = model.get_hccl_master_task_op_data()
+        self.assertEqual([(11, 1, 0, 5000), (69, 0, 0, 200)], result)
+        self.assertEqual(2, fetch.call_count)
+
+    def test_get_hccl_master_task_op_data_should_skip_missing_table(self):
+        with mock.patch(NAMESPACE + '.DBManager.judge_table_exist', side_effect=[False, True]), \
+                mock.patch(NAMESPACE + '.DBManager.fetch_all_data', return_value=[(69, 0, 0, 200)]) as fetch:
+            model = HcclViewModel("", DBNameConstant.DB_HCCL_SINGLE_DEVICE, [])
+            result = model.get_hccl_master_task_op_data()
+        self.assertEqual([(69, 0, 0, 200)], result)
+        self.assertEqual(1, fetch.call_count)
+
+    def test_get_hccl_task_notify_data_should_union_hccl_and_kfc_task_rows(self):
+        with mock.patch(NAMESPACE + '.DBManager.judge_table_exist', return_value=True), \
+                mock.patch(NAMESPACE + '.DBManager.fetch_all_data',
+                           side_effect=[[(5000, 1, 11, 1, "70000")], [(200, 0, 69, 0, "102")]]) as fetch:
+            model = HcclViewModel(
+                "", DBNameConstant.DB_HCCL_SINGLE_DEVICE,
+                [DBNameConstant.TABLE_HCCL_TASK_SINGLE_DEVICE, DBNameConstant.TABLE_KFC_TASK]
+            )
+            result = model.get_hccl_task_notify_data()
+        self.assertEqual([(5000, 1, 11, 1, "70000"), (200, 0, 69, 0, "102")], result)
+        self.assertEqual(2, fetch.call_count)
+
     def test_create_table_by_name_should_drop_table_when_tabel_exist(self):
         with mock.patch(NAMESPACE + '.DBManager.judge_table_exist', return_value=True):
             check = HcclViewModel("", DBNameConstant.DB_HCCL_SINGLE_DEVICE,

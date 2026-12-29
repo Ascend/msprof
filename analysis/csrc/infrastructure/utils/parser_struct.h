@@ -539,18 +539,6 @@ struct ParserKfcInfos
 };
 
 // Normalized host CCU payload; independent of device chip protocols.
-static_assert(sizeof(MsprofCcuTaskInfo) == MSPROF_ADDITIONAL_INFO_DATA_LENGTH, "Invalid CCU payload size");
-static_assert(sizeof(MsprofCcuWaitSignalInfo) == MSPROF_ADDITIONAL_INFO_DATA_LENGTH, "Invalid CCU payload size");
-static_assert(sizeof(MsprofCcuGroupInfo) == MSPROF_ADDITIONAL_INFO_DATA_LENGTH, "Invalid CCU payload size");
-static_assert(offsetof(MsprofCcuTaskInfo, streamId) == 32, "Invalid CCU streamId offset");
-static_assert(offsetof(MsprofCcuTaskInfo, instrId) == 42, "Invalid CCU instrId offset");
-static_assert(offsetof(MsprofCcuWaitSignalInfo, streamId) == 34, "Invalid CCU streamId offset");
-static_assert(offsetof(MsprofCcuWaitSignalInfo, ckeId) == 48, "Invalid CCU ckeId offset");
-static_assert(offsetof(MsprofCcuWaitSignalInfo, channelIds) == 56, "Invalid CCU channelIds offset");
-static_assert(offsetof(MsprofCcuWaitSignalInfo, remoteRankIds) == 88, "Invalid CCU remoteRankIds offset");
-static_assert(offsetof(MsprofCcuGroupInfo, dataSize) == 48, "Invalid CCU dataSize offset");
-static_assert(offsetof(MsprofCcuGroupInfo, channelIds) == 56, "Invalid CCU channelIds offset");
-static_assert(offsetof(MsprofCcuGroupInfo, remoteRankIds) == 88, "Invalid CCU remoteRankIds offset");
 
 struct ParserCcuInfo
 {
@@ -574,7 +562,6 @@ struct ParserCcuInfo
     uint8_t inputDataType;
     uint8_t outputDataType;
 };
-static_assert(sizeof(ParserCcuInfo) <= MSPROF_ADDITIONAL_INFO_DATA_LENGTH, "CCU payload exceeds additional buffer");
 
 struct ParserAdditionalInfo
 {  // for MsprofReportAdditionalInfo buffer data

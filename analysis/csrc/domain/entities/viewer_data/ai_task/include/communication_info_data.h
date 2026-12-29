@@ -33,7 +33,7 @@ enum class HcclType
     INVALID = 65535
 };
 
-struct CommunicationTaskData : public BasicData
+struct CommunicationTaskData : public FlowData
 {
     uint16_t deviceId = UINT16_MAX;
     uint16_t isMaster = 0;

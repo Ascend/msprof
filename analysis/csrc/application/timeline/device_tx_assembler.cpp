@@ -70,7 +70,7 @@ void DeviceTxAssembler::GenerateDeviceTxTrace(const std::vector<MsprofTxDeviceDa
 
 void DeviceTxAssembler::GenerateTxConnectionTrace(const MsprofTxDeviceData &data, uint32_t formatPid)
 {
-    auto connId = ConnectionIdPool::GetConnectionId(data.connectionId, ConnectionCategory::MSPROF_TX);
+    auto connId = ConnectionIdPool::GetConnectionId(ConnectionCategory::MSPROF_TX, data.connectionId);
     auto name = MS_TX;
     name.append("_").append(connId);
     auto tid = data.streamId;

@@ -16,6 +16,11 @@
 #ifndef ANALYSIS_DOMAIN_DPU_PROCESSOR_H
 #define ANALYSIS_DOMAIN_DPU_PROCESSOR_H
 
+#include <cstdint>
+#include <string>
+#include <tuple>
+#include <vector>
+
 #include "analysis/csrc/domain/data_process/data_processor.h"
 #include "analysis/csrc/domain/entities/hal/include/hal_host_runtime.h"
 #include "analysis/csrc/domain/entities/viewer_data/ai_task/include/dpu_data.h"
@@ -54,7 +59,8 @@ class DPUProcessor : public DataProcessor
     void FormatTrackData(const std::vector<DpuTaskTrackRow> &oriData, std::vector<DPUData> &dpuData,
                          const Utils::ProfTimeRecord &record, const Utils::SyscntConversionParams &params);
     void FormatHcclTrackData(const std::vector<DpuHcclTrackRow> &oriData, std::vector<DPUData> &dpuData,
-                             const Utils::ProfTimeRecord &record, const Utils::SyscntConversionParams &params);
+                             const Utils::ProfTimeRecord &record, const Utils::SyscntConversionParams &params,
+                             const std::vector<std::string> &flowIds);
 };
 }  // namespace Domain
 }  // namespace Analysis

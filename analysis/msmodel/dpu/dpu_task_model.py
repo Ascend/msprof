@@ -17,6 +17,7 @@
 
 from common_func.db_manager import DBManager
 from common_func.db_name_constant import DBNameConstant
+from common_func.info_conf_reader import InfoConfReader
 from msmodel.interface.parser_model import ParserModel
 from msmodel.interface.view_model import ViewModel
 from profiling_bean.db_dto.dpu_track_dto import DPUTrackDto
@@ -48,6 +49,29 @@ class DPUTaskViewModel(ViewModel):
     """
     class for dpu task viewer
     """
+
+    def get_dpu_hccl_task_data(self: any, device_id: int = None) -> list:
+        """
+        dpu 通信任务：连线需要用原始起始时间把任务归入对应通信大算子的时间窗，
+        并过滤采集开始前已经结束的 warmup 任务
+        :param device_id: 指定设备时只取该设备的行（设备过滤与排序下推到 SQL）
+        :return: [(npu_device_id, aicpu_task_id, notify_id, start_time)]
+        """
+        table_name = DBNameConstant.TABLE_DPU_HCCL_TRACK
+        if not DBManager.judge_table_exist(self.cur, table_name):
+            return []
+        start_host_cnt = int(InfoConfReader().trans_from_start_info_raw_time_into_host_cnt())
+        if device_id is None:
+            sql = (
+                f"select npu_device_id, aicpu_task_id, notify_id, start_time from {table_name} "
+                "where end_time > ? order by start_time"
+            )
+            return DBManager.fetch_all_data(self.cur, sql, (start_host_cnt,))
+        sql = (
+            f"select npu_device_id, aicpu_task_id, notify_id, start_time from {table_name} "
+            "where npu_device_id = ? and end_time > ? order by start_time"
+        )  # nosec B608
+        return DBManager.fetch_all_data(self.cur, sql, (device_id, start_host_cnt))
 
     def get_timeline_data(self: any) -> tuple:
         task_track = []

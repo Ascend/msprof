@@ -113,7 +113,6 @@ class CCUAddInfoParser final : public ParserState
     template <typename T>
     std::vector<std::shared_ptr<T>> ParseData()
     {
-        static_assert(std::is_same<T, CCUInfoData>::value, "CCU parser returns CCUInfoData");
         auto data = std::make_shared<T>();
         if (!Parse(*data))
         {

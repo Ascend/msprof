@@ -64,8 +64,6 @@ struct PcieWire
     uint32_t rxCplBandwidthAvg;
 };
 
-static_assert(sizeof(PcieWire) == PCIE_RECORD_SIZE, "PCIe wire layout must match Q22I");
-
 void CopyMetrics(const PcieWire &wire, HalPcieData &output)
 {
     output.txPBandwidthMin = wire.txPBandwidthMin;

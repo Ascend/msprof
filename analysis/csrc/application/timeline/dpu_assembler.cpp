@@ -145,6 +145,15 @@ void DPUAssembler::GenerateDPUTrace(const std::vector<DPUData> &dpuData, uint32_
                                     data.localRank, data.remoteRank, data.transportType, data.dataSize, bandwidth,
                                     data.dataType, data.linkType, data.rdmaType);
             events_.push_back(event);
+            // 连线起始端
+            if (!data.flowId.empty())
+            {
+                const auto &flowName = GetFlowCategoryName(FlowCategory::DPU);
+                std::shared_ptr<FlowEvent> flow;
+                MAKE_SHARED_RETURN_VOID(flow, FlowEvent, formatPid, tid, ts, flowName, data.flowId,
+                                        flowName + data.flowId, FLOW_START);
+                events_.push_back(flow);
+            }
         }
     }
 }

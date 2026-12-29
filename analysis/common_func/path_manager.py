@@ -29,6 +29,7 @@ class PathManager:
     """
 
     DATA = "data"
+    DEVICE_PREFIX = "device_"
     LOG = ".log"
     SQLITE = "sqlite"
     HOST = "host"
@@ -204,11 +205,18 @@ class PathManager:
         return cls.get_path_under_result_dir(result_dir, cls.ANALYZE, file_name)
 
     @classmethod
+    def get_device_result_dir(cls: any, result_dir: str, device_id: int) -> str:
+        """
+        get device directory by device id, result_dir can be the host or device directory of the same PROF
+        """
+        return cls.get_path_under_result_dir(os.path.dirname(result_dir), cls.DEVICE_PREFIX + str(device_id))
+
+    @classmethod
     def get_device_count(cls: any, result_dir: str) -> int:
         device_count = 0
         file_list = os.listdir(os.path.dirname(result_dir))
         for file_name in file_list:
-            if file_name.startswith("device_"):
+            if file_name.startswith(cls.DEVICE_PREFIX):
                 device_count += 1
         return device_count
 

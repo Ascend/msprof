@@ -273,6 +273,38 @@ TEST_F(CommunicationInfoProcessorUTest, TestRunShouldReturnTrueWhenProcessorRunS
     CheckTaskInfo(taskRes);
 }
 
+// 命中 DPU 连线约定（notify id 在 (0xFFFF, 0xFFFFFFFF] 内）的通信任务在导出前回填 flowId，
+// 供 HcclAssembler 输出 HostToDevice(DPU) 连线终点
+TEST_F(CommunicationInfoProcessorUTest, TestRunShouldFillDpuFlowIdWhenNotifyIdInRange)
+{
+    auto dbPath = File::PathJoin({PROF_PATH_A, DEVICE_SUFFIX, SQLITE, DB_SUFFIX});
+    DropTableFromDb(dbPath, TASK_TABLE_NAME);
+    auto row = DATA_A[0];
+    std::get<7>(row) = 5000;      // opId
+    std::get<22>(row) = "70000";  // notify_id 在 DPU 连线区间内
+    std::get<23>(row) = 2;        // iterId
+    CreateHcclTaskSingleDevice(dbPath, HcclTaskSingleDeviceFormat{row});
+
+    auto processor = CommunicationInfoProcessor(PROF_PATH_A);
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
+    dataInventory.Inject(std::make_shared<GeHashMap>(GeHashMap{{"key1", "value1"}}), HOST_ID);
+    EXPECT_TRUE(processor.Run("COMMUNICATION_TASK_INFO"));
+
+    auto taskRes = dataInventory.GetPtr<std::vector<CommunicationTaskData>>();
+    ASSERT_NE(taskRes, nullptr);
+    bool found = false;
+    for (const auto& task : *taskRes)
+    {
+        if (task.notifyId == "70000")
+        {
+            EXPECT_EQ("5000-2-70000", task.flowId);
+            found = true;
+        }
+    }
+    EXPECT_TRUE(found);
+}
+
 TEST_F(CommunicationInfoProcessorUTest, TestRunShouldReadKfcSourceFromData)
 {
     // KfcTask/KfcOP 的 source 应从数据中来：数据里既有 source=hccl 也有 source=mc2 的行，

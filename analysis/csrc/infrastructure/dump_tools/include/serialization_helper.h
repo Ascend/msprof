@@ -35,14 +35,12 @@ class SerializationHelper
         OStream &oStream, const std::array<const char *, std::tuple_size<typename std::decay<Tuple>::type>{}> &columns,
         const Tuple &tp)
     {
-        static_assert(N <= MAX_TUPLE_SIZE, "tuple size greater than SerializationHelper::MAX_TUPLE_SIZE");
         SerializationHelper<N - 1, OStream, Tuple>::DumpInJsonFormat(oStream, columns, tp);
         oStream[columns[N - 1]] << std::get<N - 1>(tp);
     }
 
     static void DumpInCsvFormat(OStream &oStream, const Tuple &tp)
     {
-        static_assert(N <= MAX_TUPLE_SIZE, "tuple size greater than SerializationHelper::MAX_TUPLE_SIZE");
         SerializationHelper<N - 1, OStream, Tuple>::DumpInCsvFormat(oStream, tp);
         oStream << std::get<N - 1>(tp);
         size_t tpSize = std::tuple_size<typename std::remove_reference<Tuple>::type>();
@@ -55,9 +53,6 @@ class SerializationHelper
             oStream << ',';
         }
     }
-
-   private:
-    constexpr static size_t MAX_TUPLE_SIZE = 64;
 };
 
 template <class OStream, class Tuple>

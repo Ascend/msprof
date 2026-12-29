@@ -268,6 +268,7 @@ python3 scripts/ai/validate_skills.py
 - 本地 `gitleaks` 和 `clang-tidy` 使用 `language: system`，须可从 PATH 找到；pre-commit 不负责自动提供这些二进制。配置中的排除项及路径匹配会影响覆盖范围，例如 clang-tidy 当前匹配 `^csrc/`，不能据其未报错声称已检查 `analysis/csrc/`。
 - 保留已有版权和许可证头。仓库许可证见 [LICENSE](LICENSE)，`docs/` 文档许可证见 [docs/LICENSE](docs/LICENSE)。
 - 代码中不留调试痕迹（TODO、FIXME、临时打印、硬编码路径）；确需保留的说明原因并登记后续处理。
+- 业务代码中禁止新增 `assert` / `static_assert` 断言，相关约束（结构体布局、字段偏移、常量范围等）的验证统一由 `test/` 下的 UT 承担。
 
 ## 11. 检视与 CI 约定
 

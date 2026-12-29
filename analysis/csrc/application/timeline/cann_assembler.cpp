@@ -156,7 +156,7 @@ void GenerateConnectionTrace(const std::vector<ApiData> &apiData, uint32_t pid, 
             memcpyAsyncConnectionIds.find(data.connectionId) != memcpyAsyncConnectionIds.end())
         {
             const std::string &flowName = GetFlowCategoryName(category);
-            connId = ConnectionIdPool::GetConnectionId(data.connectionId, ConnectionCategory::GENERAL);
+            connId = ConnectionIdPool::GetConnectionId(ConnectionCategory::GENERAL, data.connectionId);
             name = flowName + connId;
             std::shared_ptr<FlowEvent> start;
             MAKE_SHARED_RETURN_VOID(start, FlowEvent, pid, data.threadId,

@@ -582,3 +582,391 @@ class TestHostToDevice(unittest.TestCase):
         connection.get_acl_event_trace(api_data)
         # 只有合法的 connection_id 入表，且不包含 None / -1 键
         self.assertEqual([251178], list(connection._model_execute_apis.keys()))
+
+
+class TestHostToDeviceDpu(unittest.TestCase):
+    """DPU 通信算子与 device 侧 HCCL 小算子之间的连线（HostToDevice(DPU)）"""
+
+    @staticmethod
+    def _make_dpu_hccl_trace(ts, notify_id="70000", aicpu_task_id=100, device_id=0):
+        return {
+            TraceViewHeaderConstant.TRACE_HEADER_NAME: "hcom_allReduce__072_0",
+            TraceViewHeaderConstant.TRACE_HEADER_PID: 5,
+            TraceViewHeaderConstant.TRACE_HEADER_TID: 3,
+            TraceViewHeaderConstant.TRACE_HEADER_TS: ts,
+            TraceViewHeaderConstant.TRACE_HEADER_PH: "X",
+            TraceViewHeaderConstant.TRACE_HEADER_ARGS: {
+                "AI CPU Device Id": device_id,
+                "AI CPU Task Id": aicpu_task_id,
+                "Notify Id": notify_id,
+            },
+        }
+
+    @staticmethod
+    def _make_dpu_task_trace(ts):
+        return {
+            TraceViewHeaderConstant.TRACE_HEADER_NAME: "SDMA",
+            TraceViewHeaderConstant.TRACE_HEADER_PID: 5,
+            TraceViewHeaderConstant.TRACE_HEADER_TID: 4,
+            TraceViewHeaderConstant.TRACE_HEADER_TS: ts,
+            TraceViewHeaderConstant.TRACE_HEADER_PH: "X",
+            TraceViewHeaderConstant.TRACE_HEADER_ARGS: {
+                "Task Type": "SDMA",
+                "Physic Stream Id": 1,
+                "Task Id": 2,
+            },
+        }
+
+    @staticmethod
+    def _make_hccl_task_trace(ts, notify_id="70000", stream_id=5, task_id=6):
+        return {
+            TraceViewHeaderConstant.TRACE_HEADER_NAME: "hcom_allReduce__072_0",
+            TraceViewHeaderConstant.TRACE_HEADER_PID: 8,
+            TraceViewHeaderConstant.TRACE_HEADER_TID: 6,
+            TraceViewHeaderConstant.TRACE_HEADER_TS: ts,
+            TraceViewHeaderConstant.TRACE_HEADER_PH: "X",
+            TraceViewHeaderConstant.TRACE_HEADER_ARGS: {
+                "stream id": stream_id,
+                "task id": task_id,
+                "notify_id": notify_id,
+            },
+        }
+
+    @staticmethod
+    def _get_flow_events(traces, phase):
+        return [trace for trace in traces if trace.get(TraceViewHeaderConstant.TRACE_HEADER_PH) == phase]
+
+    def _mock_dpu_db(
+        self,
+        dpu_hccl_data=(),
+        aicpu_master_tasks=(),
+        master_op_data=(),
+        task_notify_data=(),
+        db_exists=True,
+    ):
+        """
+        构造 DPU 连线依赖的三个 ViewModel 的 mock，避免 UT 依赖真实 sqlite 文件
+
+        :param dpu_hccl_data: DPUHcclTrack 行 [(npu_device_id, aicpu_task_id, notify_id, start_time)]
+        :param aicpu_master_tasks: AicpuMasterStreamHcclTask 行，需带 aicpu_task_id/stream_id/task_id/batch_id
+        :param master_op_data: 主流水 is_master=1 行 [(stream_id, task_id, batch_id, op_id)]
+        :param task_notify_data: 通信小算子行 [(op_id, iter_id, stream_id, task_id, notify_id)]
+        :param db_exists: 为 False 时模拟库或表缺失
+        :return: 可用于 with 的 patch 上下文
+        """
+        aicpu_op_index = {}
+        task_op_index = {
+            (stream_id, task_id, batch_id): op_id for stream_id, task_id, batch_id, op_id in master_op_data
+        }
+        for data in aicpu_master_tasks:
+            op_id = task_op_index.get((data.stream_id, data.task_id, data.batch_id))
+            if op_id is not None:
+                aicpu_op_index.setdefault(data.aicpu_task_id, set()).add(op_id)
+        trace_flow_index = {}
+        for op_id, iter_id, stream_id, task_id, notify_id in task_notify_data:
+            notify_id = int(notify_id)
+            if not HostToDevice.DPU_NOTIFY_ID_MIN < notify_id <= HostToDevice.DPU_NOTIFY_ID_MAX:
+                continue
+            trace_flow_index.setdefault((stream_id, task_id, notify_id), []).append(
+                ((op_id, iter_id), f'{op_id}-{iter_id}-{notify_id}'))
+        for candidates in trace_flow_index.values():
+            candidates.sort(key=lambda item: item[0])
+        dpu_model = mock.MagicMock()
+        dpu_model.__enter__.return_value.check_db.return_value = db_exists
+        dpu_model.__enter__.return_value.get_dpu_hccl_task_data.return_value = dpu_hccl_data
+        if not db_exists:
+            aicpu_op_index, trace_flow_index = {}, {}
+        return mock.patch.multiple(
+            NAMESPACE,
+            path_check=mock.Mock(return_value=True),
+            KfcInfoViewModel=mock.Mock(get_aicpu_op_index=mock.Mock(return_value=aicpu_op_index)),
+            HcclViewModel=mock.Mock(get_hccl_notify_flow_index=mock.Mock(return_value=trace_flow_index)),
+            DPUTaskViewModel=mock.Mock(return_value=dpu_model),
+        )
+
+    def test_flow_category_dpu_should_return_dpu_flow_name(self):
+        self.assertEqual("HostToDevice(DPU)", FlowCategory.DPU.get_flow_name())
+        self.assertEqual("HostToDevice", FlowCategory.DEFAULT.get_flow_name())
+
+    def test_add_connect_line_dpu_should_pair_start_and_end_flow(self):
+        """dpu 通信行与小算子行按 (aicpu_task_id, notify_id) 配对，两侧 flow id 必须一致"""
+        InfoConfReader()._info_json = {"devices": 0}
+        dpu_traces = [self._make_dpu_hccl_trace(1000)]
+        hccl_traces = [self._make_hccl_task_trace(5000)]
+        with self._mock_dpu_db(
+            dpu_hccl_data=[(0, 100, "70000", 1000)],
+            aicpu_master_tasks=[mock.Mock(aicpu_task_id=100, stream_id=11, task_id=22, batch_id=0)],
+            master_op_data=[(11, 22, 0, 1)],
+            task_notify_data=[(1, 1, 5, 6, "70000")],
+        ), \
+                mock.patch(NAMESPACE + ".HostToDevice.get_node_tasks", return_value={}):
+            start_connection = HostToDevice("")
+            start_connection.add_connect_line(dpu_traces, "dpu")
+            end_connection = HostToDevice("")
+            end_connection.add_connect_line(hccl_traces, "communication")
+
+        self.assertEqual(2, len(dpu_traces))
+        start = dpu_traces[-1]
+        self.assertEqual("HostToDevice(DPU)1-1-70000", start[TraceViewHeaderConstant.TRACE_HEADER_NAME])
+        self.assertEqual("s", start[TraceViewHeaderConstant.TRACE_HEADER_PH])
+        self.assertEqual("HostToDevice(DPU)", start[TraceViewHeaderConstant.TRACE_HEADER_CAT])
+        self.assertEqual("1-1-70000", start[TraceViewHeaderConstant.TRACE_HEADER_ID])
+        self.assertEqual(1000, start[TraceViewHeaderConstant.TRACE_HEADER_TS])
+        self.assertEqual(5, start[TraceViewHeaderConstant.TRACE_HEADER_PID])
+        self.assertEqual(3, start[TraceViewHeaderConstant.TRACE_HEADER_TID])
+
+        self.assertEqual(2, len(hccl_traces))
+        end = hccl_traces[-1]
+        self.assertEqual("HostToDevice(DPU)1-1-70000", end[TraceViewHeaderConstant.TRACE_HEADER_NAME])
+        self.assertEqual("f", end[TraceViewHeaderConstant.TRACE_HEADER_PH])
+        self.assertEqual("HostToDevice(DPU)", end[TraceViewHeaderConstant.TRACE_HEADER_CAT])
+        self.assertEqual("1-1-70000", end[TraceViewHeaderConstant.TRACE_HEADER_ID])
+        self.assertEqual(5000, end[TraceViewHeaderConstant.TRACE_HEADER_TS])
+        self.assertEqual(8, end[TraceViewHeaderConstant.TRACE_HEADER_PID])
+        self.assertEqual(6, end[TraceViewHeaderConstant.TRACE_HEADER_TID])
+        self.assertEqual("e", end[TraceViewHeaderConstant.TRACE_HEADER_BP])
+        self.assertEqual(start[TraceViewHeaderConstant.TRACE_HEADER_ID], end[TraceViewHeaderConstant.TRACE_HEADER_ID])
+
+    def test_add_connect_line_dpu_should_skip_notify_id_out_of_range(self):
+        """notify id 不在 (65535, 4294967295] 区间时不连线"""
+        InfoConfReader()._info_json = {"devices": 0}
+        dpu_traces = [self._make_dpu_hccl_trace(1000, notify_id="200")]
+        hccl_traces = [self._make_hccl_task_trace(5000, notify_id="200")]
+        with self._mock_dpu_db(
+            dpu_hccl_data=[(0, 100, "200", 1000)],
+            aicpu_master_tasks=[mock.Mock(aicpu_task_id=100, stream_id=11, task_id=22, batch_id=0)],
+            master_op_data=[(11, 22, 0, 1)],
+            task_notify_data=[(1, 1, 5, 6, "200")],
+        ), \
+                mock.patch(NAMESPACE + ".HostToDevice.get_node_tasks", return_value={}):
+            start_connection = HostToDevice("")
+            start_connection.add_connect_line(dpu_traces, "dpu")
+            end_connection = HostToDevice("")
+            end_connection.add_connect_line(hccl_traces, "communication")
+
+        self.assertEqual(1, len(dpu_traces))
+        self.assertEqual(1, len(hccl_traces))
+        self.assertEqual([], self._get_flow_events(dpu_traces, "s"))
+        self.assertEqual([], self._get_flow_events(hccl_traces, "f"))
+
+    def test_add_connect_line_dpu_should_skip_trace_without_notify_id(self):
+        """dpu traces 里的非通信行（args 无 Notify Id）不参与连线"""
+        dpu_traces = [self._make_dpu_task_trace(999), self._make_dpu_hccl_trace(1000)]
+        with self._mock_dpu_db(
+            dpu_hccl_data=[(0, 100, "70000", 1000)],
+            aicpu_master_tasks=[mock.Mock(aicpu_task_id=100, stream_id=11, task_id=22, batch_id=0)],
+            master_op_data=[(11, 22, 0, 1)],
+            task_notify_data=[(1, 1, 5, 6, "70000")],
+        ):
+            connection = HostToDevice("")
+            connection.add_connect_line(dpu_traces, "dpu")
+
+        starts = self._get_flow_events(dpu_traces, "s")
+        self.assertEqual(1, len(starts))
+        self.assertEqual("HostToDevice(DPU)1-1-70000", starts[0][TraceViewHeaderConstant.TRACE_HEADER_NAME])
+        self.assertEqual(1000, starts[0][TraceViewHeaderConstant.TRACE_HEADER_TS])
+
+    def test_add_connect_line_dpu_should_match_op_instance_in_order(self):
+        """op 有两个 iter 实例、两条 dpu 任务时，按出现顺序分别连 iter1/iter2"""
+        dpu_traces = [self._make_dpu_hccl_trace(1000), self._make_dpu_hccl_trace(2000)]
+        hccl_traces = [self._make_hccl_task_trace(5000), self._make_hccl_task_trace(6000)]
+        with self._mock_dpu_db(
+            dpu_hccl_data=[(0, 100, "70000", 1000), (0, 100, "70000", 2000)],
+            aicpu_master_tasks=[mock.Mock(aicpu_task_id=100, stream_id=11, task_id=22, batch_id=0)],
+            master_op_data=[(11, 22, 0, 1)],
+            task_notify_data=[(1, 1, 5, 6, "70000"), (1, 2, 5, 6, "70000")],
+        ):
+            start_connection = HostToDevice("")
+            start_connection.add_connect_line(dpu_traces, "dpu")
+            end_connection = HostToDevice("")
+            end_connection.add_dpu_hccl_end_points(hccl_traces, 0)
+
+        start_flows = self._get_flow_events(dpu_traces, "s")
+        end_flows = self._get_flow_events(hccl_traces, "f")
+        self.assertEqual(
+            ["1-1-70000", "1-2-70000"], [flow[TraceViewHeaderConstant.TRACE_HEADER_ID] for flow in start_flows]
+        )
+        self.assertEqual(
+            ["1-1-70000", "1-2-70000"], [flow[TraceViewHeaderConstant.TRACE_HEADER_ID] for flow in end_flows]
+        )
+
+    def test_add_connect_line_dpu_should_count_execution_order_for_same_key(self):
+        """同一 (aicpu 任务, notify id) 第几次出现即第几次执行，计数与 iterId 一样从 1 开始"""
+        dpu_traces = [self._make_dpu_hccl_trace(1000), self._make_dpu_hccl_trace(2000), self._make_dpu_hccl_trace(3000)]
+        with self._mock_dpu_db(
+            dpu_hccl_data=[(0, 100, "70000", 1000), (0, 100, "70000", 2000), (0, 100, "70000", 3000)],
+            aicpu_master_tasks=[mock.Mock(aicpu_task_id=100, stream_id=11, task_id=22, batch_id=0)],
+            master_op_data=[(11, 22, 0, 1)],
+            task_notify_data=[(1, 1, 5, 6, "70000")],
+        ):
+            connection = HostToDevice("")
+            connection.add_connect_line(dpu_traces, "dpu")
+
+        start_ids = [flow[TraceViewHeaderConstant.TRACE_HEADER_ID] for flow in self._get_flow_events(dpu_traces, "s")]
+        self.assertEqual(["1-1-70000", "1-2-70000", "1-3-70000"], start_ids)
+
+    def test_add_connect_line_dpu_should_count_by_notify_id(self):
+        """计数按 (aicpu 任务, notify id) 分别统计，不同 notify id 互不影响"""
+        dpu_traces = [
+            self._make_dpu_hccl_trace(1000),
+            self._make_dpu_hccl_trace(2000),
+            self._make_dpu_hccl_trace(3000, notify_id=70001),
+        ]
+        with self._mock_dpu_db(
+            dpu_hccl_data=[(0, 100, "70000", 1000), (0, 100, "70000", 2000), (0, 100, "70001", 3000)],
+            aicpu_master_tasks=[mock.Mock(aicpu_task_id=100, stream_id=11, task_id=22, batch_id=0)],
+            master_op_data=[(11, 22, 0, 1)],
+            task_notify_data=[(1, 1, 5, 6, "70000")],
+        ):
+            connection = HostToDevice("")
+            connection.add_connect_line(dpu_traces, "dpu")
+
+        start_ids = [flow[TraceViewHeaderConstant.TRACE_HEADER_ID] for flow in self._get_flow_events(dpu_traces, "s")]
+        self.assertEqual(["1-1-70000", "1-2-70000", "1-1-70001"], start_ids)
+
+    def test_add_connect_line_dpu_should_tolerate_missing_db(self):
+        """device 目录、库或表缺失时不抛异常，traces 原样返回"""
+        dpu_traces = [self._make_dpu_hccl_trace(1000)]
+        hccl_traces = [self._make_hccl_task_trace(5000)]
+        with mock.patch(NAMESPACE + ".path_check", return_value=False):
+            connection = HostToDevice("")
+            connection.add_connect_line(dpu_traces, "dpu")
+            connection.add_dpu_hccl_end_points(hccl_traces, 0)
+        self.assertEqual(1, len(dpu_traces))
+        self.assertEqual(1, len(hccl_traces))
+
+        with self._mock_dpu_db(db_exists=False):
+            connection = HostToDevice("")
+            connection.add_connect_line(dpu_traces, "dpu")
+            connection.add_dpu_hccl_end_points(hccl_traces, 0)
+        self.assertEqual(1, len(dpu_traces))
+        self.assertEqual(1, len(hccl_traces))
+
+    def test_add_dpu_hccl_end_points_should_set_end_point_by_own_condition(self):
+        """终点只由本侧条件决定：notify 满足区间且能定位到 op 实例即设尾，不校验 dpu 侧是否设头"""
+        connection = HostToDevice("")
+        connection._dpu_end_index[0] = {
+            (5, 6, 70000): [((1, 1), "1-1-70000"), ((1, 2), "1-2-70000")],
+        }
+        traces = [self._make_hccl_task_trace(5000), self._make_hccl_task_trace(6000, task_id=7)]
+        connection.add_dpu_hccl_end_points(traces, 0)
+
+        ends = self._get_flow_events(traces, "f")
+        self.assertEqual(1, len(ends))
+        self.assertEqual("1-1-70000", ends[0][TraceViewHeaderConstant.TRACE_HEADER_ID])
+        self.assertEqual(5000, ends[0][TraceViewHeaderConstant.TRACE_HEADER_TS])
+
+    def test_add_dpu_hccl_end_points_should_consume_op_instance_in_order(self):
+        """同一 key 多次执行时按 op 实例顺序依次设尾，不重复使用同一 flow"""
+        connection = HostToDevice("")
+        connection._dpu_end_index[0] = {
+            (5, 6, 70000): [((1, 1), "1-1-70000"), ((1, 2), "1-2-70000")],
+        }
+        traces = [self._make_hccl_task_trace(5000), self._make_hccl_task_trace(6000)]
+        connection.add_dpu_hccl_end_points(traces, 0)
+
+        end_ids = [event[TraceViewHeaderConstant.TRACE_HEADER_ID] for event in self._get_flow_events(traces, "f")]
+        self.assertEqual(["1-1-70000", "1-2-70000"], end_ids)
+
+    def test_add_connect_line_dpu_should_tolerate_load_error(self):
+        """加载 DPU 连线索引异常时只关闭该 device 的连线能力，不中断导出"""
+        dpu_traces = [self._make_dpu_hccl_trace(1000)]
+        with mock.patch(NAMESPACE + ".HostToDevice.load_dpu_start_index", side_effect=OSError("db broken")):
+            connection = HostToDevice("")
+            connection.add_connect_line(dpu_traces, "dpu")
+
+        self.assertEqual(1, len(dpu_traces))
+        self.assertEqual({0: {}}, connection._dpu_start_index)
+
+    def test_add_connect_line_dpu_should_emit_both_points_in_same_instance(self):
+        """同一实例先后处理 dpu 与 communication 时，起点与终点都要输出（去重互不影响）"""
+        InfoConfReader()._info_json = {"devices": 0}
+        dpu_traces = [self._make_dpu_hccl_trace(1000)]
+        hccl_traces = [self._make_hccl_task_trace(5000)]
+        with self._mock_dpu_db(
+            dpu_hccl_data=[(0, 100, "70000", 1000)],
+            aicpu_master_tasks=[mock.Mock(aicpu_task_id=100, stream_id=11, task_id=22, batch_id=0)],
+            master_op_data=[(11, 22, 0, 1)],
+            task_notify_data=[(1, 1, 5, 6, "70000")],
+        ), \
+                mock.patch(NAMESPACE + ".HostToDevice.get_node_tasks", return_value={}):
+            connection = HostToDevice("")
+            connection.add_connect_line(dpu_traces, "dpu")
+            connection.add_connect_line(hccl_traces, "communication")
+
+        starts = self._get_flow_events(dpu_traces, "s")
+        ends = self._get_flow_events(hccl_traces, "f")
+        self.assertEqual(1, len(starts))
+        self.assertEqual(1, len(ends))
+        self.assertEqual(starts[0][TraceViewHeaderConstant.TRACE_HEADER_ID],
+                         ends[0][TraceViewHeaderConstant.TRACE_HEADER_ID])
+
+    def test_add_dpu_hccl_end_points_should_skip_non_number_notify_id(self):
+        """通信小算子的 notify_id 非数字（如 N/A）时跳过，不抛异常"""
+        InfoConfReader()._info_json = {"devices": 0}
+        hccl_traces = [self._make_hccl_task_trace(5000, notify_id="N/A")]
+        with self._mock_dpu_db(
+            dpu_hccl_data=[(0, 100, "70000", 1000)],
+            aicpu_master_tasks=[mock.Mock(aicpu_task_id=100, stream_id=11, task_id=22, batch_id=0)],
+            master_op_data=[(11, 22, 0, 1)],
+            task_notify_data=[(1, 1, 5, 6, "70000")],
+        ), \
+                mock.patch(NAMESPACE + ".HostToDevice.get_node_tasks", return_value={}):
+            connection = HostToDevice("")
+            connection.add_connect_line(hccl_traces, "communication")
+
+        self.assertEqual(1, len(hccl_traces))
+    def test_get_hccl_notify_flow_index_should_order_candidates_by_op_instance(self):
+        """库返回顺序与时间顺序不一致时，候选列表仍按 (op_id, iter_id) 排列，避免终点挂错执行次数"""
+        from msmodel.hccl.hccl_model import HcclViewModel as RealHcclViewModel
+        hccl_model = mock.MagicMock()
+        hccl_model.__enter__.return_value.check_db.return_value = True
+        hccl_model.__enter__.return_value.get_hccl_task_notify_data.return_value = [
+            (1, 2, 5, 6, "70000"), (1, 1, 5, 6, "70000")]
+
+        class FakeHcclViewModel:
+            DPU_NOTIFY_ID_MIN = 0xFFFF
+            DPU_NOTIFY_ID_MAX = 0xFFFFFFFF
+
+            def __new__(cls, *args, **kwargs):
+                return hccl_model
+
+        trace_flow_index = RealHcclViewModel.get_hccl_notify_flow_index.__func__(FakeHcclViewModel, "")
+        candidates = trace_flow_index[(5, 6, 70000)]
+        self.assertEqual(
+            [((1, 1), "1-1-70000"), ((1, 2), "1-2-70000")],
+            candidates,
+        )
+
+    def test_add_dpu_start_points_should_match_flow_by_trace_ts(self):
+        """trace 列表顺序与 start_time 顺序不一致时，按 ts 排序后取 flow id，避免 iter 编号错位"""
+        dpu_traces = [self._make_dpu_hccl_trace(2000), self._make_dpu_hccl_trace(1000)]
+        with self._mock_dpu_db(
+            dpu_hccl_data=[(0, 100, "70000", 1000), (0, 100, "70000", 2000)],
+            aicpu_master_tasks=[mock.Mock(aicpu_task_id=100, stream_id=11, task_id=22, batch_id=0)],
+            master_op_data=[(11, 22, 0, 1)],
+            task_notify_data=[(1, 1, 5, 6, "70000"), (1, 2, 5, 6, "70000")],
+        ):
+            connection = HostToDevice("")
+            connection.add_connect_line(dpu_traces, "dpu")
+
+        starts = {event[TraceViewHeaderConstant.TRACE_HEADER_TS]: event for event in self._get_flow_events(dpu_traces, "s")}
+        self.assertEqual("1-1-70000", starts[1000][TraceViewHeaderConstant.TRACE_HEADER_ID])
+        self.assertEqual("1-2-70000", starts[2000][TraceViewHeaderConstant.TRACE_HEADER_ID])
+
+    def test_add_dpu_hccl_end_points_should_attach_flow_in_op_instance_order(self):
+        """多次执行时终点按候选顺序依次挂到各次执行的 trace 上"""
+        connection = HostToDevice("")
+        connection._dpu_end_index[0] = {
+            (5, 6, 70000): [((1, 1), "1-1-70000"), ((1, 2), "1-2-70000")],
+            (7, 8, 70001): [((1, 1), "1-1-70001")],
+        }
+        traces = [
+            self._make_hccl_task_trace(5000),
+            self._make_hccl_task_trace(5500),
+            self._make_hccl_task_trace(6000, notify_id="70001", stream_id=7, task_id=8),
+        ]
+        connection.add_dpu_hccl_end_points(traces, 0)
+
+        end_ids = [event[TraceViewHeaderConstant.TRACE_HEADER_ID] for event in self._get_flow_events(traces, "f")]
+        self.assertEqual(["1-1-70000", "1-2-70000", "1-1-70001"], end_ids)

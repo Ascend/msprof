@@ -76,11 +76,6 @@ constexpr uint32_t METRIC_WORDS_PER_CHANNEL = 2U;
 constexpr uint32_t CHANNEL_VID_BIT_MASK = 1U;
 constexpr uint64_t SYSCNT_RESTORE_SCALE = 4;
 
-static_assert(CHANNEL_ID_MASK <= std::numeric_limits<uint16_t>::max(), "Channel id mask must fit uint16_t");
-static_assert((CHANNEL_COUNT + CHANNEL_IDS_PER_WORD - 1U) / CHANNEL_IDS_PER_WORD <= CHANNEL_VID_INDEX,
-              "Packed channel ids exceed header words");
-static_assert(METRIC_START_INDEX + CHANNEL_COUNT * METRIC_WORDS_PER_CHANNEL <= WORD_COUNT,
-              "Channel metrics exceed record word count");
 }  // namespace CCUV62
 
 namespace

@@ -36,6 +36,7 @@ namespace Domain
 using namespace Environment;
 using namespace Analysis::Utils;
 using namespace Analysis::Common;
+using namespace Analysis::Application;
 namespace
 {
 // groupName 依据hash进行转换，对于无hash的数据，直接取用hash值（即groupName）进行转换
@@ -159,6 +160,7 @@ bool CommunicationInfoProcessor::Process()
     }
     // 数据中心有数据但本地无对应设备目录时（正常流程不会出现），仍按数据中心数据导出，避免丢数据
     AppendInventoryOnlyData(communicationData, inventory);
+    FillDpuHcclFlowId(communicationData.resTaskData);
     if (!SaveToDataInventory<CommunicationTaskData>(std::move(communicationData.resTaskData),
                                                     TABLE_NAME_COMMUNICATION_TASK_INFO))
     {
@@ -743,5 +745,20 @@ bool CommunicationInfoProcessor::ProcessOneDevice(const std::string& devicePath,
     communicationData.resOpData.insert(communicationData.resOpData.end(), opData.begin(), opData.end());
     return flag;
 }
+
+void CommunicationInfoProcessor::FillDpuHcclFlowId(std::vector<CommunicationTaskData>& taskFormatData)
+{
+    for (auto& task : taskFormatData)
+    {
+        // 连线结尾端：notify id 在约定区间内即设置，是否连得上由 dpu 侧是否设置起点决定
+        if (task.opId < 0 || !ConnectionIdPool::IsDpuNotifyIdInRange(task.notifyId))
+        {
+            continue;
+        }
+        task.flowId = ConnectionIdPool::GetConnectionId(ConnectionCategory::DPU_HCCL, static_cast<uint64_t>(task.opId),
+                                                        task.iterId, task.notifyId);
+    }
+}
+
 }  // namespace Domain
 }  // namespace Analysis

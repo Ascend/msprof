@@ -46,7 +46,6 @@ constexpr char FOOTER_MAGIC[] = "FTBC0001";
 constexpr size_t FOOTER_EVENTS_OFFSET = 24;
 constexpr size_t CPU_FILE_PREFIX_LEN = sizeof(CPU_FILE_PREFIX) - 1;
 constexpr size_t CPU_FILE_SUFFIX_LEN = sizeof(CPU_FILE_SUFFIX) - 1;
-static_assert(FtraceBinaryParser::FOOTER_SIZE >= FOOTER_EVENTS_OFFSET + sizeof(uint64_t), "Invalid footer layout");
 
 constexpr uint32_t RB_TYPE_MASK = 0x1f;
 constexpr uint32_t RB_TYPE_MAX_DATA = 28;

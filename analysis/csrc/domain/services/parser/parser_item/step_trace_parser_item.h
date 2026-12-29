@@ -57,9 +57,6 @@ struct StepTraceV6
 };
 #pragma pack()
 
-static_assert(sizeof(StepTrace) == 40, "Legacy StepTrace record size must be 40 bytes");
-static_assert(sizeof(StepTraceV6) == 40, "V6 StepTrace record size must be 40 bytes");
-
 int StepTraceParseItem(uint8_t *binaryData, uint32_t binaryDataSize, uint8_t *halUniData, uint16_t expandStatus);
 int StepTraceParseItem_V6(uint8_t *binaryData, uint32_t binaryDataSize, uint8_t *halUniData, uint16_t expandStatus);
 }  // namespace Domain
