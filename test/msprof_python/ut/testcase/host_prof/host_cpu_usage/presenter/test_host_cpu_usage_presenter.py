@@ -14,6 +14,7 @@
 # See the Mulan PSL v2 for more details.
 # -------------------------------------------------------------------------
 import unittest
+from io import StringIO
 from unittest import mock
 
 from common_func.info_conf_reader import InfoConfReader
@@ -162,6 +163,45 @@ class TestHostCpuUsagePresenter(unittest.TestCase):
             self.assertEqual(result[0][0], 28)
             self.assertEqual(result[0][1], 10)
             self.assertEqual(result[0][2], 5)
+
+    @staticmethod
+    def _stat_line(pid, comm, tid, utime, stime, cpu_no):
+        values = [str(i) for i in range(3, 40)]
+        values[0] = str(tid)
+        values[10] = str(utime)
+        values[11] = str(stime)
+        values[35] = str(cpu_no)
+        return f"{pid} ({comm}) S " + " ".join(values)
+
+    def test_parse_cpu_usage_with_spaces_in_comm(self):
+        first = "\n".join([
+            "time 1000",
+            "500.00 100.00",
+            self._stat_line(18070, "worker pool", 18070, 100, 20, 0),
+            self._stat_line(18071, "foo)bar", 18071, 10, 5, 1),
+        ])
+        second = "\n".join([
+            "time 2000",
+            "500.10 100.00",
+            self._stat_line(18070, "worker pool", 18070, 105, 23, 0),
+            self._stat_line(18071, "foo)bar", 18071, 12, 7, 1),
+        ])
+        check = HostCpuUsagePresenter(self.result_dir, self.file_name)
+        check.cpu_info = [2, 100]
+        check.cur_model = mock.MagicMock()
+        check._parse_cpu_usage(StringIO(first + "\n" + second + "\n"))
+        self.assertEqual(check.process_usage_info, [
+            ["2000", "50010.00", 18070, 18070, "8", "0", 80.0],
+            ["2000", "50010.00", 18071, 18071, "4", "1", 40.0],
+        ])
+        self.assertEqual(check.cpu_usage_info, [
+            ["1000", "2000", "0", 80.0],
+            ["1000", "2000", "1", 40.0],
+            ["1000", "2000", "Avg", 60.0],
+        ])
+        check.cur_model.insert_cpu_usage_data.assert_called_once_with(check.cpu_usage_info)
+        check.cur_model.insert_process_usage_data.assert_called_once_with(check.process_usage_info)
+
 
 if __name__ == '__main__':
     unittest.main()

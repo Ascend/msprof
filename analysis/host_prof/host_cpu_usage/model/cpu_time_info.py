@@ -21,7 +21,11 @@ class CpuTimeInfo:
     """
 
     def __init__(self: any, line_info: str) -> None:
-        fields = line_info.split()
+        # The comm field in /proc/<pid>/stat can contain spaces and closing parentheses.
+        pid_comm, sep, stat_fields = line_info.rpartition(")")
+        if not sep:
+            raise ValueError("invalid /proc/<pid>/stat line: missing closing parenthesis in comm")
+        fields = pid_comm.split(maxsplit=1) + stat_fields.split()
         self._pid = int(fields[0])
         self._tid = int(fields[3])
         self._utime = int(fields[13])

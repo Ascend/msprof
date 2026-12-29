@@ -20,11 +20,19 @@ from host_prof.host_cpu_usage.model.cpu_time_info import CpuTimeInfo
 
 class TestCpuTimeInfo(unittest.TestCase):
 
-    line_info = "0 a b 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 " \
-                "25 26 27 28 29 30 31 32 33 34 35 36 37 38 39"
+    @staticmethod
+    def _stat_line(comm="a b"):
+        fields = " ".join(str(i) for i in range(3, 40))
+        return f"0 ({comm}) S {fields}"
+
+    def test_comm_with_spaces_keeps_stat_fields_aligned(self):
+        for comm in ("(worker pool)", "(worker) pool)", "foo)bar"):
+            with self.subTest(comm=comm):
+                info = CpuTimeInfo(self._stat_line(comm))
+                self.assertEqual((info.pid, info.tid, info.utime, info.stime, info.cpu_no), (0, 3, 13, 14, 38))
 
     def test_pid(self):
-        check = CpuTimeInfo(self.line_info)
+        check = CpuTimeInfo(self._stat_line())
         result_pid = check.pid
         result_tid = check.tid
         result_utime = check.utime
@@ -35,6 +43,16 @@ class TestCpuTimeInfo(unittest.TestCase):
         self.assertEqual(result_utime, 13)
         self.assertEqual(result_stime, 14)
         self.assertEqual(result_cpu_no, 38)
+
+    def test_missing_closing_parenthesis_raises_value_error(self):
+        for line in (
+            "0 worker pool S 3 4 5",
+            "0 a b " + " ".join(str(i) for i in range(3, 40)),
+            self._stat_line().replace(")", ""),
+        ):
+            with self.subTest(line=line):
+                with self.assertRaises(ValueError):
+                    CpuTimeInfo(line)
 
 
 if __name__ == '__main__':
