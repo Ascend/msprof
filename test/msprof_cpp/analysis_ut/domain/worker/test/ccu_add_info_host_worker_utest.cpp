@@ -28,6 +28,7 @@
 #include "analysis/csrc/domain/services/host_worker/host_trace_worker.h"
 #include "analysis/csrc/infrastructure/db/include/db_runner.h"
 #include "analysis/csrc/infrastructure/utils/file.h"
+#include "analysis/csrc/infrastructure/utils/prof_struct.h"
 
 using namespace Analysis::Domain;
 using namespace Analysis::Infra;
@@ -52,6 +53,8 @@ void WriteLittleEndian(std::array<uint8_t, RECORD_SIZE>& data, std::size_t offse
 bool WriteTaskRecord()
 {
     std::array<uint8_t, RECORD_SIZE> data{};
+    WriteLittleEndian<uint16_t>(data, 0, MSPROF_DATA_HEAD_MAGIC_NUM);
+    WriteLittleEndian<uint32_t>(data, 12, 48);
     data[24] = 1;
     data[25] = 2;
     WriteLittleEndian<uint64_t>(data, 32, 100);
@@ -107,17 +110,17 @@ TEST_F(CCUAddInfoHostWorkerUTest, TestRunShouldParseAndDumpCcuAddInfo)
     EXPECT_EQ(uint32_t{9}, std::get<10>(rows[0]));
 }
 
-TEST_F(CCUAddInfoHostWorkerUTest, TestRetryWithoutMarkerShouldFailWithoutDuplicatingCommittedRows)
+TEST_F(CCUAddInfoHostWorkerUTest, TestRetryShouldRebuildMissingTableAndIgnoreLegacyMarker)
 {
     ASSERT_TRUE(WriteTaskRecord());
     ASSERT_TRUE(HostTraceWorker(HOST_PATH).Run());
-    ASSERT_TRUE(HostTraceWorker(HOST_PATH).Run());
     const auto marker = File::PathJoin({DATA_PATH, "unaging.additional.ccu_task_info.slice_0.complete"});
-    ASSERT_TRUE(File::Exist(marker));
-    ASSERT_TRUE(File::DeleteFile(marker));
-    // Existing rows without a completion marker require a full clean before reimport.
+    ASSERT_FALSE(File::Exist(marker));
+    ASSERT_TRUE(File::DeleteFile(DB_PATH));
+    ASSERT_TRUE(std::ofstream(marker).good());
+    ASSERT_TRUE(HostTraceWorker(HOST_PATH).Run());
     EXPECT_FALSE(HostTraceWorker(HOST_PATH).Run());
-    EXPECT_FALSE(File::Exist(marker));
+    EXPECT_TRUE(File::Exist(marker));
     DBRunner runner(DB_PATH);
     std::vector<std::tuple<uint64_t>> rows;
     ASSERT_TRUE(runner.QueryData("SELECT COUNT(*) FROM CCUTaskInfo", rows));
@@ -125,11 +128,18 @@ TEST_F(CCUAddInfoHostWorkerUTest, TestRetryWithoutMarkerShouldFailWithoutDuplica
     EXPECT_EQ(1U, std::get<0>(rows[0]));
 }
 
-TEST_F(CCUAddInfoHostWorkerUTest, TestParseFailureShouldNotChangeWorkerResult)
+TEST_F(CCUAddInfoHostWorkerUTest, MissingCcuSourcesShouldSkipDumpWithoutFailingWorker)
 {
-    const auto file = File::PathJoin({DATA_PATH, "unaging.additional.ccu_task_info.slice_0"});
-    std::ofstream(file, std::ios::binary).close();
     EXPECT_TRUE(HostTraceWorker(HOST_PATH).Run());
+    EXPECT_FALSE(File::Exist(DB_PATH));
+}
+
+TEST_F(CCUAddInfoHostWorkerUTest, FailedWaitSourceShouldFailWorkerWithoutSavingValidTasks)
+{
+    ASSERT_TRUE(WriteTaskRecord());
+    const auto file = File::PathJoin({DATA_PATH, "unaging.additional.ccu_wait_signal_info.slice_0"});
+    std::ofstream(file, std::ios::binary).close();
+    EXPECT_FALSE(HostTraceWorker(HOST_PATH).Run());
     EXPECT_FALSE(File::Exist(DB_PATH));
     EXPECT_FALSE(File::Exist(file + ".complete"));
 }
@@ -170,8 +180,10 @@ TEST_F(CCUAddInfoHostWorkerUTest, TestFailedLookupShouldClearPreviousBatch)
     ASSERT_EQ(1U, grouper.GetDumpWarehouse().ccuInfoData.size());
     const auto file = File::PathJoin({DATA_PATH, "unaging.additional.ccu_task_info.slice_0"});
     std::ofstream(file, std::ios::binary | std::ios::trunc).close();
-    EXPECT_TRUE(grouper.Group());
-    EXPECT_TRUE(grouper.GetDumpWarehouse().ccuInfoData.empty());
+    ASSERT_TRUE(grouper.Group());
+    const auto& batches = grouper.GetDumpWarehouse().ccuInfoData;
+    ASSERT_EQ(1U, batches.size());
+    EXPECT_EQ(nullptr, batches.front());
     EXPECT_FALSE(File::Exist(DB_PATH));
     EXPECT_FALSE(File::Exist(file + ".complete"));
 }

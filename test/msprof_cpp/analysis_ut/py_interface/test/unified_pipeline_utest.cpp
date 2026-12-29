@@ -43,6 +43,7 @@
 #include "analysis/csrc/domain/services/environment/context.h"
 #include "analysis/csrc/domain/services/host_worker/kernel_parser_worker.h"
 #include "analysis/csrc/domain/valueobject/include/task_id.h"
+#include "analysis/csrc/infrastructure/db/include/database.h"
 #include "analysis/csrc/infrastructure/db/include/db_runner.h"
 #include "analysis/csrc/infrastructure/dfx/log.h"
 #include "analysis/csrc/infrastructure/process/include/process_control.h"
@@ -141,6 +142,12 @@ TEST_F(UnifiedPipelinePlanUTest, OnlyHostDataConsumersWaitForHostInPipelineAndLe
         ASSERT_TRUE(legacyExport ? builder.Build(root, {ExportMode::DB}, "", graph) : builder.Build(Request(3), graph));
         const auto& keys = builder.GetRuntimeNodeKeys();
         const auto host = keys.at({TopoNodeStage::HOST_PROCESSING, "HostC", "host"});
+        for (const auto& name : {"LoadStreamExpandSpec", "LoadHostGlobalData"})
+        {
+            const auto key = keys.at({TopoNodeStage::HOST_PROCESSING, name, "host"});
+            const auto& dependencies = graph.at(key).processDependence;
+            EXPECT_NE(std::find(dependencies.begin(), dependencies.end(), host), dependencies.end()) << name;
+        }
         for (const auto& scope : {"device_0", "device_1"})
         {
             for (const auto& name : {"Device.Init", "NpuMemParser", "NpuModuleMemParser", "DeviceTaskProcess"})
@@ -149,17 +156,18 @@ TEST_F(UnifiedPipelinePlanUTest, OnlyHostDataConsumersWaitForHostInPipelineAndLe
                 const auto& dependencies = graph.at(key).processDependence;
                 EXPECT_EQ(std::find(dependencies.begin(), dependencies.end(), host), dependencies.end()) << name;
             }
-            for (const auto& name : {"LoadStreamExpandSpec", "LoadHostData", "CcuMissionParser"})
-            {
-                const auto entry = keys.find({TopoNodeStage::DEVICE_PROCESSING, name, scope});
-                if (entry == keys.end()) { continue; }  // CCU is chip-specific.
-                const auto& dependencies = graph.at(entry->second).processDependence;
-                EXPECT_NE(std::find(dependencies.begin(), dependencies.end(), host), dependencies.end()) << name;
-            }
             const auto load = keys.at({TopoNodeStage::DEVICE_PROCESSING, "LoadHostData", scope});
+            if (std::string(scope) == "device_0")
+            {
+                const auto mission = keys.at({TopoNodeStage::DEVICE_PROCESSING, "CcuMissionParser", scope});
+                const auto& inputs = graph.at(mission).processDependence;
+                EXPECT_NE(std::find(inputs.begin(), inputs.end(), host), inputs.end());
+                EXPECT_EQ(std::find(inputs.begin(), inputs.end(), load), inputs.end());
+            }
             const auto model = keys.at({TopoNodeStage::DEVICE_PROCESSING,
                                        std::string(scope) == "device_0" ? "LogModelingV6" : "LogModeling", scope});
             const auto& dependencies = graph.at(load).processDependence;
+            EXPECT_NE(std::find(dependencies.begin(), dependencies.end(), host), dependencies.end());
             EXPECT_NE(std::find(dependencies.begin(), dependencies.end(), model), dependencies.end());
             const auto taskInit = keys.at({TopoNodeStage::DEVICE_PROCESSING, "DeviceTaskProcess", scope});
             EXPECT_NE(std::find(dependencies.begin(), dependencies.end(), taskInit), dependencies.end());
@@ -297,6 +305,32 @@ TEST_F(UnifiedPipelinePlanUTest, IndependentDeviceParsersRunWhileHostIsStillRunn
     EXPECT_TRUE(executor.ExecuteProcess());
     EXPECT_EQ(independentParsers, 2U);
     EXPECT_EQ(hostReaders, 6U);
+}
+
+TEST_F(UnifiedPipelinePlanUTest, UnrelatedHostDataFailureDoesNotBlockCcuPersistence)
+{
+    FileWriter(root + "/device_0/info.json").WriteText(nlohmann::json{{"platform_version", CHIP_V6_1_0}}.dump());
+    RuntimeProcessCollection graph;
+    TopoGraphBuilder builder;
+    ASSERT_TRUE(builder.Build(Request(3), graph));
+    const auto& keys = builder.GetRuntimeNodeKeys();
+    const auto load = keys.at({TopoNodeStage::DEVICE_PROCESSING, "LoadHostData", "device_0"});
+    for (auto& entry : graph)
+    {
+        const bool ok = entry.first != load;
+        entry.second.creator = [ok]() -> std::unique_ptr<Process>
+        {
+            return std::unique_ptr<Process>(new TopoCallbackProcess([ok]() { return ok; }));
+        };
+    }
+    ProcessControl executor(graph);
+    executor.ExecuteProcess();
+    const auto results = executor.GetRuntimeResults();
+    EXPECT_EQ(results.at(load).state, RuntimeProcessState::FAILED);
+    const auto mission = keys.at({TopoNodeStage::DEVICE_PROCESSING, "CcuMissionParser", "device_0"});
+    const auto persist = keys.at({TopoNodeStage::DEVICE_PERSISTENCE, "CcuPersistence", "device_0"});
+    EXPECT_EQ(results.at(mission).state, RuntimeProcessState::SUCCEEDED);
+    EXPECT_EQ(results.at(persist).state, RuntimeProcessState::SUCCEEDED);
 }
 
 TEST_F(UnifiedPipelinePlanUTest, HostFailureBlocksItsReadersButIndependentDevicesFinishAndReleaseSlots)
@@ -801,6 +835,95 @@ TEST_F(UnifiedPipelinePlanUTest, DatabaseSelectionFollowsReportsJsonInsteadOfDef
     EXPECT_FALSE(File::Exist(root + "/device_0/sqlite"));
 }
 
+TEST_F(UnifiedPipelinePlanUTest, CcuReportsShareMissionProcessorAndSelectAssemblersIndependently)
+{
+    const auto info = nlohmann::json{{"platform_version", CHIP_V6_1_0}}.dump();
+    for (const auto& scope : {"device_0", "device_1"})
+    {
+        FileWriter(root + "/" + scope + "/info.json").WriteText(info);
+    }
+    auto request = Request(0x1B);
+    request.reportsJson = root + "/reports.json";
+    for (const auto& selected : {std::make_pair(true, false), std::make_pair(false, true), std::make_pair(true, true)})
+    {
+        const nlohmann::json reports = {{"json_process", {{"ccu", selected.first}}},
+                                        {"csv_process", {{"ccu_mission", selected.second}}}};
+        FileWriter(request.reportsJson).WriteText(reports.dump());
+        RuntimeProcessCollection graph;
+        TopoGraphBuilder builder;
+        ASSERT_TRUE(builder.Build(request, graph));
+        const auto& keys = builder.GetRuntimeNodeKeys();
+        EXPECT_EQ(keys.count({TopoNodeStage::DATA_PROCESSING, "CCU_MISSION", "export"}), 1U);
+        EXPECT_EQ(keys.count({TopoNodeStage::TIMELINE_EXPORT, "CCU", "export"}), selected.first ? 1U : 0U);
+        EXPECT_EQ(keys.count({TopoNodeStage::SUMMARY_GENERATION, "CCU_MISSION", "export"}), selected.second ? 1U : 0U);
+        EXPECT_EQ(keys.count({TopoNodeStage::SUMMARY_GENERATION, "CCU_CHANNEL", "export"}), 0U);
+        for (const auto& scope : {"device_0", "device_1"})
+        {
+            EXPECT_EQ(keys.count({TopoNodeStage::DEVICE_PERSISTENCE, "CcuPersistence", scope}), 1U);
+        }
+    }
+}
+
+TEST_F(UnifiedPipelinePlanUTest, ExportManagerWritesCcuTimelineAndBothCsvReportsFromV61Databases)
+{
+    const nlohmann::json info = {{"platform_version", std::to_string(CHIP_V6_1_0)}, {"pid", "42"},
+                                 {"startCollectionTimeBegin", "0"}, {"startClockMonotonicRaw", "0"},
+                                 {"hostMonotonic", "0"}, {"devCntvct", "0"}, {"hostCntvct", "0"},
+                                 {"CPU", {{{"Frequency", "1000"}}}}, {"DeviceInfo", {{{"hwts_frequency", "1000"}}}}};
+    MOCKER_CPP(&Domain::Environment::Context::Load).stubs().will(returnValue(true));
+    MOCKER_CPP(&Domain::Environment::Context::GetInfoByDeviceId).stubs().will(returnValue(info));
+    for (const auto& scope : {"device_0", "device_1"})
+    {
+        const auto sqlite = File::PathJoin({root, scope, "sqlite"});
+        ASSERT_TRUE(File::CreateDir(sqlite));
+        DBRunner device(File::PathJoin({sqlite, DB_NAME_CCU}));
+        ASSERT_TRUE(device.CreateTable(TABLE_NAME_CCU_MISSION, CCUDB().GetTableCols(TABLE_NAME_CCU_MISSION)));
+        ASSERT_TRUE(device.CreateTable(TABLE_NAME_CCU_CHANNEL, CCUDB().GetTableCols(TABLE_NAME_CCU_CHANNEL)));
+        ASSERT_TRUE(device.UpdateData("INSERT INTO OriginMission VALUES(1, 10, 100, 1234, 2456, 200, 2500, 5, 8000)"));
+        ASSERT_TRUE(device.UpdateData("INSERT INTO OriginChannel VALUES(4, 1500, 4000, 1000, 3000)"));
+    }
+    ASSERT_TRUE(File::CreateDir(root + "/host/sqlite"));
+    DBRunner host(root + "/host/sqlite/" + DB_NAME_CCU_ADD_INFO);
+    ASSERT_TRUE(host.CreateTable(TABLE_NAME_CCU_WAIT_SIGNAL, CCUInfoDB().GetTableCols(TABLE_NAME_CCU_WAIT_SIGNAL)));
+    ASSERT_TRUE(host.UpdateData("INSERT INTO CCUWaitSignalInfo (stream_id, task_id, instr_id, die_id, mask, "
+                                "channel_id, remote_rank_id) VALUES(1,10,200,0,255,3,17),(1,10,200,0,255,4,0)"));
+    const auto reports = root + "/reports.json";
+    FileWriter(reports).WriteText(
+        R"({"json_process":{"ccu":true},"csv_process":{"ccu_mission":true,"ccu_channel":true}})");
+    ASSERT_TRUE(ExportManager(root, reports).Run({ExportMode::TIMELINE, ExportMode::SUMMARY}));
+    const auto output = root + "/mindstudio_profiler_output";
+    const auto traces = File::GetOriginData(output, {MSPROF_JSON_FILE}, {});
+    ASSERT_EQ(1U, traces.size());
+    nlohmann::json events;
+    ASSERT_EQ(ANALYSIS_OK, FileReader(traces.front()).ReadJson(events));
+    ASSERT_TRUE(events.is_array());
+    size_t waits = 0;
+    for (const auto& event : events)
+    {
+        if (event.contains("args") && event.at("args").contains("Notify Instruction ID"))
+        {
+            ++waits;
+            EXPECT_EQ(200U, event.at("args").at("Notify Instruction ID"));
+            EXPECT_EQ("17,0", event.at("args").at("Notify Rank ID"));
+        }
+    }
+    EXPECT_EQ(2U, waits);
+    const std::map<std::string, std::string> expected = {
+        {"ccu_mission", ",1,10,100,1.234\t,1.222\t,200,\"17,0\",5.5\t"},
+        {"ccu_channel", ",4,1.500\t,4096.0,1024.0,1365.333"}};
+    for (const auto& report : expected)
+    {
+        const auto files = File::GetOriginData(output, {report.first}, {});
+        ASSERT_EQ(1U, files.size());
+        std::vector<std::string> lines;
+        ASSERT_EQ(ANALYSIS_OK, FileReader(files.front()).ReadText(lines));
+        ASSERT_EQ(3U, lines.size());
+        std::sort(lines.begin() + 1, lines.end());
+        EXPECT_EQ("0" + report.second, lines[1]);
+        EXPECT_EQ("1" + report.second, lines[2]);
+    }
+}
+
 TEST_F(UnifiedPipelinePlanUTest, SummaryWithoutReportsIncludesDevicePersistenceWithoutAddingDatabase)
 {
     TopoBuildContext context;
@@ -810,7 +933,10 @@ TEST_F(UnifiedPipelinePlanUTest, SummaryWithoutReportsIncludesDevicePersistenceW
     TopoGraphBuilder builder;
     ASSERT_TRUE(Build(Request(0x13), context, definitions, roots, graph, builder));
     EXPECT_TRUE(context.dbPath.empty());
-    for (const auto& node : builder.GetRuntimeNodeKeys())
+    const auto& keys = builder.GetRuntimeNodeKeys();
+    EXPECT_EQ(keys.count({TopoNodeStage::SUMMARY_GENERATION, "CCU_MISSION", "export"}), 1U);
+    EXPECT_EQ(keys.count({TopoNodeStage::SUMMARY_GENERATION, "CCU_CHANNEL", "export"}), 1U);
+    for (const auto& node : keys)
     {
         EXPECT_NE(node.first.stage, TopoNodeStage::DATABASE_PERSISTENCE);
     }

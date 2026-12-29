@@ -19,8 +19,8 @@
 #include "analysis/csrc/domain/data_process/ai_task/ccu_mission_processor.h"
 
 #include <algorithm>
+#include <iterator>
 #include <map>
-#include <set>
 #include <string>
 #include <tuple>
 #include <unordered_map>
@@ -46,40 +46,6 @@ using namespace Analysis::Common;
 
 namespace
 {
-struct CCUMissionInfo
-{
-    uint64_t startTime = 0;
-    uint64_t endTime = 0;
-    uint32_t taskId = UINT32_MAX;
-    uint32_t streamId = UINT32_MAX;
-    uint16_t lpInstrId = UINT16_MAX;
-    uint16_t setCkeBitInstrId = UINT16_MAX;
-    std::string timeType;
-};
-
-struct CCUWaitSignalInfo
-{
-    uint32_t taskId = UINT32_MAX;
-    uint32_t remoteRankId = UINT32_MAX;
-    uint32_t mask = UINT32_MAX;
-    uint32_t streamId = UINT32_MAX;
-    uint16_t instrId = UINT16_MAX;
-    uint16_t channelId = UINT16_MAX;
-    uint16_t dieId = UINT16_MAX;
-};
-
-struct CCUGroupInfo
-{
-    uint64_t dataSize = UINT64_MAX;
-    uint32_t taskId = UINT32_MAX;
-    uint32_t streamId = UINT32_MAX;
-    uint16_t instrId = UINT16_MAX;
-    uint16_t dieId = UINT16_MAX;
-    std::string reduceOpType;
-    std::string inputDataType;
-    std::string outputDataType;
-};
-
 struct CCUChannelInfo
 {
     uint64_t timestamp = UINT64_MAX;
@@ -107,7 +73,7 @@ std::string MakeCCUKey(uint64_t streamId, uint64_t taskId, uint64_t instrId)
     return std::to_string(streamId) + "_" + std::to_string(taskId) + "_" + std::to_string(instrId);
 }
 
-CCUDelayChannel GetMaxDelayChannel(const std::vector<CCUWaitSignalInfo> &hostData, uint64_t endSyscnt,
+CCUDelayChannel GetMaxDelayChannel(const std::vector<CcuWaitSignalRow> &hostData, uint64_t endSyscnt,
                                    const CCUChannelIndex &channelIndex)
 {
     if (channelIndex.empty())
@@ -193,128 +159,25 @@ CCUChannelIndex BuildChannelIndex(const std::vector<CCUChannelInfo> &channelInfo
     return channelIndex;
 }
 
-void ConvertMissionData(const std::vector<CcuMissionRow> &oriData, std::vector<CCUMissionInfo> &missionData)
-{
-    if (!Reserve(missionData, oriData.size()))
-    {
-        ERROR("Reserve ccu mission data failed.");
-        return;
-    }
-    for (const auto &row : oriData)
-    {
-        CCUMissionInfo oneData;
-        oneData.streamId = row.streamId;
-        oneData.taskId = row.taskId;
-        oneData.lpInstrId = row.lpInstrId;
-        oneData.setCkeBitInstrId = row.setckeBitInstrId;
-        oneData.startTime = row.startTime;
-        oneData.endTime = row.endTime;
-        oneData.timeType = row.timeType;
-        missionData.push_back(oneData);
-    }
-}
-
-void ConvertWaitSignalData(const std::vector<CcuWaitSignalRow> &oriData, std::vector<CCUWaitSignalInfo> &waitSignalData)
-{
-    if (!Reserve(waitSignalData, oriData.size()))
-    {
-        ERROR("Reserve ccu wait signal data failed.");
-        return;
-    }
-    for (const auto &row : oriData)
-    {
-        CCUWaitSignalInfo oneData;
-        oneData.streamId = row.streamId;
-        oneData.taskId = row.taskId;
-        oneData.instrId = row.instrId;
-        oneData.dieId = row.dieId;
-        oneData.mask = row.mask;
-        oneData.channelId = row.channelId;
-        oneData.remoteRankId = row.remoteRankId;
-        waitSignalData.push_back(oneData);
-    }
-}
-
-void ConvertGroupData(const std::vector<CcuGroupInfoRow> &oriData, std::vector<CCUGroupInfo> &groupData)
-{
-    if (!Reserve(groupData, oriData.size()))
-    {
-        ERROR("Reserve ccu group data failed.");
-        return;
-    }
-    for (const auto &row : oriData)
-    {
-        CCUGroupInfo oneData;
-        oneData.streamId = row.streamId;
-        oneData.taskId = row.taskId;
-        oneData.instrId = row.instrId;
-        oneData.dieId = row.dieId;
-        oneData.reduceOpType = row.reduceOpType;
-        oneData.inputDataType = row.inputDataType;
-        oneData.outputDataType = row.outputDataType;
-        oneData.dataSize = row.dataSize;
-        groupData.push_back(oneData);
-    }
-}
-
-void ConvertChannelData(const std::vector<CcuChannelRow> &oriData, std::vector<CCUChannelInfo> &channelData)
+bool ConvertChannelData(const std::vector<CcuChannelRow> &oriData, std::vector<CCUChannelInfo> &channelData)
 {
     if (!Reserve(channelData, oriData.size()))
     {
         ERROR("Reserve ccu channel data failed.");
-        return;
+        return false;
     }
     for (const auto &row : oriData)
     {
-        // 读库 SQL 只取 avg_bw 作为平均时延，max_bw/min_bw 不参与计算。
         CCUChannelInfo oneData;
         oneData.channelId = row.channelId;
         oneData.timestamp = row.timestamp;
         oneData.avgDelay = row.avgBw;
         channelData.push_back(oneData);
     }
+    return true;
 }
 
-// 下面两个函数只在回退读中间库时使用：SQL 结果 tuple -> 数据中心交接结构体，保证两条路径
-// 进入同一个 FormatTimelineData。
-std::vector<CcuMissionRow> ToMissionSamples(const OriCCUMissionData &oriData)
-{
-    std::vector<CcuMissionRow> samples;
-    if (!Reserve(samples, oriData.size()))
-    {
-        ERROR("Reserve ccu mission samples failed.");
-        return samples;
-    }
-    // 列序：stream_id, task_id, lp_instr_id, setckebit_instr_id, start_time, end_time, time_type
-    for (const auto &row : oriData)
-    {
-        CcuMissionRow sample;
-        std::tie(sample.streamId, sample.taskId, sample.lpInstrId, sample.setckeBitInstrId, sample.startTime,
-                 sample.endTime, sample.timeType) = row;
-        samples.push_back(sample);
-    }
-    return samples;
-}
-
-std::vector<CcuChannelRow> ToChannelSamples(const OriCCUChannelData &oriData)
-{
-    std::vector<CcuChannelRow> samples;
-    if (!Reserve(samples, oriData.size()))
-    {
-        ERROR("Reserve ccu channel samples failed.");
-        return samples;
-    }
-    // 列序：channel_id, timestamp, max_bw, min_bw, avg_bw
-    for (const auto &row : oriData)
-    {
-        CcuChannelRow sample;
-        std::tie(sample.channelId, sample.timestamp, sample.maxBw, sample.minBw, sample.avgBw) = row;
-        samples.push_back(sample);
-    }
-    return samples;
-}
-
-void SetGroupArgs(CCUInstructionArgs &args, const CCUGroupInfo &hostData, double durationNs)
+void SetGroupArgs(CCUInstructionArgs &args, const CcuGroupInfoRow &hostData, double durationNs)
 {
     args.hasDieId = true;
     args.dieId = hostData.dieId;
@@ -335,7 +198,7 @@ void SetGroupArgs(CCUInstructionArgs &args, const CCUGroupInfo &hostData, double
     }
 }
 
-void SetWaitArgs(CCUInstructionArgs &args, const std::vector<CCUWaitSignalInfo> &hostRows, uint64_t endSyscnt,
+void SetWaitArgs(CCUInstructionArgs &args, const std::vector<CcuWaitSignalRow> &hostRows, uint64_t endSyscnt,
                  const CCUChannelIndex &channelIndex)
 {
     const auto &hostData = hostRows.front();
@@ -352,106 +215,23 @@ void SetWaitArgs(CCUInstructionArgs &args, const std::vector<CCUWaitSignalInfo> 
     }
 }
 
-void FormatLoopTimelineData(const std::vector<CCUMissionInfo> &loopData, const std::vector<CCUGroupInfo> &groupData,
-                            std::vector<CCUMissionTimelineData> &result, uint16_t deviceId,
-                            const Utils::SyscntConversionParams &params, const Utils::ProfTimeRecord &record)
-{
-    if (loopData.empty())
-    {
-        return;
-    }
-    std::unordered_map<std::string, CCUMissionInfo> groupedLoopData;
-    std::unordered_map<std::string, std::vector<CCUGroupInfo>> groupedGroupData;
-    for (const auto &item : loopData)
-    {
-        auto key = MakeCCUKey(item.streamId, item.taskId, item.lpInstrId);
-        groupedLoopData[key] = item;
-    }
-    for (const auto &item : groupData)
-    {
-        auto key = MakeCCUKey(item.streamId, item.taskId, item.instrId);
-        groupedGroupData[key].push_back(item);
-    }
-    for (const auto &item : groupedLoopData)
-    {
-        const auto &data = item.second;
-        CCUMissionTimelineData traceData;
-        traceData.deviceId = deviceId;
-        traceData.timeType = data.timeType;
-        traceData.streamId = data.streamId;
-        traceData.taskId = data.taskId;
-        traceData.instructionId = data.lpInstrId;
-        HPFloat start = GetTimeFromSyscnt(data.startTime, params);
-        traceData.timestamp = GetLocalTime(start, record).Uint64();
-        traceData.duration =
-            data.endTime > data.startTime ? GetDurTimeFromSyscnt(data.endTime - data.startTime, params).Double() : 0.0;
-        auto hostDataIter = groupedGroupData.find(item.first);
-        if (hostDataIter != groupedGroupData.end() && !hostDataIter->second.empty())
-        {
-            SetGroupArgs(traceData, hostDataIter->second.front(), traceData.duration);
-        }
-        result.push_back(traceData);
-    }
-}
+using MissionIndex = std::unordered_map<std::string, const CcuMissionRow *>;
 
-void FormatWaitTimelineData(const std::vector<CCUMissionInfo> &waitData,
-                            const std::vector<CCUWaitSignalInfo> &waitSignalData,
-                            const std::vector<CCUChannelInfo> &channelInfo, std::vector<CCUMissionTimelineData> &result,
-                            uint16_t deviceId, const Utils::SyscntConversionParams &params,
-                            const Utils::ProfTimeRecord &record)
+CCUMissionTimelineData MakeMissionEvent(const CcuMissionRow &row, const CCUTimeContext &context)
 {
-    if (waitData.empty())
-    {
-        return;
-    }
-    std::unordered_map<std::string, std::vector<CCUMissionInfo>> groupedWaitData;
-    std::unordered_map<std::string, std::vector<CCUWaitSignalInfo>> groupedWaitSignalData;
-    auto channelIndex = BuildChannelIndex(channelInfo);
-    for (const auto &item : waitData)
-    {
-        auto key = MakeCCUKey(item.streamId, item.taskId, item.setCkeBitInstrId);
-        groupedWaitData[key].push_back(item);
-    }
-    for (const auto &item : waitSignalData)
-    {
-        auto key = MakeCCUKey(item.streamId, item.taskId, item.instrId);
-        groupedWaitSignalData[key].push_back(item);
-    }
-    for (const auto &item : groupedWaitData)
-    {
-        const auto &dataList = item.second;
-        auto latestDataIter = std::max_element(dataList.begin(), dataList.end(),
-                                               [](const CCUMissionInfo &left, const CCUMissionInfo &right)
-                                               { return left.endTime < right.endTime; });
-        if (latestDataIter == dataList.end())
-        {
-            continue;
-        }
-        const auto &data = *latestDataIter;
-        CCUMissionTimelineData traceData;
-        traceData.deviceId = deviceId;
-        traceData.timeType = data.timeType;
-        traceData.streamId = data.streamId;
-        traceData.taskId = data.taskId;
-        traceData.instructionId = data.setCkeBitInstrId;
-        HPFloat start = GetTimeFromSyscnt(data.startTime, params);
-        traceData.timestamp = GetLocalTime(start, record).Uint64();
-        traceData.duration =
-            data.endTime > data.startTime ? GetDurTimeFromSyscnt(data.endTime - data.startTime, params).Double() : 0.0;
-        auto hostDataIter = groupedWaitSignalData.find(item.first);
-        if (hostDataIter != groupedWaitSignalData.end() && !hostDataIter->second.empty())
-        {
-            SetWaitArgs(traceData, hostDataIter->second, data.endTime, channelIndex);
-            for (const auto &row : hostDataIter->second)
-            {
-                if (row.remoteRankId != UINT32_MAX)
-                {
-                    traceData.notifyRankIds.push_back(row.remoteRankId);
-                }
-            }
-        }
-        result.push_back(std::move(traceData));
-    }
+    const bool isWait = row.setckeBitStartTime != 0;
+    const auto start = isWait ? row.setckeBitStartTime : row.lpStartTime;
+    const auto end = isWait ? row.relEndTime : row.lpEndTime;
+    CCUMissionTimelineData event;
+    event.deviceId = context.deviceId;
+    event.timeType = isWait ? CCU_TIME_TYPE_WAIT : CCU_TIME_TYPE_LOOP_GROUP;
+    event.streamId = row.streamId;
+    event.taskId = row.taskId;
+    event.instructionId = isWait ? row.setckeBitInstrId : row.lpInstrId;
+    auto timestamp = GetTimeFromSyscnt(start, context.params);
+    event.timestamp = GetLocalTime(timestamp, context.record).Uint64();
+    event.duration = end > start ? GetDurTimeFromSyscnt(end - start, context.params).Double() : 0.0;
+    return event;
 }
 
 using SetCKBRows = std::vector<const OriCCUSetCKBV62Row *>;
@@ -486,8 +266,8 @@ bool ResolveSetCKBInterval(const SetCKBRows &records, uint64_t &startSyscnt, con
 }
 
 using CCUInstructionKey = std::tuple<uint32_t, uint16_t, uint16_t>;
-using CCUGroupsByInstruction = std::map<CCUInstructionKey, std::vector<CCUGroupInfo>>;
-using CCUWaitsByInstruction = std::map<CCUInstructionKey, std::vector<CCUWaitSignalInfo>>;
+using CCUGroupsByInstruction = std::map<CCUInstructionKey, std::vector<CcuGroupInfoRow>>;
+using CCUWaitsByInstruction = std::map<CCUInstructionKey, std::vector<CcuWaitSignalRow>>;
 using CCUChannelIndices = std::unordered_map<uint16_t, CCUChannelIndex>;
 
 CCUChannelIndices BuildV62ChannelIndices(const OriCCUChannelV62Data &rows)
@@ -520,7 +300,7 @@ void ApplyV62GroupArgs(CCUV62TimelineData &event, const CCUGroupsByInstruction &
     const auto metadata =
         std::tie(first.dieId, first.dataSize, first.reduceOpType, first.inputDataType, first.outputDataType);
     if (std::all_of(it->second.begin(), it->second.end(),
-                    [&metadata](const CCUGroupInfo &row) {
+                    [&metadata](const CcuGroupInfoRow &row) {
                         return std::tie(row.dieId, row.dataSize, row.reduceOpType, row.inputDataType,
                                         row.outputDataType) == metadata;
                     }))
@@ -537,7 +317,7 @@ void ApplyV62WaitArgs(CCUV62TimelineData &event, const CCUWaitsByInstruction &wa
         return;
     }
     const auto &first = it->second.front();
-    if (std::any_of(it->second.begin(), it->second.end(), [&first](const CCUWaitSignalInfo &row)
+    if (std::any_of(it->second.begin(), it->second.end(), [&first](const CcuWaitSignalRow &row)
                     { return row.dieId != first.dieId || row.mask != first.mask; }))
     {
         return;
@@ -549,189 +329,205 @@ void ApplyV62WaitArgs(CCUV62TimelineData &event, const CCUWaitsByInstruction &wa
 
 }  // namespace
 
+struct CCUMissionProcessor::HostData
+{
+    struct Wait
+    {
+        std::vector<CcuWaitSignalRow> signals;
+        std::vector<uint32_t> ranks;
+        std::string rankText;
+    };
+    bool loaded = false;
+    std::unordered_map<std::string, Wait> waits;
+    std::unordered_map<std::string, CcuGroupInfoRow> groups;
+};
+
 CCUMissionProcessor::CCUMissionProcessor(const std::string &profPath) : CCUDataProcessor(profPath) {}
 
-bool CCUMissionProcessor::Process()
-{
-    DataInventory &dataInventory = DataInventory::GetInstance();
-
-    auto deviceList = Utils::File::GetFilesWithPrefix(profPath_, DEVICE_PREFIX);
-    std::vector<CcuWaitSignalRow> waitSignalData;
-    std::vector<CcuGroupInfoRow> groupData;
-    bool flag = LoadHostAddInfo(waitSignalData, groupData);
-    std::vector<CCUMissionTimelineData> result;
-    // 数据中心已有 CCU 设备侧数据时一次性取出全部设备（不再按 deviceId 逐个查中间库），
-    // 逐设备只做时间对齐与格式化；数据中心没有的设备再回退读中间库。
-    std::set<uint16_t> inventoryDevices;
-    const auto missionInventory = dataInventory.GetAll<std::vector<CcuMissionRow>>();
-    const auto channelInventory = dataInventory.GetAll<std::vector<CcuChannelRow>>();
-    if (missionInventory != nullptr && channelInventory != nullptr)
-    {
-        for (const auto &item : *missionInventory)
-        {
-            if (item.second == nullptr || item.second->empty())
-            {
-                continue;
-            }
-            const auto channelItem = channelInventory->find(item.first);
-            if (channelItem == channelInventory->end() || channelItem->second == nullptr)
-            {
-                continue;
-            }
-            SyscntConversionParams params;
-            if (!Context::GetInstance().GetSyscntConversionParams(params, item.first, profPath_))
-            {
-                ERROR("GetSyscntConversionParams failed, profPath is %, device id is %.", profPath_, item.first);
-                flag = false;
-                continue;
-            }
-            ProfTimeRecord record;
-            if (!Context::GetInstance().GetProfTimeRecordInfo(record, profPath_, item.first))
-            {
-                ERROR("GetProfTimeRecordInfo failed, profPath is %, device id is %.", profPath_, item.first);
-                flag = false;
-                continue;
-            }
-            auto oneDeviceData = FormatTimelineData(*item.second, waitSignalData, groupData, *channelItem->second,
-                                                    item.first, params, record);
-            FilterDataByStartTime(oneDeviceData, record.startTimeNs, PROCESSOR_NAME_CCU_MISSION);
-            result.insert(result.end(), oneDeviceData.begin(), oneDeviceData.end());
-            inventoryDevices.insert(item.first);
-        }
-    }
-    for (const auto &devicePath : deviceList)
-    {
-        // 已由数据中心提供明细数据的设备跳过读库，避免重复消费同一份数据。
-        // 解析不出设备号时按「未由数据中心提供」处理，避免与数据中心里的无效键误匹配。
-        const uint16_t inventoryDeviceId = GetDeviceIdByDevicePath(devicePath);
-        if (inventoryDeviceId != Analysis::Common::INVALID_DEVICE_ID && inventoryDevices.count(inventoryDeviceId) > 0)
-        {
-            continue;
-        }
-        flag = ProcessSingleDevice(devicePath, waitSignalData, groupData, result) && flag;
-    }
-    if (!SaveToDataInventory<CCUMissionTimelineData>(std::move(result), PROCESSOR_NAME_CCU_MISSION))
-    {
-        ERROR("Save data failed, %.", PROCESSOR_NAME_CCU_MISSION);
-        return false;
-    }
-    return flag;
-}
-
-bool CCUMissionProcessor::ProcessSingleDevice(const std::string &devicePath,
-                                              const std::vector<CcuWaitSignalRow> &waitSignalData,
-                                              const std::vector<CcuGroupInfoRow> &groupData,
-                                              std::vector<CCUMissionTimelineData> &result)
-{
-    uint16_t deviceId = GetDeviceIdByDevicePath(devicePath);
-    SyscntConversionParams params;
-    if (!Context::GetInstance().GetSyscntConversionParams(params, deviceId, profPath_))
-    {
-        ERROR("GetSyscntConversionParams failed, profPath is %, device id is %.", profPath_, deviceId);
-        return false;
-    }
-    ProfTimeRecord record;
-    if (!Context::GetInstance().GetProfTimeRecordInfo(record, profPath_, deviceId))
-    {
-        ERROR("GetProfTimeRecordInfo failed, profPath is %, device id is %.", profPath_, deviceId);
-        return false;
-    }
-    std::vector<CcuMissionRow> missionData;
-    std::vector<CcuChannelRow> channelData;
-    if (!LoadMissionAndChannel(devicePath, missionData, channelData))
-    {
-        ERROR("Load ccu data failed, device path is %.", devicePath);
-        return false;
-    }
-    auto oneDeviceData =
-        FormatTimelineData(missionData, waitSignalData, groupData, channelData, deviceId, params, record);
-    FilterDataByStartTime(oneDeviceData, record.startTimeNs, PROCESSOR_NAME_CCU_MISSION);
-    result.insert(result.end(), oneDeviceData.begin(), oneDeviceData.end());
-    return true;
-}
-
-bool CCUMissionProcessor::LoadMissionAndChannel(const std::string &devicePath, std::vector<CcuMissionRow> &missionData,
-                                                std::vector<CcuChannelRow> &channelData)
+bool CCUMissionProcessor::LoadMission(const std::string &devicePath, std::vector<CcuMissionRow> &missionData)
 {
     DBInfo missionDB(DB_NAME_CCU, TABLE_NAME_CCU_MISSION);
-    DBInfo channelDB(DB_NAME_CCU, TABLE_NAME_CCU_CHANNEL);
     std::string dbPath = Utils::File::PathJoin({devicePath, SQLITE, missionDB.dbName});
-    if (!missionDB.ConstructDBRunner(dbPath) || !channelDB.ConstructDBRunner(dbPath))
+    if (!missionDB.ConstructDBRunner(dbPath))
     {
         ERROR("Construct ccu mission db runner failed.");
         return false;
     }
-    std::string missionSql =
-        "SELECT stream_id, task_id, lp_instr_id, setckebit_instr_id, "
-        "CASE WHEN setckebit_start_time <> 0 THEN setckebit_start_time ELSE lp_start_time END "
-        "AS start_time, "
-        "CASE WHEN setckebit_start_time <> 0 THEN rel_end_time ELSE lp_end_time END AS end_time, "
-        "CASE WHEN setckebit_start_time <> 0 THEN 'Wait' ELSE 'LoopGroup' END AS time_type "
-        "FROM " +
-        missionDB.tableName + " WHERE setckebit_start_time <> 0 OR lp_start_time <> 0;";
+    const std::string missionSql =
+        "SELECT stream_id, task_id, lp_instr_id, lp_start_time, lp_end_time, setckebit_instr_id, "
+        "setckebit_start_time, rel_end_time FROM " +
+        missionDB.tableName + " ORDER BY rowid;";
     OriCCUMissionData missionRows;
     if (!QueryCcuTable(dbPath, missionDB, missionSql, missionRows, "ccu mission"))
     {
         return false;
     }
-    // SQL 结果 tuple -> 交接结构体，与数据中心路径共用同一份格式化实现。
-    missionData = ToMissionSamples(missionRows);
-    std::string channelSql =
-        "SELECT channel_id, timestamp, max_bw, min_bw, avg_bw FROM " + channelDB.tableName + " WHERE timestamp <> 0;";
-    OriCCUChannelData channelRows;
-    if (!QueryCcuTable(dbPath, channelDB, channelSql, channelRows, "ccu channel"))
+    if (!Reserve(missionData, missionRows.size()))
     {
         return false;
     }
-    channelData = ToChannelSamples(channelRows);
+    for (const auto &row : missionRows)
+    {
+        CcuMissionRow sample;
+        std::tie(sample.streamId, sample.taskId, sample.lpInstrId, sample.lpStartTime, sample.lpEndTime,
+                 sample.setckeBitInstrId, sample.setckeBitStartTime, sample.relEndTime) = row;
+        missionData.push_back(sample);
+    }
     return true;
 }
 
-std::vector<CCUMissionTimelineData> CCUMissionProcessor::FormatTimelineData(
-    const std::vector<CcuMissionRow> &missionData, const std::vector<CcuWaitSignalRow> &waitSignalData,
-    const std::vector<CcuGroupInfoRow> &groupData, const std::vector<CcuChannelRow> &channelData, uint16_t deviceId,
-    const Utils::SyscntConversionParams &params, const Utils::ProfTimeRecord &record) const
+bool CCUMissionProcessor::LoadHost(HostData &host)
 {
-    std::vector<CCUMissionTimelineData> result;
-    if (missionData.empty())
+    std::vector<CcuWaitSignalRow> signals;
+    std::vector<CcuGroupInfoRow> groups;
+    if (!LoadHostAddInfo(signals, groups))
     {
-        return result;
+        return false;
     }
-    std::vector<CCUMissionInfo> missionInfo;
-    std::vector<CCUWaitSignalInfo> waitSignalInfo;
-    std::vector<CCUGroupInfo> groupInfo;
-    std::vector<CCUChannelInfo> channelInfo;
-    ConvertMissionData(missionData, missionInfo);
-    ConvertWaitSignalData(waitSignalData, waitSignalInfo);
-    ConvertGroupData(groupData, groupInfo);
-    ConvertChannelData(channelData, channelInfo);
-    if (!Reserve(result, missionInfo.size()))
+    for (const auto &signal : signals)
     {
-        ERROR("Reserve ccu formatted timeline data failed.");
-        return result;
-    }
-    std::vector<CCUMissionInfo> loopData;
-    std::vector<CCUMissionInfo> waitData;
-    if (!Reserve(loopData, missionInfo.size()) || !Reserve(waitData, missionInfo.size()))
-    {
-        ERROR("Reserve ccu loop/wait timeline data failed.");
-        return result;
-    }
-    for (const auto &item : missionInfo)
-    {
-        if (item.timeType == CCU_TIME_TYPE_LOOP_GROUP)
+        auto &wait = host.waits[MakeCCUKey(signal.streamId, signal.taskId, signal.instrId)];
+        wait.signals.push_back(signal);
+        if (signal.remoteRankId != UINT32_MAX)
         {
-            loopData.push_back(item);
-        }
-        else if (item.timeType == CCU_TIME_TYPE_WAIT)
-        {
-            waitData.push_back(item);
+            wait.ranks.push_back(signal.remoteRankId);
+            if (!wait.rankText.empty())
+            {
+                wait.rankText += ',';
+            }
+            wait.rankText += std::to_string(signal.remoteRankId);
         }
     }
-    FormatLoopTimelineData(loopData, groupInfo, result, deviceId, params, record);
-    FormatWaitTimelineData(waitData, waitSignalInfo, channelInfo, result, deviceId, params, record);
-    return result;
+    for (auto &group : groups)
+    {
+        host.groups.emplace(MakeCCUKey(group.streamId, group.taskId, group.instrId), std::move(group));
+    }
+    host.loaded = true;
+    return true;
 }
+
+bool CCUMissionProcessor::Process()
+{
+    HostData host;
+    std::vector<CCUMissionTimelineData> timeline;
+    std::vector<CCUMissionSummaryData> summary;
+    bool success = true;
+    for (const auto &devicePath : File::GetFilesWithPrefix(profPath_, DEVICE_PREFIX))
+    {
+        success = ProcessSingleDevice(devicePath, host, timeline, summary) && success;
+    }
+    return SaveToDataInventory(std::move(timeline), PROCESSOR_NAME_CCU_MISSION) &&
+           SaveToDataInventory(std::move(summary), PROCESSOR_NAME_CCU_MISSION) && success;
+}
+
+bool CCUMissionProcessor::ProcessSingleDevice(const std::string &devicePath, HostData &host,
+                                              std::vector<CCUMissionTimelineData> &timeline,
+                                              std::vector<CCUMissionSummaryData> &summary)
+{
+    CCUTimeContext context;
+    if (!ResolveDeviceId(devicePath, context.deviceId))
+    {
+        return false;
+    }
+    DeviceRows<CcuMissionRow> mission(context.deviceId);
+    if (!mission.Load(devicePath, LoadMission))
+    {
+        return false;
+    }
+    const auto &rows = mission.Get();
+    if (rows.empty())
+    {
+        return true;
+    }
+    if ((!host.loaded && !LoadHost(host)) || !LoadTimeContext(context) || context.params.freq <= 0 ||
+        !Reserve(summary, summary.size() + rows.size()))
+    {
+        return false;
+    }
+    DeviceRows<CcuChannelRow> channel(context.deviceId);
+    std::vector<CCUMissionTimelineData> events;
+    if (!channel.Load(devicePath, LoadChannel) ||
+        !FormatMissionData(rows, host, channel.Get(), context, events, summary))
+    {
+        return false;
+    }
+    FilterDataByStartTime(events, context.record.startTimeNs, PROCESSOR_NAME_CCU_MISSION);
+    timeline.insert(timeline.end(), std::make_move_iterator(events.begin()), std::make_move_iterator(events.end()));
+    return true;
+}
+
+bool CCUMissionProcessor::FormatMissionData(const std::vector<CcuMissionRow> &rows, const HostData &host,
+                                            const std::vector<CcuChannelRow> &channels, const CCUTimeContext &context,
+                                            std::vector<CCUMissionTimelineData> &events,
+                                            std::vector<CCUMissionSummaryData> &summary)
+{
+    MissionIndex loops;
+    MissionIndex waits;
+    // CSV keeps every row. Timeline keeps the last loop and the wait with the latest end per instruction.
+    for (const auto &row : rows)
+    {
+        auto timestamp = GetTimeFromSyscnt(row.lpStartTime, context.params);
+        summary.push_back({context.deviceId, row.streamId, row.taskId, row.lpInstrId,
+                           GetLocalTime(timestamp, context.record).Uint64(),
+                           DurationUs(row.lpStartTime, row.lpEndTime, context.params.freq), row.setckeBitInstrId, "",
+                           DurationUs(row.setckeBitStartTime, row.relEndTime, context.params.freq)});
+        if (row.setckeBitStartTime != 0)
+        {
+            const auto key = MakeCCUKey(row.streamId, row.taskId, row.setckeBitInstrId);
+            const auto signal = host.waits.find(key);
+            if (signal != host.waits.end())
+            {
+                summary.back().notifyRankIds = signal->second.rankText;
+            }
+            auto &latest = waits[key];
+            if (latest == nullptr || row.relEndTime > latest->relEndTime)
+            {
+                latest = &row;
+            }
+        }
+        else if (row.lpStartTime != 0)
+        {
+            loops[MakeCCUKey(row.streamId, row.taskId, row.lpInstrId)] = &row;
+        }
+    }
+    if (!Reserve(events, loops.size() + waits.size()))
+    {
+        return false;
+    }
+    for (const auto &loop : loops)
+    {
+        auto event = MakeMissionEvent(*loop.second, context);
+        const auto group = host.groups.find(loop.first);
+        if (group != host.groups.end())
+        {
+            SetGroupArgs(event, group->second, event.duration);
+        }
+        events.emplace_back(std::move(event));
+    }
+    if (waits.empty())
+    {
+        return true;
+    }
+    std::vector<CCUChannelInfo> channelInfo;
+    if (!ConvertChannelData(channels, channelInfo))
+    {
+        return false;
+    }
+    const auto channelIndex = BuildChannelIndex(channelInfo);
+    for (const auto &wait : waits)
+    {
+        auto event = MakeMissionEvent(*wait.second, context);
+        const auto signal = host.waits.find(wait.first);
+        if (signal != host.waits.end())
+        {
+            SetWaitArgs(event, signal->second.signals, wait.second->relEndTime, channelIndex);
+            event.notifyRankIds = signal->second.ranks;
+        }
+        events.emplace_back(std::move(event));
+    }
+    return true;
+}
+
 // -------------------- v6_2 implementation --------------------
 
 CCUMissionV62Processor::CCUMissionV62Processor(const std::string &profPath) : CCUDataProcessor(profPath) {}
@@ -767,21 +563,17 @@ bool CCUMissionV62Processor::Process()
             {
                 flag = false;
             }
-            std::vector<CCUGroupInfo> groupData;
-            std::vector<CCUWaitSignalInfo> waitData;
-            ConvertGroupData(groupRows, groupData);
-            ConvertWaitSignalData(waitRows, waitData);
-            for (auto &row : groupData)
+            for (auto &row : groupRows)
             {
                 groups[{row.taskId, row.instrId, row.dieId}].push_back(std::move(row));
             }
-            for (auto &row : waitData)
+            for (auto &row : waitRows)
             {
                 waits[{row.taskId, row.instrId, row.dieId}].push_back(std::move(row));
             }
         }
         CCUTimeContext timeContext;
-        if (!LoadTimeContext(devicePath, timeContext))
+        if (!ResolveDeviceId(devicePath, timeContext.deviceId) || !LoadTimeContext(timeContext))
         {
             flag = false;
             continue;
@@ -794,12 +586,19 @@ bool CCUMissionV62Processor::Process()
         if (!oneDeviceData.empty())
         {
             FilterDataByStartTime(oneDeviceData, timeContext.record.startTimeNs, PROCESSOR_NAME_CCU_MISSION_V62);
-            OriCCUChannelV62Data channelData;
-            if (!setckbData.empty() && !waits.empty() && !LoadChannelV62Data(devicePath, channelData))
+            CCUChannelIndices indices;
+            if (!setckbData.empty() && !waits.empty())
             {
-                flag = false;
+                DeviceRows<CcuChannelV62Row> channel(timeContext.deviceId);
+                if (channel.Load(devicePath, LoadChannelV62Data))
+                {
+                    indices = BuildV62ChannelIndices(channel.Get());
+                }
+                else
+                {
+                    flag = false;
+                }
             }
-            const auto indices = BuildV62ChannelIndices(channelData);
             for (auto &event : oneDeviceData)
             {
                 if (event.timeType == CCU_TIME_TYPE_LOOP_GROUP)

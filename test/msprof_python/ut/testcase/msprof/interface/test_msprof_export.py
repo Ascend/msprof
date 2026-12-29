@@ -41,6 +41,7 @@ from common_func.profiling_scene import ExportMode
 from common_func.system_data_check_manager import SystemDataCheckManager
 from msinterface.msprof_export import ExportCommand
 from msparser.step_trace.ts_binary_data_reader.task_flip_bean import TaskFlip
+from profiling_bean.prof_enum.chip_model import ChipModel
 from profiling_bean.prof_enum.export_data_type import ExportDataType
 from sqlite.db_manager import DBManager
 
@@ -113,6 +114,30 @@ class DtoData:
 
 
 class TestExportCommand(unittest.TestCase):
+    def test_ccu_summary_skips_only_the_csv_files_written_by_native_export(self):
+        command = ExportCommand('summary', Namespace(collection_path='test'))
+        types = (ExportDataType.CCU_MISSION, ExportDataType.CCU_CHANNEL,
+                 ExportDataType.CCU_MISSION_LOOPGROUP, ExportDataType.CCU_MISSION_SETCKB)
+        handlers = [item for item in command.EXPORT_HANDLE_MAP[MsProfCommonConstant.SUMMARY]
+                    if item['export_type'] in types]
+        command.EXPORT_HANDLE_MAP = {MsProfCommonConstant.SUMMARY: handlers}
+        for chip, native, expected in (
+            (ChipModel.CHIP_V6_1_0, True, ()),
+            (ChipModel.CHIP_V6_1_1, False, types[:2]),
+            (ChipModel.CHIP_V6_2_0, True, types[2:]),
+            (ChipModel.CHIP_V6_2_0, False, types[1:]),
+        ):
+            with self.subTest(chip=chip, native=native), \
+                    mock.patch.object(InfoConfReader(), 'get_device_list', return_value=['0']), \
+                    mock.patch.object(ChipManager(), 'chip_id', chip), \
+                    mock.patch('common_func.data_check_manager.DataCheckManager.check_export_with_so',
+                               return_value=native), \
+                    mock.patch('common_func.data_check_manager.DataCheckManager.check_data_exist', return_value=True), \
+                    mock.patch('common_func.db_manager.DBManager.check_no_empty_tables_in_db', return_value=True):
+                command._add_export_type('device_0')
+                self.assertEqual(tuple(item['export_type'] for item in command.list_map['export_type_list']), expected)
+                self.assertTrue(AiStackDataCheckManager.contain_ccu_mission_data('device_0', 0))
+
     def test_soc_pmu_summary_uses_native_data_check(self):
         for native in (True, False):
             with self.subTest(native=native):

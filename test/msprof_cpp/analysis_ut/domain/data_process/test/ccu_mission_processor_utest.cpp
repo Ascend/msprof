@@ -23,6 +23,7 @@
 
 #include "analysis/csrc/application/database/db_constant.h"
 #include "analysis/csrc/domain/data_process/ai_task/ccu_mission_processor.h"
+#include "analysis/csrc/domain/data_process/ai_task/ccu_summary_processor.h"
 #include "analysis/csrc/domain/data_process/data_processor.h"
 #include "analysis/csrc/domain/services/environment/context.h"
 #include "analysis/csrc/infrastructure/db/include/db_runner.h"
@@ -252,6 +253,156 @@ TEST_F(CCUMissionProcessorUTest, TestRunShouldReturnTrueWhenProcessorRunSuccess)
     EXPECT_EQ(120u, waitData->maxChannelDelay);
 }
 
+TEST_F(CCUMissionProcessorUTest, MissionSummaryKeepsRawRowsAndMatchesRanksInReportOrder)
+{
+    CCUMissionProcessor processor(PROF_PATH);
+    ASSERT_TRUE(processor.Run(PROCESSOR_NAME_CCU_MISSION));
+    const auto rows = DataInventory::GetInstance().GetPtr<std::vector<CCUMissionSummaryData>>();
+    ASSERT_NE(nullptr, rows);
+    ASSERT_EQ(3U, rows->size());
+    EXPECT_EQ(1000U, rows->at(0).timestamp);
+    EXPECT_DOUBLE_EQ(3.0, rows->at(0).durationUs);
+    EXPECT_TRUE(rows->at(0).notifyRankIds.empty());
+    EXPECT_EQ(0U, rows->at(1).timestamp);
+    EXPECT_EQ(200U, rows->at(1).notifyInstrId);
+    EXPECT_EQ("17,0", rows->at(1).notifyRankIds);
+    EXPECT_EQ("17,0", rows->at(2).notifyRankIds);
+    EXPECT_DOUBLE_EQ(4.0, rows->at(1).notifyDurationUs);
+    EXPECT_DOUBLE_EQ(5.5, rows->at(2).notifyDurationUs);
+
+    const auto events = DataInventory::GetInstance().GetPtr<std::vector<CCUMissionTimelineData>>();
+    ASSERT_NE(nullptr, events);
+    ASSERT_EQ(2U, events->size());
+    const auto *wait = FindByType(*events, CCU_TIME_TYPE_WAIT);
+    ASSERT_NE(nullptr, wait);
+    EXPECT_EQ(2500U, wait->timestamp);
+    EXPECT_DOUBLE_EQ(5500.0, wait->duration);
+    EXPECT_EQ((std::vector<uint32_t>{17, 0}), wait->notifyRankIds);
+}
+
+TEST_F(CCUMissionProcessorUTest, SummaryAndTimelineShareRawSamplesWithoutLosingEitherTimeRange)
+{
+    auto &inventory = DataInventory::GetInstance();
+    auto missions = std::make_shared<std::vector<CcuMissionRow>>();
+    missions->push_back({1, 10, 100, 1234, 2456, 200, 2500, 8000});
+    missions->push_back({1, 10, 101, 0, 0, 201, 0, 0});
+    missions->push_back({2, 10, 102, 0, 0, 200, 5000, 5500});
+    ASSERT_TRUE(inventory.Inject(std::move(missions), 0));
+    auto signals = std::make_shared<std::vector<CcuWaitSignalRow>>();
+    signals->push_back({1, 10, 200, 0, 255, 3, UINT32_MAX});
+    signals->push_back({1, 10, 200, 0, 255, 4, 0});
+    signals->push_back({1, 11, 200, 0, 255, 5, 6});
+    ASSERT_TRUE(inventory.Inject(std::move(signals), HOST_ID));
+
+    ASSERT_TRUE(CCUMissionProcessor(PROF_PATH).Run(PROCESSOR_NAME_CCU_MISSION));
+    const auto rows = inventory.GetPtr<std::vector<CCUMissionSummaryData>>();
+    ASSERT_NE(nullptr, rows);
+    ASSERT_EQ(3U, rows->size());
+    EXPECT_EQ(1234U, rows->front().timestamp);
+    EXPECT_DOUBLE_EQ(1.222, rows->front().durationUs);
+    EXPECT_DOUBLE_EQ(5.5, rows->front().notifyDurationUs);
+    EXPECT_EQ("0", rows->front().notifyRankIds);
+    EXPECT_TRUE(rows->at(1).notifyRankIds.empty());
+    EXPECT_TRUE(rows->at(2).notifyRankIds.empty());
+
+    const auto events = inventory.GetPtr<std::vector<CCUMissionTimelineData>>();
+    ASSERT_NE(nullptr, events);
+    ASSERT_EQ(2U, events->size());
+    const auto *wait = FindByStreamAndType(*events, 1, CCU_TIME_TYPE_WAIT);
+    ASSERT_NE(nullptr, wait);
+    EXPECT_EQ(2500U, wait->timestamp);
+}
+
+TEST_F(CCUMissionProcessorUTest, ChannelSummaryUsesInverseDelayAndSkipsZeroTimestamps)
+{
+    RebuildBaseDir();
+    CreateCcuDb({}, {{3, 0, 50, 10, 30}, {4, 1500, 4000, 1000, 3000}, {5, 2000, 0, 0, 0}}, false, true);
+    ASSERT_TRUE(CCUChannelSummaryProcessor(PROF_PATH).Run(PROCESSOR_NAME_CCU_CHANNEL));
+    const auto rows = DataInventory::GetInstance().GetPtr<std::vector<CCUChannelSummaryData>>();
+    ASSERT_NE(nullptr, rows);
+    ASSERT_EQ(2U, rows->size());
+    EXPECT_EQ(4U, rows->front().channelId);
+    EXPECT_EQ(1500U, rows->front().timestamp);
+    EXPECT_DOUBLE_EQ(4096.0, rows->front().maxBandwidth);
+    EXPECT_DOUBLE_EQ(1024.0, rows->front().minBandwidth);
+    EXPECT_DOUBLE_EQ(4096.0 / 3, rows->front().avgBandwidth);
+    EXPECT_DOUBLE_EQ(0.0, rows->back().avgBandwidth);
+    ASSERT_TRUE(CCUMissionProcessor(PROF_PATH).Run(PROCESSOR_NAME_CCU_MISSION));
+    EXPECT_EQ(nullptr, DataInventory::GetInstance().GetPtr<std::vector<CCUMissionSummaryData>>());
+}
+
+TEST_F(CCUMissionProcessorUTest, SummaryPrefersCachedChannelAndAllowsMissingWaitInfo)
+{
+    RebuildBaseDir();
+    CreateCcuDb(BuildMissionData(), BuildChannelData(), true, true);
+    auto &inventory = DataInventory::GetInstance();
+    auto channels = std::make_shared<std::vector<CcuChannelRow>>();
+    channels->push_back({7, 3000, 8000, 2000, 4000});
+    ASSERT_TRUE(inventory.Inject(std::move(channels), 0));
+    ASSERT_TRUE(CCUChannelSummaryProcessor(PROF_PATH).Run(PROCESSOR_NAME_CCU_CHANNEL));
+    const auto rows = inventory.GetPtr<std::vector<CCUChannelSummaryData>>();
+    ASSERT_NE(nullptr, rows);
+    ASSERT_EQ(1U, rows->size());
+    EXPECT_EQ(7U, rows->front().channelId);
+    EXPECT_DOUBLE_EQ(2048.0, rows->front().maxBandwidth);
+    EXPECT_DOUBLE_EQ(512.0, rows->front().minBandwidth);
+    ASSERT_TRUE(CCUMissionProcessor(PROF_PATH).Run(PROCESSOR_NAME_CCU_MISSION));
+    const auto missions = inventory.GetPtr<std::vector<CCUMissionSummaryData>>();
+    ASSERT_NE(nullptr, missions);
+    ASSERT_EQ(3U, missions->size());
+    EXPECT_TRUE(missions->back().notifyRankIds.empty());
+}
+
+TEST_F(CCUMissionProcessorUTest, ShouldUseCachedMissionWithDatabaseChannel)
+{
+    auto &inventory = DataInventory::GetInstance();
+    auto missions = std::make_shared<std::vector<CcuMissionRow>>();
+    missions->push_back({1, 10, 100, 0, 0, 200, 2500, 8000});
+    ASSERT_TRUE(inventory.Inject(std::move(missions), 0));
+
+    CCUMissionProcessor processor(PROF_PATH);
+    ASSERT_TRUE(processor.Run(PROCESSOR_NAME_CCU_MISSION));
+    const auto events = inventory.GetPtr<std::vector<CCUMissionTimelineData>>();
+    ASSERT_NE(nullptr, events);
+    ASSERT_EQ(1U, events->size());
+    EXPECT_EQ(CCU_TIME_TYPE_WAIT, events->front().timeType);
+    EXPECT_EQ(120U, events->front().maxChannelDelay);
+}
+
+TEST_F(CCUMissionProcessorUTest, EmptyMissionCacheShouldSupersedePersistedRowsForBothOutputs)
+{
+    auto &inventory = DataInventory::GetInstance();
+    ASSERT_TRUE(inventory.Inject(std::make_shared<std::vector<CcuMissionRow>>(), 0));
+    ASSERT_TRUE(CCUMissionProcessor(PROF_PATH).Run(PROCESSOR_NAME_CCU_MISSION));
+    EXPECT_EQ(nullptr, inventory.GetPtr<std::vector<CCUMissionTimelineData>>());
+    EXPECT_EQ(nullptr, inventory.GetPtr<std::vector<CCUMissionSummaryData>>());
+}
+
+TEST_F(CCUMissionProcessorUTest, InvalidDevicePathShouldFailBeforeUsingTheDefaultInventoryKey)
+{
+    ASSERT_TRUE(File::RemoveDir(DEVICE_PATH, DEPTH));
+    ASSERT_TRUE(File::CreateDir(File::PathJoin({PROF_PATH, DEVICE_PREFIX + std::to_string(INVALID_DEVICE_ID)})));
+    ASSERT_TRUE(DataInventory::GetInstance().Inject(std::make_shared<std::vector<CcuMissionRow>>()));
+    EXPECT_FALSE(CCUMissionProcessor(PROF_PATH).Run(PROCESSOR_NAME_CCU_MISSION));
+}
+
+TEST_F(CCUMissionProcessorUTest, ShouldUseCachedChannelWithDatabaseMission)
+{
+    auto &inventory = DataInventory::GetInstance();
+    auto channels = std::make_shared<std::vector<CcuChannelRow>>();
+    channels->push_back({3, 3000, 0, 0, 333});
+    ASSERT_TRUE(inventory.Inject(std::move(channels), 0));
+
+    CCUMissionProcessor processor(PROF_PATH);
+    ASSERT_TRUE(processor.Run(PROCESSOR_NAME_CCU_MISSION));
+    const auto events = inventory.GetPtr<std::vector<CCUMissionTimelineData>>();
+    ASSERT_NE(nullptr, events);
+    const auto *wait = FindByType(*events, CCU_TIME_TYPE_WAIT);
+    ASSERT_NE(nullptr, wait);
+    EXPECT_EQ(3, wait->maxDelayChannel);
+    EXPECT_EQ(333U, wait->maxChannelDelay);
+}
+
 TEST_F(CCUMissionProcessorUTest, ShouldPreferInventoryRanksWhenWaitTableHasDifferentRanks)
 {
     auto &inventory = DataInventory::GetInstance();
@@ -280,6 +431,11 @@ TEST_F(CCUMissionProcessorUTest, ShouldOmitNullRankAndKeepRankZeroWhenReadingWai
     const auto *wait = FindByType(*events, CCU_TIME_TYPE_WAIT);
     ASSERT_NE(nullptr, wait);
     EXPECT_EQ((std::vector<uint32_t>{0}), wait->notifyRankIds);
+    const auto summary = DataInventory::GetInstance().GetPtr<std::vector<CCUMissionSummaryData>>();
+    ASSERT_NE(nullptr, summary);
+    ASSERT_EQ(3U, summary->size());
+    EXPECT_EQ("0", summary->at(1).notifyRankIds);
+    EXPECT_EQ("0", summary->at(2).notifyRankIds);
 }
 
 TEST_F(CCUMissionProcessorUTest, TestRunShouldUsePrefixMaxDelayForChannelZero)

@@ -473,6 +473,12 @@ class AiStackDataCheckManager(DataCheckManager):
         )
 
     @classmethod
+    def contain_ccu_mission_summary_data(cls, result_dir: str, device_id=None) -> bool:
+        if cls.check_export_with_so():
+            return False
+        return cls.contain_ccu_mission_v61_data(result_dir, device_id)
+
+    @classmethod
     def contain_ccu_mission_v61_data(cls, result_dir: str, device_id=None) -> bool:
         return ChipManager().chip_id in CCU_V6_1_PROFILE.supported_chip_models and cls.check_data_exist(
             result_dir, file_name_manager.get_ccu_mission_compiles(), device_id=device_id

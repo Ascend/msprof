@@ -59,6 +59,7 @@ const std::vector<std::string> DATA_ASSEMBLE_LIST{PROCESSOR_OP_SUMMARY,
                                                   PROCESSOR_NAME_DVPP,
                                                   PROCESSOR_NAME_NETWORK_USAGE,
                                                   PROCESSOR_NAME_OSRT_API,
+                                                  PROCESSOR_NAME_CCU_MISSION,
                                                   PROCESSOR_NAME_CCU_CHANNEL};
 
 const std::unordered_map<std::string, std::string> SUMMARY_DELIVERABLES{
@@ -91,6 +92,7 @@ const std::unordered_map<std::string, std::string> SUMMARY_DELIVERABLES{
     {"l2_cache", PROCESSOR_NAME_L2_CACHE},
     {"host_network_usage", PROCESSOR_NAME_NETWORK_USAGE},
     {"os_runtime_statistic", PROCESSOR_NAME_OSRT_API},
+    {"ccu_mission", PROCESSOR_NAME_CCU_MISSION},
     {"ccu_channel", PROCESSOR_NAME_CCU_CHANNEL},
 };
 

@@ -28,25 +28,20 @@ namespace Domain
 // 「写完立即读回中间库」的 IO。字段序与读方 SQL 的 SELECT 列序严格一致（C++11：不写默认成员
 // 初始化，保持聚合初始化）。
 //
-// ccu.db OriginMission，读方 SQL（ccu_mission_processor.cpp LoadMissionAndChannel）列序：
-//   stream_id, task_id, lp_instr_id, setckebit_instr_id,
-//   CASE WHEN setckebit_start_time <> 0 THEN setckebit_start_time ELSE lp_start_time END AS start_time,
-//   CASE WHEN setckebit_start_time <> 0 THEN rel_end_time ELSE lp_end_time END AS end_time,
-//   CASE WHEN setckebit_start_time <> 0 THEN 'Wait' ELSE 'LoopGroup' END AS time_type
-// WHERE setckebit_start_time <> 0 OR lp_start_time <> 0
-// startTime/endTime/timeType 是 SQL 的 CASE 派生列，落库方按同样的语义在 C++ 侧派生后发布。
+// OriginMission 保留两组原始时间，Summary 逐条导出，Timeline 再按指令类型选取时间段。
 struct CcuMissionRow
 {
     uint32_t streamId;
     uint32_t taskId;
     uint16_t lpInstrId;
+    uint64_t lpStartTime;
+    uint64_t lpEndTime;
     uint16_t setckeBitInstrId;
-    uint64_t startTime;
-    uint64_t endTime;
-    std::string timeType;
+    uint64_t setckeBitStartTime;
+    uint64_t relEndTime;
 };
 
-// ccu.db OriginChannel，读方 SQL（ccu_mission_processor.cpp LoadMissionAndChannel）列序：
+// ccu.db OriginChannel，读方 SQL（ccu_data_processor.cpp LoadChannel）列序：
 //   channel_id, timestamp, max_bw, min_bw, avg_bw ... WHERE timestamp <> 0
 struct CcuChannelRow
 {
@@ -82,7 +77,7 @@ struct CcuWaitSignalRow
     uint32_t remoteRankId;
 };
 
-// ccu_add_info.db CCUGroupInfo，读方 SQL（ccu_mission_processor.cpp LoadHostAddInfo）列序：
+// ccu_add_info.db CCUGroupInfo，读方 SQL（ccu_data_processor.cpp LoadHostAddInfo）列序：
 //   stream_id, task_id, instr_id, die_id, CAST(reduce_op_type AS TEXT), CAST(input_data_type AS TEXT),
 //   CAST(output_data_type AS TEXT), data_size
 // host 侧数据整个 profile 只有一份，数据中心键固定为 Common::HOST_ID。

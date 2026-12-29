@@ -24,6 +24,7 @@
 #include <vector>
 
 #include "analysis/csrc/domain/entities/hal/include/hal_ccu.h"
+#include "analysis/csrc/domain/services/persistence/ccu_db_writer.h"
 #include "analysis/csrc/domain/services/persistence/host/ccu_add_info_db_dumper.h"
 #include "analysis/csrc/infrastructure/data_inventory/include/data_inventory.h"
 #include "analysis/csrc/infrastructure/db/include/db_runner.h"
@@ -103,6 +104,12 @@ TEST_F(CCUAddInfoDBDumperUTest, TestDumpDataShouldCreatePythonCompatibleTables)
     EXPECT_EQ("integer", std::get<0>(enumStorageTypes[1]));
     EXPECT_EQ("integer", std::get<1>(enumStorageTypes[1]));
     EXPECT_EQ("integer", std::get<2>(enumStorageTypes[1]));
+
+    const auto groups = DataInventory::GetInstance().GetHostPtr<std::vector<CcuGroupInfoRow>>();
+    ASSERT_NE(nullptr, groups);
+    ASSERT_EQ(2U, groups->size());
+    EXPECT_EQ(8192U, groups->front().dataSize);
+    EXPECT_EQ(4096U, groups->back().dataSize);
 }
 
 TEST_F(CCUAddInfoDBDumperUTest, ShouldPreserveRemoteRanksWhenPublishingWaitSignals)
@@ -118,6 +125,12 @@ TEST_F(CCUAddInfoDBDumperUTest, ShouldPreserveRemoteRanksWhenPublishingWaitSigna
     ASSERT_EQ(2U, rows->size());
     EXPECT_EQ(17U, rows->at(0).remoteRankId);
     EXPECT_EQ(0U, rows->at(1).remoteRankId);
+
+    std::vector<std::tuple<uint32_t>> ranks;
+    ASSERT_TRUE(DBRunner(DB_PATH).QueryData("SELECT remote_rank_id FROM CCUWaitSignalInfo ORDER BY rowid", ranks));
+    ASSERT_EQ(2U, ranks.size());
+    EXPECT_EQ(17U, std::get<0>(ranks.front()));
+    EXPECT_EQ(0U, std::get<0>(ranks.back()));
 }
 
 TEST_F(CCUAddInfoDBDumperUTest, TestDumpEmptyDataShouldNotCreateDatabase)
@@ -128,61 +141,74 @@ TEST_F(CCUAddInfoDBDumperUTest, TestDumpEmptyDataShouldNotCreateDatabase)
     EXPECT_FALSE(File::Exist(DB_PATH));
 }
 
-TEST_F(CCUAddInfoDBDumperUTest, TestZeroRowSourceShouldCreateTableBeforeCompletionMarker)
+TEST_F(CCUAddInfoDBDumperUTest, TestZeroRowSourceShouldCreateEmptyTable)
 {
-    const std::string sourcePath = File::PathJoin({HOST_PATH, "ccu_task_source"});
     CCUInfoData data;
     data.taskSourceParsed = true;
-    data.completedFiles.push_back(sourcePath);
-    CCUAddInfoDBDumper dumper(HOST_PATH);
-
-    ASSERT_TRUE(dumper.DumpData(data));
+    ASSERT_TRUE(CCUAddInfoDBDumper(HOST_PATH).DumpData(data));
     DBRunner runner(DB_PATH);
-    EXPECT_TRUE(runner.CheckTableExists("CCUTaskInfo"));
-    EXPECT_TRUE(File::Exist(sourcePath + ".complete"));
+    std::vector<std::tuple<uint32_t>> rows;
+    ASSERT_TRUE(runner.QueryData("SELECT task_id FROM CCUTaskInfo", rows));
+    EXPECT_TRUE(rows.empty());
+    EXPECT_FALSE(runner.CheckTableExists("CCUWaitSignalInfo"));
+    EXPECT_FALSE(runner.CheckTableExists("CCUGroupInfo"));
 }
 
-TEST_F(CCUAddInfoDBDumperUTest, TestZeroRowRetryShouldRejectExistingRowsWithoutCreatingMarkers)
-{
-    CCUInfoData original;
-    original.taskRecords.push_back({0, 1, "10", "20", 0, 2, 1, 7, 1, 2, 3});
-    CCUAddInfoDBDumper dumper(HOST_PATH);
-    ASSERT_TRUE(dumper.DumpData(original));
-
-    const std::string sourcePath = File::PathJoin({HOST_PATH, "zero_row_source"});
-    CCUInfoData retry;
-    retry.taskSourceParsed = true;
-    retry.completedFiles.push_back(sourcePath);
-    EXPECT_FALSE(dumper.DumpData(retry));
-    EXPECT_FALSE(File::Exist(sourcePath + ".complete"));
-    DBRunner runner(DB_PATH);
-    std::vector<std::tuple<uint64_t>> count;
-    ASSERT_TRUE(runner.QueryData("SELECT COUNT(*) FROM CCUTaskInfo", count));
-    ASSERT_EQ(1U, count.size());
-    EXPECT_EQ(1U, std::get<0>(count[0]));
-}
-
-TEST_F(CCUAddInfoDBDumperUTest, TestCompletedSourceWithoutTableShouldFail)
+TEST_F(CCUAddInfoDBDumperUTest, RepeatedDumpRejectsExistingWaitTableAndPreservesOriginalRank)
 {
     CCUInfoData data;
-    data.taskSourceCompleted = true;
+    data.waitSignalRecords.push_back({0, "11", "20", 0, 2, 1, 1, 8, 1, 39, 2, 210, 3, 4, 17});
     CCUAddInfoDBDumper dumper(HOST_PATH);
+    ASSERT_TRUE(dumper.DumpData(data));
 
+    DataInventory::GetInstance().Reset();
+    data.taskRecords.push_back({0, 1, "10", "20", 0, 2, 1, 7, 1, 2, 3});
+    data.waitSignalRecords[0].remoteRankId = 0;
     EXPECT_FALSE(dumper.DumpData(data));
+
     DBRunner runner(DB_PATH);
     EXPECT_FALSE(runner.CheckTableExists("CCUTaskInfo"));
+    std::vector<std::tuple<uint32_t>> rows;
+    ASSERT_TRUE(runner.QueryData("SELECT remote_rank_id FROM CCUWaitSignalInfo", rows));
+    ASSERT_EQ(1U, rows.size());
+    EXPECT_EQ(17U, std::get<0>(rows[0]));
+    EXPECT_EQ(nullptr, DataInventory::GetInstance().GetHostPtr<std::vector<CcuWaitSignalRow>>());
 }
 
-TEST_F(CCUAddInfoDBDumperUTest, TestCompletedSourcePreflightShouldRunBeforeWrites)
+TEST_F(CCUAddInfoDBDumperUTest, GroupCreationFailureLeavesNoPartialTablesOrPublishedSamples)
 {
     CCUInfoData data;
     data.taskRecords.push_back({0, 1, "10", "20", 0, 2, 1, 7, 1, 2, 3});
-    data.groupSourceCompleted = true;
-    CCUAddInfoDBDumper dumper(HOST_PATH);
-
-    EXPECT_FALSE(dumper.DumpData(data));
+    data.waitSignalRecords.push_back({0, "11", "20", 0, 2, 1, 1, 8, 1, 39, 2, 210, 3, 4, 17});
+    data.groupRecords.push_back({0, "12", "20", 0, 2, 1, 1, 9, 1, 119, 2, "SUM", "INT32", "INT32", 8192, 4, 5});
+    ASSERT_TRUE(File::CreateDir(File::PathJoin({HOST_PATH, "sqlite"})));
     DBRunner runner(DB_PATH);
-    EXPECT_FALSE(runner.CheckTableExists("CCUTaskInfo"));
+    // A view conflicts with the last table name but is not a business table.
+    ASSERT_TRUE(runner.UpdateData("CREATE VIEW CCUGroupInfo AS SELECT 1 AS task_id"));
+    EXPECT_FALSE(CCUAddInfoDBDumper(HOST_PATH).DumpData(data));
+
+    std::vector<std::tuple<std::string>> tables;
+    ASSERT_TRUE(runner.QueryData("SELECT name FROM sqlite_master WHERE type='table'", tables));
+    EXPECT_TRUE(tables.empty());
+    const auto& inventory = DataInventory::GetInstance();
+    EXPECT_EQ(nullptr, inventory.GetHostPtr<std::vector<CcuWaitSignalRow>>());
+    EXPECT_EQ(nullptr, inventory.GetHostPtr<std::vector<CcuGroupInfoRow>>());
+}
+
+TEST_F(CCUAddInfoDBDumperUTest, InsertFailureRemovesOnlyTablesCreatedForCurrentImport)
+{
+    ASSERT_TRUE(File::CreateDir(File::PathJoin({HOST_PATH, "sqlite"})));
+    DBRunner runner(DB_PATH);
+    ASSERT_TRUE(runner.CreateTable("Previous", {{"id", "INTEGER"}}));
+    const std::vector<std::tuple<uint32_t>> rows = {{1U}, {1U}};
+    CcuDbWriter writer(DB_PATH);
+    ASSERT_TRUE(writer.Save("First", {{"id", "INTEGER"}}, rows));
+    EXPECT_FALSE(writer.Save("Second", {{"id", "INTEGER", true}}, rows));
+
+    std::vector<std::tuple<std::string>> tables;
+    ASSERT_TRUE(runner.QueryData("SELECT name FROM sqlite_master WHERE type='table'", tables));
+    ASSERT_EQ(1U, tables.size());
+    EXPECT_EQ("Previous", std::get<0>(tables.front()));
 }
 
 TEST_F(CCUAddInfoDBDumperUTest, TestIntegerOverflowPreflightShouldRunBeforeWrites)

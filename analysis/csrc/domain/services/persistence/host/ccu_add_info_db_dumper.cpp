@@ -29,7 +29,6 @@
 #include "analysis/csrc/domain/services/persistence/ccu_db_writer.h"
 #include "analysis/csrc/infrastructure/data_inventory/include/data_inventory.h"
 #include "analysis/csrc/infrastructure/db/include/database.h"
-#include "analysis/csrc/infrastructure/db/include/db_runner.h"
 #include "analysis/csrc/infrastructure/dfx/log.h"
 #include "analysis/csrc/infrastructure/utils/common_constant.h"
 #include "analysis/csrc/infrastructure/utils/file.h"
@@ -60,13 +59,8 @@ bool ValidateGroupData(const std::vector<CCUGroupInfoRecord>& records)
                        { return record.dataSize <= static_cast<uint64_t>(std::numeric_limits<int64_t>::max()); });
 }
 
-// 把落库的同一批行按读方 SQL 列序发布到数据中心；空则不注入，失败只影响优化效果（读方回退读库）。
-void PublishWaitSignalSamples(const std::vector<CCUWaitSignalInfoRecord>& records)
+bool PublishWaitSignalSamples(const std::vector<CCUWaitSignalInfoRecord>& records)
 {
-    if (records.empty())
-    {
-        return;
-    }
     std::vector<CcuWaitSignalRow> samples;
     samples.reserve(records.size());
     for (const auto& record : records)
@@ -76,19 +70,12 @@ void PublishWaitSignalSamples(const std::vector<CCUWaitSignalInfoRecord>& record
                            static_cast<uint16_t>(record.dieId), record.mask, static_cast<uint16_t>(record.channelId),
                            record.remoteRankId});
     }
-    if (!Infra::DataInventory::GetInstance().Inject(std::make_shared<std::vector<CcuWaitSignalRow>>(std::move(samples)),
-                                                    Common::HOST_ID))
-    {
-        ERROR("Inject CCU wait-signal samples failed, host data");
-    }
+    return DataInventory::GetInstance().Inject(std::make_shared<std::vector<CcuWaitSignalRow>>(std::move(samples)),
+                                               Common::HOST_ID);
 }
 
-void PublishGroupSamples(const std::vector<CCUGroupInfoRecord>& records)
+bool PublishGroupSamples(const std::vector<CCUGroupInfoRecord>& records)
 {
-    if (records.empty())
-    {
-        return;
-    }
     std::vector<CcuGroupInfoRow> samples;
     samples.reserve(records.size());
     for (const auto& record : records)
@@ -97,23 +84,12 @@ void PublishGroupSamples(const std::vector<CCUGroupInfoRecord>& records)
                            static_cast<uint16_t>(record.dieId), record.reduceOpType, record.inputDataType,
                            record.outputDataType, record.dataSize});
     }
-    if (!Infra::DataInventory::GetInstance().Inject(std::make_shared<std::vector<CcuGroupInfoRow>>(std::move(samples)),
-                                                    Common::HOST_ID))
-    {
-        ERROR("Inject CCU group samples failed, host data");
-    }
+    return DataInventory::GetInstance().Inject(std::make_shared<std::vector<CcuGroupInfoRow>>(std::move(samples)),
+                                               Common::HOST_ID);
 }
 
-bool SaveTaskData(const DBRunner& runner, const std::vector<CCUTaskInfoRecord>& records)
+bool SaveTaskData(CcuDbWriter& writer, const std::vector<CCUTaskInfoRecord>& records)
 {
-    if (!runner.CreateTable(TABLE_NAME_CCU_TASK_INFO, CCUInfoDB().GetTableCols(TABLE_NAME_CCU_TASK_INFO)))
-    {
-        return false;
-    }
-    if (records.empty())
-    {
-        WARN("CCU task info has no records; created empty table: %", TABLE_NAME_CCU_TASK_INFO);
-    }
     TaskRows rows;
     rows.reserve(records.size());
     for (const auto& record : records)
@@ -122,20 +98,11 @@ bool SaveTaskData(const DBRunner& runner, const std::vector<CCUTaskInfoRecord>& 
                           record.rankSize, record.streamId, record.taskId, record.dieId, record.missionId,
                           record.instrId);
     }
-    return InsertCcuRowsOnce(runner, TABLE_NAME_CCU_TASK_INFO, rows);
+    return writer.Save(TABLE_NAME_CCU_TASK_INFO, CCUInfoDB().GetTableCols(TABLE_NAME_CCU_TASK_INFO), rows);
 }
 
-bool SaveWaitSignalData(const DBRunner& runner, const std::vector<CCUWaitSignalInfoRecord>& records)
+bool SaveWaitSignalData(CcuDbWriter& writer, const std::vector<CCUWaitSignalInfoRecord>& records)
 {
-    PublishWaitSignalSamples(records);
-    if (!runner.CreateTable(TABLE_NAME_CCU_WAIT_SIGNAL, CCUInfoDB().GetTableCols(TABLE_NAME_CCU_WAIT_SIGNAL)))
-    {
-        return false;
-    }
-    if (records.empty())
-    {
-        WARN("CCU wait-signal info has no records; created empty table: %", TABLE_NAME_CCU_WAIT_SIGNAL);
-    }
     WaitSignalRows rows;
     rows.reserve(records.size());
     for (const auto& record : records)
@@ -144,29 +111,11 @@ bool SaveWaitSignalData(const DBRunner& runner, const std::vector<CCUWaitSignalI
                           record.workFlowMode, record.streamId, record.taskId, record.dieId, record.instrId,
                           record.missionId, record.ckeId, record.mask, record.channelId, record.remoteRankId);
     }
-    if (!InsertCcuRowsOnce(runner, TABLE_NAME_CCU_WAIT_SIGNAL, rows))
-    {
-        return false;
-    }
-    return true;
+    return writer.Save(TABLE_NAME_CCU_WAIT_SIGNAL, CCUInfoDB().GetTableCols(TABLE_NAME_CCU_WAIT_SIGNAL), rows);
 }
 
-bool SaveGroupData(const DBRunner& runner, const std::vector<CCUGroupInfoRecord>& records)
+bool SaveGroupData(CcuDbWriter& writer, const std::vector<CCUGroupInfoRecord>& records)
 {
-    PublishGroupSamples(records);
-    if (!ValidateGroupData(records))
-    {
-        ERROR("CCU data_size exceeds the SQLite integer range");
-        return false;
-    }
-    if (!runner.CreateTable(TABLE_NAME_CCU_GROUP, CCUInfoDB().GetTableCols(TABLE_NAME_CCU_GROUP)))
-    {
-        return false;
-    }
-    if (records.empty())
-    {
-        WARN("CCU group info has no records; created empty table: %", TABLE_NAME_CCU_GROUP);
-    }
     GroupRows rows;
     rows.reserve(records.size());
     for (const auto& record : records)
@@ -176,11 +125,7 @@ bool SaveGroupData(const DBRunner& runner, const std::vector<CCUGroupInfoRecord>
                           record.missionId, record.reduceOpType, record.inputDataType, record.outputDataType,
                           record.dataSize, record.channelId, record.remoteRankId);
     }
-    if (!InsertCcuRowsOnce(runner, TABLE_NAME_CCU_GROUP, rows))
-    {
-        return false;
-    }
-    return true;
+    return writer.Save(TABLE_NAME_CCU_GROUP, CCUInfoDB().GetTableCols(TABLE_NAME_CCU_GROUP), rows);
 }
 }  // namespace
 
@@ -202,50 +147,20 @@ bool CCUAddInfoDBDumper::DumpData(const CCUInfoData& data) const
         return false;
     }
 
-    DBRunner runner(Utils::File::PathJoin({sqlitePath, DB_NAME_CCU_ADD_INFO}));
-    if (data.taskSourceCompleted && !runner.CheckTableExists(TABLE_NAME_CCU_TASK_INFO))
+    const bool hasTask = data.taskSourceParsed || !data.taskRecords.empty();
+    const bool hasWait = data.waitSignalSourceParsed || !data.waitSignalRecords.empty();
+    const bool hasGroup = data.groupSourceParsed || !data.groupRecords.empty();
+    CcuDbWriter writer(Utils::File::PathJoin({sqlitePath, DB_NAME_CCU_ADD_INFO}));
+    const bool saved = (!hasTask || SaveTaskData(writer, data.taskRecords)) &&
+                       (!hasWait || SaveWaitSignalData(writer, data.waitSignalRecords)) &&
+                       (!hasGroup || SaveGroupData(writer, data.groupRecords));
+    if (!saved)
     {
-        ERROR("Completed CCU task source has no persisted table; clear markers and reimport");
+        ERROR("Persist CCU add-info failed");
         return false;
     }
-    if (data.waitSignalSourceCompleted && !runner.CheckTableExists(TABLE_NAME_CCU_WAIT_SIGNAL))
-    {
-        ERROR("Completed CCU wait-signal source has no persisted table; clear markers and reimport");
-        return false;
-    }
-    if (data.groupSourceCompleted && !runner.CheckTableExists(TABLE_NAME_CCU_GROUP))
-    {
-        ERROR("Completed CCU group source has no persisted table; clear markers and reimport");
-        return false;
-    }
-    const bool hasTaskSource = data.taskSourceParsed || !data.taskRecords.empty();
-    const bool hasWaitSignalSource = data.waitSignalSourceParsed || !data.waitSignalRecords.empty();
-    const bool hasGroupSource = data.groupSourceParsed || !data.groupRecords.empty();
-    if (hasTaskSource && !SaveTaskData(runner, data.taskRecords))
-    {
-        ERROR("Persist CCU task info failed");
-        return false;
-    }
-    if (hasWaitSignalSource && !SaveWaitSignalData(runner, data.waitSignalRecords))
-    {
-        ERROR("Persist CCU wait-signal info failed");
-        return false;
-    }
-    if (hasGroupSource && !SaveGroupData(runner, data.groupRecords))
-    {
-        ERROR("Persist CCU group info failed");
-        return false;
-    }
-    for (const auto& file : data.completedFiles)
-    {
-        Utils::FileWriter marker(file + ".complete", std::ios::out | std::ios::trunc);
-        if (!marker.IsOpen())
-        {
-            ERROR("Create CCU add-info complete marker failed: %", file);
-            return false;
-        }
-    }
-    return true;
+    return (!hasWait || PublishWaitSignalSamples(data.waitSignalRecords)) &&
+           (!hasGroup || PublishGroupSamples(data.groupRecords));
 }
 
 }  // namespace Domain

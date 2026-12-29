@@ -17,14 +17,14 @@
 #ifndef ANALYSIS_DOMAIN_SERVICES_PARSER_HOST_CANN_CCU_ADD_INFO_PARSER_H
 #define ANALYSIS_DOMAIN_SERVICES_PARSER_HOST_CANN_CCU_ADD_INFO_PARSER_H
 
-#include <cstddef>
 #include <cstdint>
-#include <map>
 #include <memory>
 #include <string>
 #include <type_traits>
 #include <utility>
 #include <vector>
+
+#include "analysis/csrc/domain/services/parser/host/parser_status.h"
 
 namespace Analysis
 {
@@ -95,49 +95,37 @@ struct CCUInfoData
     std::vector<CCUTaskInfoRecord> taskRecords;
     std::vector<CCUWaitSignalInfoRecord> waitSignalRecords;
     std::vector<CCUGroupInfoRecord> groupRecords;
-    std::vector<std::string> completedFiles;
     bool taskSourceParsed = false;
     bool waitSignalSourceParsed = false;
     bool groupSourceParsed = false;
-    bool taskSourceCompleted = false;
-    bool waitSignalSourceCompleted = false;
-    bool groupSourceCompleted = false;
 
     bool Empty() const { return taskRecords.empty() && waitSignalRecords.empty() && groupRecords.empty(); }
-    bool HasInput() const;
+    bool HasInput() const { return !Empty() || taskSourceParsed || waitSignalSourceParsed || groupSourceParsed; }
 };
 
-class CCUAddInfoParser final
+class CCUAddInfoParser final : public ParserState
 {
    public:
-    explicit CCUAddInfoParser(std::string dataPath) : dataPath_(std::move(dataPath)) {}
+    explicit CCUAddInfoParser(std::string dataPath) : ParserState(std::move(dataPath), "CCUAddInfoParser") {}
 
-    bool Parse(CCUInfoData& data) const;
+    bool Parse(CCUInfoData& data);
 
-    // GroupEvents consumes one validated batch, including source completion metadata.
     template <typename T>
-    std::vector<std::shared_ptr<T>> ParseData() const
+    std::vector<std::shared_ptr<T>> ParseData()
     {
         static_assert(std::is_same<T, CCUInfoData>::value, "CCU parser returns CCUInfoData");
         auto data = std::make_shared<T>();
-        if (!Parse(*data) || !data->HasInput())
+        if (!Parse(*data))
+        {
+            // DumpCcuAddInfo rejects a null batch. An empty list means no CCU source was collected.
+            return {nullptr};
+        }
+        if (!data->HasInput())
         {
             return {};
         }
         return {std::move(data)};
     }
-
-   private:
-    static bool DecodeTask(const uint8_t* rawData, std::size_t size, std::vector<CCUTaskInfoRecord>& records);
-    static bool DecodeWaitSignal(const uint8_t* rawData, std::size_t size,
-                                 std::vector<CCUWaitSignalInfoRecord>& records,
-                                 std::map<std::pair<uint32_t, uint32_t>, std::size_t>& filteredByStreamTask);
-    static bool DecodeGroup(const uint8_t* rawData, std::size_t size, std::vector<CCUGroupInfoRecord>& records,
-                            std::map<std::pair<uint32_t, uint32_t>, std::size_t>& filteredByStreamTask);
-    static void LogFilteredRecords(const std::string& infoName,
-                                   const std::map<std::pair<uint32_t, uint32_t>, std::size_t>& filteredByStreamTask);
-
-    std::string dataPath_;
 };
 
 }  // namespace Cann

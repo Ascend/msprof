@@ -14,24 +14,39 @@
  * See the Mulan PSL v2 for more details.
  * -------------------------------------------------------------------------*/
 
-#ifndef ANALYSIS_APPLICATION_SUMMARY_CCU_CHANNEL_V62_SUMMARY_ASSEMBLER_H
-#define ANALYSIS_APPLICATION_SUMMARY_CCU_CHANNEL_V62_SUMMARY_ASSEMBLER_H
+#ifndef ANALYSIS_DOMAIN_CCU_SUMMARY_DATA_H
+#define ANALYSIS_DOMAIN_CCU_SUMMARY_DATA_H
 
-#include "analysis/csrc/application/summary/summary_assembler.h"
+#include <cstdint>
+#include <string>
 
 namespace Analysis
 {
-namespace Application
+namespace Domain
 {
-class CCUChannelV62SummaryAssembler : public SummaryAssembler
+struct CCUMissionSummaryData
 {
-   public:
-    CCUChannelV62SummaryAssembler(const std::string &name, const std::string &profPath);
-
-   private:
-    uint8_t AssembleData() override;
+    uint16_t deviceId;
+    uint32_t streamId;
+    uint32_t taskId;
+    uint16_t lpInstrId;
+    uint64_t timestamp;
+    double durationUs;
+    uint16_t notifyInstrId;
+    std::string notifyRankIds;
+    double notifyDurationUs;
 };
-}  // namespace Application
+
+struct CCUChannelSummaryData
+{
+    uint16_t deviceId;
+    uint16_t channelId;
+    uint64_t timestamp;
+    double maxBandwidth;
+    double minBandwidth;
+    double avgBandwidth;
+};
+}  // namespace Domain
 }  // namespace Analysis
 
-#endif  // ANALYSIS_APPLICATION_SUMMARY_CCU_CHANNEL_V62_SUMMARY_ASSEMBLER_H
+#endif  // ANALYSIS_DOMAIN_CCU_SUMMARY_DATA_H

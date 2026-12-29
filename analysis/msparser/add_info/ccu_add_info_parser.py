@@ -18,6 +18,7 @@
 
 import logging
 import os
+from collections import Counter
 from collections import defaultdict
 
 from common_func.constant import Constant
@@ -93,7 +94,7 @@ class CCUAddInfoParser(MsMultiProcess):
             DataTag.CCU_GROUP: self.read_group_binary_data,
         }
         self._ccu_add_info_data = defaultdict(list)
-        self._filtered_info_by_stream_task = defaultdict(lambda: defaultdict(int))
+        self._filtered_info_by_stream_task = defaultdict(Counter)
         self._pending_complete_files = []
 
         self._processed_tags = set()

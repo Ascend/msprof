@@ -239,7 +239,7 @@ class ExportCommand:
             {'export_type': ExportDataType.UB, 'handler': AiStackDataCheckManager.contain_ub_summary_data},
             {
                 'export_type': ExportDataType.CCU_MISSION,
-                'handler': AiStackDataCheckManager.contain_ccu_mission_v61_data,
+                'handler': AiStackDataCheckManager.contain_ccu_mission_summary_data,
             },
             {
                 'export_type': ExportDataType.CCU_CHANNEL,

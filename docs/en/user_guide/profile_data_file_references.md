@@ -3565,7 +3565,7 @@ The following figure shows data on the **CCU** track in `msprof_*.json`.
 **Figure 1**  CCU track
 ![ccu_track](../figures/ccu_track.png)
 
-For a Wait event, `Notify Rank ID` shows the remote rank IDs reported by the host for that instruction. A single ID is an integer. Multiple IDs appear as a comma-separated string in the reported order, for example, `"17,0,17"`. If no valid ID matches the instruction, the timeline omits the field and the corresponding CSV cell is blank.
+For a Wait event, `Notify Rank ID` shows the remote rank IDs reported by the host for that instruction. A single ID is an integer. Multiple IDs appear as a comma-separated string in the reported order, for example, `"17,0,17"`. If no valid ID matches the instruction, the timeline omits the field.
 
 **`ccu_mission_*.csv` File<a name="section13876175514481"></a>**
 
@@ -3584,7 +3584,7 @@ For a Wait event, `Notify Rank ID` shows the remote rank IDs reported by the hos
 | Instruction Start Time(us) | Start time of the collective communication task instruction (μs)|
 | Instruction Duration(us)   | Duration of the collective communication task instruction (μs)|
 | Notify Instruction ID      | ID of the instruction for which the collective communication task waits            |
-| Notify Rank ID             | Remote rank IDs associated with the wait instruction. |
+| Notify Rank ID             | Remote rank IDs associated with the wait instruction, or `N/A` if no valid ID is available. |
 | Notify Duration(us)        | Wait duration of the collective communication task (μs)    |
 <!-- end id70 -->
 

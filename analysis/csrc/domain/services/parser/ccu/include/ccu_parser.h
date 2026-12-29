@@ -57,15 +57,13 @@ struct ChannelRecord
 struct MissionDataSet
 {
     std::vector<MissionRecord> records;
-    std::vector<std::string> completedFiles;
-    bool hasCompletedFiles = false;
+    bool hasSource = false;
 };
 
 struct ChannelDataSet
 {
     std::vector<ChannelRecord> records;
-    std::vector<std::string> completedFiles;
-    bool hasCompletedFiles = false;
+    bool hasSource = false;
 };
 
 }  // namespace CCUV61
@@ -85,8 +83,7 @@ struct ChannelRecord
 struct ChannelDataSet
 {
     std::vector<ChannelRecord> records;
-    std::vector<std::string> completedFiles;
-    bool hasCompletedFiles = false;
+    bool hasSource = false;
 };
 
 }  // namespace CCUV62

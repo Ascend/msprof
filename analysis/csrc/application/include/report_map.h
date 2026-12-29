@@ -100,6 +100,7 @@ const std::vector<std::pair<std::string, std::string>> SUMMARY_JSON_NODE_KEYS{
     {"l2_cache", PROCESSOR_NAME_L2_CACHE},
     {"host_network_usage", PROCESSOR_NAME_NETWORK_USAGE},
     {"os_runtime_statistic", PROCESSOR_NAME_OSRT_API},
+    {"ccu_mission", PROCESSOR_NAME_CCU_MISSION},
     {"ccu_channel", PROCESSOR_NAME_CCU_CHANNEL},
 };
 

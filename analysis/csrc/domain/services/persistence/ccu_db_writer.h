@@ -23,30 +23,59 @@ namespace Analysis
 {
 namespace Domain
 {
-// Failed imports require the existing full-clean workflow. Verify committed rows because
-// the shared insertion API does not report COMMIT errors.
-template <typename... Args>
-bool InsertCcuRowsOnce(const Infra::DBRunner& runner, const std::string& table,
-                       const std::vector<std::tuple<Args...>>& rows)
+// One CCU producer writes several tables. A failed import must not leave a partial set for the next export.
+class CcuDbWriter
 {
-    std::vector<std::tuple<uint64_t>> count;
-    const std::string query = "SELECT COUNT(*) FROM " + table;
-    if (!runner.QueryData(query, count) || count.size() != 1 || std::get<0>(count[0]) != 0)
+   public:
+    explicit CcuDbWriter(const std::string& path) : runner_(path) {}
+
+    template <typename... Args>
+    bool Save(const std::string& table, const std::vector<Infra::TableColumn>& columns,
+              const std::vector<std::tuple<Args...>>& rows)
     {
-        ERROR("CCU table % is not empty or unreadable; clear parsed output and reimport the full capture", table);
+        if (CreateNewTable(table, columns))
+        {
+            created_.push_back(table);
+            if (rows.empty() || (runner_.InsertData(table, rows) && CheckRowCount(table, rows.size())))
+            {
+                return true;
+            }
+        }
+        ERROR("Save CCU table % failed", table);
+        for (const auto& name : created_)
+        {
+            if (!runner_.DropTable(name))
+            {
+                ERROR("Failed to remove incomplete CCU table %", name);
+            }
+        }
+        created_.clear();
         return false;
     }
-    if (rows.empty())
+
+   private:
+    bool CreateNewTable(const std::string& table, const std::vector<Infra::TableColumn>& columns)
     {
-        return true;
+        // DBRunner::CreateTable uses IF NOT EXISTS. Only a strict CREATE proves we own the table on failure.
+        std::vector<std::string> definitions;
+        for (const auto& column : columns)
+        {
+            definitions.push_back(column.ToString());
+        }
+        return runner_.UpdateData("CREATE TABLE " + table + " (" + Utils::Join(definitions, ", ") + ")");
     }
-    if (!runner.InsertData(table, rows))
+
+    bool CheckRowCount(const std::string& table, std::size_t expected) const
     {
-        return false;
+        // Each DBRunner call opens a new connection. Verify rows are visible after the insert commits.
+        std::vector<std::tuple<uint64_t>> count;
+        return runner_.QueryData("SELECT COUNT(*) FROM " + table, count) && count.size() == 1 &&
+               std::get<0>(count.front()) == expected;
     }
-    count.clear();
-    return runner.QueryData(query, count) && count.size() == 1 && std::get<0>(count[0]) == rows.size();
-}
+
+    Infra::DBRunner runner_;
+    std::vector<std::string> created_;
+};
 }  // namespace Domain
 }  // namespace Analysis
 

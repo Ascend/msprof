@@ -22,7 +22,7 @@
 #include <tuple>
 #include <vector>
 
-#include "analysis/csrc/domain/data_process/ai_task/ccu_channel_v62_processor.h"
+#include "analysis/csrc/domain/data_process/ai_task/ccu_summary_processor.h"
 #include "analysis/csrc/domain/entities/hal/include/hal_ccu.h"
 #include "analysis/csrc/domain/services/environment/context.h"
 #include "analysis/csrc/infrastructure/db/include/database.h"
@@ -107,7 +107,7 @@ TEST_F(CCUChannelV62ProcessorUTest, ShouldConvertSyscntAndSkipZeroTimestampRows)
     });
 
     auto &inventory = DataInventory::GetInstance();
-    CCUChannelV62Processor processor(PROF_PATH);
+    CCUChannelSummaryProcessor processor(PROF_PATH);
     ASSERT_TRUE(processor.Run(PROCESSOR_NAME_CCU_CHANNEL));
 
     const auto data = inventory.GetPtr<std::vector<CCUChannelV62SummaryData>>();
@@ -131,7 +131,7 @@ TEST_F(CCUChannelV62ProcessorUTest, ShouldReturnTrueWithoutChannelTable)
     MOCKER_CPP(&Context::GetInfoByDeviceId).stubs().will(returnValue(MakeDeviceInfo()));
 
     auto &inventory = DataInventory::GetInstance();
-    CCUChannelV62Processor processor(PROF_PATH);
+    CCUChannelSummaryProcessor processor(PROF_PATH);
     EXPECT_TRUE(processor.Run(PROCESSOR_NAME_CCU_CHANNEL));
     EXPECT_EQ(nullptr, inventory.GetPtr<std::vector<CCUChannelV62SummaryData>>());
 }
@@ -141,7 +141,7 @@ TEST_F(CCUChannelV62ProcessorUTest, ShouldFailOnInvalidTimestamp)
     MOCKER_CPP(&Context::GetInfoByDeviceId).stubs().will(returnValue(MakeDeviceInfo()));
     CreateChannelTable({{17, "not_a_number", 50, 10, 0}});
 
-    CCUChannelV62Processor processor(PROF_PATH);
+    CCUChannelSummaryProcessor processor(PROF_PATH);
     EXPECT_FALSE(processor.Run(PROCESSOR_NAME_CCU_CHANNEL));
 }
 
@@ -150,25 +150,60 @@ TEST_F(CCUChannelV62ProcessorUTest, ShouldReturnTrueWhenNoDevicePath)
     ASSERT_TRUE(File::RemoveDir(DEVICE_STR, DEPTH));
 
     auto &inventory = DataInventory::GetInstance();
-    CCUChannelV62Processor processor(PROF_PATH);
+    CCUChannelSummaryProcessor processor(PROF_PATH);
     EXPECT_TRUE(processor.Run(PROCESSOR_NAME_CCU_CHANNEL));
     EXPECT_EQ(nullptr, inventory.GetPtr<std::vector<CCUChannelV62SummaryData>>());
 }
 
-TEST_F(CCUChannelV62ProcessorUTest, ShouldReadChannelV62RowsFromDataInventoryWhenPresent)
+TEST_F(CCUChannelV62ProcessorUTest, InvalidDevicePathShouldFailBeforeUsingTheDefaultInventoryKey)
+{
+    ASSERT_TRUE(File::RemoveDir(DEVICE_STR, DEPTH));
+    ASSERT_TRUE(File::CreateDir(File::PathJoin({PROF_PATH, DEVICE_PREFIX + std::to_string(INVALID_DEVICE_ID)})));
+    ASSERT_TRUE(DataInventory::GetInstance().Inject(std::make_shared<std::vector<CcuChannelV62Row>>()));
+    EXPECT_FALSE(CCUChannelSummaryProcessor(PROF_PATH).Run(PROCESSOR_NAME_CCU_CHANNEL));
+}
+
+TEST_F(CCUChannelV62ProcessorUTest, EmptyChannelCacheShouldNotLoadStaleV62RowsFromDatabase)
 {
     MOCKER_CPP(&Context::GetInfoByDeviceId).stubs().will(returnValue(MakeDeviceInfo()));
+    CreateChannelTable({{17, "500000", 50, 10, 0}});
+    auto &inventory = DataInventory::GetInstance();
+    for (bool v62 : {false, true})
+    {
+        SCOPED_TRACE(v62 ? "V6.2" : "V6.1");
+        inventory.Reset();
+        if (v62)
+        {
+            ASSERT_TRUE(inventory.Inject(std::make_shared<std::vector<CcuChannelV62Row>>(), 0));
+        }
+        else
+        {
+            ASSERT_TRUE(inventory.Inject(std::make_shared<std::vector<CcuChannelRow>>(), 0));
+        }
+        ASSERT_TRUE(CCUChannelSummaryProcessor(PROF_PATH).Run(PROCESSOR_NAME_CCU_CHANNEL));
+        EXPECT_EQ(nullptr, inventory.GetPtr<std::vector<CCUChannelSummaryData>>());
+        EXPECT_EQ(nullptr, inventory.GetPtr<std::vector<CCUChannelV62SummaryData>>());
+    }
+}
+
+TEST_F(CCUChannelV62ProcessorUTest, ShouldPreferV62ChannelCacheForTheSelectedDevice)
+{
+    MOCKER_CPP(&Context::GetInfoByDeviceId).stubs().will(returnValue(MakeDeviceInfo()));
+    ASSERT_TRUE(File::RemoveDir(DEVICE_STR, DEPTH));
+    ASSERT_TRUE(File::CreateDir(File::PathJoin({PROF_PATH, DEVICE_PREFIX + "7"})));
     auto &inventory = DataInventory::GetInstance();
     ASSERT_TRUE(inventory.Inject(
-        std::make_shared<std::vector<CcuChannelV62Row>>(std::vector<CcuChannelV62Row>{{17, 1, 10, 50, 500000}}), 0));
+        std::make_shared<std::vector<CcuChannelRow>>(std::vector<CcuChannelRow>{{3, 1500, 4000, 1000, 3000}}), 7));
+    ASSERT_TRUE(inventory.Inject(
+        std::make_shared<std::vector<CcuChannelV62Row>>(std::vector<CcuChannelV62Row>{{17, 1, 10, 50, 500000}}), 7));
 
-    CCUChannelV62Processor processor(PROF_PATH);
+    CCUChannelSummaryProcessor processor(PROF_PATH);
     ASSERT_TRUE(processor.Run(PROCESSOR_NAME_CCU_CHANNEL));
 
     const auto data = inventory.GetPtr<std::vector<CCUChannelV62SummaryData>>();
     ASSERT_NE(nullptr, data);
     ASSERT_EQ(1UL, data->size());
-    EXPECT_EQ(0U, (*data)[0].deviceId);
+    EXPECT_EQ(7U, (*data)[0].deviceId);
     EXPECT_EQ(17U, (*data)[0].channelId);
     EXPECT_EQ(1U, (*data)[0].dieId);
     EXPECT_EQ(500000ULL, (*data)[0].timestamp);

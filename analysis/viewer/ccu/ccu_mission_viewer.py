@@ -85,10 +85,11 @@ class CCUMissionViewer(BaseViewer, ABC):
 
     @staticmethod
     def format_mission_summary_data(summary_data: list, wait_signal_data: list = None) -> list:
-        ranks = {
-            key: CCUMissionViewer._notify_rank_id(rows)
-            for key, rows in CCUMissionViewer._group_wait_signals(wait_signal_data or []).items()
-        }
+        ranks = {}
+        for key, rows in CCUMissionViewer._group_wait_signals(wait_signal_data or []).items():
+            rank_id = CCUMissionViewer._notify_rank_id(rows)
+            if rank_id is not None:
+                ranks[key] = rank_id
         return [
             (
                 data.stream_id,
@@ -99,9 +100,9 @@ class CCUMissionViewer(BaseViewer, ABC):
                     str(InfoConfReader().duration_from_syscnt(data.lp_end_time - data.lp_start_time))
                 ),
                 data.setckebit_instr_id,
-                ranks.get((data.stream_id, data.task_id, data.setckebit_instr_id))
+                ranks.get((data.stream_id, data.task_id, data.setckebit_instr_id), Constant.NA)
                 if data.setckebit_start_time
-                else None,
+                else Constant.NA,
                 format_high_precision_for_csv(
                     str(InfoConfReader().duration_from_syscnt(data.rel_end_time - data.setckebit_start_time))
                 ),

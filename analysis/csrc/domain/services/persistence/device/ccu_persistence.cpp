@@ -19,7 +19,6 @@
 #include "analysis/csrc/domain/services/persistence/device/ccu_persistence.h"
 
 #include <algorithm>
-#include <ios>
 #include <limits>
 #include <memory>
 #include <string>
@@ -32,7 +31,6 @@
 #include "analysis/csrc/domain/services/parser/ccu/include/ccu_parser.h"
 #include "analysis/csrc/domain/services/persistence/ccu_db_writer.h"
 #include "analysis/csrc/infrastructure/db/include/database.h"
-#include "analysis/csrc/infrastructure/db/include/db_runner.h"
 #include "analysis/csrc/infrastructure/dfx/error_code.h"
 #include "analysis/csrc/infrastructure/process/include/process.h"
 #include "analysis/csrc/infrastructure/resource/chip_id.h"
@@ -49,10 +47,6 @@ using namespace Analysis::Application;
 
 namespace
 {
-// 与读方 SQL 的 CASE 派生值保持一致（ccu_mission_processor.cpp LoadMissionAndChannel）。
-const std::string CCU_TIME_TYPE_WAIT = "Wait";
-const std::string CCU_TIME_TYPE_LOOP_GROUP = "LoopGroup";
-
 using MissionRows =
     std::vector<std::tuple<uint32_t, uint32_t, uint32_t, uint64_t, uint64_t, uint32_t, uint64_t, uint32_t, uint64_t>>;
 using ChannelRows = std::vector<std::tuple<uint32_t, uint64_t, uint32_t, uint32_t, uint32_t>>;
@@ -76,52 +70,21 @@ bool ValidateChannelData(const CCUV61::ChannelDataSet& data)
                        [](const CCUV61::ChannelRecord& record) { return FitsSqliteInteger(record.timestamp); });
 }
 
-bool MarkFilesComplete(const std::string& dataPath, const std::vector<std::string>& files)
-{
-    for (const auto& file : files)
-    {
-        FileWriter marker(File::PathJoin({dataPath, file + ".complete"}), std::ios::out | std::ios::trunc);
-        if (!marker.IsOpen())
-        {
-            ERROR("Create CCU complete marker failed: %", file);
-            return false;
-        }
-    }
-    return true;
-}
-
-// 把落库的同一批行按读方 SQL 的 WHERE/CASE 语义转换后发布到数据中心；空则不注入。
-// 发布失败只影响优化效果（读方会回退读库），不影响本次落库结果。
-void PublishMissionSamples(uint16_t deviceId, const CCUV61::MissionDataSet& data)
+bool PublishMissionSamples(uint16_t deviceId, const CCUV61::MissionDataSet& data)
 {
     DataInventory& dataInventory = DataInventory::GetInstance();
     std::vector<CcuMissionRow> samples;
     samples.reserve(data.records.size());
     for (const auto& record : data.records)
     {
-        // 复现读方 SQL 的 WHERE setckebit_start_time <> 0 OR lp_start_time <> 0
-        if (record.setckeBitStartTime == 0 && record.lpStartTime == 0)
-        {
-            continue;
-        }
-        const bool isWait = record.setckeBitStartTime != 0;
-        samples.push_back({record.streamId, record.taskId, record.lpInstrId, record.setckeBitInstrId,
-                           isWait ? record.setckeBitStartTime : record.lpStartTime,
-                           isWait ? record.relEndTime : record.lpEndTime,
-                           isWait ? CCU_TIME_TYPE_WAIT : CCU_TIME_TYPE_LOOP_GROUP});
+        samples.push_back({record.streamId, record.taskId, record.lpInstrId, record.lpStartTime, record.lpEndTime,
+                           record.setckeBitInstrId, record.setckeBitStartTime, record.relEndTime});
     }
-    if (samples.empty())
-    {
-        return;
-    }
-    if (!dataInventory.Inject(std::make_shared<std::vector<CcuMissionRow>>(std::move(samples)), deviceId))
-    {
-        ERROR("Inject CCU mission samples failed, deviceId: %.", deviceId);
-    }
+    return dataInventory.Inject(std::make_shared<std::vector<CcuMissionRow>>(std::move(samples)), deviceId);
 }
 
 // 复现读方 SQL 的 WHERE timestamp <> 0；列序与 SELECT channel_id, timestamp, max_bw, min_bw, avg_bw 一致。
-void PublishChannelSamples(uint16_t deviceId, const CCUV61::ChannelDataSet& data)
+bool PublishChannelSamples(uint16_t deviceId, const CCUV61::ChannelDataSet& data)
 {
     DataInventory& dataInventory = DataInventory::GetInstance();
     std::vector<CcuChannelRow> samples;
@@ -136,18 +99,11 @@ void PublishChannelSamples(uint16_t deviceId, const CCUV61::ChannelDataSet& data
         samples.push_back(
             {static_cast<uint16_t>(record.channelId), record.timestamp, record.maxBw, record.minBw, record.avgBw});
     }
-    if (samples.empty())
-    {
-        return;
-    }
-    if (!dataInventory.Inject(std::make_shared<std::vector<CcuChannelRow>>(std::move(samples)), deviceId))
-    {
-        ERROR("Inject CCU channel samples failed, deviceId: %.", deviceId);
-    }
+    return dataInventory.Inject(std::make_shared<std::vector<CcuChannelRow>>(std::move(samples)), deviceId);
 }
 
 // 复现读方 SQL 的 WHERE timestamp <> '0'；列序与 SELECT channel_id, timestamp, avg_delay, max_delay, die_id 一致。
-void PublishChannelV62Samples(uint16_t deviceId, const CCUV62::ChannelDataSet& data)
+bool PublishChannelV62Samples(uint16_t deviceId, const CCUV62::ChannelDataSet& data)
 {
     DataInventory& dataInventory = DataInventory::GetInstance();
     std::vector<CcuChannelV62Row> samples;
@@ -161,41 +117,10 @@ void PublishChannelV62Samples(uint16_t deviceId, const CCUV62::ChannelDataSet& d
         samples.push_back(
             {record.channelId, static_cast<uint16_t>(record.dieId), record.avgDelay, record.maxDelay, record.syscnt});
     }
-    if (samples.empty())
-    {
-        return;
-    }
-    if (!dataInventory.Inject(std::make_shared<std::vector<CcuChannelV62Row>>(std::move(samples)), deviceId))
-    {
-        ERROR("Inject CCU v6.2 channel samples failed, deviceId: %.", deviceId);
-    }
+    return dataInventory.Inject(std::make_shared<std::vector<CcuChannelV62Row>>(std::move(samples)), deviceId);
 }
 
-template <typename Rows, typename PublishFunc>
-bool SaveCcuTableData(DBRunner& runner, const std::string& table, const std::string& dataPath, const Rows& rows,
-                      const std::vector<std::string>& completedFiles, PublishFunc publish)
-{
-    if (completedFiles.empty() && rows.empty())
-    {
-        return true;
-    }
-    if (!runner.CreateTable(table, CCUDB().GetTableCols(table)))
-    {
-        ERROR("Create CCU table % failed", table);
-        return false;
-    }
-    if (!InsertCcuRowsOnce(runner, table, rows))
-    {
-        ERROR("Persist CCU table % failed", table);
-        return false;
-    }
-    // 落库行为不变；落库成功后把同一批行发布到数据中心，供 export 侧 processor 直接取用。
-    publish();
-    return MarkFilesComplete(dataPath, completedFiles);
-}
-
-bool SaveMissionData(DBRunner& runner, const std::string& dataPath, const CCUV61::MissionDataSet& data,
-                     uint16_t deviceId)
+bool SaveMissionData(CcuDbWriter& writer, const CCUV61::MissionDataSet& data)
 {
     MissionRows rows;
     rows.reserve(data.records.size());
@@ -204,12 +129,10 @@ bool SaveMissionData(DBRunner& runner, const std::string& dataPath, const CCUV61
         rows.emplace_back(record.streamId, record.taskId, record.lpInstrId, record.lpStartTime, record.lpEndTime,
                           record.setckeBitInstrId, record.setckeBitStartTime, record.relId, record.relEndTime);
     }
-    return SaveCcuTableData(runner, TABLE_NAME_CCU_MISSION, dataPath, rows, data.completedFiles,
-                            [deviceId, &data]() { PublishMissionSamples(deviceId, data); });
+    return writer.Save(TABLE_NAME_CCU_MISSION, CCUDB().GetTableCols(TABLE_NAME_CCU_MISSION), rows);
 }
 
-bool SaveChannelData(DBRunner& runner, const std::string& dataPath, const CCUV61::ChannelDataSet& data,
-                     uint16_t deviceId)
+bool SaveChannelData(CcuDbWriter& writer, const CCUV61::ChannelDataSet& data)
 {
     ChannelRows rows;
     rows.reserve(data.records.size());
@@ -217,12 +140,10 @@ bool SaveChannelData(DBRunner& runner, const std::string& dataPath, const CCUV61
     {
         rows.emplace_back(record.channelId, record.timestamp, record.maxBw, record.minBw, record.avgBw);
     }
-    return SaveCcuTableData(runner, TABLE_NAME_CCU_CHANNEL, dataPath, rows, data.completedFiles,
-                            [deviceId, &data]() { PublishChannelSamples(deviceId, data); });
+    return writer.Save(TABLE_NAME_CCU_CHANNEL, CCUDB().GetTableCols(TABLE_NAME_CCU_CHANNEL), rows);
 }
 
-bool SaveChannelV62Data(DBRunner& runner, const std::string& dataPath, const CCUV62::ChannelDataSet& data,
-                        uint16_t deviceId)
+bool SaveChannelV62Data(CcuDbWriter& writer, const CCUV62::ChannelDataSet& data)
 {
     ChannelV62Rows rows;
     rows.reserve(data.records.size());
@@ -232,8 +153,7 @@ bool SaveChannelV62Data(DBRunner& runner, const std::string& dataPath, const CCU
         rows.emplace_back(record.channelId, std::to_string(record.syscnt), record.maxDelay, record.avgDelay,
                           record.dieId);
     }
-    return SaveCcuTableData(runner, TABLE_NAME_CCU_CHANNEL_V62, dataPath, rows, data.completedFiles,
-                            [deviceId, &data]() { PublishChannelV62Samples(deviceId, data); });
+    return writer.Save(TABLE_NAME_CCU_CHANNEL_V62, CCUDB().GetTableCols(TABLE_NAME_CCU_CHANNEL_V62), rows);
 }
 
 }  // namespace
@@ -248,8 +168,7 @@ uint32_t CCUPersistence::ProcessEntry(const Infra::Context& context)
         ERROR("Create CCU sqlite directory failed: %", sqlitePath);
         return ANALYSIS_ERROR;
     }
-    const std::string dataPath = File::PathJoin({deviceContext.GetDeviceFilePath(), "data"});
-    DBRunner runner(File::PathJoin({sqlitePath, DB_NAME_CCU}));
+    const std::string dbPath = File::PathJoin({sqlitePath, DB_NAME_CCU});
     // 数据中心键使用 context 的设备键，与读方 GetDeviceIdByDevicePath 解析出的 deviceId 同源。
     const uint16_t deviceId = context.GetDeviceId();
     if (context.GetChipID() == CHIP_V6_2_0)
@@ -260,12 +179,16 @@ uint32_t CCUPersistence::ProcessEntry(const Infra::Context& context)
             ERROR("CCU v6.2 channel parser output is missing");
             return ANALYSIS_ERROR;
         }
-        if (channelV62Data->hasCompletedFiles && !runner.CheckTableExists(TABLE_NAME_CCU_CHANNEL_V62))
+        if (!channelV62Data->hasSource && channelV62Data->records.empty())
         {
-            ERROR("Completed CCU v6.2 channel source has no persisted table; clear markers and reimport");
+            return ANALYSIS_OK;
+        }
+        CcuDbWriter writer(dbPath);
+        if (!SaveChannelV62Data(writer, *channelV62Data))
+        {
             return ANALYSIS_ERROR;
         }
-        return SaveChannelV62Data(runner, dataPath, *channelV62Data, deviceId) ? ANALYSIS_OK : ANALYSIS_ERROR;
+        return PublishChannelV62Samples(deviceId, *channelV62Data) ? ANALYSIS_OK : ANALYSIS_ERROR;
     }
 
     const auto missionData = dataInventory.GetPtr<CCUV61::MissionDataSet>(deviceId);
@@ -285,21 +208,26 @@ uint32_t CCUPersistence::ProcessEntry(const Infra::Context& context)
         ERROR("CCU channel timestamp exceeds the SQLite integer range");
         return ANALYSIS_ERROR;
     }
-    if (missionData->hasCompletedFiles && !runner.CheckTableExists(TABLE_NAME_CCU_MISSION))
+    const bool hasMission = missionData->hasSource || !missionData->records.empty();
+    const bool hasChannel = channelData->hasSource || !channelData->records.empty();
+    if (!hasMission && !hasChannel)
     {
-        ERROR("Completed CCU mission source has no persisted table; clear markers and reimport");
+        return ANALYSIS_OK;
+    }
+    CcuDbWriter writer(dbPath);
+    const bool saved = (!hasMission || SaveMissionData(writer, *missionData)) &&
+                       (!hasChannel || SaveChannelData(writer, *channelData));
+    if (!saved)
+    {
+        ERROR("Persist CCU mission and channel data failed");
         return ANALYSIS_ERROR;
     }
-    if (channelData->hasCompletedFiles && !runner.CheckTableExists(TABLE_NAME_CCU_CHANNEL))
+    if ((hasMission && !PublishMissionSamples(deviceId, *missionData)) ||
+        (hasChannel && !PublishChannelSamples(deviceId, *channelData)))
     {
-        ERROR("Completed CCU channel source has no persisted table; clear markers and reimport");
         return ANALYSIS_ERROR;
     }
-
-    return SaveMissionData(runner, dataPath, *missionData, deviceId) &&
-                   SaveChannelData(runner, dataPath, *channelData, deviceId)
-               ? ANALYSIS_OK
-               : ANALYSIS_ERROR;
+    return ANALYSIS_OK;
 }
 
 }  // namespace Domain

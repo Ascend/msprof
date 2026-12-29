@@ -17,13 +17,15 @@
 #include <gtest/gtest.h>
 
 #include <cstddef>
+#include <limits>
 #include <memory>
 #include <string>
 #include <vector>
 
 #include "analysis/csrc/application/database/db_constant.h"
-#include "analysis/csrc/application/summary/ccu_channel_v62_summary_assembler.h"
+#include "analysis/csrc/application/summary/ccu_summary_assembler.h"
 #include "analysis/csrc/application/summary/summary_constant.h"
+#include "analysis/csrc/domain/entities/viewer_data/ai_task/include/ccu_summary_data.h"
 #include "analysis/csrc/domain/entities/viewer_data/system/include/ccu_channel_v62_data.h"
 #include "analysis/csrc/infrastructure/data_inventory/include/data_inventory.h"
 #include "analysis/csrc/infrastructure/utils/file.h"
@@ -38,7 +40,7 @@ const std::string BASE_PATH = "./ccu_channel_v62_summary_assembler_utest";
 const std::string PROF_PATH = Utils::File::PathJoin({BASE_PATH, "PROF_0"});
 const std::string RESULT_PATH = Utils::File::PathJoin({PROF_PATH, Common::OUTPUT_PATH});
 
-class CCUChannelV62SummaryAssemblerUTest : public testing::Test
+class CCUSummaryAssemblerUTest : public testing::Test
 {
    protected:
     void SetUp() override
@@ -56,7 +58,63 @@ class CCUChannelV62SummaryAssemblerUTest : public testing::Test
     }
 };
 
-TEST_F(CCUChannelV62SummaryAssemblerUTest, ShouldExportChannelDelayAndLocalTimestamp)
+TEST_F(CCUSummaryAssemblerUTest, ShouldWriteV61MissionWithQuotedRanksAndPreciseDurations)
+{
+    CCUMissionSummaryAssembler assembler(PROCESSOR_NAME_CCU_MISSION, PROF_PATH);
+    ASSERT_TRUE(assembler.Run());
+    EXPECT_TRUE(Utils::File::GetOriginData(RESULT_PATH, {CCU_MISSION_SUMMARY_NAME}, {}).empty());
+    auto rows = std::make_shared<std::vector<Domain::CCUMissionSummaryData>>();
+    rows->push_back({0, 1, 10, 100, 1234, 1.25, 200, "17,0", 0.00125});
+    rows->push_back({1, 2, 20, 101, 0, 0.0, 201, "", 0.0});
+    rows->push_back({1, 2, 20, 101, 0, 0.0, 201, "0", 3.0});
+    rows->push_back({1, 2, 20, 102, 0, 1.0 / 3, 202, "17", 0.000001});
+    ASSERT_TRUE(Infra::DataInventory::GetInstance().Inject(std::move(rows)));
+
+    ASSERT_TRUE(assembler.Run());
+    const auto files = Utils::File::GetOriginData(RESULT_PATH, {CCU_MISSION_SUMMARY_NAME}, {});
+    ASSERT_EQ(1UL, files.size());
+    std::vector<std::string> lines;
+    ASSERT_EQ(ANALYSIS_OK, Utils::FileReader(files[0]).ReadText(lines));
+    ASSERT_EQ(5UL, lines.size());
+    EXPECT_EQ("Device_id,Stream ID,Task Id,Instruction ID,Instruction Start Time(us),Instruction Duration(us),"
+              "Notify Instruction ID,Notify Rank ID,Notify Duration(us)", lines[0]);
+    EXPECT_EQ("0,1,10,100,1.234\t,1.25\t,200,\"17,0\",0.00125\t", lines[1]);
+    EXPECT_EQ("1,2,20,101,0.000\t,0.0\t,201,N/A,0.0\t", lines[2]);
+    EXPECT_EQ("1,2,20,101,0.000\t,0.0\t,201,0,3.0\t", lines[3]);
+    EXPECT_EQ("1,2,20,102,0.000\t,0.3333333333333333\t,202,17,1e-06\t", lines[4]);
+}
+
+TEST_F(CCUSummaryAssemblerUTest, ShouldRejectNonFiniteDurationsBeforeWritingMissionCsv)
+{
+    CCUMissionSummaryAssembler assembler(PROCESSOR_NAME_CCU_MISSION, PROF_PATH);
+    auto rows = std::make_shared<std::vector<Domain::CCUMissionSummaryData>>();
+    rows->push_back({0, 1, 10, 100, 1234, 1.25, 200, "17,0", 0.00125});
+    rows->push_back({1, 2, 20, 101, 0, 0.0, 201, "0", std::numeric_limits<double>::infinity()});
+    ASSERT_TRUE(Infra::DataInventory::GetInstance().Inject(std::move(rows)));
+    EXPECT_FALSE(assembler.Run());
+    EXPECT_TRUE(Utils::File::GetOriginData(RESULT_PATH, {CCU_MISSION_SUMMARY_NAME}, {}).empty());
+}
+
+TEST_F(CCUSummaryAssemblerUTest, ShouldWriteV61ChannelBandwidthWithThreeDecimalRounding)
+{
+    auto rows = std::make_shared<std::vector<Domain::CCUChannelSummaryData>>();
+    rows->push_back({0, 4, 1500, 4096.0, 1024.0, 4096.0 / 3});
+    rows->push_back({1, 7, 2000, 0.0, 0.0, 0.0});
+    ASSERT_TRUE(Infra::DataInventory::GetInstance().Inject(std::move(rows)));
+    CCUChannelSummaryAssembler assembler(PROCESSOR_NAME_CCU_CHANNEL, PROF_PATH);
+    ASSERT_TRUE(assembler.Run());
+    const auto files = Utils::File::GetOriginData(RESULT_PATH, {CCU_CHANNEL_SUMMARY_NAME}, {});
+    ASSERT_EQ(1UL, files.size());
+    std::vector<std::string> lines;
+    ASSERT_EQ(ANALYSIS_OK, Utils::FileReader(files[0]).ReadText(lines));
+    ASSERT_EQ(3UL, lines.size());
+    EXPECT_EQ("Device_id,Channel Id,Timestamp(us),Max Bandwidth(MB/s),Min Bandwidth(MB/s),Avg Bandwidth(MB/s)",
+              lines[0]);
+    EXPECT_EQ("0,4,1.500\t,4096.0,1024.0,1365.333", lines[1]);
+    EXPECT_EQ("1,7,2.000\t,0,0,0", lines[2]);
+}
+
+TEST_F(CCUSummaryAssemblerUTest, ShouldExportChannelDelayAndLocalTimestamp)
 {
     Domain::CCUChannelV62SummaryData first;
     first.deviceId = 0;
@@ -76,7 +134,7 @@ TEST_F(CCUChannelV62SummaryAssemblerUTest, ShouldExportChannelDelayAndLocalTimes
     ASSERT_TRUE(
         inventory.Inject(std::make_shared<std::vector<Domain::CCUChannelV62SummaryData>>(
             std::vector<Domain::CCUChannelV62SummaryData>{first, second})));
-    CCUChannelV62SummaryAssembler assembler(PROCESSOR_NAME_CCU_CHANNEL, PROF_PATH);
+    CCUChannelSummaryAssembler assembler(PROCESSOR_NAME_CCU_CHANNEL, PROF_PATH);
 
     ASSERT_TRUE(assembler.Run());
     const auto files = Utils::File::GetOriginData(RESULT_PATH, {CCU_CHANNEL_SUMMARY_NAME}, {});
@@ -90,7 +148,7 @@ TEST_F(CCUChannelV62SummaryAssemblerUTest, ShouldExportChannelDelayAndLocalTimes
     EXPECT_EQ("1,21,0,2500.000\t,100,500", lines[2]);
 }
 
-TEST_F(CCUChannelV62SummaryAssemblerUTest, ShouldExportRowsAcrossCsvBatches)
+TEST_F(CCUSummaryAssemblerUTest, ShouldExportRowsAcrossCsvBatches)
 {
     std::vector<Domain::CCUChannelV62SummaryData> rows;
     rows.reserve(CSV_ROW_BATCH + 1);
@@ -108,7 +166,7 @@ TEST_F(CCUChannelV62SummaryAssemblerUTest, ShouldExportRowsAcrossCsvBatches)
     auto& inventory = Infra::DataInventory::GetInstance();
     ASSERT_TRUE(inventory.Inject(
         std::make_shared<std::vector<Domain::CCUChannelV62SummaryData>>(std::move(rows))));
-    CCUChannelV62SummaryAssembler assembler(PROCESSOR_NAME_CCU_CHANNEL, PROF_PATH);
+    CCUChannelSummaryAssembler assembler(PROCESSOR_NAME_CCU_CHANNEL, PROF_PATH);
 
     ASSERT_TRUE(assembler.Run());
     const auto files = Utils::File::GetOriginData(RESULT_PATH, {CCU_CHANNEL_SUMMARY_NAME}, {});
@@ -122,10 +180,10 @@ TEST_F(CCUChannelV62SummaryAssemblerUTest, ShouldExportRowsAcrossCsvBatches)
     EXPECT_EQ("0,8192,1,1500.000\t,10,50", lines.back());
 }
 
-TEST_F(CCUChannelV62SummaryAssemblerUTest, ShouldSkipMissingDataAndFailOnEmptyData)
+TEST_F(CCUSummaryAssemblerUTest, ShouldSkipMissingDataAndFailOnEmptyData)
 {
     auto& inventory = Infra::DataInventory::GetInstance();
-    CCUChannelV62SummaryAssembler assembler(PROCESSOR_NAME_CCU_CHANNEL, PROF_PATH);
+    CCUChannelSummaryAssembler assembler(PROCESSOR_NAME_CCU_CHANNEL, PROF_PATH);
     EXPECT_TRUE(assembler.Run());
     EXPECT_TRUE(Utils::File::GetOriginData(RESULT_PATH, {CCU_CHANNEL_SUMMARY_NAME}, {}).empty());
 

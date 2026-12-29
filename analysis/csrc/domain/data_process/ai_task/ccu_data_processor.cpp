@@ -25,7 +25,7 @@
 #include "analysis/csrc/domain/services/environment/context.h"
 #include "analysis/csrc/infrastructure/data_inventory/include/data_inventory.h"
 #include "analysis/csrc/infrastructure/dfx/error_code.h"
-#include "analysis/csrc/infrastructure/utils/time_utils.h"
+#include "analysis/csrc/infrastructure/utils/common_constant.h"
 #include "analysis/csrc/infrastructure/utils/utils.h"
 
 namespace Analysis
@@ -37,14 +37,19 @@ using namespace Analysis::Domain::Environment;
 using namespace Analysis::Utils;
 using namespace Analysis::Common;
 
-bool CCUDataProcessor::LoadTimeContext(const std::string &devicePath, CCUTimeContext &timeContext)
+bool CCUDataProcessor::ResolveDeviceId(const std::string &devicePath, uint16_t &deviceId)
 {
-    timeContext.deviceId = GetDeviceIdByDevicePath(devicePath);
-    if (timeContext.deviceId == INVALID_DEVICE_ID)
+    deviceId = GetDeviceIdByDevicePath(devicePath);
+    if (deviceId == INVALID_DEVICE_ID)
     {
         ERROR("The invalid deviceId cannot be identified, device path is %.", devicePath);
         return false;
     }
+    return true;
+}
+
+bool CCUDataProcessor::LoadTimeContext(CCUTimeContext &timeContext)
+{
     if (!Context::GetInstance().GetSyscntConversionParams(timeContext.params, timeContext.deviceId, profPath_))
     {
         ERROR("GetSyscntConversionParams failed, profPath is %, device id is %.", profPath_, timeContext.deviceId);
@@ -60,17 +65,6 @@ bool CCUDataProcessor::LoadTimeContext(const std::string &devicePath, CCUTimeCon
 
 bool CCUDataProcessor::LoadChannelV62Data(const std::string &devicePath, OriCCUChannelV62Data &channelData)
 {
-    DataInventory &dataInventory = DataInventory::GetInstance();
-    const uint16_t deviceId = GetDeviceIdByDevicePath(devicePath);
-    if (deviceId != INVALID_DEVICE_ID)
-    {
-        const auto channelInventory = dataInventory.GetPtr<std::vector<CcuChannelV62Row>>(deviceId);
-        if (channelInventory != nullptr)
-        {
-            channelData = *channelInventory;
-            return true;
-        }
-    }
     using RawChannelV62Rows = std::vector<std::tuple<uint16_t, std::string, uint64_t, uint64_t, uint16_t>>;
     DBInfo channelDB(DB_NAME_CCU, TABLE_NAME_CCU_CHANNEL_V62);
     std::string dbPath = Utils::File::PathJoin({devicePath, SQLITE, channelDB.dbName});
@@ -119,6 +113,42 @@ bool CCUDataProcessor::LoadChannelV62Data(const std::string &devicePath, OriCCUC
     return true;
 }
 
+double CCUDataProcessor::DurationUs(uint64_t start, uint64_t end, double freq)
+{
+    // 与 InfoConfReader.duration_from_syscnt 保持相同的换算顺序，避免 CSV 末位差异。
+    const double delta = end >= start ? static_cast<double>(end - start) : -static_cast<double>(start - end);
+    return delta / (freq * FREQ_TO_MHz) * MICRO_SECOND;
+}
+
+bool CCUDataProcessor::LoadChannel(const std::string &devicePath, std::vector<CcuChannelRow> &channelData)
+{
+    DBInfo channelDB(DB_NAME_CCU, TABLE_NAME_CCU_CHANNEL);
+    std::string dbPath = Utils::File::PathJoin({devicePath, SQLITE, channelDB.dbName});
+    if (!channelDB.ConstructDBRunner(dbPath))
+    {
+        ERROR("Construct ccu channel db runner failed.");
+        return false;
+    }
+    std::string channelSql =
+        "SELECT channel_id, timestamp, max_bw, min_bw, avg_bw FROM " + channelDB.tableName + " WHERE timestamp <> 0;";
+    OriCCUChannelData channelRows;
+    if (!QueryCcuTable(dbPath, channelDB, channelSql, channelRows, "ccu channel"))
+    {
+        return false;
+    }
+    if (!Reserve(channelData, channelRows.size()))
+    {
+        return false;
+    }
+    for (const auto &row : channelRows)
+    {
+        CcuChannelRow sample;
+        std::tie(sample.channelId, sample.timestamp, sample.maxBw, sample.minBw, sample.avgBw) = row;
+        channelData.push_back(sample);
+    }
+    return true;
+}
+
 bool CCUDataProcessor::LoadHostAddInfo(std::vector<CcuWaitSignalRow> &waitSignalData,
                                        std::vector<CcuGroupInfoRow> &groupData)
 {
@@ -138,7 +168,7 @@ bool CCUDataProcessor::LoadHostAddInfo(std::vector<CcuWaitSignalRow> &waitSignal
     {
         return true;
     }
-    // 数据中心缺失的表按原有 DB 路径补齐（写方为空数据时不注入，因此仍需读库确认）。
+    // 数据中心缺失的表按原有 DB 路径补齐。
     DBInfo waitSignalDB(DB_NAME_CCU_ADD_INFO, TABLE_NAME_CCU_WAIT_SIGNAL);
     DBInfo groupDB(DB_NAME_CCU_ADD_INFO, TABLE_NAME_CCU_GROUP);
     std::string dbPath = Utils::File::PathJoin({profPath_, HOST, SQLITE, DB_NAME_CCU_ADD_INFO});

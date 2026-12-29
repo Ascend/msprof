@@ -109,15 +109,12 @@ struct CCUSourceFile
     SourceKey source;
     uint64_t size = 0;
     uint32_t sliceOrder = 0;
-    bool shouldProcess = false;
 };
 
 struct CCUSourceState
 {
     uint64_t totalSize = 0;
     uint64_t leadingOffset = 0;
-    bool hasPending = false;
-    bool hasCompleted = false;
     std::vector<uint8_t> tail;
 };
 
@@ -179,7 +176,6 @@ bool DiscoverFiles(const std::string& dataPath, CCUDataKind dataKind, std::vecto
             return false;
         }
         file.size = File::Size(path);
-        file.shouldProcess = !File::Exist(path + ".complete");
         files.emplace_back(std::move(file));
     }
     std::sort(files.begin(), files.end(),
@@ -203,16 +199,9 @@ bool InitSourceStates(const std::vector<CCUSourceFile>& files, size_t recordSize
             return false;
         }
         state.totalSize += file.size;
-        state.hasPending |= file.shouldProcess;
-        state.hasCompleted |= !file.shouldProcess;
     }
     for (auto& item : states)
     {
-        if (item.second.hasPending && item.second.hasCompleted)
-        {
-            ERROR("Partially completed CCU source; clear parsed output and reimport the full capture");
-            return false;
-        }
         item.second.leadingOffset = item.second.totalSize % recordSize;
         item.second.tail.reserve(recordSize - 1);
     }
@@ -291,7 +280,7 @@ bool DecodeFile(const CCUSourceFile& file, size_t recordSize, CCUSourceState& st
 
 template <typename DecodeFunc>
 bool ParseSourceFiles(const std::string& devicePath, CCUDataKind dataKind, size_t recordSize, DecodeFunc decode,
-                      std::vector<std::string>& completedFiles, bool& hasCompletedFiles)
+                      bool& hasSource)
 {
     if (recordSize == 0)
     {
@@ -305,8 +294,7 @@ bool ParseSourceFiles(const std::string& devicePath, CCUDataKind dataKind, size_
         return false;
     }
     std::map<SourceKey, CCUSourceState> states;
-    hasCompletedFiles =
-        std::any_of(files.begin(), files.end(), [](const CCUSourceFile& file) { return !file.shouldProcess; });
+    hasSource = !files.empty();
     if (!InitSourceStates(files, recordSize, states))
     {
         return false;
@@ -315,10 +303,6 @@ bool ParseSourceFiles(const std::string& devicePath, CCUDataKind dataKind, size_
     std::vector<uint8_t> readBuffer((recordSize - 1) + READ_BUFFER_SIZE);
     for (const auto& file : files)
     {
-        if (!file.shouldProcess)
-        {
-            continue;
-        }
         if (file.size == 0)
         {
             ERROR("CCU source file is empty: %", file.name);
@@ -328,7 +312,6 @@ bool ParseSourceFiles(const std::string& devicePath, CCUDataKind dataKind, size_
         {
             return false;
         }
-        completedFiles.emplace_back(file.name);
     }
     for (const auto& item : states)
     {
@@ -393,7 +376,7 @@ bool ResolveMissionStreamIds(const DeviceContext& context, std::vector<CCUV61::M
         const uint32_t taskId = std::get<0>(row);
         if (!streamByTask.emplace(taskId, std::get<1>(row)).second)
         {
-            ERROR("Duplicate task_id found while resolving CCU stream id: %", taskId);
+            WARN("Duplicate task_id found while resolving CCU stream id: %", taskId);
         }
     }
     for (auto& record : records)
@@ -415,13 +398,12 @@ uint32_t InjectCcuDataSet(DataSet&& parsedData, uint16_t deviceId, const char* d
     MAKE_SHARED0_RETURN_VALUE(result, DataSet, ANALYSIS_ERROR);
     *result = std::move(parsedData);
     const size_t rows = result->records.size();
-    const size_t files = result->completedFiles.size();
     if (!dataInventory.Inject(std::move(result), deviceId))
     {
         ERROR("Inject CCU % data failed", dataName);
         return ANALYSIS_ERROR;
     }
-    INFO("Parsed % CCU % rows from % files", rows, dataName, files);
+    INFO("Parsed % CCU % rows", rows, dataName);
     return ANALYSIS_OK;
 }
 
@@ -483,11 +465,8 @@ uint32_t CCUMissionParser::ProcessEntry(const Infra::Context& context)
     const auto decoder = [&parsedData](const uint8_t* data, size_t size, uint32_t)
     { return CCUMissionParser::DecodeV6_1(data, size, parsedData.records); };
     if (!ParseSourceFiles(deviceContext.GetDeviceFilePath(), CCUDataKind::MISSION, CCUV61::MISSION_RECORD_SIZE, decoder,
-                          parsedData.completedFiles, parsedData.hasCompletedFiles))
-    {
-        return ANALYSIS_ERROR;
-    }
-    if (!ResolveMissionStreamIds(deviceContext, parsedData.records))
+                          parsedData.hasSource) ||
+        !ResolveMissionStreamIds(deviceContext, parsedData.records))
     {
         return ANALYSIS_ERROR;
     }
@@ -589,7 +568,7 @@ uint32_t CCUChannelParser::ProcessEntry(const Infra::Context& context)
         const auto decoder = [&parsedData](const uint8_t* data, size_t size, uint32_t dieId)
         { return CCUChannelParser::DecodeV6_2(data, size, dieId, parsedData.records); };
         if (!ParseSourceFiles(deviceContext.GetDeviceFilePath(), CCUDataKind::CHANNEL, CCUV62::CHANNEL_RECORD_SIZE,
-                              decoder, parsedData.completedFiles, parsedData.hasCompletedFiles))
+                              decoder, parsedData.hasSource))
         {
             return ANALYSIS_ERROR;
         }
@@ -604,7 +583,7 @@ uint32_t CCUChannelParser::ProcessEntry(const Infra::Context& context)
     const auto decoder = [&parsedData](const uint8_t* data, size_t size, uint32_t)
     { return CCUChannelParser::DecodeV6_1(data, size, parsedData.records); };
     if (!ParseSourceFiles(deviceContext.GetDeviceFilePath(), CCUDataKind::CHANNEL, CCUV61::CHANNEL_RECORD_SIZE, decoder,
-                          parsedData.completedFiles, parsedData.hasCompletedFiles))
+                          parsedData.hasSource))
     {
         return ANALYSIS_ERROR;
     }

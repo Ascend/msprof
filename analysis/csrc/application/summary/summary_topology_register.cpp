@@ -31,6 +31,7 @@
 #include "analysis/csrc/domain/entities/viewer_data/ai_task/include/api_data.h"
 #include "analysis/csrc/domain/entities/viewer_data/ai_task/include/ascend_task_data.h"
 #include "analysis/csrc/domain/entities/viewer_data/ai_task/include/associated_task_data.h"
+#include "analysis/csrc/domain/entities/viewer_data/ai_task/include/ccu_summary_data.h"
 #include "analysis/csrc/domain/entities/viewer_data/ai_task/include/communication_info_data.h"
 #include "analysis/csrc/domain/entities/viewer_data/ai_task/include/fusion_op_data.h"
 #include "analysis/csrc/domain/entities/viewer_data/ai_task/include/hccl_statistic_data.h"
@@ -110,8 +111,13 @@ REGISTER_SIMPLE_SUMMARY_NODE(PROCESSOR_NAME_SOC_PMU, std::vector<SocPmuSummaryDa
 REGISTER_SIMPLE_SUMMARY_NODE(PROCESSOR_NAME_L2_CACHE, std::vector<L2CacheSummaryData>, PROCESSOR_NAME_L2_CACHE);
 REGISTER_SIMPLE_SUMMARY_NODE(PROCESSOR_NAME_NETWORK_USAGE, std::vector<NetWorkUsageData>, PROCESSOR_NAME_NETWORK_USAGE);
 REGISTER_SIMPLE_SUMMARY_NODE(PROCESSOR_NAME_OSRT_API, std::vector<OSRuntimeApiData>, PROCESSOR_NAME_OSRT_API);
-REGISTER_SIMPLE_SUMMARY_NODE(PROCESSOR_NAME_CCU_CHANNEL, std::vector<CCUChannelV62SummaryData>,
-                             PROCESSOR_NAME_CCU_CHANNEL);
+REGISTER_SIMPLE_SUMMARY_NODE(PROCESSOR_NAME_CCU_MISSION, std::vector<CCUMissionSummaryData>,
+                             PROCESSOR_NAME_CCU_MISSION);
+REGISTER_TOPO_NODE_SEQUENCE(typeid(void), TOPO_NODE(SUMMARY_GENERATION, PROCESSOR_NAME_CCU_CHANNEL), true,
+                            SummaryManager::CreateSummaryAssembler(PROCESSOR_NAME_CCU_CHANNEL),
+                            TOPO_DEPS(TOPO_NODE(DATA_PROCESSING, PROCESSOR_NAME_CCU_CHANNEL)), nullptr);
+REGISTER_TOPO_NODE_DEPENDENT_DATA(TOPO_NODE(SUMMARY_GENERATION, PROCESSOR_NAME_CCU_CHANNEL),
+                                  std::vector<CCUChannelSummaryData>, std::vector<CCUChannelV62SummaryData>);
 
 // Keep Host rows when Device TX processing fails. The assembler fills missing device times with N/A.
 REGISTER_TOPO_NODE_SEQUENCE(typeid(void), TOPO_NODE(SUMMARY_GENERATION, PROCESSOR_NAME_MSTX), true,

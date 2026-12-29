@@ -257,9 +257,9 @@ class SystemDataCheckManager(DataCheckManager):
         """
         The data path contain ccu channel data or not
         """
+        if cls.check_export_with_so():
+            return False
         if ChipManager().chip_id in CCU_V6_2_PROFILE.supported_chip_models:
-            if cls.check_export_with_so():
-                return False
             return cls.contain_ccu_channel_v62_data(result_dir, device_id=device_id)
         return cls.contain_ccu_channel_v61_data(result_dir, device_id=device_id)
 

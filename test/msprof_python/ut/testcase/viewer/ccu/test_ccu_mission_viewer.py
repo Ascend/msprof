@@ -116,27 +116,21 @@ class TestCCUMissionViewer(unittest.TestCase):
         check = CCUMissionViewer(configs, params)
         check.get_timeline_data()
 
-    def test_format_mission_summary_data_should_return_formatted_data(self):
-        InfoConfReader()._info_json = {"pid": 1, "tid": 1, "DeviceInfo": [{"hwts_frequency": "25"}]}
-        datas = [
-            OriginMissionDto(stream_id=0, task_id=0, lp_instr_id=0, lp_start_time=0, lp_end_time=0,
-                             setckebit_instr_id=74, setckebit_start_time=0, rel_id=15, rel_end_time=0),
-            OriginMissionDto(stream_id=0, task_id=0, lp_instr_id=0, lp_start_time=0, lp_end_time=0,
-                             setckebit_instr_id=74, setckebit_start_time=0, rel_id=14, rel_end_time=0)
+    def test_mission_summary_should_show_na_for_missing_ranks_and_keep_rank_zero(self):
+        missions = [
+            OriginMissionDto(stream_id=1, task_id=2, lp_instr_id=0, lp_start_time=0, lp_end_time=0,
+                             setckebit_instr_id=instr_id, setckebit_start_time=start, rel_id=15, rel_end_time=10)
+            for instr_id, start in [(74, 0), (75, 5), (76, 5), (74, 5)]
         ]
-        params = {'data_type': 'ccu_mission',
-                  'project': 'prof_114514',
-                  'device_id': 0,
-                  'export_type': 'timeline',
-                  'iter_id': 1,
-                  'model_id': 4294967295,
-                  'export_dump_folder': 'timeline'}
-        with mock.patch(NAMESPACE + '.CCUViewerMissionModel.check_table', return_value=True):
-            check = CCUMissionViewer({}, params)
-            ret = check.format_mission_summary_data(datas)
-            self.assertEqual(2, len(ret))
-            self.assertEqual(74, ret[0][5])
-            self.assertIsNone(ret[0][6])
+        signals = [
+            OriginWaitSignalInfoDto(stream_id=1, task_id=2, instr_id=74, remote_rank_id=0),
+            OriginWaitSignalInfoDto(stream_id=1, task_id=2, instr_id=76, remote_rank_id=None),
+            OriginWaitSignalInfoDto(stream_id=1, task_id=2, instr_id=76, remote_rank_id=Constant.UINT32_MAX),
+        ]
+        with mock.patch.object(InfoConfReader(), 'trans_syscnt_into_local_time', return_value='1000'), \
+                mock.patch.object(InfoConfReader(), 'duration_from_syscnt', return_value=0):
+            rows = CCUMissionViewer.format_mission_summary_data(missions, signals)
+        self.assertEqual([(74, 'N/A'), (75, 'N/A'), (76, 'N/A'), (74, 0)], [row[5:7] for row in rows])
 
     def test_v61_wait_ranks_should_follow_host_order_in_timeline_and_summary(self):
         with mock.patch.object(InfoConfReader(), 'trans_syscnt_into_local_time', return_value='1000'), \

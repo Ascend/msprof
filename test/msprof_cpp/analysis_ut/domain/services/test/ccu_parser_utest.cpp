@@ -32,7 +32,6 @@
 #include "analysis/csrc/domain/services/device_context/device_context.h"
 #include "analysis/csrc/domain/services/parser/ccu/include/ccu_parser.h"
 #include "analysis/csrc/domain/services/persistence/device/ccu_persistence.h"
-#include "analysis/csrc/infrastructure/db/include/database.h"
 #include "analysis/csrc/infrastructure/db/include/db_runner.h"
 #include "analysis/csrc/infrastructure/dfx/error_code.h"
 #include "analysis/csrc/infrastructure/process/include/process_control.h"
@@ -143,30 +142,14 @@ void WriteBytes(const std::string& path, const std::vector<uint8_t>& data)
     ASSERT_TRUE(output.good());
 }
 
-void CreateRuntimeDb(uint32_t taskId)
-{
-    const TableColumns columns = {
-        {"task_id", SQL_INTEGER_TYPE},
-        {"stream_id", SQL_INTEGER_TYPE},
-        {"device_id", SQL_INTEGER_TYPE},
-        {"timestamp", SQL_NUMERIC_TYPE}
-    };
-    const DBRunner runner(RUNTIME_DB_PATH);
-    ASSERT_TRUE(runner.CreateTable("HostTask", columns));
-    const std::vector<std::tuple<uint32_t, uint32_t, uint32_t, uint64_t>> rows = {
-        std::make_tuple(taskId, 9, 0, 20),
-        std::make_tuple(taskId, 70000, 0, 10)
-    };
-    ASSERT_TRUE(runner.InsertData("HostTask", rows));
-}
+using HostTaskRows = std::vector<std::tuple<uint32_t, uint32_t, uint32_t, uint64_t>>;
 
-void CreateMalformedRuntimeDb()
+void CreateRuntimeDb(const HostTaskRows& rows)
 {
-    const TableColumns columns = {
-        {"task_id", SQL_INTEGER_TYPE}
-    };
-    const DBRunner runner(RUNTIME_DB_PATH);
-    ASSERT_TRUE(runner.CreateTable("HostTask", columns));
+    DBRunner runner(RUNTIME_DB_PATH);
+    ASSERT_TRUE(runner.CreateTable("HostTask", {{"task_id", "INTEGER"}, {"stream_id", "INTEGER"},
+                                                {"device_id", "INTEGER"}, {"timestamp", "NUMERIC"}}));
+    ASSERT_TRUE(runner.InsertData("HostTask", rows));
 }
 
 template <typename T>
@@ -348,11 +331,11 @@ TEST_F(CCUParserUTest, ChannelV62DecoderRejectsIncompleteRecordAndSyscntOverflow
     EXPECT_TRUE(records.empty());
 }
 
-TEST_F(CCUParserUTest, ChannelV62PersistenceWritesTextSyscntAndCompletionMarker)
+TEST_F(CCUParserUTest, ChannelV62PersistenceWritesTextSyscntWithoutMarkers)
 {
     auto dataset = std::make_shared<CCUV62::ChannelDataSet>();
     dataset->records = {{100, 155840502240ULL, 4, 3, 1}, {101, 800, 6, 5, 0}, {102, 0, 2, 1, 0}};
-    dataset->completedFiles = {"ccu0.stat.7.slice_0"};
+    dataset->hasSource = true;
     DeviceContext context;
     context.deviceContextInfo.deviceFilePath = DEVICE_PATH;
     context.deviceContextInfo.deviceInfo.chipID = CHIP_V6_2_0;
@@ -376,7 +359,7 @@ TEST_F(CCUParserUTest, ChannelV62PersistenceWritesTextSyscntAndCompletionMarker)
     EXPECT_EQ(1U, std::get<4>(rows[0]));
     EXPECT_EQ("800", std::get<1>(rows[1]));
     EXPECT_EQ("0", std::get<1>(rows[2]));
-    EXPECT_TRUE(File::Exist(File::PathJoin({DATA_PATH, "ccu0.stat.7.slice_0.complete"})));
+    EXPECT_FALSE(File::Exist(File::PathJoin({DATA_PATH, "ccu0.stat.7.slice_0.complete"})));
 
     const auto published = inventory.GetPtr<std::vector<CcuChannelV62Row>>(context.GetDeviceId());
     ASSERT_NE(nullptr, published);
@@ -402,7 +385,7 @@ TEST_F(CCUParserUTest, ChannelV62PersistenceRejectsMissingParserOutput)
     EXPECT_FALSE(File::Exist(CCU_DB_PATH));
 }
 
-TEST_F(CCUParserUTest, TopologyKeepsSourceStateHostMappingAndSqliteContract)
+TEST_F(CCUParserUTest, TopologyUsesEarliestStreamFromMinimalHostTaskWithDuplicateTaskIds)
 {
     const uint32_t taskA = (9U << 16) | 7U;
     auto sourceA = BuildMissionRecord(7, 9);
@@ -416,7 +399,7 @@ TEST_F(CCUParserUTest, TopologyKeepsSourceStateHostMappingAndSqliteContract)
     WriteBytes(File::PathJoin({DATA_PATH, "ccu1.instr.8.slice_1"}), sourceB);
     WriteBytes(File::PathJoin({DATA_PATH, "ccu0.instr.7.slice_2"}), sourceATail);
     WriteBytes(File::PathJoin({DATA_PATH, "ccu0.stat.7.slice_0"}), BuildChannelRecord());
-    CreateRuntimeDb(taskA);
+    CreateRuntimeDb({{taskA, 9, 0, 20}, {taskA, 70000, 0, 10}, {taskA, 3, 1, 5}});
 
     ProcessControlOptions options;
     options.maxWorkerThreads = 2;
@@ -445,14 +428,14 @@ TEST_F(CCUParserUTest, TopologyKeepsSourceStateHostMappingAndSqliteContract)
     EXPECT_EQ(0U, std::get<0>(channelRows.front()));
     EXPECT_EQ(120U, std::get<0>(channelRows[120]));
 
-    EXPECT_TRUE(File::Exist(File::PathJoin({DATA_PATH, "ccu0.instr.7.slice_0.complete"})));
-    EXPECT_TRUE(File::Exist(File::PathJoin({DATA_PATH, "ccu1.instr.8.slice_1.complete"})));
-    EXPECT_TRUE(File::Exist(File::PathJoin({DATA_PATH, "ccu0.instr.7.slice_2.complete"})));
-    EXPECT_TRUE(File::Exist(File::PathJoin({DATA_PATH, "ccu0.stat.7.slice_0.complete"})));
+    EXPECT_FALSE(File::Exist(File::PathJoin({DATA_PATH, "ccu0.instr.7.slice_0.complete"})));
+    EXPECT_FALSE(File::Exist(File::PathJoin({DATA_PATH, "ccu1.instr.8.slice_1.complete"})));
+    EXPECT_FALSE(File::Exist(File::PathJoin({DATA_PATH, "ccu0.instr.7.slice_2.complete"})));
+    EXPECT_FALSE(File::Exist(File::PathJoin({DATA_PATH, "ccu0.stat.7.slice_0.complete"})));
 }
 
 
-TEST_F(CCUParserUTest, TopologyConsumesPrefixAcrossShortSlicesAndRejectsUnsafeRetry)
+TEST_F(CCUParserUTest, TopologyConsumesPrefixAcrossShortSlicesWithMixedLegacyMarkers)
 {
     auto bytes = BuildMissionRecord(7, 9);
     bytes.insert(bytes.begin(), 7, 0xff);
@@ -462,6 +445,7 @@ TEST_F(CCUParserUTest, TopologyConsumesPrefixAcrossShortSlicesAndRejectsUnsafeRe
         WriteBytes(File::PathJoin({DATA_PATH, "ccu0.instr.7.slice_" + std::to_string(i)}),
                    std::vector<uint8_t>(bytes.begin() + offsets[i], bytes.begin() + offsets[i + 1]));
     }
+    WriteBytes(File::PathJoin({DATA_PATH, "ccu0.instr.7.slice_0.complete"}), {});
     ProcessControlOptions options;
     options.maxWorkerThreads = 2;
     ASSERT_TRUE(RunCcuTopology(context_, options));
@@ -470,84 +454,136 @@ TEST_F(CCUParserUTest, TopologyConsumesPrefixAcrossShortSlicesAndRejectsUnsafeRe
     ASSERT_TRUE(runner.QueryData("SELECT task_id FROM OriginMission", rows));
     ASSERT_EQ(1U, rows.size());
     EXPECT_EQ((9U << 16) | 7U, std::get<0>(rows[0]));
-    ASSERT_TRUE(RunCcuTopology(context_, options));
-    ASSERT_TRUE(File::DeleteFile(File::PathJoin({DATA_PATH, "ccu0.instr.7.slice_0.complete"})));
-    EXPECT_FALSE(RunCcuTopology(context_, options));
-    ASSERT_TRUE(File::DeleteFile(File::PathJoin({DATA_PATH, "ccu0.instr.7.slice_1.complete"})));
-    ASSERT_TRUE(File::DeleteFile(File::PathJoin({DATA_PATH, "ccu0.instr.7.slice_2.complete"})));
-    EXPECT_FALSE(RunCcuTopology(context_, options));
-    rows.clear();
-    ASSERT_TRUE(runner.QueryData("SELECT task_id FROM OriginMission", rows));
-    EXPECT_EQ(1U, rows.size());
+    EXPECT_FALSE(File::Exist(File::PathJoin({DATA_PATH, "ccu0.instr.7.slice_1.complete"})));
 }
 
-TEST_F(CCUParserUTest, ZeroRowRetryShouldRejectExistingRowsWithoutCreatingMarkers)
+TEST_F(CCUParserUTest, MissionPersistenceRejectsInsertIntoExistingEmptyTable)
 {
-    const std::string sourceName = "ccu0.instr.7.slice_0";
-    const auto sourcePath = File::PathJoin({DATA_PATH, sourceName});
-    WriteBytes(sourcePath, BuildMissionRecord(7, 9));
+    const auto source = File::PathJoin({DATA_PATH, "ccu0.instr.7.slice_0"});
+    WriteBytes(source, {1});
     ASSERT_TRUE(RunCcuTopology(context_));
-    ASSERT_TRUE(File::DeleteFile(sourcePath + ".complete"));
-    WriteBytes(sourcePath, {1});
-
-    EXPECT_FALSE(RunCcuTopology(context_));
-    EXPECT_FALSE(File::Exist(sourcePath + ".complete"));
+    EXPECT_FALSE(File::Exist(source + ".complete"));
     DBRunner runner(CCU_DB_PATH);
+    ASSERT_TRUE(runner.CheckTableExists("OriginMission"));
+    EXPECT_FALSE(runner.CheckTableExists("OriginChannel"));
+
+    DataInventory::GetInstance().Reset();
+    WriteBytes(source, BuildMissionRecord(7, 9));
+    ASSERT_EQ(ANALYSIS_OK, CCUMissionParser().ProcessEntry(context_));
+    ASSERT_EQ(ANALYSIS_OK, CCUChannelParser().ProcessEntry(context_));
+    EXPECT_EQ(ANALYSIS_ERROR, CCUPersistence().ProcessEntry(context_));
     std::vector<std::tuple<uint64_t>> count;
     ASSERT_TRUE(runner.QueryData("SELECT COUNT(*) FROM OriginMission", count));
     ASSERT_EQ(1U, count.size());
-    EXPECT_EQ(1U, std::get<0>(count[0]));
+    EXPECT_EQ(0U, std::get<0>(count[0]));
+    EXPECT_EQ(nullptr, DataInventory::GetInstance().GetPtr<std::vector<CcuMissionRow>>(context_.GetDeviceId()));
 }
 
-TEST_F(CCUParserUTest, CompletedSourceWithoutPersistedTableShouldFail)
+TEST_F(CCUParserUTest, RepeatedMissionPersistenceRejectsDuplicateAndPreservesPublishedRows)
 {
-    const std::string sourceName = "ccu0.instr.7.slice_0";
-    WriteBytes(File::PathJoin({DATA_PATH, sourceName}), BuildMissionRecord(7, 9));
+    const auto deviceId = context_.GetDeviceId();
+    auto& inventory = DataInventory::GetInstance();
+    WriteBytes(File::PathJoin({DATA_PATH, "ccu0.instr.7.slice_0"}), BuildMissionRecord(7, 9, 1000));
+    ASSERT_EQ(ANALYSIS_OK, CCUMissionParser().ProcessEntry(context_));
+    ASSERT_EQ(ANALYSIS_OK, CCUChannelParser().ProcessEntry(context_));
+    ASSERT_EQ(ANALYSIS_OK, CCUPersistence().ProcessEntry(context_));
+    const auto first = inventory.GetPtr<std::vector<CcuMissionRow>>(deviceId);
+    ASSERT_NE(nullptr, first);
+    ASSERT_EQ(16U, first->size());
+    EXPECT_EQ(200U, first->front().lpStartTime);
+    EXPECT_EQ(300U, first->front().lpEndTime);
+    EXPECT_EQ(1000U, first->front().setckeBitStartTime);
+    EXPECT_EQ(1004U, first->front().relEndTime);
+    EXPECT_EQ(1064U, first->back().relEndTime);
+
+    EXPECT_EQ(ANALYSIS_ERROR, CCUPersistence().ProcessEntry(context_));
+    EXPECT_EQ(first, inventory.GetPtr<std::vector<CcuMissionRow>>(deviceId));
+    std::vector<std::tuple<uint64_t>> rows;
+    ASSERT_TRUE(DBRunner(CCU_DB_PATH).QueryData("SELECT rel_end_time FROM OriginMission ORDER BY rowid", rows));
+    ASSERT_EQ(16U, rows.size());
+    EXPECT_EQ(1004U, std::get<0>(rows.front()));
+    EXPECT_EQ(1064U, std::get<0>(rows.back()));
+}
+
+TEST_F(CCUParserUTest, LegacyMarkersShouldNotPreventRebuildingMissingTables)
+{
+    const auto source = File::PathJoin({DATA_PATH, "ccu0.instr.7.slice_0"});
+    WriteBytes(source, BuildMissionRecord(7, 9));
+    WriteBytes(source + ".complete", {});
+    WriteBytes(File::PathJoin({DATA_PATH, "ccu1.instr.8.slice_1"}), BuildMissionRecord(3, 2));
     ASSERT_TRUE(RunCcuTopology(context_));
-    ASSERT_TRUE(File::Exist(File::PathJoin({DATA_PATH, sourceName + ".complete"})));
-    ASSERT_TRUE(File::DeleteFile(CCU_DB_PATH));
-
-    EXPECT_FALSE(RunCcuTopology(context_));
-}
-
-TEST_F(CCUParserUTest, CompletedSourcePreflightShouldRunBeforeOtherTableWrites)
-{
-    const std::string missionSource = "ccu0.instr.7.slice_0";
-    const std::string channelSource = "ccu0.stat.7.slice_0";
-    WriteBytes(File::PathJoin({DATA_PATH, missionSource}), BuildMissionRecord(7, 9));
-    WriteBytes(File::PathJoin({DATA_PATH, channelSource}), BuildChannelRecord());
-    WriteBytes(File::PathJoin({DATA_PATH, channelSource + ".complete"}), {});
-
-    EXPECT_FALSE(RunCcuTopology(context_));
     DBRunner runner(CCU_DB_PATH);
-    EXPECT_FALSE(runner.CheckTableExists("OriginMission"));
+    std::vector<std::tuple<uint32_t>> rows;
+    ASSERT_TRUE(runner.QueryData("SELECT task_id FROM OriginMission", rows));
+    EXPECT_EQ(2U, rows.size());
+    EXPECT_TRUE(File::Exist(source + ".complete"));
 }
 
-TEST_F(CCUParserUTest, CompletedAndPendingSourcesWithoutTableShouldNotLoseCompletedRows)
+TEST_F(CCUParserUTest, ChannelCreationFailureLeavesNoPartialMissionTableOrSamples)
 {
-    const std::string completedSource = "ccu0.instr.7.slice_0";
-    const std::string pendingSource = "ccu0.instr.8.slice_1";
-    WriteBytes(File::PathJoin({DATA_PATH, completedSource}), BuildMissionRecord(7, 9));
-    WriteBytes(File::PathJoin({DATA_PATH, completedSource + ".complete"}), {});
-    WriteBytes(File::PathJoin({DATA_PATH, pendingSource}), BuildMissionRecord(3, 2));
-
-    EXPECT_FALSE(RunCcuTopology(context_));
-    EXPECT_FALSE(File::Exist(File::PathJoin({DATA_PATH, pendingSource + ".complete"})));
+    WriteBytes(File::PathJoin({DATA_PATH, "ccu0.instr.7.slice_0"}), BuildMissionRecord(7, 9));
+    WriteBytes(File::PathJoin({DATA_PATH, "ccu0.stat.7.slice_0"}), BuildChannelRecord());
     DBRunner runner(CCU_DB_PATH);
-    EXPECT_FALSE(runner.CheckTableExists("OriginMission"));
+    // A view blocks creation of the second table without making the database reusable.
+    ASSERT_TRUE(runner.UpdateData("CREATE VIEW OriginChannel AS SELECT 1 AS channel_id"));
+    ASSERT_EQ(ANALYSIS_OK, CCUMissionParser().ProcessEntry(context_));
+    ASSERT_EQ(ANALYSIS_OK, CCUChannelParser().ProcessEntry(context_));
+    EXPECT_EQ(ANALYSIS_ERROR, CCUPersistence().ProcessEntry(context_));
+    std::vector<std::tuple<std::string>> tables;
+    ASSERT_TRUE(runner.QueryData("SELECT name FROM sqlite_master WHERE type='table'", tables));
+    EXPECT_TRUE(tables.empty());
+    EXPECT_EQ(nullptr, DataInventory::GetInstance().GetPtr<std::vector<CcuMissionRow>>(context_.GetDeviceId()));
+    EXPECT_EQ(nullptr, DataInventory::GetInstance().GetPtr<std::vector<CcuChannelRow>>(context_.GetDeviceId()));
 }
 
-TEST_F(CCUParserUTest, MalformedHostTaskShouldFailInsteadOfUsingDefaultStream)
+TEST_F(CCUParserUTest, MissingHostMappingShouldNotUseAnotherDeviceStream)
 {
-    const std::string sourceName = "ccu0.instr.7.slice_0";
-    WriteBytes(File::PathJoin({DATA_PATH, sourceName}), BuildMissionRecord(7, 9));
-    CreateMalformedRuntimeDb();
-
-    EXPECT_FALSE(RunCcuTopology(context_));
-    EXPECT_FALSE(File::Exist(File::PathJoin({DATA_PATH, sourceName + ".complete"})));
+    WriteBytes(File::PathJoin({DATA_PATH, "ccu0.instr.7.slice_0"}), BuildMissionRecord(7, 9));
+    CreateRuntimeDb({{(9U << 16) | 7U, 42, 1, 10}});
+    ASSERT_TRUE(RunCcuTopology(context_));
+    DBRunner runner(CCU_DB_PATH);
+    std::vector<std::tuple<uint32_t>> rows;
+    ASSERT_TRUE(runner.QueryData("SELECT stream_id FROM OriginMission", rows));
+    ASSERT_EQ(1U, rows.size());
+    EXPECT_EQ(65535U, std::get<0>(rows[0]));
 }
 
-TEST_F(CCUParserUTest, SqliteIntegerOverflowShouldFailBeforeCompletionMarker)
+TEST_F(CCUParserUTest, AbsentHostTaskShouldAllowDefaultStream)
+{
+    WriteBytes(File::PathJoin({DATA_PATH, "ccu0.instr.7.slice_0"}), BuildMissionRecord(7, 9));
+    ASSERT_TRUE(DBRunner(RUNTIME_DB_PATH).CreateTable("OtherTable", {{"id", "INTEGER"}}));
+    ASSERT_TRUE(RunCcuTopology(context_));
+    std::vector<std::tuple<uint32_t>> rows;
+    ASSERT_TRUE(DBRunner(CCU_DB_PATH).QueryData("SELECT stream_id FROM OriginMission", rows));
+    ASSERT_EQ(1U, rows.size());
+    EXPECT_EQ(65535U, std::get<0>(rows.front()));
+}
+
+TEST_F(CCUParserUTest, CorruptRuntimeShouldFailMissionWithoutPublishingDefaultStreams)
+{
+    WriteBytes(File::PathJoin({DATA_PATH, "ccu0.instr.7.slice_0"}), BuildMissionRecord(7, 9));
+    WriteBytes(RUNTIME_DB_PATH, std::vector<uint8_t>(512, 0xff));
+    EXPECT_FALSE(RunCcuTopology(context_));
+    EXPECT_FALSE(File::Exist(CCU_DB_PATH));
+}
+
+TEST_F(CCUParserUTest, MissingRequiredHostTaskColumnsShouldFailMission)
+{
+    WriteBytes(File::PathJoin({DATA_PATH, "ccu0.instr.7.slice_0"}), BuildMissionRecord(7, 9));
+    ASSERT_TRUE(DBRunner(RUNTIME_DB_PATH).CreateTable("HostTask", {{"task_id", "INTEGER"}}));
+    EXPECT_FALSE(RunCcuTopology(context_));
+    EXPECT_FALSE(File::Exist(CCU_DB_PATH));
+}
+
+TEST_F(CCUParserUTest, ChannelOnlyCaptureShouldNotQueryCorruptHostRuntime)
+{
+    WriteBytes(RUNTIME_DB_PATH, std::vector<uint8_t>(512, 0xff));
+    WriteBytes(File::PathJoin({DATA_PATH, "ccu0.stat.7.slice_0"}), BuildChannelRecord());
+    ASSERT_TRUE(RunCcuTopology(context_));
+    EXPECT_TRUE(DBRunner(CCU_DB_PATH).CheckTableExists("OriginChannel"));
+}
+
+TEST_F(CCUParserUTest, SqliteIntegerOverflowShouldFailBeforeWritingTables)
 {
     const std::string missionSource = "ccu0.instr.6.slice_0";
     const std::string channelSource = "ccu0.stat.7.slice_0";

@@ -18,19 +18,14 @@
 
 #include "analysis/csrc/domain/services/parser/host/cann/ccu_add_info_parser.h"
 
-#include <algorithm>
-#include <array>
-#include <cstring>
+#include <cstddef>
 #include <limits>
-#include <memory>
-#include <regex>
-#include <sstream>
+#include <map>
 #include <string>
 #include <vector>
 
-#include "analysis/csrc/domain/services/adapter/parser_struct_adapter.h"
+#include "analysis/csrc/domain/services/parser/host/cann/addition_info_parser.h"
 #include "analysis/csrc/domain/services/persistence/host/number_mapping.h"
-#include "analysis/csrc/infrastructure/dfx/error_code.h"
 #include "analysis/csrc/infrastructure/dfx/log.h"
 #include "analysis/csrc/infrastructure/utils/file.h"
 #include "analysis/csrc/infrastructure/utils/utils.h"
@@ -45,215 +40,105 @@ namespace Cann
 {
 namespace
 {
-constexpr std::size_t CCU_ADD_INFO_RECORD_SIZE = 256;
 constexpr std::size_t CHANNEL_COUNT = 16;
-const std::regex TASK_FILE_PATTERN(R"(^(unaging|aging)\.additional\.ccu_task_info\.slice_[0-9]+)");
-const std::regex WAIT_SIGNAL_FILE_PATTERN(R"(^(unaging|aging)\.additional\.ccu_wait_signal_info\.slice_[0-9]+)");
-const std::regex GROUP_FILE_PATTERN(R"(^(unaging|aging)\.additional\.ccu_group_info\.slice_[0-9]+)");
+using FilteredCounts = std::map<std::pair<uint32_t, uint32_t>, std::size_t>;
 
-struct SourceFile
+struct CcuSource
 {
-    std::string path;
-
-    uint64_t size;
+    const char* name;
+    AdditionalInfoFormat format;
+    std::size_t minLen;
 };
 
-bool DiscoverFiles(const std::string& dataPath, const std::regex& pattern, std::vector<SourceFile>& files,
-                   bool& hasCompleted)
+// Only the fields before the trailing reserved bytes are required in a reported payload.
+constexpr CcuSource TASK = {"ccu_task_info", AdditionalInfoFormat::CCU_TASK_INFO_TYPE,
+                            offsetof(MsprofCcuTaskInfo, reserved2)};
+constexpr CcuSource WAIT_SIGNAL = {"ccu_wait_signal_info", AdditionalInfoFormat::CCU_WAIT_SIGNAL_INFO_TYPE,
+                                   offsetof(MsprofCcuWaitSignalInfo, reserved4)};
+constexpr CcuSource GROUP = {"ccu_group_info", AdditionalInfoFormat::CCU_GROUP_INFO_TYPE,
+                             offsetof(MsprofCcuGroupInfo, reserved3)};
+
+class CcuSourceParser final : public AdditionInfoParser
 {
-    using namespace Utils;
-    hasCompleted = false;
-    if (!File::CheckDir(dataPath))
+   public:
+    CcuSourceParser(const std::string& file, const CcuSource& source)
+        : AdditionInfoParser(file, source.name), minLen_(source.minLen)
     {
-        ERROR("Invalid CCU add-info directory: %", dataPath);
-        return false;
+        parserType_ = source.format;
+        Init({});  // The caller already selected and validated a single slice.
     }
-    auto paths = File::GetOriginData(dataPath, {"unaging.additional.ccu_", "aging.additional.ccu_"},
-                                     {".complete", ".done", ".zip"});
-    paths.erase(std::remove_if(paths.begin(), paths.end(), [&pattern](const std::string& path)
-                               { return !std::regex_search(File::BaseName(path), pattern); }),
-                paths.end());
-    for (const auto& path : paths)
+
+   private:
+    bool IsDataValid(const MsprofAdditionalInfo& info) const override
     {
-        uint32_t slice = 0;
-        if (StrToU32(slice, Split(File::BaseName(path), "_").back()) != ANALYSIS_OK)
-        {
-            ERROR("Invalid CCU add-info slice number: %", path);
-            return false;
-        }
+        return info.dataLen >= minLen_ && info.dataLen <= MSPROF_ADDITIONAL_INFO_DATA_LENGTH;
     }
-    File::SortFilesByAgingAndSliceNum(paths);
-    for (const auto& path : paths)
+
+    const std::size_t minLen_;
+};
+
+bool GetSourceFiles(const std::string& path, const CcuSource& source, std::vector<std::string>& files)
+{
+    const std::string prefix = std::string(".additional.") + source.name + ".slice_";
+    const auto paths =
+        Utils::File::GetOriginData(path, {"unaging" + prefix, "aging" + prefix}, {".done", ".complete", ".zip"});
+    for (const auto& file : paths)
     {
-        if (File::Exist(path + ".complete"))
+        const auto name = Utils::File::BaseName(file);
+        const auto number = name.substr(name.find(prefix) + prefix.size());
+        if (!Utils::IsNumber(number))
         {
-            hasCompleted = true;
             continue;
         }
-        const auto size = File::Size(path);
-        if (!FileReader::Check(path) || size == 0)
+        // The common aging/slice sorter uses uint32_t keys. Reject overflow before narrowing.
+        uint64_t slice = 0;
+        if (Utils::StrToU64(slice, number) != ANALYSIS_OK || slice > std::numeric_limits<uint32_t>::max())
         {
-            ERROR("Invalid CCU add-info file: %", path);
+            ERROR("Invalid CCU add-info slice number: %", name);
             return false;
         }
-        files.push_back({path, size});
+        files.push_back(file);
     }
-    if (hasCompleted && !files.empty())
-    {
-        ERROR("Partially completed CCU add-info; clear parsed output and reimport the full capture");
-        return false;
-    }
-    INFO("Found % pending CCU add-info files", files.size());
+    Utils::File::SortFilesByAgingAndSliceNum(files);
     return true;
-}
-
-bool AdaptCcuRecord(const uint8_t* rawData, std::size_t size, AdditionalInfoFormat format, ParserAdditionalInfo& parsed)
-{
-    static_assert(sizeof(MsprofAdditionalInfo) == CCU_ADD_INFO_RECORD_SIZE, "Unexpected additional record size");
-    if (rawData == nullptr || size != CCU_ADD_INFO_RECORD_SIZE)
-    {
-        ERROR("Invalid CCU add-info record");
-        return false;
-    }
-    // The raw slice need not be aligned for a MsprofAdditionalInfo object.
-    MsprofAdditionalInfo source{};
-    std::memcpy(&source, rawData, sizeof(source));
-    return Adapter::ParserAdditionalInfoAdapter::AdapterAdditionalInfo(&source, &parsed, format);
 }
 
 template <typename Decoder>
-bool ParseRecords(const std::string& dataPath, const std::regex& pattern, std::vector<std::string>& completedFiles,
-                  bool& sourceParsed, bool& sourceCompleted, Decoder decoder)
+bool ParseRecords(const std::string& path, const CcuSource& source, bool& sourceParsed, Decoder decode)
 {
-    std::vector<SourceFile> files;
-    if (!DiscoverFiles(dataPath, pattern, files, sourceCompleted))
+    std::vector<std::string> files;
+    if (!GetSourceFiles(path, source, files))
     {
         return false;
+    }
+    for (const auto& file : files)
+    {
+        CcuSourceParser parser(file, source);
+        const auto records = parser.ParseData<ParserAdditionalInfo>();
+        if (parser.GetStatus() != ParserStatus::SUCCESS)
+        {
+            ERROR("Failed to parse CCU add-info file: %", file);
+            return false;
+        }
+        for (const auto& record : records)
+        {
+            decode(record->ccuInfo);
+        }
     }
     sourceParsed = !files.empty();
-    uint64_t leadingOffset = 0;
-    for (const auto& file : files)
-    {
-        leadingOffset = (leadingOffset + file.size % CCU_ADD_INFO_RECORD_SIZE) % CCU_ADD_INFO_RECORD_SIZE;
-    }
-    std::array<uint8_t, CCU_ADD_INFO_RECORD_SIZE> record{};
-    std::size_t cached = 0;
-    for (const auto& file : files)
-    {
-        if (Utils::File::Size(file.path) != file.size)
-        {
-            return false;
-        }
-        std::stringstream input;
-        Utils::FileReader reader(file.path, std::ios::in | std::ios::binary);
-        if (reader.ReadBinary(input) != ANALYSIS_OK || input.tellp() != static_cast<std::streamoff>(file.size))
-        {
-            ERROR("Read CCU add-info failed or size changed: %", file.path);
-            return false;
-        }
-        const auto offset = std::min(leadingOffset, file.size);
-        leadingOffset -= offset;
-        input.seekg(static_cast<std::streamoff>(offset));
-        uint64_t remaining = file.size - offset;
-        while (remaining != 0)
-        {
-            const auto size =
-                static_cast<std::size_t>(std::min<uint64_t>(remaining, CCU_ADD_INFO_RECORD_SIZE - cached));
-            input.read(reinterpret_cast<char*>(record.data() + cached), static_cast<std::streamsize>(size));
-            if (static_cast<std::size_t>(input.gcount()) != size)
-            {
-                ERROR("Read CCU add-info failed: %", file.path);
-                return false;
-            }
-            remaining -= size;
-            cached += size;
-            if (cached == CCU_ADD_INFO_RECORD_SIZE)
-            {
-                if (!decoder(record.data(), record.size()))
-                {
-                    return false;
-                }
-                cached = 0;
-            }
-        }
-        if (!input || Utils::File::Size(file.path) != file.size)
-        {
-            return false;
-        }
-        completedFiles.push_back(file.path);
-    }
-    return cached == 0;
-}
-
-std::string GetReduceOpType(uint8_t value)
-{
-    return NumberMapping::Get(NumberMapping::MappingType::HCCL_OP_TYPE, value);
-}
-
-std::string GetDataType(uint8_t value) { return NumberMapping::Get(NumberMapping::MappingType::HCCL_DATA_TYPE, value); }
-}  // namespace
-
-bool CCUInfoData::HasInput() const
-{
-    return !Empty() || !completedFiles.empty() || taskSourceParsed || waitSignalSourceParsed || groupSourceParsed ||
-           taskSourceCompleted || waitSignalSourceCompleted || groupSourceCompleted;
-}
-
-bool CCUAddInfoParser::Parse(CCUInfoData& data) const
-{
-    data = CCUInfoData{};
-    std::map<std::pair<uint32_t, uint32_t>, std::size_t> filteredWaitSignal;
-    std::map<std::pair<uint32_t, uint32_t>, std::size_t> filteredGroup;
-    bool result = ParseRecords(dataPath_, TASK_FILE_PATTERN, data.completedFiles, data.taskSourceParsed,
-                               data.taskSourceCompleted, [&data](const uint8_t* rawData, std::size_t size)
-                               { return DecodeTask(rawData, size, data.taskRecords); });
-    if (!ParseRecords(dataPath_, WAIT_SIGNAL_FILE_PATTERN, data.completedFiles, data.waitSignalSourceParsed,
-                      data.waitSignalSourceCompleted,
-                      [&data, &filteredWaitSignal](const uint8_t* rawData, std::size_t size)
-                      { return DecodeWaitSignal(rawData, size, data.waitSignalRecords, filteredWaitSignal); }))
-    {
-        result = false;
-    }
-    if (!ParseRecords(dataPath_, GROUP_FILE_PATTERN, data.completedFiles, data.groupSourceParsed,
-                      data.groupSourceCompleted, [&data, &filteredGroup](const uint8_t* rawData, std::size_t size)
-                      { return DecodeGroup(rawData, size, data.groupRecords, filteredGroup); }))
-    {
-        result = false;
-    }
-    LogFilteredRecords("wait signal info", filteredWaitSignal);
-    LogFilteredRecords("group info", filteredGroup);
-    if (!result)
-    {
-        ERROR("Parse CCU host data failed; source files remain incomplete: %", dataPath_);
-        data = CCUInfoData{};
-    }
-    return result;
-}
-
-bool CCUAddInfoParser::DecodeTask(const uint8_t* rawData, std::size_t size, std::vector<CCUTaskInfoRecord>& records)
-{
-    ParserAdditionalInfo parsed{};
-    if (!AdaptCcuRecord(rawData, size, AdditionalInfoFormat::CCU_TASK_INFO_TYPE, parsed))
-    {
-        return false;
-    }
-    const auto& info = parsed.ccuInfo;
-    records.push_back({info.version, info.workFlowMode, std::to_string(info.itemId), std::to_string(info.groupName),
-                       info.rankId, info.rankSize, info.streamId, info.taskId, info.dieId, info.missionId,
-                       info.instrId});
     return true;
 }
 
-bool CCUAddInfoParser::DecodeWaitSignal(const uint8_t* rawData, std::size_t size,
-                                        std::vector<CCUWaitSignalInfoRecord>& records,
-                                        std::map<std::pair<uint32_t, uint32_t>, std::size_t>& filteredByStreamTask)
+void DecodeTask(const ParserCcuInfo& info, std::vector<CCUTaskInfoRecord>& records)
 {
-    ParserAdditionalInfo parsed{};
-    if (!AdaptCcuRecord(rawData, size, AdditionalInfoFormat::CCU_WAIT_SIGNAL_INFO_TYPE, parsed))
-    {
-        return false;
-    }
-    const auto& info = parsed.ccuInfo;
+    records.push_back({info.version, info.workFlowMode, std::to_string(info.itemId), std::to_string(info.groupName),
+                       info.rankId, info.rankSize, info.streamId, info.taskId, info.dieId, info.missionId,
+                       info.instrId});
+}
+
+void DecodeWaitSignal(const ParserCcuInfo& info, std::vector<CCUWaitSignalInfoRecord>& records,
+                      FilteredCounts& filteredByStreamTask)
+{
     bool hasValidChannel = false;
     for (std::size_t index = 0; index < CHANNEL_COUNT; ++index)
     {
@@ -271,18 +156,12 @@ bool CCUAddInfoParser::DecodeWaitSignal(const uint8_t* rawData, std::size_t size
     {
         ++filteredByStreamTask[std::make_pair(info.streamId, info.taskId)];
     }
-    return true;
 }
 
-bool CCUAddInfoParser::DecodeGroup(const uint8_t* rawData, std::size_t size, std::vector<CCUGroupInfoRecord>& records,
-                                   std::map<std::pair<uint32_t, uint32_t>, std::size_t>& filteredByStreamTask)
+void DecodeGroup(const ParserCcuInfo& info, std::vector<CCUGroupInfoRecord>& records,
+                 FilteredCounts& filteredByStreamTask)
 {
-    ParserAdditionalInfo parsed{};
-    if (!AdaptCcuRecord(rawData, size, AdditionalInfoFormat::CCU_GROUP_INFO_TYPE, parsed))
-    {
-        return false;
-    }
-    const auto& info = parsed.ccuInfo;
+    using MappingType = NumberMapping::MappingType;
     bool hasValidChannel = false;
     for (std::size_t index = 0; index < CHANNEL_COUNT; ++index)
     {
@@ -294,19 +173,18 @@ bool CCUAddInfoParser::DecodeGroup(const uint8_t* rawData, std::size_t size, std
         hasValidChannel = true;
         records.push_back({info.version, std::to_string(info.itemId), std::to_string(info.groupName), info.rankId,
                            info.rankSize, info.workFlowMode, info.streamId, info.taskId, info.dieId, info.instrId,
-                           info.missionId, GetReduceOpType(info.reduceOpType), GetDataType(info.inputDataType),
-                           GetDataType(info.outputDataType), info.dataSize, info.channelIds[index],
-                           info.remoteRankIds[index]});
+                           info.missionId, NumberMapping::Get(MappingType::HCCL_OP_TYPE, info.reduceOpType),
+                           NumberMapping::Get(MappingType::HCCL_DATA_TYPE, info.inputDataType),
+                           NumberMapping::Get(MappingType::HCCL_DATA_TYPE, info.outputDataType), info.dataSize,
+                           info.channelIds[index], info.remoteRankIds[index]});
     }
     if (!hasValidChannel)
     {
         ++filteredByStreamTask[std::make_pair(info.streamId, info.taskId)];
     }
-    return true;
 }
 
-void CCUAddInfoParser::LogFilteredRecords(
-    const std::string& infoName, const std::map<std::pair<uint32_t, uint32_t>, std::size_t>& filteredByStreamTask)
+void LogFilteredRecords(const std::string& infoName, const FilteredCounts& filteredByStreamTask)
 {
     std::size_t totalCount = 0;
     for (const auto& item : filteredByStreamTask)
@@ -323,6 +201,31 @@ void CCUAddInfoParser::LogFilteredRecords(
         DEBUG("Filtered % CCU % data due to missing channel id or remote rank id. stream id: %, task id: %",
               item.second, infoName, item.first.first, item.first.second);
     }
+}
+
+}  // namespace
+
+bool CCUAddInfoParser::Parse(CCUInfoData& data)
+{
+    CCUInfoData parsed;
+    FilteredCounts waitCounts;
+    FilteredCounts groupCounts;
+    const auto task = [&](const ParserCcuInfo& info) { DecodeTask(info, parsed.taskRecords); };
+    const auto wait = [&](const ParserCcuInfo& info) { DecodeWaitSignal(info, parsed.waitSignalRecords, waitCounts); };
+    const auto group = [&](const ParserCcuInfo& info) { DecodeGroup(info, parsed.groupRecords, groupCounts); };
+    if (!ParseRecords(path_, TASK, parsed.taskSourceParsed, task) ||
+        !ParseRecords(path_, WAIT_SIGNAL, parsed.waitSignalSourceParsed, wait) ||
+        !ParseRecords(path_, GROUP, parsed.groupSourceParsed, group))
+    {
+        data = CCUInfoData{};
+        status_ = ParserStatus::ERROR;
+        return false;
+    }
+    LogFilteredRecords("wait signal info", waitCounts);
+    LogFilteredRecords("group info", groupCounts);
+    status_ = parsed.HasInput() ? ParserStatus::SUCCESS : ParserStatus::NOT_EXIST;
+    data = std::move(parsed);
+    return true;
 }
 
 }  // namespace Cann

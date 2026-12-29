@@ -14,6 +14,7 @@
 # See the Mulan PSL v2 for more details.
 # -------------------------------------------------------------------------
 
+import multiprocessing
 import os
 import struct
 import shutil
@@ -22,14 +23,13 @@ from unittest import mock
 
 from common_func.ms_constant.number_constant import NumberConstant
 from common_func.info_conf_reader import InfoConfReader
+from msmodel.add_info.ccu_add_info_model import CCUViewerWaitSignalInfoModel
 from msparser.add_info.ccu_add_info_parser import CCUAddInfoParser
 from msparser.add_info.ccu_add_info_bean import CCUGroupInfoBean
 from msparser.data_struct_size_constant import StructFmt
 from profiling_bean.db_dto.step_trace_dto import IterationRange
 from profiling_bean.prof_enum.data_tag import DataTag
 from common_func.file_manager import FdOpen
-
-NAMESPACE = 'msparser.add_info.ccu_add_info_parser'
 
 
 class TestCcuAddInfoParser(unittest.TestCase):
@@ -150,11 +150,22 @@ class TestCcuAddInfoParser(unittest.TestCase):
             self.make_ccu_wait_signal_info_data()
             self.make_ccu_group_info_data()
 
-    def test_ms_run(self):
-        with mock.patch(NAMESPACE + '.CCUAddInfoParser.parse'), \
-                mock.patch(NAMESPACE + '.CCUAddInfoParser.save'):
-            check = CCUAddInfoParser(self.file_list, self.CONFIG)
-            check.ms_run()
+    def test_ms_run_should_persist_wait_signals_in_spawned_process(self):
+        parser = CCUAddInfoParser(self.file_list, self.CONFIG)
+        process = multiprocessing.get_context('spawn').Process(target=parser.ms_run)
+        process.start()
+        try:
+            process.join(timeout=15)
+            self.assertEqual(0, process.exitcode)
+        finally:
+            if process.is_alive():
+                process.kill()
+                process.join()
+            process.close()
+
+        with CCUViewerWaitSignalInfoModel(self.DIR_PATH) as model:
+            signals = [(row.instr_id, row.remote_rank_id) for row in model.get_timeline_data()]
+        self.assertEqual([(39, 1), (40, 1)], signals)
 
     def test_save(self):
         check = CCUAddInfoParser(self.file_list, self.CONFIG)

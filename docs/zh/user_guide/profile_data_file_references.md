@@ -3766,7 +3766,7 @@ msprof\_\*.json文件CCU层级数据如下图所示。
 **图 1** CCU层
 ![CCU层级timeline，展示集合通信硬件加速指令在各通道上的收发时序](../figures/ccu_level.png)
 
-Wait 事件的 `Notify Rank ID` 显示 Host 为该指令上报的远端 Rank ID。单个 ID 为整数，多个 ID 按上报顺序用英文逗号分隔，例如 `"17,0,17"`。未关联到有效 ID 时，Timeline 省略该字段，CSV 对应单元格留空。
+Wait 事件的 `Notify Rank ID` 显示 Host 为该指令上报的远端 Rank ID。单个 ID 为整数，多个 ID 按上报顺序用英文逗号分隔，例如 `"17,0,17"`。未关联到有效 ID 时，Timeline 省略该字段。
 
 **ccu\_mission\_\*.csv文件说明<a name="section13876175514481"></a>**
 
@@ -3785,7 +3785,7 @@ Wait 事件的 `Notify Rank ID` 显示 Host 为该指令上报的远端 Rank ID�
 | Instruction Start Time(us) | 该集合通信任务指令的开始时间，单位us。 |
 | Instruction Duration(us)   | 该集合通信任务指令的持续时间，单位us。 |
 | Notify Instruction ID      | 集合通信任务等待的指令ID。             |
-| Notify Rank ID             | 该等待指令关联的远端 Rank ID。 |
+| Notify Rank ID             | 等待指令关联的远端 Rank ID。无有效 ID 时显示 `N/A`。 |
 | Notify Duration(us)        | 集合通信任务等待持续时间，单位us。     |
 <!-- end id70 -->
 

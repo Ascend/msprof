@@ -24,6 +24,7 @@
 #include "analysis/csrc/domain/data_process/ai_task/ccu_data_processor.h"
 #include "analysis/csrc/domain/entities/hal/include/hal_ccu.h"
 #include "analysis/csrc/domain/entities/viewer_data/ai_task/include/ccu_mission_data.h"
+#include "analysis/csrc/domain/entities/viewer_data/ai_task/include/ccu_summary_data.h"
 #include "analysis/csrc/infrastructure/utils/time_utils.h"
 
 namespace Analysis
@@ -37,17 +38,16 @@ class CCUMissionProcessor : public CCUDataProcessor
     explicit CCUMissionProcessor(const std::string &profPath);
 
    private:
+    struct HostData;
     bool Process() override;
-    bool ProcessSingleDevice(const std::string &devicePath, const std::vector<CcuWaitSignalRow> &waitSignalData,
-                             const std::vector<CcuGroupInfoRow> &groupData,
-                             std::vector<CCUMissionTimelineData> &result);
-    bool LoadMissionAndChannel(const std::string &devicePath, std::vector<CcuMissionRow> &missionData,
-                               std::vector<CcuChannelRow> &channelData);
-    // 唯一一份格式化实现：数据中心路径与回退读库路径都调用它（入参统一为交接结构体）。
-    std::vector<CCUMissionTimelineData> FormatTimelineData(
-        const std::vector<CcuMissionRow> &missionData, const std::vector<CcuWaitSignalRow> &waitSignalData,
-        const std::vector<CcuGroupInfoRow> &groupData, const std::vector<CcuChannelRow> &channelData, uint16_t deviceId,
-        const Utils::SyscntConversionParams &params, const Utils::ProfTimeRecord &record) const;
+    bool LoadHost(HostData &host);
+    static bool LoadMission(const std::string &devicePath, std::vector<CcuMissionRow> &missionData);
+    bool ProcessSingleDevice(const std::string &devicePath, HostData &host,
+                             std::vector<CCUMissionTimelineData> &timeline,
+                             std::vector<CCUMissionSummaryData> &summary);
+    bool FormatMissionData(const std::vector<CcuMissionRow> &rows, const HostData &host,
+                           const std::vector<CcuChannelRow> &channels, const CCUTimeContext &context,
+                           std::vector<CCUMissionTimelineData> &events, std::vector<CCUMissionSummaryData> &summary);
 };
 
 class CCUMissionV62Processor : public CCUDataProcessor

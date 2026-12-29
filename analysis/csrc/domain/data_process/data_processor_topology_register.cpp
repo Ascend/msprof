@@ -19,8 +19,8 @@
 #include "analysis/csrc/application/database/db_constant.h"
 #include "analysis/csrc/domain/data_process/ai_task/aicpu_processor.h"
 #include "analysis/csrc/domain/data_process/ai_task/api_processor.h"
-#include "analysis/csrc/domain/data_process/ai_task/ccu_channel_v62_processor.h"
 #include "analysis/csrc/domain/data_process/ai_task/ccu_mission_processor.h"
+#include "analysis/csrc/domain/data_process/ai_task/ccu_summary_processor.h"
 #include "analysis/csrc/domain/data_process/ai_task/communication_info_processor.h"
 #include "analysis/csrc/domain/data_process/ai_task/compute_task_info_processor.h"
 #include "analysis/csrc/domain/data_process/ai_task/dpu_processor.h"
@@ -332,8 +332,9 @@ REGISTER_PROCESSOR_WITH_DATA(BlockDetailProcessor, PROCESSOR_NAME_BLOCK_DETAIL, 
                              TOPO_DEPS(TOPO_NODE(DEVICE_PERSISTENCE, "MetricSummaryPersistence")),
                              std::vector<V6BlockPmuRow>);
 
-REGISTER_PROCESSOR_WITH_DATA(CCUChannelV62Processor, PROCESSOR_NAME_CCU_CHANNEL, true,
-                             TOPO_DEPS(TOPO_NODE(DEVICE_PERSISTENCE, "CcuPersistence")), std::vector<CcuChannelV62Row>);
+REGISTER_PROCESSOR_WITH_DATA(CCUChannelSummaryProcessor, PROCESSOR_NAME_CCU_CHANNEL, true,
+                             TOPO_DEPS(TOPO_NODE(DEVICE_PERSISTENCE, "CcuPersistence")), std::vector<CcuChannelRow>,
+                             std::vector<CcuChannelV62Row>);
 
 #undef REGISTER_PROCESSOR_WITH_DATA
 #undef REGISTER_PROCESSOR

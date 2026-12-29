@@ -14,29 +14,34 @@
  * See the Mulan PSL v2 for more details.
  * -------------------------------------------------------------------------*/
 
-#ifndef ANALYSIS_DOMAIN_CCU_CHANNEL_V62_PROCESSOR_H
-#define ANALYSIS_DOMAIN_CCU_CHANNEL_V62_PROCESSOR_H
+#ifndef ANALYSIS_APPLICATION_SUMMARY_CCU_SUMMARY_ASSEMBLER_H
+#define ANALYSIS_APPLICATION_SUMMARY_CCU_SUMMARY_ASSEMBLER_H
 
-#include <string>
-#include <vector>
-
-#include "analysis/csrc/domain/data_process/ai_task/ccu_data_processor.h"
-#include "analysis/csrc/domain/entities/viewer_data/system/include/ccu_channel_v62_data.h"
+#include "analysis/csrc/application/summary/summary_assembler.h"
 
 namespace Analysis
 {
-namespace Domain
+namespace Application
 {
-class CCUChannelV62Processor : public CCUDataProcessor
+class CCUMissionSummaryAssembler : public SummaryAssembler
 {
    public:
-    explicit CCUChannelV62Processor(const std::string &profPath);
+    using SummaryAssembler::SummaryAssembler;
 
    private:
-    bool Process() override;
-    bool ProcessSingleDevice(const std::string &devicePath, std::vector<CCUChannelV62SummaryData> &allData);
+    uint8_t AssembleData() override;
 };
-}  // namespace Domain
+
+class CCUChannelSummaryAssembler : public SummaryAssembler
+{
+   public:
+    using SummaryAssembler::SummaryAssembler;
+
+   private:
+    static std::string FormatBandwidth(double value);
+    uint8_t AssembleData() override;
+};
+}  // namespace Application
 }  // namespace Analysis
 
-#endif  // ANALYSIS_DOMAIN_CCU_CHANNEL_V62_PROCESSOR_H
+#endif  // ANALYSIS_APPLICATION_SUMMARY_CCU_SUMMARY_ASSEMBLER_H

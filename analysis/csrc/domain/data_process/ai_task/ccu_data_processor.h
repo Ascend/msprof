@@ -18,6 +18,7 @@
 #define ANALYSIS_DOMAIN_CCU_DATA_PROCESSOR_H
 
 #include <cstdint>
+#include <memory>
 #include <string>
 #include <tuple>
 #include <vector>
@@ -32,7 +33,7 @@ namespace Analysis
 namespace Domain
 {
 using OriCCUMissionData =
-    std::vector<std::tuple<uint32_t, uint32_t, uint16_t, uint16_t, uint64_t, uint64_t, std::string>>;
+    std::vector<std::tuple<uint32_t, uint32_t, uint16_t, uint64_t, uint64_t, uint16_t, uint64_t, uint64_t>>;
 using OriCCUChannelData = std::vector<std::tuple<uint16_t, uint64_t, uint64_t, uint64_t, uint64_t>>;
 using OriCCUWaitSignalData =
     std::vector<std::tuple<uint32_t, uint32_t, uint16_t, uint16_t, uint32_t, uint16_t, uint32_t>>;
@@ -59,16 +60,38 @@ class CCUDataProcessor : public DataProcessor
 {
    protected:
     using DataProcessor::DataProcessor;
+    // Keep the inventory view alive. A published empty batch supersedes any previous rows in SQLite.
+    template <typename Row>
+    class DeviceRows
+    {
+        using Rows = std::vector<Row>;
+
+       public:
+        explicit DeviceRows(uint16_t deviceId) : cached_(DataInventory::GetInstance().GetPtr<Rows>(deviceId)) {}
+        bool IsCached() const { return cached_ != nullptr; }
+        bool Load(const std::string &devicePath, bool (*readDb)(const std::string &, Rows &))
+        {
+            return IsCached() || readDb(devicePath, dbRows_);
+        }
+        const Rows &Get() const { return IsCached() ? *cached_ : dbRows_; }
+
+       private:
+        std::shared_ptr<const Rows> cached_;
+        Rows dbRows_;
+    };
+
+    static bool ResolveDeviceId(const std::string &devicePath, uint16_t &deviceId);
+    static double DurationUs(uint64_t start, uint64_t end, double freq);
+    static bool LoadChannel(const std::string &devicePath, std::vector<CcuChannelRow> &channelData);
     // ccu_add_info.db 的 host 侧附加信息：优先取数据中心（键为 Common::HOST_ID），
     // 数据中心缺失的表才回退读中间库。
     bool LoadHostAddInfo(std::vector<CcuWaitSignalRow> &waitSignalData, std::vector<CcuGroupInfoRow> &groupData);
-    bool LoadTimeContext(const std::string &devicePath, CCUTimeContext &timeContext);
-    // v6.2 channel 样本：优先取数据中心（键为 deviceId），缺失时回退读 OriginChannelV62。
-    bool LoadChannelV62Data(const std::string &devicePath, OriCCUChannelV62Data &channelData);
+    bool LoadTimeContext(CCUTimeContext &timeContext);
+    static bool LoadChannelV62Data(const std::string &devicePath, OriCCUChannelV62Data &channelData);
 
     template <typename Rows>
-    bool QueryCcuTable(const std::string &dbPath, DBInfo &dbInfo, const std::string &sql, Rows &rows,
-                       const std::string &dataName)
+    static bool QueryCcuTable(const std::string &dbPath, DBInfo &dbInfo, const std::string &sql, Rows &rows,
+                              const std::string &dataName)
     {
         const auto status = CheckPathAndTable(dbPath, dbInfo, false);
         if (status != CHECK_SUCCESS)

@@ -28,9 +28,11 @@
 #include <string>
 
 #include "analysis/csrc/domain/services/parser/host/cann/ccu_add_info_parser.h"
+#include "analysis/csrc/domain/services/parser/host/cann/event_grouper.h"
 #include "analysis/csrc/domain/services/adapter/parser_struct_adapter.h"
 #include "analysis/csrc/infrastructure/utils/file.h"
 
+using Analysis::Domain::ParserStatus;
 using namespace Analysis::Domain::Host::Cann;
 using namespace Analysis::Utils;
 
@@ -66,6 +68,8 @@ bool WriteRecords(const std::string& fileName,
 std::array<uint8_t, RECORD_SIZE> BuildTaskRecord()
 {
     std::array<uint8_t, RECORD_SIZE> data{};
+    WriteLittleEndian<uint16_t>(data, 0, MSPROF_DATA_HEAD_MAGIC_NUM);
+    WriteLittleEndian<uint32_t>(data, 12, 48);
     data[24] = 0;
     data[25] = 1;
     WriteLittleEndian<uint64_t>(data, 32, 9581505218827963271ULL);
@@ -83,6 +87,8 @@ std::array<uint8_t, RECORD_SIZE> BuildTaskRecord()
 std::array<uint8_t, RECORD_SIZE> BuildWaitSignalRecord()
 {
     std::array<uint8_t, RECORD_SIZE> data{};
+    WriteLittleEndian<uint16_t>(data, 0, MSPROF_DATA_HEAD_MAGIC_NUM);
+    WriteLittleEndian<uint32_t>(data, 12, 152);
     data[24] = 0;
     WriteLittleEndian<uint64_t>(data, 32, 6823696491211891432ULL);
     WriteLittleEndian<uint64_t>(data, 40, 7415574198778220483ULL);
@@ -111,6 +117,8 @@ std::array<uint8_t, RECORD_SIZE> BuildWaitSignalRecord()
 std::array<uint8_t, RECORD_SIZE> BuildGroupRecord(uint8_t reduceOpType, uint8_t dataType)
 {
     std::array<uint8_t, RECORD_SIZE> data{};
+    WriteLittleEndian<uint16_t>(data, 0, MSPROF_DATA_HEAD_MAGIC_NUM);
+    WriteLittleEndian<uint32_t>(data, 12, 152);
     data[24] = 0;
     WriteLittleEndian<uint64_t>(data, 32, 1362511707695072317ULL);
     WriteLittleEndian<uint64_t>(data, 40, 7415574198778220483ULL);
@@ -283,15 +291,19 @@ TEST_F(CCUAddInfoParserUTest, TestParseShouldUseCommonAgingSortOrder)
 {
     auto unaging = BuildTaskRecord();
     auto aging = BuildTaskRecord();
+    auto last = BuildTaskRecord();
     WriteLittleEndian<uint32_t>(unaging, 60, 11);
     WriteLittleEndian<uint32_t>(aging, 60, 22);
+    WriteLittleEndian<uint32_t>(last, 60, 33);
+    ASSERT_TRUE(WriteRecords("aging.additional.ccu_task_info.slice_4294967295", {last}));
     ASSERT_TRUE(WriteRecords("unaging.additional.ccu_task_info.slice_1", {unaging}));
     ASSERT_TRUE(WriteRecords("aging.additional.ccu_task_info.slice_0", {aging}));
     CCUInfoData data;
     ASSERT_TRUE(CCUAddInfoParser(DATA_PATH).Parse(data));
-    ASSERT_EQ(2U, data.taskRecords.size());
+    ASSERT_EQ(3U, data.taskRecords.size());
     EXPECT_EQ(11U, data.taskRecords[0].taskId);
     EXPECT_EQ(22U, data.taskRecords[1].taskId);
+    EXPECT_EQ(33U, data.taskRecords[2].taskId);
 }
 
 TEST_F(CCUAddInfoParserUTest, TestParseShouldIgnoreMissingFiles)
@@ -302,31 +314,41 @@ TEST_F(CCUAddInfoParserUTest, TestParseShouldIgnoreMissingFiles)
     EXPECT_TRUE(data.Empty());
 }
 
-TEST_F(CCUAddInfoParserUTest, TestParseShouldConsumePrefixAcrossShortSlices)
+TEST_F(CCUAddInfoParserUTest, TestParseShouldRejectSplitRecordEvenWhenTotalLengthIsAligned)
 {
     const auto record = BuildTaskRecord();
-    std::vector<uint8_t> bytes(7, 0xff);
-    bytes.insert(bytes.end(), record.begin(), record.end());
-    const std::vector<std::string> names = {
-        "aging.additional.ccu_task_info.slice_0",
-        "aging.additional.ccu_task_info.slice_1",
-        "aging.additional.ccu_task_info.slice_2"
-    };
-    const std::vector<std::size_t> offsets = {0, 2, 5, bytes.size()};
-    for (std::size_t i = 0; i < names.size(); ++i)
+    const std::string prefix = "aging.additional.ccu_task_info.slice_";
+    const auto half = record.size() / 2;
+    for (std::size_t i = 0; i < 2; ++i)
     {
-        std::ofstream output(File::PathJoin({DATA_PATH, names[i]}), std::ios::binary);
-        output.write(reinterpret_cast<const char*>(bytes.data() + offsets[i]), offsets[i + 1] - offsets[i]);
+        std::ofstream output(File::PathJoin({DATA_PATH, prefix + std::to_string(i)}), std::ios::binary);
+        output.write(reinterpret_cast<const char*>(record.data() + i * half), half);
         ASSERT_TRUE(output.good());
     }
     CCUInfoData data;
-    ASSERT_TRUE(CCUAddInfoParser(DATA_PATH).Parse(data));
-    ASSERT_EQ(1U, data.taskRecords.size());
-    EXPECT_EQ(7U, data.taskRecords[0].taskId);
-    EXPECT_EQ(3U, data.completedFiles.size());
+    EXPECT_FALSE(CCUAddInfoParser(DATA_PATH).Parse(data));
+    EXPECT_FALSE(data.HasInput());
 }
 
-TEST_F(CCUAddInfoParserUTest, TestParseShouldSkipCompleteAndZipFiles)
+class CCUOverflowSliceUTest : public CCUAddInfoParserUTest, public testing::WithParamInterface<std::string>
+{
+};
+
+TEST_P(CCUOverflowSliceUTest, TestParseShouldRejectOverflowingSliceNumberBeforeSorting)
+{
+    const std::string prefix = "unaging.additional.ccu_task_info.slice_";
+    ASSERT_TRUE(WriteRecords(prefix + "0", {BuildTaskRecord()}));
+    ASSERT_TRUE(WriteRecords(prefix + GetParam(), {BuildTaskRecord()}));
+    CCUAddInfoParser parser(DATA_PATH);
+    CCUInfoData data;
+    EXPECT_FALSE(parser.Parse(data));
+    EXPECT_FALSE(data.HasInput());
+    EXPECT_EQ(ParserStatus::ERROR, parser.GetStatus());
+}
+
+INSTANTIATE_TEST_SUITE_P(Overflow, CCUOverflowSliceUTest, testing::Values("4294967296", "18446744073709551616"));
+
+TEST_F(CCUAddInfoParserUTest, TestLegacyMarkerShouldNotHideRawDataOrIncludeSidecars)
 {
     const std::string name = "unaging.additional.ccu_task_info.slice_0";
     ASSERT_TRUE(WriteRecords(name, {BuildTaskRecord()}));
@@ -335,13 +357,12 @@ TEST_F(CCUAddInfoParserUTest, TestParseShouldSkipCompleteAndZipFiles)
     ASSERT_TRUE(WriteRecords("unaging.additional.ccu_task_info.slice_invalid", {BuildTaskRecord()}));
     CCUInfoData data;
     ASSERT_TRUE(CCUAddInfoParser(DATA_PATH).Parse(data));
-    EXPECT_TRUE(data.Empty());
-    EXPECT_TRUE(data.completedFiles.empty());
-    EXPECT_TRUE(data.taskSourceCompleted);
+    EXPECT_EQ(1U, data.taskRecords.size());
+    EXPECT_TRUE(data.taskSourceParsed);
     EXPECT_TRUE(data.HasInput());
 }
 
-TEST_F(CCUAddInfoParserUTest, TestPartialCompleteShouldFailWithoutPublishingPartialData)
+TEST_F(CCUAddInfoParserUTest, TestMixedLegacyMarkersShouldParseAllSlices)
 {
     const std::string name = "unaging.additional.ccu_task_info.slice_0";
     ASSERT_TRUE(WriteRecords(name, {BuildTaskRecord()}));
@@ -349,9 +370,19 @@ TEST_F(CCUAddInfoParserUTest, TestPartialCompleteShouldFailWithoutPublishingPart
     ASSERT_TRUE(WriteRecords("unaging.additional.ccu_task_info.slice_1", {BuildTaskRecord()}));
     ASSERT_TRUE(WriteRecords("unaging.additional.ccu_wait_signal_info.slice_0", {BuildWaitSignalRecord()}));
     CCUInfoData data;
+    ASSERT_TRUE(CCUAddInfoParser(DATA_PATH).Parse(data));
+    EXPECT_EQ(2U, data.taskRecords.size());
+    EXPECT_EQ(2U, data.waitSignalRecords.size());
+}
+
+TEST_F(CCUAddInfoParserUTest, TestTruncatedSecondSliceShouldDiscardFirstSlice)
+{
+    ASSERT_TRUE(WriteRecords("aging.additional.ccu_task_info.slice_1", {BuildTaskRecord()}));
+    const auto path = File::PathJoin({DATA_PATH, "aging.additional.ccu_task_info.slice_2"});
+    ASSERT_TRUE(std::ofstream(path, std::ios::binary).put('x').good());
+    CCUInfoData data;
     EXPECT_FALSE(CCUAddInfoParser(DATA_PATH).Parse(data));
-    EXPECT_TRUE(data.Empty());
-    EXPECT_TRUE(data.completedFiles.empty());
+    EXPECT_FALSE(data.HasInput());
 }
 
 TEST_F(CCUAddInfoParserUTest, TestParseShouldRejectEmptyInputFile)
@@ -362,20 +393,60 @@ TEST_F(CCUAddInfoParserUTest, TestParseShouldRejectEmptyInputFile)
     EXPECT_TRUE(data.Empty());
 }
 
-TEST_F(CCUAddInfoParserUTest, TestLookupBatchShouldPreserveCompletedSourceMetadata)
+TEST_F(CCUAddInfoParserUTest, TestLookupShouldDiscardAllSourcesWhenWaitSignalReadFails)
 {
-    const std::string name = "unaging.additional.ccu_task_info.slice_0";
-    ASSERT_TRUE(WriteRecords(name, {BuildTaskRecord()}));
-    ASSERT_TRUE(WriteRecords(name + ".complete", {}));
-    const auto batches = CCUAddInfoParser(DATA_PATH).ParseData<CCUInfoData>();
+    ASSERT_TRUE(WriteRecords("unaging.additional.ccu_task_info.slice_0", {BuildTaskRecord()}));
+    ASSERT_TRUE(WriteRecords("unaging.additional.ccu_wait_signal_info.slice_0", {}));
+    ASSERT_TRUE(WriteRecords("unaging.additional.ccu_group_info.slice_0", {BuildGroupRecord(2, 6)}));
+    EventGrouper grouper(DATA_PATH);
+    ASSERT_TRUE(grouper.Group());
+    const auto& batches = grouper.GetDumpWarehouse().ccuInfoData;
     ASSERT_EQ(1U, batches.size());
-    EXPECT_TRUE(batches[0]->Empty());
-    EXPECT_TRUE(batches[0]->taskSourceCompleted);
+    EXPECT_EQ(nullptr, batches.front());
 }
 
-TEST_F(CCUAddInfoParserUTest, TestLookupBatchShouldNotPublishFailedOrMissingInput)
+TEST_F(CCUAddInfoParserUTest, TestLateFailureShouldDiscardAlreadyDecodedTaskRows)
 {
-    EXPECT_TRUE(CCUAddInfoParser(DATA_PATH).ParseData<CCUInfoData>().empty());
+    using Analysis::Domain::Adapter::ParserAdditionalInfoAdapter;
+    ASSERT_TRUE(WriteRecords("unaging.additional.ccu_task_info.slice_0", {BuildTaskRecord(), BuildTaskRecord()}));
+    MOCKER_CPP(&ParserAdditionalInfoAdapter::AdapterAdditionalInfo)
+        .stubs().will(returnValue(true)).then(returnValue(false));
+    CCUInfoData data;
+    const bool ok = CCUAddInfoParser(DATA_PATH).Parse(data);
+    MOCKER_CPP(&ParserAdditionalInfoAdapter::AdapterAdditionalInfo).reset();
+    EXPECT_FALSE(ok);
+    EXPECT_FALSE(data.taskSourceParsed);
+    EXPECT_TRUE(data.taskRecords.empty());
+    EXPECT_FALSE(data.HasInput());
+}
+
+TEST_F(CCUAddInfoParserUTest, TestInvalidHeadersShouldDiscardOnlyMalformedRecords)
+{
+    auto badMagic = BuildTaskRecord();
+    badMagic[0] = 0;
+    auto shortWait = BuildWaitSignalRecord();
+    WriteLittleEndian<uint32_t>(shortWait, 12, 151);
+    auto longGroup = BuildGroupRecord(2, 6);
+    WriteLittleEndian<uint32_t>(longGroup, 12, 233);
+    ASSERT_TRUE(WriteRecords("unaging.additional.ccu_task_info.slice_0", {badMagic, BuildTaskRecord()}));
+    ASSERT_TRUE(WriteRecords("unaging.additional.ccu_wait_signal_info.slice_0", {shortWait, BuildWaitSignalRecord()}));
+    ASSERT_TRUE(WriteRecords("unaging.additional.ccu_group_info.slice_0", {longGroup}));
+    CCUInfoData data;
+    ASSERT_TRUE(CCUAddInfoParser(DATA_PATH).Parse(data));
+    EXPECT_EQ(1U, data.taskRecords.size());
+    EXPECT_EQ(2U, data.waitSignalRecords.size());
+    EXPECT_TRUE(data.groupSourceParsed);
+    EXPECT_TRUE(data.groupRecords.empty());
+}
+
+TEST_F(CCUAddInfoParserUTest, LookupDistinguishesMissingSourceFromFailedBatch)
+{
+    CCUAddInfoParser parser(DATA_PATH);
+    EXPECT_TRUE(parser.ParseData<CCUInfoData>().empty());
+    EXPECT_EQ(ParserStatus::NOT_EXIST, parser.GetStatus());
     ASSERT_TRUE(WriteRecords("unaging.additional.ccu_task_info.slice_0", {}));
-    EXPECT_TRUE(CCUAddInfoParser(DATA_PATH).ParseData<CCUInfoData>().empty());
+    const auto failed = parser.ParseData<CCUInfoData>();
+    ASSERT_EQ(1U, failed.size());
+    EXPECT_EQ(nullptr, failed.front());
+    EXPECT_EQ(ParserStatus::ERROR, parser.GetStatus());
 }
