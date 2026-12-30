@@ -166,7 +166,7 @@ TEST_F(LogModelingUTest, ShouldGetRepeatedDeviceTaskData)
 
 TEST_F(LogModelingUTest, ShouldKeepEndLogTimestampOnlyForV62)
 {
-    for (const auto chip : {CHIP_V6_1_0, CHIP_V6_1_1, CHIP_V6_2_0}) {
+    for (const auto chip : {CHIP_V4_1_0, CHIP_V6_1_0, CHIP_V6_1_1, CHIP_V6_2_0}) {
         SCOPED_TRACE(chip);
         auto logs = dataInventory_.GetCopy<std::vector<HalLogData>>();
         *logs = GetRepeatedDeviceTaskData();

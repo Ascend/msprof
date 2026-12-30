@@ -20,6 +20,7 @@
 #include "analysis/csrc/domain/entities/hal/include/hal_host_runtime.h"
 #include "analysis/csrc/domain/services/environment/context.h"
 #include "analysis/csrc/infrastructure/dfx/error_code.h"
+#include "analysis/csrc/infrastructure/utils/utils.h"
 
 namespace Analysis
 {
@@ -28,24 +29,6 @@ namespace Domain
 using namespace Analysis::Domain::Environment;
 using namespace Analysis::Utils;
 using namespace Analysis::Common;
-
-namespace
-{
-uint16_t GetDeviceId(const std::string &deviceType)
-{
-    const auto separator = deviceType.find(':');
-    if (separator != std::string::npos)
-    {
-        uint16_t deviceId;
-        if (StrToU16(deviceId, deviceType.substr(separator + 1)) == ANALYSIS_OK)
-        {
-            return deviceId;
-        }
-    }
-    WARN("Failed to parse device ID from device type: %.", deviceType);
-    return UINT16_MAX;
-}
-}  // namespace
 
 NpuOpMemRecSummaryProcessor::NpuOpMemRecSummaryProcessor(const std::string &profPath) : DataProcessor(profPath) {}
 
@@ -76,7 +59,7 @@ std::vector<NpuOpMemRecSummaryData> NpuOpMemRecSummaryProcessor::FormatData(
         NpuOpMemRecSummaryData data;
         double timestamp = 0.0;
         std::tie(data.component, timestamp, data.totalAllocateMemory, data.totalReserveMemory, data.deviceType) = row;
-        data.deviceId = GetDeviceId(data.deviceType);
+        data.deviceId = GetDeviceIdFromDeviceType(data.deviceType);
         HPFloat localTimestamp{GetTimeFromSyscnt(static_cast<uint64_t>(timestamp), params)};
         data.timestamp = GetLocalTime(localTimestamp, timeRecord).Uint64();
         formatData.push_back(std::move(data));

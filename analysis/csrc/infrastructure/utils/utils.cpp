@@ -224,6 +224,21 @@ uint16_t GetDeviceIdByDevicePath(const std::string &filePath)
     return deviceId;
 }
 
+uint16_t GetDeviceIdFromDeviceType(const std::string &deviceType)
+{
+    const auto separator = deviceType.find(':');
+    if (separator != std::string::npos)
+    {
+        uint16_t deviceId;
+        if (StrToU16(deviceId, deviceType.substr(separator + 1)) == ANALYSIS_OK)
+        {
+            return deviceId;
+        }
+    }
+    WARN("Failed to parse device ID from device type: %.", deviceType);
+    return INVALID_DEVICE_ID;
+}
+
 bool IsNumber(const std::string &s)
 {
     std::string::const_iterator it = s.begin();

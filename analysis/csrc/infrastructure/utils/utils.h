@@ -53,6 +53,7 @@ int StrToPercentRatio(double &dest, const std::string &text);
 // 根据所给的device路径获取对应的deviceId {local_path}/PROF_xxx/device_{id} 返回id对应的数值
 // 对于传入的 {local_path}/PROF_xxx/host, 也返回host对应的id（64）
 uint16_t GetDeviceIdByDevicePath(const std::string &filePath);
+uint16_t GetDeviceIdFromDeviceType(const std::string &deviceType);
 bool IsNumber(const std::string &s);
 // 将两个uint32_t 拼成uint64_t
 uint64_t Contact(uint32_t high, uint32_t low);

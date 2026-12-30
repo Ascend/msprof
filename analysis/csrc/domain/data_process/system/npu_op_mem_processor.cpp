@@ -20,6 +20,7 @@
 #include "analysis/csrc/application//credential/id_pool.h"
 #include "analysis/csrc/domain/services/environment/context.h"
 #include "analysis/csrc/infrastructure/dfx/error_code.h"
+#include "analysis/csrc/infrastructure/utils/utils.h"
 
 namespace Analysis
 {
@@ -111,7 +112,7 @@ std::vector<NpuOpMemData> NpuOpMemProcessor::FormatData(const std::vector<NpuOpM
             tempData.operatorName = it->second;
         }
         tempData.timestamp = GetLocalTime(timestamp, timeRecord).Uint64();
-        tempData.deviceId = GetDeviceId(sample.deviceType);
+        tempData.deviceId = GetDeviceIdFromDeviceType(sample.deviceType);
         formatData.push_back(tempData);
     }
     return formatData;
@@ -200,22 +201,6 @@ bool NpuOpMemProcessor::Process()
         return false;
     }
     return true;
-}
-
-uint16_t NpuOpMemProcessor::GetDeviceId(const std::string &deviceType)
-{
-    std::size_t pos = deviceType.find(':');
-    if (pos != std::string::npos)
-    {
-        std::string numStr = deviceType.substr(pos + 1);
-        uint16_t deviceId;
-        if (StrToU16(deviceId, numStr) == ANALYSIS_OK)
-        {
-            return deviceId;
-        }
-        ERROR("Bad input: std::invalid_argument thrown");
-    }
-    return UINT16_MAX;  // 获取deviceId失败返回UINT16_MAX
 }
 
 }  // namespace Domain

@@ -145,13 +145,6 @@ TEST_F(NpuOpMemProcessorUTest, TestRunShouldReturnTrueWhenCheckPathAndTableSucce
     MOCKER_CPP(&DataProcessor::CheckPathAndTable).reset();
 }
 
-TEST_F(NpuOpMemProcessorUTest, TestGetDeviceIdShouldReturnUINT16_MAXWhenGetDeviceIdFailed)
-{
-    DataInventory::GetInstance().Reset();
-    auto processor = NpuOpMemProcessor(PROF0);
-    EXPECT_EQ(processor.GetDeviceId(""), UINT16_MAX);
-}
-
 TEST_F(NpuOpMemProcessorUTest, TestFormatDataShouldMarkReleaseAndConvertAddress)
 {
     DataInventory::GetInstance().Reset();

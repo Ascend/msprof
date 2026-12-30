@@ -43,9 +43,13 @@ namespace Analysis {
     {
         AcsqLogV6 acsqLogV6{};
         acsqLogV6.cnt = 9;
+        acsqLogV6.funcType = PARSER_ITEM_ACSQ_LOG_END;
+        acsqLogV6.resv6[1] = 0x89abcdef;
+        acsqLogV6.resv6[2] = 0x12345678;
         HalLogData halLogData;
         ASSERT_EQ(AcsqLogParseItem_V6(reinterpret_cast<uint8_t*>(&acsqLogV6),
-            32, reinterpret_cast<uint8_t*>(&halLogData), false), 9);
+            sizeof(AcsqLogV6), reinterpret_cast<uint8_t*>(&halLogData), false), 9);
         EXPECT_EQ(UINT16_MAX, halLogData.hd.taskId.streamId);
+        EXPECT_EQ(0x1234567889abcdefULL, halLogData.acsq.sysEndLogTime);
     }
 }

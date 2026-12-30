@@ -75,6 +75,15 @@ const std::unordered_map<uint32_t, std::string> deviceTaskFftsPlusTypeMap{{0, "A
                                                                           {13, "Load Context"},
                                                                           {15, "DSA"}};
 
+double GetWriteLatency(const DeviceTask& task, const SyscntConversionParams& params)
+{
+    if (task.sysEndLogTime <= task.taskEnd)
+    {
+        return 0.0;
+    }
+    return GetDurTimeFromSyscnt(task.sysEndLogTime - task.taskEnd, params).Double();
+}
+
 }  // namespace
 
 std::string GetDeviceTaskTypeStr(const DeviceTask& task, bool isChipV6)
@@ -108,11 +117,7 @@ void MergeByHostAndDeviceTask(std::vector<TopDownTask>& res, const HostTask& hos
     {
         auto start = GetTimeFromSyscnt(task.taskStart, params);
         auto end = GetTimeFromSyscnt(task.taskEnd, params);
-        double writeLatency = 0;
-        if (task.sysEndLogTime > task.taskEnd)
-        {
-            writeLatency = GetDurTimeFromSyscnt(task.sysEndLogTime - task.taskEnd, params).Double();
-        }
+        const double writeLatency = GetWriteLatency(task, params);
         // 有多个deviceTask且是第一个算子，标记记为true
         res.emplace_back((count == 0 && deviceTask.size() > 1), hostTask.taskId, hostTask.batchId, hostTask.streamId,
                          hostTask.contextId, hostTask.requestId, GetDeviceTaskTypeStr(task, isChipV6),
@@ -148,11 +153,7 @@ void MergeByOnlyDeviceTask(std::vector<TopDownTask>& res, const std::vector<Devi
     {
         auto start = GetTimeFromSyscnt(task.taskStart, params);
         auto end = GetTimeFromSyscnt(task.taskEnd, params);
-        double writeLatency = 0;
-        if (task.sysEndLogTime > task.taskEnd)
-        {
-            writeLatency = GetDurTimeFromSyscnt(task.sysEndLogTime - task.taskEnd, params).Double();
-        }
+        const double writeLatency = GetWriteLatency(task, params);
         res.emplace_back(false, key.taskId, key.batchId, streamId, key.contextId, DEFAULT_INDEX_ID,
                          GetDeviceTaskTypeStr(task, isChipV6), UNKNOWN, DEFAULT_MODEL_ID, DEFAULT_CONNECTION_ID,
                          start.Double(), end.Double(), writeLatency);

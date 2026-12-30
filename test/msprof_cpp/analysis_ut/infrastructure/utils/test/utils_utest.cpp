@@ -270,6 +270,18 @@ TEST_F(UtilsUTest, TestGetDeviceIdByDevicePathShouldReturnDeviceIdWhenPathIsDevi
     EXPECT_EQ(GetDeviceIdByDevicePath(deviceSlash), expectId);
 }
 
+TEST_F(UtilsUTest, TestGetDeviceIdFromDeviceTypeShouldReturnDeviceIdWhenValid)
+{
+    EXPECT_EQ(GetDeviceIdFromDeviceType("NPU:5"), 5);
+}
+
+TEST_F(UtilsUTest, TestGetDeviceIdFromDeviceTypeShouldReturnInvalidIdWhenInvalid)
+{
+    EXPECT_EQ(GetDeviceIdFromDeviceType(""), INVALID_DEVICE_ID);
+    EXPECT_EQ(GetDeviceIdFromDeviceType("NPU:"), INVALID_DEVICE_ID);
+    EXPECT_EQ(GetDeviceIdFromDeviceType("NPU:abc"), INVALID_DEVICE_ID);
+}
+
 TEST_F(UtilsUTest, TestDivideByPowersOfTenWithPrecisionShouldReturnTrueValue)
 {
     // 长度超过3位,移动3位，精度3位

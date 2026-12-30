@@ -44,7 +44,6 @@ class NpuOpMemProcessor : public DataProcessor
     std::vector<NpuOpMemData> FormatData(const std::vector<NpuOpMemRawRow>& oriData,
                                          const Utils::ProfTimeRecord& timeRecord, Utils::SyscntConversionParams& params,
                                          const GeHashMap& hashMap) const;
-    static uint16_t GetDeviceId(const std::string& deviceType);
 
    private:
     uint64_t stringReleaseId_ = 0;
