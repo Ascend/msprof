@@ -145,11 +145,14 @@ V4_DEVICE_TAGS = frozenset(
         DataTag.PCIE.name,
         DataTag.DVPP.name,
         DataTag.HBM.name,
+        DataTag.DDR.name,
         DataTag.NETDEV_STATS.name,
         DataTag.QOS.name,
         DataTag.SOC_PROFILER.name,
         DataTag.NPU_MEM.name,
         DataTag.NPU_MODULE_MEM.name,
+        DataTag.NIC.name,
+        DataTag.ROCE.name,
     }
 )
 
@@ -201,6 +204,7 @@ V6_DEVICE_TAGS = frozenset(
         DataTag.PCIE.name,
         DataTag.DVPP.name,
         DataTag.HBM.name,
+        DataTag.DDR.name,
         DataTag.CCU_MISSION.name,
         DataTag.CCU_CHANNEL.name,
         DataTag.SOC_PROFILER.name,

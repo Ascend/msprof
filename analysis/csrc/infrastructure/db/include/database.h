@@ -201,6 +201,12 @@ class DDRDB : public Database
     DDRDB();
 };
 
+class FusionTaskDB : public Database
+{
+   public:
+    FusionTaskDB();
+};
+
 class LLCDB : public Database
 {
    public:

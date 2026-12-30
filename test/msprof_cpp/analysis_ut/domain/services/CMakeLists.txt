@@ -9,6 +9,8 @@ list(APPEND DEVICE_PARSER_SOURCE $<TARGET_OBJECTS:utobj_analysis_csrc_domain_ser
 list(APPEND DEVICE_PARSER_SOURCE $<TARGET_OBJECTS:utobj_analysis_csrc_domain_services_parser_ccu>)
 list(APPEND DEVICE_PARSER_SOURCE $<TARGET_OBJECTS:utobj_analysis_csrc_domain_services_parser_aicpu>)
 list(APPEND DEVICE_PARSER_SOURCE $<TARGET_OBJECTS:utobj_analysis_csrc_domain_services_parser_hbm>)
+list(APPEND DEVICE_PARSER_SOURCE $<TARGET_OBJECTS:utobj_analysis_csrc_domain_services_parser_ddr>)
+list(APPEND DEVICE_PARSER_SOURCE $<TARGET_OBJECTS:utobj_analysis_csrc_domain_services_parser_sys_io>)
 list(APPEND DEVICE_PARSER_SOURCE $<TARGET_OBJECTS:utobj_analysis_csrc_domain_services_parser_netdev_stats>)
 list(APPEND DEVICE_PARSER_SOURCE $<TARGET_OBJECTS:utobj_analysis_csrc_domain_services_parser_log>)
 list(APPEND DEVICE_PARSER_SOURCE $<TARGET_OBJECTS:utobj_analysis_csrc_domain_services_parser_pmu>)
@@ -40,6 +42,9 @@ list(APPEND DEVICE_PARSER_SOURCE
     $<TARGET_OBJECTS:utfile_analysis_csrc_domain_services_persistence_device_qos_persistence_cpp>
     $<TARGET_OBJECTS:utfile_analysis_csrc_domain_services_persistence_device_ub_persistence_cpp>
     $<TARGET_OBJECTS:utfile_analysis_csrc_domain_services_persistence_device_hbm_persistence_cpp>
+    $<TARGET_OBJECTS:utfile_analysis_csrc_domain_services_persistence_device_ddr_persistence_cpp>
+    $<TARGET_OBJECTS:utfile_analysis_csrc_domain_services_persistence_device_fusion_task_persistence_cpp>
+    $<TARGET_OBJECTS:utfile_analysis_csrc_domain_services_persistence_device_sys_io_persistence_cpp>
     $<TARGET_OBJECTS:utfile_analysis_csrc_domain_services_persistence_device_netdev_stats_persistence_cpp>
     $<TARGET_OBJECTS:utfile_analysis_csrc_domain_services_persistence_device_npu_mem_persistence_cpp>
     $<TARGET_OBJECTS:utfile_analysis_csrc_domain_services_persistence_device_npu_module_mem_persistence_cpp>

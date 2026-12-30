@@ -224,6 +224,23 @@ struct adl_serializer<SampleInfo>
         std::string profLevelHisi = jsonData.value("prof_level", "level0");
         infoData.isLevel0 = (profLevel == "l0" && profLevelHisi == "level0");  // 同时为level0时说明是level0
         infoData.hbmProfilingEvents = jsonData.value("hbm_profiling_events", "");
+        if (jsonData.contains("ddr_master_id") && !jsonData.at("ddr_master_id").is_null())
+        {
+            const auto& ddrMaster = jsonData.at("ddr_master_id");
+            if (ddrMaster.is_number_unsigned())
+            {
+                infoData.ddrMaster = ddrMaster.get<uint64_t>() != 0;
+            }
+            else if (ddrMaster.is_number_integer())
+            {
+                infoData.ddrMaster = ddrMaster.get<int64_t>() != 0;
+            }
+            else if (ddrMaster.is_string())
+            {
+                const auto value = ddrMaster.get<std::string>();
+                infoData.ddrMaster = !value.empty() && value != "0";
+            }
+        }
     }
 };
 

@@ -36,6 +36,8 @@ class FusionTaskProcessor : public DataProcessor
 
    private:
     bool Process() override;
+    OriFusionTaskFormat LoadDataFromInventory(uint16_t deviceId);
+    uint8_t LoadData(const std::string &devicePath, OriFusionTaskFormat &oriData);
     std::vector<FusionTaskTimelineData> FormatData(const OriFusionTaskFormat &oriData, uint16_t deviceId,
                                                    const Analysis::Utils::ProfTimeRecord &record) const;
 };

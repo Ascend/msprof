@@ -30,15 +30,42 @@ using namespace Analysis::Utils;
 using namespace Analysis::Common;
 DDRProcessor::DDRProcessor(const std::string& profPaths) : DataProcessor(profPaths) {}
 
-OriDataFormat DDRProcessor::LoadData(const Analysis::Infra::DBInfo& DDRDB)
+uint8_t DDRProcessor::LoadData(const std::string& devicePath, OriDataFormat& oriData)
 {
-    OriDataFormat oriData;
-    std::string sql{"SELECT device_id, timestamp, flux_read, flux_write FROM " + DDRDB.tableName};
-    if (!DDRDB.dbRunner->QueryData(sql, oriData))
+    DBInfo ddrDB("ddr.db", "DDRMetricData");
+    std::string dbPath = File::PathJoin({devicePath, SQLITE, ddrDB.dbName});
+    if (!ddrDB.ConstructDBRunner(dbPath))
     {
-        ERROR("Failed to obtain data from the % table.", DDRDB.tableName);
+        return CHECK_FAILED;
     }
-    return oriData;
+    auto status = CheckPathAndTable(dbPath, ddrDB);
+    if (status != CHECK_SUCCESS)
+    {
+        return status;
+    }
+    std::string sql{"SELECT device_id, timestamp, flux_read, flux_write FROM " + ddrDB.tableName};
+    if (!ddrDB.dbRunner->QueryData(sql, oriData))
+    {
+        ERROR("Failed to obtain data from the % table.", ddrDB.tableName);
+        return CHECK_FAILED;
+    }
+    return CHECK_SUCCESS;
+}
+
+OriDataFormat DDRProcessor::LoadDataFromInventory(uint16_t deviceId)
+{
+    OriDataFormat result;
+    const auto inventoryRows = DataInventory::GetInstance().GetPtr<std::vector<DDRMetricRow>>(deviceId);
+    if (inventoryRows == nullptr)
+    {
+        return result;
+    }
+    result.reserve(inventoryRows->size());
+    for (const auto& row : *inventoryRows)
+    {
+        result.emplace_back(deviceId, static_cast<double>(row.timestamp), row.fluxRead, row.fluxWrite);
+    }
+    return result;
 }
 
 std::vector<DDRData> DDRProcessor::FormatData(const OriDataFormat& oriData, const LocaltimeContext& localtimeContext)
@@ -88,31 +115,28 @@ bool DDRProcessor::ProcessOneDevice(const std::string& devicePath, std::vector<D
         ERROR("Device MonotonicRaw is invalid in path: %., device id is %", profPath_, deviceId);
         return false;
     }
-    DBInfo ddrDB("ddr.db", "DDRMetricData");
-    std::string dbPath = File::PathJoin({devicePath, SQLITE, ddrDB.dbName});
-    if (!ddrDB.ConstructDBRunner(dbPath))
+    OriDataFormat oriData = LoadDataFromInventory(deviceId);
+    if (oriData.empty())
     {
-        return false;
-    }
-    auto status = CheckPathAndTable(dbPath, ddrDB);
-    if (status != CHECK_SUCCESS)
-    {
+        auto status = LoadData(devicePath, oriData);
         if (status == CHECK_FAILED)
         {
             return false;
         }
-        return true;
-    }
-    auto oriData = LoadData(ddrDB);
-    if (oriData.empty())
-    {
-        ERROR("Get % data failed in %.", ddrDB.tableName, dbPath);
-        return false;
+        if (status != CHECK_SUCCESS)
+        {
+            return true;
+        }
+        if (oriData.empty())
+        {
+            ERROR("Get DDR data failed in %.", devicePath);
+            return false;
+        }
     }
     auto formatData = FormatData(oriData, localtimeContext);
     if (formatData.empty())
     {
-        ERROR("DDR Data format data failed. DBPath is %", dbPath);
+        ERROR("DDR Data format data failed. Path is %.", devicePath);
         return false;
     }
     FilterDataByStartTime(formatData, localtimeContext.timeRecord.startTimeNs, PROCESSOR_NAME_DDR);

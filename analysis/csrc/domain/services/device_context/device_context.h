@@ -147,6 +147,9 @@ struct SampleInfo
     // hbm sample info
     std::string hbmProfilingEvents;
 
+    // ddr sample info
+    bool ddrMaster = false;
+
     SampleInfo() : aiCoreProfilingEvents(DEFAULT_PMU_LENGTH), aivProfilingEvents(DEFAULT_PMU_LENGTH) {}
 };
 

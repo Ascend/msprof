@@ -37,7 +37,8 @@ class DDRProcessor : public DataProcessor
    private:
     bool Process() override;
     bool ProcessOneDevice(const std::string& devicePath, std::vector<DDRData>& res);
-    OriDataFormat LoadData(const DBInfo& DDRDB);
+    uint8_t LoadData(const std::string& devicePath, OriDataFormat& oriData);
+    OriDataFormat LoadDataFromInventory(uint16_t deviceId);
     std::vector<DDRData> FormatData(const OriDataFormat& oriData, const LocaltimeContext& localtimeContext);
 };
 }  // namespace Domain

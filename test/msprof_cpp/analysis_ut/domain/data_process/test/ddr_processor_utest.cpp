@@ -16,6 +16,7 @@
  * -------------------------------------------------------------------------
  */
 #include <cmath>
+#include <memory>
 
 #include "analysis/csrc/application/database/db_constant.h"
 #include "analysis/csrc/domain/data_process/system/ddr_processor.h"
@@ -96,6 +97,24 @@ class DDRProcessorUTest : public testing::Test
         dbRunner->InsertData(TABLE_NAME, data);
     }
 };
+
+TEST_F(DDRProcessorUTest, TestRunShouldConsumeInventoryRowsBeforeDb)
+{
+    DataInventory::GetInstance().Reset();
+    auto rows = std::make_shared<std::vector<DDRMetricRow>>();
+    rows->push_back(DDRMetricRow{36471130547330ULL, 10.0, 20.0});
+    ASSERT_TRUE(DataInventory::GetInstance().Inject(std::move(rows), 0));
+
+    auto processor = DDRProcessor(PROF_PATH_A);
+    ASSERT_TRUE(processor.Run(PROCESSOR_NAME_DDR));
+
+    auto data = DataInventory::GetInstance().GetPtr<std::vector<DDRData>>();
+    ASSERT_NE(nullptr, data);
+    ASSERT_EQ(1U, data->size());
+    EXPECT_NEAR(10.0 * Analysis::Common::BYTE_SIZE * Analysis::Common::BYTE_SIZE, data->front().fluxRead, 1e-6);
+    EXPECT_NEAR(20.0 * Analysis::Common::BYTE_SIZE * Analysis::Common::BYTE_SIZE, data->front().fluxWrite, 1e-6);
+    EXPECT_GT(data->front().timestamp, 0U);
+}
 
 TEST_F(DDRProcessorUTest, TestRunShouldReturnTrueWhenProcessorRunSuccess)
 {

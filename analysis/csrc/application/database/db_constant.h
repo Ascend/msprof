@@ -21,6 +21,7 @@
 #include <map>
 #include <string>
 #include <unordered_map>
+#include <utility>
 
 #include "analysis/csrc/infrastructure/utils/common_constant.h"
 #include "analysis/csrc/infrastructure/utils/prof_struct.h"
@@ -433,6 +434,12 @@ const std::map<std::string, std::string> HW_SQE_TYPE_TABLE{
     {"0", "AI_CORE"},          {"1", "AI_CPU"},         {"2", "AIV_SQE"},           {"3", "PLACE_HOLDER_SQE"},
     {"4", "EVENT_RECORD_SQE"}, {"5", "EVENT_WAIT_SQE"}, {"6", "NOTIFY_RECORD_SQE"}, {"7", "NOTIFY_WAIT_SQE"},
     {"8", "WRITE_VALUE_SQE"},  {"9", "SDMA_SQE"},       {"10", "MAX_SQE"}};
+
+const std::map<uint8_t, std::pair<const char *, uint32_t>> FUSION_TASK_TYPE_TABLE{{1, {"CPU", UINT32_MAX}},
+                                                                                  {2, {"AICPU", UINT32_MAX}},
+                                                                                  {4, {"AICORE", UINT32_MAX}},
+                                                                                  {8, {"CCU", 0}},
+                                                                                  {16, {"CCU", 1}}};
 
 // 拷贝类型
 const std::unordered_map<std::string, uint16_t> MEMCPY_OPERATION_TABLE{

@@ -39,6 +39,7 @@ enum HalLogType
     SOC_PROFILE_CHIP_TRANS,
     SOC_PROFILE_INTER_SOC,
     INVALID_LOG = 8,
+    FUSION_TASK = 9,
 };
 
 constexpr uint32_t LOW_POWER_SAMPLE_COUNT = 20;
@@ -126,6 +127,15 @@ struct HalFftsPlusLog
     uint16_t threadId = 0;
 };
 
+struct HalFusionTaskLog
+{
+    bool isEndTimestamp = true;
+    uint32_t accId = 0;
+    uint16_t taskType = 0;
+    uint8_t fusionTaskType = 0;
+    uint8_t missionId = 0;
+};
+
 struct HalAccPmu
 {
     uint64_t timestamp = 0;
@@ -153,6 +163,7 @@ struct HalLogData
         HalSioData sio;
         HalChipTransData chipTrans;
         HalInterSocData interSoc;
+        HalFusionTaskLog fusionTask;
     };
     HalLogData() {}
 };

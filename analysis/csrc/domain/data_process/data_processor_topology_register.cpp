@@ -94,6 +94,7 @@
 #include "analysis/csrc/domain/entities/hal/include/hal_soc_pmu.h"
 #include "analysis/csrc/domain/entities/hal/include/hal_trace.h"
 #include "analysis/csrc/domain/entities/hal/include/hal_ub.h"
+#include "analysis/csrc/domain/entities/viewer_data/system/include/ddr_data.h"
 #include "analysis/csrc/domain/entities/viewer_data/system/include/dvpp_data.h"
 #include "analysis/csrc/domain/services/association/calculator/hccl/include/hccl_calculator.h"
 #include "analysis/csrc/domain/services/association/calculator/hccl/include/kfc_calculator.h"
@@ -184,7 +185,8 @@ REGISTER_PROCESSOR_WITH_DATA(ChipTransProcessor, PROCESSOR_NAME_CHIP_TRAINS, tru
                              std::vector<ChipTransPaLinkRow>, std::vector<ChipTransPcieRow>,
                              std::vector<ChipTransPcieV6Row>);
 
-REGISTER_PROCESSOR(DDRProcessor, PROCESSOR_NAME_DDR, true, TOPO_DEPS());
+REGISTER_PROCESSOR_WITH_DATA(DDRProcessor, PROCESSOR_NAME_DDR, true,
+                             TOPO_DEPS(TOPO_NODE(DEVICE_PERSISTENCE, "DdrPersistence")), std::vector<DDRMetricRow>);
 
 REGISTER_PROCESSOR_WITH_DATA(HBMProcessor, PROCESSOR_NAME_HBM, true,
                              TOPO_DEPS(TOPO_NODE(DEVICE_PERSISTENCE, "HbmPersistence")), std::vector<HbmBandwidthRow>);
@@ -248,13 +250,17 @@ REGISTER_PROCESSOR_WITH_DATA(AicpuProcessor, PROCESSOR_NAME_AICPU, true,
                                        TOPO_NODE(DEVICE_PERSISTENCE, "AicpuPersistence")),
                              std::vector<AscendTaskData>, std::vector<TaskInfoData>);
 
-REGISTER_PROCESSOR(NicTimelineProcessor, PROCESSOR_NAME_NIC_TIMELINE, true, TOPO_DEPS());
+REGISTER_PROCESSOR_WITH_DATA(NicTimelineProcessor, PROCESSOR_NAME_NIC_TIMELINE, true,
+                             TOPO_DEPS(TOPO_NODE(DEVICE_PERSISTENCE, "SysIoPersistence")), SysIoPersistenceData);
 
-REGISTER_PROCESSOR(RoCETimelineProcessor, PROCESSOR_NAME_ROCE_TIMELINE, true, TOPO_DEPS());
+REGISTER_PROCESSOR_WITH_DATA(RoCETimelineProcessor, PROCESSOR_NAME_ROCE_TIMELINE, true,
+                             TOPO_DEPS(TOPO_NODE(DEVICE_PERSISTENCE, "SysIoPersistence")), SysIoPersistenceData);
 
-REGISTER_PROCESSOR(NicProcessor, PROCESSOR_NAME_NIC, true, TOPO_DEPS());
+REGISTER_PROCESSOR_WITH_DATA(NicProcessor, PROCESSOR_NAME_NIC, true,
+                             TOPO_DEPS(TOPO_NODE(DEVICE_PERSISTENCE, "SysIoPersistence")), SysIoPersistenceData);
 
-REGISTER_PROCESSOR(RoCEProcessor, PROCESSOR_NAME_ROCE, true, TOPO_DEPS());
+REGISTER_PROCESSOR_WITH_DATA(RoCEProcessor, PROCESSOR_NAME_ROCE, true,
+                             TOPO_DEPS(TOPO_NODE(DEVICE_PERSISTENCE, "SysIoPersistence")), SysIoPersistenceData);
 
 REGISTER_PROCESSOR_WITH_DATA(QosProcessor, PROCESSOR_NAME_QOS, true,
                              TOPO_DEPS(TOPO_NODE(DEVICE_PERSISTENCE, "QosPersistence")), std::vector<HalQosBwData>,
@@ -296,7 +302,9 @@ REGISTER_PROCESSOR_WITH_DATA(UnifiedPmuProcessor, PROCESSOR_NAME_UNIFIED_PMU, tr
 REGISTER_PROCESSOR_WITH_DATA(FusionOpProcessor, PROCESSOR_NAME_FUSION_OP, true, TOPO_DEPS(),
                              std::vector<HostGeFusionOpRow>);
 
-REGISTER_PROCESSOR(FusionTaskProcessor, PROCESSOR_NAME_FUSION_TASK, true, TOPO_DEPS());
+REGISTER_PROCESSOR_WITH_DATA(FusionTaskProcessor, PROCESSOR_NAME_FUSION_TASK, true,
+                             TOPO_DEPS(TOPO_NODE(DEVICE_PERSISTENCE, "FusionTaskPersistence")),
+                             std::vector<FusionTaskPersistedData>);
 
 REGISTER_PROCESSOR_WITH_DATA(ModelNameProcessor, PROCESSOR_NAME_MODEL_NAME, true, TOPO_DEPS(),
                              std::vector<HostGeModelNameRow>);

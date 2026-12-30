@@ -22,6 +22,8 @@
 #include "mockcpp/mockcpp.hpp"
 #include "reserve_mock_utils.h"
 
+#include <memory>
+
 using namespace Analysis::Domain;
 using namespace Analysis::Domain::Environment;
 using namespace Analysis::Utils;
@@ -33,8 +35,8 @@ using SysIODataFormat =
                            double, double, uint32_t, uint32_t, uint32_t, uint32_t, uint16_t>>;
 
 using SysIOReportDataFormat =
-    std::vector<std::tuple<uint16_t, std::string, std::string, std::string, std::string, std::string, std::string,
-                           std::string, std::string, std::string, std::string, uint16_t>>;
+    std::vector<std::tuple<uint16_t, double, double, double, double, double, double, double, double, double, double,
+                           uint16_t>>;
 
 using SysIOReceiveSendFormat =
     std::vector<std::tuple<uint16_t, double, double, double, double, double, double, double, double, double, uint16_t>>;
@@ -51,7 +53,7 @@ const SysIODataFormat SYS_IO_DATA = {{0, 0, 236328380142660, 200000, 0, 0, 0, 0,
                                      {0, 0, 236328420031060, 200000, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}};
 
 const SysIOReportDataFormat SYS_IO_REPORT_DATA = {
-    {2, "50839867980.0", "200000", "0.0", "0.0", "0.0", "0", "0", "0.0", "0", "0", 0}};
+    {2, 50839867980.0, 200000.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0}};
 
 const SysIOReceiveSendFormat SYS_IO_RECEIVE_SEND = {{2, 71735332046900, 0, 0, 0, 0, 0, 0, 0, 0, 0},
                                                     {2, 71735344028140, 0, 0, 0, 0, 0, 0, 0, 0, 0},
@@ -130,6 +132,31 @@ class SysIOProcessorUTest : public testing::Test
     }
 };
 
+TEST_F(SysIOProcessorUTest, TestNicRunShouldConsumeInventoryRowsBeforeDb)
+{
+    DataInventory::GetInstance().Reset();
+    auto handoff = std::make_shared<SysIoPersistenceData>();
+    handoff->nicProcessed = true;
+    SysIoOriginalRow original;
+    original.timestamp = 236328380142660ULL;
+    original.bandwidth = 200000;
+    handoff->nicOriginal.push_back(original);
+    SysIoReportRow report;
+    report.duration = 1000.0;
+    report.bandwidth = 200000.0;
+    handoff->nicReport.push_back(report);
+    ASSERT_TRUE(DataInventory::GetInstance().Inject(std::move(handoff), 0));
+
+    auto processor = NicProcessor(PROF_DIR);
+    ASSERT_TRUE(processor.Run(PROCESSOR_NAME_NIC));
+
+    auto nicData = DataInventory::GetInstance().GetPtr<std::vector<NicOriginalData>>();
+    ASSERT_NE(nicData, nullptr);
+    ASSERT_FALSE(nicData->empty());
+    ASSERT_FALSE(nicData->front().sysIOOriginalData.empty());
+    EXPECT_EQ(200000ULL * 1000000ULL, nicData->front().sysIOOriginalData.front().bandwidth);
+}
+
 TEST_F(SysIOProcessorUTest, TestNicRunShouldReturnTrueWhenProcessorRunSuccess)
 {
     DataInventory::GetInstance().Reset();
@@ -143,6 +170,28 @@ TEST_F(SysIOProcessorUTest, TestNicRunShouldReturnTrueWhenProcessorRunSuccess)
     ASSERT_FALSE(nicData->empty());
     ASSERT_FALSE(nicData->front().sysIOOriginalData.empty());
     EXPECT_EQ(200000ULL * 1000000ULL, nicData->front().sysIOOriginalData.front().bandwidth);
+}
+
+TEST_F(SysIOProcessorUTest, TestNicTimelineRunShouldConsumeInventoryRowsBeforeDb)
+{
+    DataInventory::GetInstance().Reset();
+    auto handoff = std::make_shared<SysIoPersistenceData>();
+    handoff->nicProcessed = true;
+    SysIoReceiveSendRow row;
+    row.timestamp = 236328380142660ULL;
+    row.rxBandwidthEfficiency = 1.0;
+    row.funcId = 0;
+    handoff->nicReceive.push_back(row);
+    ASSERT_TRUE(DataInventory::GetInstance().Inject(std::move(handoff), 0));
+
+    auto processor = NicTimelineProcessor(PROF_DIR);
+    ASSERT_TRUE(processor.Run(PROCESSOR_NAME_NIC_TIMELINE));
+
+    auto data = DataInventory::GetInstance().GetPtr<std::vector<NicReceiveSendData>>();
+    ASSERT_NE(data, nullptr);
+    ASSERT_FALSE(data->empty());
+    ASSERT_FALSE(data->front().sysIOReceiveSendData.empty());
+    EXPECT_DOUBLE_EQ(1.0, data->front().sysIOReceiveSendData.front().rxBandwidthEfficiency);
 }
 
 TEST_F(SysIOProcessorUTest, TestRoceRunShouldReturnTrueWhenProcessorRunSuccess)
@@ -291,7 +340,7 @@ const double SYS_IO_TIME_TOLERANCE_NS = 2048.0;
 // rxerrorrate, rxdroppedrate, txpacket, txerrorrate, txdroppedrate, funcid
 const double SYS_IO_REPORT_DURATION_NS = 36471129942580.0;
 const SysIOReportDataFormat SYS_IO_REPORT_DATA_IN_WINDOW = {
-    {2, "36471129942580.0", "8000", "12.5", "25.5", "1000", "0.25", "0.5", "2000", "1.5", "2.5", 3}};
+    {2, 36471129942580.0, 8000.0, 12.5, 25.5, 1000.0, 0.25, 0.5, 2000.0, 1.5, 2.5, 3}};
 }  // namespace
 
 TEST_F(SysIOProcessorUTest, TestNicOriginalDataShouldMapTimestampAndScaleBandwidth)

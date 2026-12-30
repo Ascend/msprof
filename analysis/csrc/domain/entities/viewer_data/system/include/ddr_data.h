@@ -29,6 +29,17 @@ struct DDRData : public BasicData
     double fluxRead = 0.0;
     double fluxWrite = 0.0;
 };
+
+// Intermediate DDR metric row handed from DdrPersistence to DDRProcessor.
+struct DDRMetricRow : public BasicData
+{
+    double fluxRead = 0.0;
+    double fluxWrite = 0.0;
+    DDRMetricRow() = default;
+    DDRMetricRow(uint64_t timestamp, double read, double write) : BasicData(timestamp), fluxRead(read), fluxWrite(write)
+    {
+    }
+};
 }  // namespace Domain
 }  // namespace Analysis
 #endif  // ANALYSIS_DOMAIN_DDR_DATA_H

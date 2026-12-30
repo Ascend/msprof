@@ -129,6 +129,40 @@ protected:
     }
 };
 
+TEST_F(FusionTaskProcessorUTest, TestRunShouldConsumeInventoryRowsBeforeDb)
+{
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
+    auto rows = std::make_shared<std::vector<FusionTaskPersistedData>>();
+    FusionTaskPersistedData row;
+    row.streamId = 0;
+    row.taskId = 900;
+    row.accId = 4;
+    row.taskType = "FUSION";
+    row.startTime = 10000.0;
+    row.endTime = 11000.0;
+    row.taskTime = 1000.0;
+    row.fusionTaskType = "AICORE";
+    row.missionId = 6;
+    row.ccuDieId = UINT32_MAX;
+    rows->push_back(row);
+    ASSERT_TRUE(dataInventory.Inject(std::move(rows), 0));
+
+    FusionTaskProcessor processor(PROF_PATH);
+    ASSERT_TRUE(processor.Run(PROCESSOR_NAME_FUSION_TASK));
+
+    auto ftData = dataInventory.GetPtr<std::vector<FusionTaskTimelineData>>();
+    ASSERT_NE(nullptr, ftData);
+    ASSERT_EQ(1U, ftData->size());
+    EXPECT_EQ(900U, ftData->front().taskId);
+    EXPECT_EQ(4U, ftData->front().accId);
+    EXPECT_EQ("FUSION", ftData->front().taskType);
+    EXPECT_EQ(10000UL, ftData->front().startTime);
+    EXPECT_EQ(11000UL, ftData->front().endTime);
+    EXPECT_EQ("AICORE", ftData->front().fusionTaskType);
+    EXPECT_EQ(6U, ftData->front().missionId);
+}
+
 TEST_F(FusionTaskProcessorUTest, TestRunShouldReturnTrueWhenProcessorRunSuccess)
 {
     DataInventory& dataInventory = DataInventory::GetInstance();

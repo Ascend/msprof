@@ -316,10 +316,10 @@ const TableColumns NicOriginalData = {
     {"txdropped", SQL_REAL_TYPE},    {"funcid", SQL_INTEGER_TYPE}};
 
 const TableColumns NicReportData = {
-    {"device_id", SQL_INTEGER_TYPE}, {"duration", SQL_TEXT_TYPE},      {"bandwidth", SQL_TEXT_TYPE},
-    {"rxbandwidth", SQL_TEXT_TYPE},  {"txbandwidth", SQL_TEXT_TYPE},   {"rxpacket", SQL_TEXT_TYPE},
-    {"rxerrorrate", SQL_TEXT_TYPE},  {"rxdroppedrate", SQL_TEXT_TYPE}, {"txpacket", SQL_TEXT_TYPE},
-    {"txerrorrate", SQL_TEXT_TYPE},  {"txdroppedrate", SQL_TEXT_TYPE}, {"funcid", SQL_INTEGER_TYPE}};
+    {"device_id", SQL_INTEGER_TYPE}, {"duration", SQL_REAL_TYPE},      {"bandwidth", SQL_REAL_TYPE},
+    {"rxbandwidth", SQL_REAL_TYPE},  {"txbandwidth", SQL_REAL_TYPE},   {"rxpacket", SQL_REAL_TYPE},
+    {"rxerrorrate", SQL_REAL_TYPE},  {"rxdroppedrate", SQL_REAL_TYPE}, {"txpacket", SQL_REAL_TYPE},
+    {"txerrorrate", SQL_REAL_TYPE},  {"txdroppedrate", SQL_REAL_TYPE}, {"funcid", SQL_INTEGER_TYPE}};
 
 const TableColumns NicReceiveSend = {{"device_id", SQL_INTEGER_TYPE},
                                      {"timestamp", SQL_REAL_TYPE},
@@ -342,10 +342,10 @@ const TableColumns RoceOriginalData = {
     {"txdropped", SQL_REAL_TYPE},    {"funcid", SQL_INTEGER_TYPE}};
 
 const TableColumns RoceReportData = {
-    {"device_id", SQL_INTEGER_TYPE}, {"duration", SQL_TEXT_TYPE},      {"bandwidth", SQL_TEXT_TYPE},
-    {"rxbandwidth", SQL_TEXT_TYPE},  {"txbandwidth", SQL_TEXT_TYPE},   {"rxpacket", SQL_TEXT_TYPE},
-    {"rxerrorrate", SQL_TEXT_TYPE},  {"rxdroppedrate", SQL_TEXT_TYPE}, {"txpacket", SQL_TEXT_TYPE},
-    {"txerrorrate", SQL_TEXT_TYPE},  {"txdroppedrate", SQL_TEXT_TYPE}, {"funcid", SQL_INTEGER_TYPE}};
+    {"device_id", SQL_INTEGER_TYPE}, {"duration", SQL_REAL_TYPE},      {"bandwidth", SQL_REAL_TYPE},
+    {"rxbandwidth", SQL_REAL_TYPE},  {"txbandwidth", SQL_REAL_TYPE},   {"rxpacket", SQL_REAL_TYPE},
+    {"rxerrorrate", SQL_REAL_TYPE},  {"rxdroppedrate", SQL_REAL_TYPE}, {"txpacket", SQL_REAL_TYPE},
+    {"txerrorrate", SQL_REAL_TYPE},  {"txdroppedrate", SQL_REAL_TYPE}, {"funcid", SQL_INTEGER_TYPE}};
 
 const TableColumns RoceReceiveSend = {{"device_id", SQL_INTEGER_TYPE},
                                       {"timestamp", SQL_REAL_TYPE},
@@ -373,6 +373,16 @@ const TableColumns DDRMetricData = {{"device_id", SQL_INTEGER_TYPE}, {"replayid"
                                     {"timestamp", SQL_REAL_TYPE},    {"flux_read", SQL_REAL_TYPE},
                                     {"flux_write", SQL_REAL_TYPE},   {"fluxid_read", SQL_REAL_TYPE},
                                     {"fluxid_write", SQL_REAL_TYPE}};
+
+const TableColumns DDROriginalData = {{"device_id", SQL_INTEGER_TYPE}, {"replayid", SQL_INTEGER_TYPE},
+                                      {"timestamp", SQL_NUMERIC_TYPE}, {"counts", SQL_INTEGER_TYPE},
+                                      {"unit", SQL_TEXT_TYPE},         {"event", SQL_TEXT_TYPE}};
+
+const TableColumns FusionTask = {{"stream_id", SQL_INTEGER_TYPE},  {"task_id", SQL_INTEGER_TYPE},
+                                 {"acc_id", SQL_INTEGER_TYPE},     {"task_type", SQL_TEXT_TYPE},
+                                 {"start_time", SQL_REAL_TYPE},    {"end_time", SQL_REAL_TYPE},
+                                 {"task_time", SQL_REAL_TYPE},     {"fusion_task_type", SQL_TEXT_TYPE},
+                                 {"mission_id", SQL_INTEGER_TYPE}, {"ccu_die_id", SQL_INTEGER_TYPE}};
 
 const TableColumns LLCOriginalData = {{"device_id", SQL_INTEGER_TYPE},
                                       {"timestamp", SQL_REAL_TYPE},
@@ -946,7 +956,14 @@ HBMDB::HBMDB()
 DDRDB::DDRDB()
 {
     dbName_ = "ddr.db";
+    tableColNames_["DDROriginalData"] = DDROriginalData;
     tableColNames_["DDRMetricData"] = DDRMetricData;
+}
+
+FusionTaskDB::FusionTaskDB()
+{
+    dbName_ = "fusion_task.db";
+    tableColNames_["FusionTask"] = FusionTask;
 }
 
 LLCDB::LLCDB()

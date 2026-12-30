@@ -27,6 +27,7 @@
 #include "analysis/csrc/domain/entities/hal/include/ascend_obj.h"
 #include "analysis/csrc/domain/entities/hal/include/device_task.h"
 #include "analysis/csrc/domain/entities/hal/include/hal.h"
+#include "analysis/csrc/domain/entities/hal/include/hal_ddr.h"
 #include "analysis/csrc/domain/entities/hal/include/hal_dvpp_data.h"
 #include "analysis/csrc/domain/entities/hal/include/hal_freq.h"
 #include "analysis/csrc/domain/entities/hal/include/hal_hbm.h"
@@ -39,6 +40,7 @@
 #include "analysis/csrc/domain/entities/hal/include/hal_npu_module_mem.h"
 #include "analysis/csrc/domain/entities/hal/include/hal_qos.h"
 #include "analysis/csrc/domain/entities/hal/include/hal_soc_pmu.h"
+#include "analysis/csrc/domain/entities/hal/include/hal_sys_io.h"
 #include "analysis/csrc/domain/entities/hal/include/hal_ub.h"
 #include "analysis/csrc/domain/entities/hal/include/stream_expand_spec.h"
 #include "analysis/csrc/domain/entities/hal/include/top_down_task.h"
@@ -58,6 +60,7 @@
 #include "analysis/csrc/domain/services/modeling/step_trace/include/step_trace_process.h"
 #include "analysis/csrc/domain/services/parser/aicpu/include/aicpu_parser.h"
 #include "analysis/csrc/domain/services/parser/ccu/include/ccu_parser.h"
+#include "analysis/csrc/domain/services/parser/ddr/include/ddr_parser.h"
 #include "analysis/csrc/domain/services/parser/dvpp/include/dvpp_parser.h"
 #include "analysis/csrc/domain/services/parser/freq/include/freq_parser.h"
 #include "analysis/csrc/domain/services/parser/freq/include/lpm_info_parser.h"
@@ -73,6 +76,7 @@
 #include "analysis/csrc/domain/services/parser/pcie/include/pcie_parser.h"
 #include "analysis/csrc/domain/services/parser/pmu/include/ffts_profile_parser.h"
 #include "analysis/csrc/domain/services/parser/qos/include/qos_parser.h"
+#include "analysis/csrc/domain/services/parser/sys_io/include/sys_io_parser.h"
 #include "analysis/csrc/domain/services/parser/track/include/ts_track_parser.h"
 #include "analysis/csrc/domain/services/parser/ub/include/ub_parser.h"
 #include "analysis/csrc/domain/services/persistence/device/acc_pmu_persistence.h"
@@ -80,9 +84,11 @@
 #include "analysis/csrc/domain/services/persistence/device/ascend_task_persistence.h"
 #include "analysis/csrc/domain/services/persistence/device/ccu_persistence.h"
 #include "analysis/csrc/domain/services/persistence/device/chip_trans_persistence.h"
+#include "analysis/csrc/domain/services/persistence/device/ddr_persistence.h"
 #include "analysis/csrc/domain/services/persistence/device/device_hccl_persistence.h"
 #include "analysis/csrc/domain/services/persistence/device/dvpp_persistence.h"
 #include "analysis/csrc/domain/services/persistence/device/freq_persistence.h"
+#include "analysis/csrc/domain/services/persistence/device/fusion_task_persistence.h"
 #include "analysis/csrc/domain/services/persistence/device/hbm_persistence.h"
 #include "analysis/csrc/domain/services/persistence/device/inter_soc_persistence.h"
 #include "analysis/csrc/domain/services/persistence/device/l2_cache_persistence.h"
@@ -98,6 +104,7 @@
 #include "analysis/csrc/domain/services/persistence/device/sio_persistence.h"
 #include "analysis/csrc/domain/services/persistence/device/soc_pmu_persistence.h"
 #include "analysis/csrc/domain/services/persistence/device/step_trace_persistence.h"
+#include "analysis/csrc/domain/services/persistence/device/sys_io_persistence.h"
 #include "analysis/csrc/domain/services/persistence/device/trace_persistence.h"
 #include "analysis/csrc/domain/services/persistence/device/ts_track_persistence.h"
 #include "analysis/csrc/domain/services/persistence/device/ub_persistence.h"
@@ -232,6 +239,12 @@ REGISTER_TOPO_NODE_DEFINITION(DeviceDefinition<LpmInfoParser>(TOPO_NODE(DEVICE_P
 REGISTER_TOPO_NODE_DEFINITION(DeviceDefinition<HbmParser>(TOPO_NODE(DEVICE_PROCESSING, "HbmParser"), true, TOPO_DEPS(),
                                                           {CHIP_V4_1_0, CHIP_V6_1_0, CHIP_V6_1_1}));
 
+REGISTER_TOPO_NODE_DEFINITION(DeviceDefinition<DdrParser>(TOPO_NODE(DEVICE_PROCESSING, "DdrParser"), true, TOPO_DEPS(),
+                                                          {CHIP_ID_ALL}));
+
+REGISTER_TOPO_NODE_DEFINITION(DeviceDefinition<SysIoParser>(TOPO_NODE(DEVICE_PROCESSING, "SysIoParser"), true,
+                                                            TOPO_DEPS(), {CHIP_ID_ALL}));
+
 REGISTER_TOPO_NODE_DEFINITION(DeviceDefinition<NetDevStatsParser>(TOPO_NODE(DEVICE_PROCESSING, "NetDevStatsParser"),
                                                                   true, TOPO_DEPS(), {CHIP_V4_1_0}));
 
@@ -256,8 +269,10 @@ REGISTER_TOPO_NODE_DEFINITION(
                                      TOPO_DEPS(TOPO_NODE(HOST_PROCESSING, "LoadStreamExpandSpec")), {CHIP_V4_1_0}));
 REGISTER_TOPO_NODE_DEPENDENT_DATA(TOPO_NODE(DEVICE_PROCESSING, "StarsSocParser"), StreamExpandSpec);
 
-REGISTER_TOPO_NODE_DEFINITION(DeviceDefinition<StarsSocParserV6>(TOPO_NODE(DEVICE_PROCESSING, "StarsSocParserV6"), true,
-                                                                 TOPO_DEPS(), {CHIP_V6_1_0, CHIP_V6_1_1}));
+REGISTER_TOPO_NODE_DEFINITION(DeviceDefinition<StarsSocParserV6>(
+    TOPO_NODE(DEVICE_PROCESSING, "StarsSocParserV6"), true,
+    TOPO_DEPS(TOPO_NODE(HOST_PROCESSING, "LoadStreamExpandSpec")), {CHIP_V6_1_0, CHIP_V6_1_1}));
+REGISTER_TOPO_NODE_DEPENDENT_DATA(TOPO_NODE(DEVICE_PROCESSING, "StarsSocParserV6"), StreamExpandSpec);
 
 REGISTER_TOPO_NODE_DEFINITION(
     DeviceDefinition<StarsSocProfileParser>(TOPO_NODE(DEVICE_PROCESSING, "StarsSocProfileParser"), false, TOPO_DEPS(),
@@ -408,6 +423,22 @@ REGISTER_TOPO_NODE_DEFINITION(DeviceDefinition<HbmPersistence>(TOPO_NODE(DEVICE_
                                                                TOPO_DEPS(TOPO_NODE(DEVICE_PROCESSING, "HbmParser")),
                                                                {CHIP_V4_1_0, CHIP_V6_1_0, CHIP_V6_1_1}));
 REGISTER_TOPO_NODE_DEPENDENT_DATA(TOPO_NODE(DEVICE_PERSISTENCE, "HbmPersistence"), std::vector<HalHbmData>);
+
+REGISTER_TOPO_NODE_DEFINITION(DeviceDefinition<DdrPersistence>(TOPO_NODE(DEVICE_PERSISTENCE, "DdrPersistence"), true,
+                                                               TOPO_DEPS(TOPO_NODE(DEVICE_PROCESSING, "DdrParser")),
+                                                               {CHIP_ID_ALL}));
+REGISTER_TOPO_NODE_DEPENDENT_DATA(TOPO_NODE(DEVICE_PERSISTENCE, "DdrPersistence"), std::vector<HalDdrData>);
+
+REGISTER_TOPO_NODE_DEFINITION(DeviceDefinition<FusionTaskPersistence>(
+    TOPO_NODE(DEVICE_PERSISTENCE, "FusionTaskPersistence"), true, TOPO_DEPS(), {CHIP_V4_1_0, CHIP_V6_1_0, CHIP_V6_1_1},
+    ChipDependencies({"StarsSocParser", "StarsSocParserV6"})));
+REGISTER_TOPO_NODE_DEPENDENT_DATA(TOPO_NODE(DEVICE_PERSISTENCE, "FusionTaskPersistence"), std::vector<HalLogData>);
+
+REGISTER_TOPO_NODE_DEFINITION(DeviceDefinition<SysIoPersistence>(TOPO_NODE(DEVICE_PERSISTENCE, "SysIoPersistence"),
+                                                                 true,
+                                                                 TOPO_DEPS(TOPO_NODE(DEVICE_PROCESSING, "SysIoParser")),
+                                                                 {CHIP_ID_ALL}));
+REGISTER_TOPO_NODE_DEPENDENT_DATA(TOPO_NODE(DEVICE_PERSISTENCE, "SysIoPersistence"), HalNicData, HalRoceData);
 
 REGISTER_TOPO_NODE_DEFINITION(DeviceDefinition<NetDevStatsPersistence>(
     TOPO_NODE(DEVICE_PERSISTENCE, "NetDevStatsPersistence"), true,

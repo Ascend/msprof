@@ -16,6 +16,8 @@
 #ifndef ANALYSIS_DOMAIN_SYS_IO_PROCESSOR_H
 #define ANALYSIS_DOMAIN_SYS_IO_PROCESSOR_H
 
+#include <memory>
+
 #include "analysis/csrc/domain/data_process/data_processor.h"
 #include "analysis/csrc/domain/entities/viewer_data/system/include/sys_io_data.h"
 #include "analysis/csrc/infrastructure/utils/time_utils.h"
@@ -27,8 +29,8 @@ namespace Domain
 using namespace Analysis::Utils;
 // timestamp, bandwidth, rxpacket, rxbyte, rxpackets, rxbytes, rxerrors, rxdropped,
 // txpacket, txbyte, txpackets, txbytes, txerrors, txdropped, funcid
-using OriSysIOData = std::vector<std::tuple<double, uint32_t, double, double, uint32_t, uint32_t, uint32_t, uint32_t,
-                                            double, double, uint32_t, uint32_t, uint32_t, uint32_t, uint16_t>>;
+using OriSysIOData = std::vector<std::tuple<uint64_t, uint32_t, double, double, uint64_t, uint64_t, uint64_t, uint64_t,
+                                            double, double, uint64_t, uint64_t, uint64_t, uint64_t, uint16_t>>;
 
 using OriSysIOReportData =
     std::vector<std::tuple<double, double, double, double, double, double, double, double, double, double, uint16_t>>;
@@ -36,7 +38,7 @@ using OriSysIOReportData =
 // timestamp, rx_bandwidth_efficiency, rx_packets, rx_error_rate, rx_dropped_rate
 // tx_bandwidth_efficiency, tx_packets, tx_error_rate, tx_dropped_rate, func_id
 using OriSysIOReceiveSendData =
-    std::vector<std::tuple<double, double, double, double, double, double, double, double, double, uint16_t>>;
+    std::vector<std::tuple<uint64_t, double, double, double, double, double, double, double, double, uint16_t>>;
 
 // 该类用于定义处理SYS IO的相关数据：当前仅包括 NIC和RoCE
 class SysIOProcessor : public DataProcessor
@@ -49,10 +51,15 @@ class SysIOProcessor : public DataProcessor
     bool Process() override;
     bool ProcessSingleDevice(const std::string &devicePath, std::vector<SysIOOriginalData> &timelineData,
                              std::vector<SysIOReportData> &summaryData);
-    bool ProcessTimelineData(const DBInfo &sysIODB, LocaltimeContext &localtimeContext,
+    bool ProcessTimelineData(const OriSysIOData &oriData, LocaltimeContext &localtimeContext,
                              std::vector<SysIOOriginalData> &timelineData);
-    bool ProcessSummaryData(const DBInfo &sysIODB, const LocaltimeContext &localtimeContext,
+    bool ProcessSummaryData(const OriSysIOReportData &reportData, const LocaltimeContext &localtimeContext,
                             std::vector<SysIOReportData> &summaryData);
+    uint8_t LoadData(const std::string &devicePath, OriSysIOData &oriData);
+    uint8_t LoadReportData(const std::string &devicePath, OriSysIOReportData &reportData);
+    std::shared_ptr<const SysIoPersistenceData> LoadDataFromInventory(uint16_t deviceId);
+    bool ProcessInventoryData(const SysIoPersistenceData &data, LocaltimeContext &localtimeContext,
+                              std::vector<SysIOOriginalData> &timelineData, std::vector<SysIOReportData> &summaryData);
     bool SaveData(std::vector<SysIOOriginalData> &timelineData, std::vector<SysIOReportData> &summaryData);
 
    private:
@@ -88,7 +95,8 @@ class SysIOTimelineProcessor : public DataProcessor
    private:
     bool Process() override;
     bool ProcessSingleDevice(const std::string &devicePath, std::vector<SysIOReceiveSendData> &allProcessedData);
-    OriSysIOReceiveSendData LoadData(const DBInfo &sysIOReceiveSendDB);
+    uint8_t LoadData(const std::string &devicePath, OriSysIOReceiveSendData &oriData);
+    bool LoadDataFromInventory(uint16_t deviceId, OriSysIOReceiveSendData &result);
     std::vector<SysIOReceiveSendData> FormatData(const OriSysIOReceiveSendData &oriData,
                                                  const LocaltimeContext &localtimeContext);
 

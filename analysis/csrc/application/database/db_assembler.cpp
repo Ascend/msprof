@@ -1072,8 +1072,8 @@ bool SaveSysIOData(DBInfo& msprofDB, const std::string& tableName)
     // deviceId, timestamp, bandwidth, rxPacketRate, rxByteRate, rxPackets, rxBytes, rxErrors, rxDropped
     // txPacketRate, txByteRate, txPackets, txBytes, txErrors, txDropped, funcId
     using SysIODataFormat =
-        std::vector<std::tuple<uint16_t, uint64_t, uint64_t, double, double, uint32_t, uint32_t, uint32_t, uint32_t,
-                               double, double, uint32_t, uint32_t, uint32_t, uint32_t, uint16_t>>;
+        std::vector<std::tuple<uint16_t, uint64_t, uint64_t, double, double, uint64_t, uint64_t, uint64_t, uint64_t,
+                               double, double, uint64_t, uint64_t, uint64_t, uint64_t, uint16_t>>;
     auto sysIOMemData = dataInventory.GetPtr<std::vector<T>>();
     if (sysIOMemData == nullptr)
     {

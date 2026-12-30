@@ -42,6 +42,21 @@ struct FusionTaskTimelineData
     std::string taskType;
     std::string fusionTaskType;
 };
+
+// Intermediate row handed from FusionTaskPersistence to FusionTaskProcessor.
+struct FusionTaskPersistedData
+{
+    uint32_t streamId = 0;
+    uint32_t taskId = 0;
+    uint32_t accId = 0;
+    std::string taskType;
+    double startTime = 0.0;
+    double endTime = 0.0;
+    double taskTime = 0.0;
+    std::string fusionTaskType;
+    uint32_t missionId = 0;
+    uint32_t ccuDieId = UINT32_MAX;
+};
 }  // namespace Domain
 }  // namespace Analysis
 

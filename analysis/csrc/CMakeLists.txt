@@ -34,6 +34,8 @@ aux_source_directory(${CMAKE_SOURCE_DIR}/domain/services/modeling/step_trace SOU
 aux_source_directory(${CMAKE_SOURCE_DIR}/domain/services/parser SOURCES)
 aux_source_directory(${CMAKE_SOURCE_DIR}/domain/services/parser/ccu SOURCES)
 aux_source_directory(${CMAKE_SOURCE_DIR}/domain/services/parser/hbm SOURCES)
+aux_source_directory(${CMAKE_SOURCE_DIR}/domain/services/parser/ddr SOURCES)
+aux_source_directory(${CMAKE_SOURCE_DIR}/domain/services/parser/sys_io SOURCES)
 aux_source_directory(${CMAKE_SOURCE_DIR}/domain/services/parser/netdev_stats SOURCES)
 aux_source_directory(${CMAKE_SOURCE_DIR}/domain/services/parser/dvpp SOURCES)
 aux_source_directory(${CMAKE_SOURCE_DIR}/domain/services/parser/freq SOURCES)

@@ -44,6 +44,8 @@ enum ParserType
     NPU_MEM_PARSER,
     NPU_MODULE_MEM_PARSER,
     HBM_PARSER,
+    DDR_PARSER,
+    SYS_IO_PARSER,
     L2_CACHE_PARSER,
     DVPP_PARSER
 };

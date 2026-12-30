@@ -33,8 +33,6 @@ FusionTaskProcessor::FusionTaskProcessor(const std::string &profPath) : DataProc
 
 bool FusionTaskProcessor::Process()
 {
-    DataInventory &dataInventory = DataInventory::GetInstance();
-
     auto deviceList = Utils::File::GetFilesWithPrefix(profPath_, DEVICE_PREFIX);
     if (deviceList.empty())
     {
@@ -52,34 +50,19 @@ bool FusionTaskProcessor::Process()
             flag = false;
             continue;
         }
-        DBInfo dbInfo("fusion_task.db", "FusionTask");
-        std::string dbPath = Utils::File::PathJoin({devicePath, SQLITE, dbInfo.dbName});
-        if (!dbInfo.ConstructDBRunner(dbPath))
+        OriFusionTaskFormat oriData = LoadDataFromInventory(deviceId);
+        if (oriData.empty())
         {
-            ERROR("Construct fusion task db runner failed.");
-            flag = false;
-            continue;
-        }
-        auto status = CheckPathAndTable(dbPath, dbInfo, false);
-        if (status == CHECK_FAILED)
-        {
-            flag = false;
-            continue;
-        }
-        else if (status != CHECK_SUCCESS)
-        {
-            continue;
-        }
-        OriFusionTaskFormat oriData;
-        std::string sql =
-            "SELECT stream_id, task_id, acc_id, task_type, start_time, end_time, "
-            "task_time, fusion_task_type, mission_id, ccu_die_id FROM " +
-            dbInfo.tableName + ";";
-        if (!dbInfo.dbRunner->QueryData(sql, oriData))
-        {
-            ERROR("Query fusion task data failed, db path is %.", dbPath);
-            flag = false;
-            continue;
+            auto status = LoadData(devicePath, oriData);
+            if (status == CHECK_FAILED)
+            {
+                flag = false;
+                continue;
+            }
+            if (status != CHECK_SUCCESS)
+            {
+                continue;
+            }
         }
         auto oneDeviceData = FormatData(oriData, deviceId, record);
         result.insert(result.end(), oneDeviceData.begin(), oneDeviceData.end());
@@ -90,6 +73,49 @@ bool FusionTaskProcessor::Process()
         return false;
     }
     return flag;
+}
+
+OriFusionTaskFormat FusionTaskProcessor::LoadDataFromInventory(uint16_t deviceId)
+{
+    OriFusionTaskFormat result;
+    const auto inventoryData = DataInventory::GetInstance().GetPtr<std::vector<FusionTaskPersistedData>>(deviceId);
+    if (inventoryData == nullptr)
+    {
+        return result;
+    }
+    result.reserve(inventoryData->size());
+    for (const auto &row : *inventoryData)
+    {
+        result.emplace_back(row.streamId, row.taskId, row.accId, row.taskType, row.startTime, row.endTime, row.taskTime,
+                            row.fusionTaskType, row.missionId, row.ccuDieId);
+    }
+    return result;
+}
+
+uint8_t FusionTaskProcessor::LoadData(const std::string &devicePath, OriFusionTaskFormat &oriData)
+{
+    DBInfo dbInfo("fusion_task.db", "FusionTask");
+    std::string dbPath = Utils::File::PathJoin({devicePath, SQLITE, dbInfo.dbName});
+    if (!dbInfo.ConstructDBRunner(dbPath))
+    {
+        ERROR("Construct fusion task db runner failed.");
+        return CHECK_FAILED;
+    }
+    auto status = CheckPathAndTable(dbPath, dbInfo, false);
+    if (status != CHECK_SUCCESS)
+    {
+        return status;
+    }
+    std::string sql =
+        "SELECT stream_id, task_id, acc_id, task_type, start_time, end_time, "
+        "task_time, fusion_task_type, mission_id, ccu_die_id FROM " +
+        dbInfo.tableName + ";";
+    if (!dbInfo.dbRunner->QueryData(sql, oriData))
+    {
+        ERROR("Query fusion task data failed, db path is %.", dbPath);
+        return CHECK_FAILED;
+    }
+    return CHECK_SUCCESS;
 }
 
 std::vector<FusionTaskTimelineData> FusionTaskProcessor::FormatData(const OriFusionTaskFormat &oriData,
