@@ -417,7 +417,6 @@ class StrConstant:
     COMMUNICATION_TIME_INFO = "Communication Time Info"
     COMMUNICATION_BANDWIDTH_INFO = "Communication Bandwidth Info"
     OP_NAME = "op_name"
-    LINK_INFO = "link_info"
     TIME_RATIO = "Time Ratio"
     TRANSPORT_TYPE_INFO = "Transport Type Info"
     AVERAGE_INFO = "Average Info"
@@ -473,17 +472,12 @@ class OpBandWidthType:
     TRANSIT_SIZE_MB = "Transit Size(MB)"
     TRANSIT_TIME_MS = "Transit Time(ms)"
     BANDWIDTH_GB_S = "Bandwidth(GB/s)"
-    BANDWIDTH_UTILIZATION = "Bandwidth(Utilization)"
     LARGE_PACKET_RATIO = "Large Packet Ratio"
     SIZE_DISTRIBUTION = "Size Distribution"
 
 
 class CommunicationMatrixInfo:
-    SRC_RANK = "Src Rank"
-    DST_RANK = "Dst Rank"
     TRANSPORT_TYPE = "Transport Type"
     TRANSIT_SIZE_MB = "Transit Size(MB)"
     TRANSIT_TIME_MS = "Transit Time(ms)"
     BANDWIDTH_GB_S = "Bandwidth(GB/s)"
-    BANDWIDTH_UTILIZATION = "Bandwidth(Utilization)"
-    LARGE_PACKET_RATIO = "Large Packet Ratio"

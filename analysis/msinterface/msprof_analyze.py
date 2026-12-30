@@ -16,12 +16,14 @@
 import os
 import shutil
 
+from analyzer.base_communication_analyzer import analyze_prof_dir
+from analyzer.base_communication_analyzer import run_for_collection
 from analyzer.communication_analyzer import CommunicationAnalyzer
 from analyzer.communication_matrix_analyzer import CommunicationMatrixAnalyzer
-from common_func.data_check_manager import DataCheckManager
-from common_func.msprof_common import get_path_dir
-from common_func.msvp_common import check_dir_writable
 from common_func.common import warn
+from common_func.file_manager import check_dir_writable
+from common_func.msprof_common import get_path_dir
+from common_func.path_manager import PathManager
 
 
 class AnalyzeCommand:
@@ -30,8 +32,11 @@ class AnalyzeCommand:
     """
 
     FILE_NAME = os.path.basename(__file__)
-    # level0 仅采集通信大算子级数据，只有 communication 规则支持分析
-    LEVEL0_SUPPORTED_RULES = {'communication'}
+    ANALYZE_HANDLERS = (
+        (CommunicationAnalyzer.RULE_NAME, CommunicationAnalyzer),
+        (CommunicationMatrixAnalyzer.RULE_NAME, CommunicationMatrixAnalyzer),
+    )
+    SUPPORTED_RULES = tuple(rule for rule, _ in ANALYZE_HANDLERS)
 
     def __init__(self: any, args: any) -> None:
         self.collection_path = os.path.realpath(args.collection_path)
@@ -40,24 +45,37 @@ class AnalyzeCommand:
         self.clear_mode = getattr(args, "clear_mode", False)
 
     def process(self: any) -> None:
-        is_level0 = DataCheckManager.check_prof_level0(self.collection_path)
-        analyze_handler = {'communication': CommunicationAnalyzer, 'communication_matrix': CommunicationMatrixAnalyzer}
-        rules = set(self.rule.split(','))
-        for rule in rules:
-            if is_level0 and rule not in self.LEVEL0_SUPPORTED_RULES:
-                warn(self.FILE_NAME, f'Analyze rule "{rule}" will do nothing in prof level 0.')
-                continue
-            analyze_command = analyze_handler.get(rule)(self.collection_path, self.export_type)
-            analyze_command.process()
-        self._clear_dir(self.collection_path)
+        raw_rule = self.rule or ''
+        requested = {rule.strip() for rule in raw_rule.split(',') if rule.strip()}
+        known_rules = set(self.SUPPORTED_RULES)
+        analyzers = [
+            analyzer_cls(self.collection_path, self.export_type)
+            for rule, analyzer_cls in self.ANALYZE_HANDLERS
+            if rule in requested
+        ]
+        if not analyzers:
+            warn(self.FILE_NAME, f'Invalid analyze rule "{raw_rule}".')
+            return
+        for unknown_rule in sorted(requested - known_rules):
+            warn(self.FILE_NAME, f'Invalid analyze rule "{unknown_rule}".')
+        prof_roots = run_for_collection(
+            self.collection_path,
+            self.FILE_NAME,
+            lambda prof_dir, device_paths: self._execute_prof_dir(prof_dir, device_paths, analyzers),
+        )
+        if prof_roots:
+            self._clear_dir([prof_dir for prof_dir, _ in prof_roots])
 
-    def _clear_dir(self, result_dir: str) -> None:
+    def _execute_prof_dir(self, prof_dir: str, device_paths: list, analyzers: list) -> None:
+        """Per-PROF execution seam (future C++ PipelineCommand.ANALYZE dispatch attaches here)."""
+        analyze_prof_dir(prof_dir, device_paths, analyzers, self.FILE_NAME)
+
+    def _clear_dir(self, prof_dirs: list) -> None:
         if not self.clear_mode:
             return
-        sub_dirs = sorted(get_path_dir(result_dir), reverse=True)
-        clear_dir = 'sqlite'
-        for sub_dir in sub_dirs:  # result_dir
-            dir_name = os.path.join(result_dir, sub_dir, clear_dir)
-            if os.path.exists(dir_name):
-                check_dir_writable(dir_name)
-                shutil.rmtree(dir_name)
+        for prof_dir in prof_dirs:
+            for sub_dir in sorted(get_path_dir(prof_dir, skip_invalid=True), reverse=True):
+                sql_dir = PathManager.get_sql_dir(os.path.join(prof_dir, sub_dir))
+                if os.path.isdir(sql_dir):
+                    check_dir_writable(sql_dir)
+                    shutil.rmtree(sql_dir)

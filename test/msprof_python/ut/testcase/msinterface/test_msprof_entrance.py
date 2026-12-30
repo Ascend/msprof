@@ -41,13 +41,14 @@ class TestMsprofEntrance(unittest.TestCase):
         (['export', 'summary'], 'msinterface.msprof_export'),
         (['export', 'all'], 'msinterface.msprof_export'),
         (['query'], 'msinterface.msprof_query'),
-        (['analyze', '--rule', 'communication'], 'analyzer.communication_analyzer'),
-        (['analyze', '--rule', 'communication_matrix'], 'analyzer.communication_matrix_analyzer'),
+        (['analyze', '--rule', 'communication'], 'msinterface.msprof_analyze'),
+        (['analyze', '--rule', 'communication_matrix'], 'msinterface.msprof_analyze'),
     )
 
     def _assert_no_input_warning(self, root, arguments, namespace):
+        warn_ns = 'analyzer.base_communication_analyzer' if arguments[0] == 'analyze' else namespace
         with mock.patch('sys.argv', ['msprof.py', *arguments, '-dir', root]), \
-                mock.patch(namespace + '.warn') as warning, \
+                mock.patch(warn_ns + '.warn') as warning, \
                 mock.patch(NAMESPACE + '.error') as error:
             with self.assertRaises(SystemExit) as context:
                 MsprofEntrance().main()
@@ -126,7 +127,7 @@ class TestMsprofEntrance(unittest.TestCase):
             (["export", "summary"], 'msinterface.msprof_export.ExportCommand._start_parse'),
             (["query"], 'msinterface.msprof_query.QueryCommand._do_get_query_data'),
             (["analyze", "--rule", "communication"],
-             'analyzer.communication_analyzer.CommunicationAnalyzer._communication_analyze'),
+             'analyzer.communication_dataset_loader.load_device_dataset'),
         )
         real_listdir = os.listdir
         with tempfile.TemporaryDirectory() as root:
@@ -146,6 +147,7 @@ class TestMsprofEntrance(unittest.TestCase):
                     stack.enter_context(mock.patch('sys.argv', ['msprof.py', *command_args, '-dir', root]))
                     scan = stack.enter_context(mock.patch('os.listdir', side_effect=listdir_with_invalid_child))
                     stack.enter_context(mock.patch('framework.load_info_manager.LoadInfoManager.load_info'))
+                    stack.enter_context(mock.patch.object(InfoConfReader(), 'is_level0', return_value=False))
                     stack.enter_context(mock.patch('msinterface.msprof_export.run_in_subprocess',
                                                    side_effect=lambda func, *args: func(*args)))
                     stack.enter_context(mock.patch('msinterface.msprof_export.ExportCommand._start_calculate'))
@@ -158,6 +160,8 @@ class TestMsprofEntrance(unittest.TestCase):
                     processing.assert_called_once()
                     if command_args[0] in ('import', 'export'):
                         self.assertEqual(processing.call_args.args[0]['device'], [device_path])
+                    elif command_args[0] == 'analyze':
+                        self.assertEqual(processing.call_args.args[0], device_path)
                     else:
                         processing.assert_called_once_with(device_path)
 

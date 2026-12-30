@@ -95,3 +95,26 @@ def test_config_larger_than_64_kib(config_file):
     with mock.patch.object(common, "warn") as warning:
         assert common.get_log_level() == logging.DEBUG
         warning.assert_not_called()
+
+
+def test_init_log_closes_only_file_handlers(config_file, tmp_path):
+    config_file.write_text("{}", encoding="utf-8")
+    output = tmp_path / "result"
+    (tmp_path / "mindstudio_profiler_log").mkdir()
+    root = logging.getLogger()
+    old_handlers, old_level = root.handlers[:], root.level
+    file_handler = mock.MagicMock(spec=logging.FileHandler)
+    stream_handler = mock.MagicMock(spec=logging.StreamHandler)
+    root.handlers = [file_handler, stream_handler]
+    try:
+        common.init_log(str(output))
+        assert file_handler not in root.handlers
+        assert stream_handler not in root.handlers
+        file_handler.close.assert_called_once()
+        stream_handler.close.assert_not_called()
+    finally:
+        for handler in root.handlers[:]:
+            if handler not in old_handlers and isinstance(handler, logging.FileHandler):
+                handler.close()
+        root.handlers = old_handlers
+        root.setLevel(old_level)

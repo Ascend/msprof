@@ -107,7 +107,7 @@ class MsprofEntrance:
     @staticmethod
     def _validate_analyze_rule(value: str):
         elements = value.split(",")
-        valid_elements = ['communication', 'communication_matrix']  # 后续可自行添加有效元素
+        valid_elements = AnalyzeCommand.SUPPORTED_RULES  # 后续可自行添加有效元素
         if not all(element in valid_elements for element in elements):
             raise argparse.ArgumentTypeError("Invalid elements in rule.")
         return value

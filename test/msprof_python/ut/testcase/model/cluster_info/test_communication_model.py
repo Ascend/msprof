@@ -76,23 +76,6 @@ class TestCommunicationModel(unittest.TestCase):
         self.assertEqual(list(result.keys()), [(1, 0)])
         self.assertEqual(len(result[(1, 0)].tasks), 1)
 
-    def test_group_tasks_by_op_filters_by_top_hccl_ops(self):
-        tasks = [
-            HcclTask(op_id=1, iter_id=0),
-            HcclTask(op_id=2, iter_id=0),
-        ]
-        hccl_op_rows = [
-            (1, 0, 'op_a', 'g1', 100, 200),
-            (2, 0, 'op_b', 'g2', 300, 400),
-        ]
-        model = self._make_model()
-        with mock.patch.object(DBManager, 'judge_table_exist', return_value=True), \
-                mock.patch.object(DBManager, 'fetch_all_data', side_effect=[hccl_op_rows, []]):
-            result = model._group_tasks_by_op(tasks, top_hccl_ops=('op_a',))
-
-        self.assertEqual(list(result.keys()), [(1, 0)])
-        self.assertEqual(result[(1, 0)].op_name, 'op_a')
-
     def test_get_all_ops_from_db_returns_op_level_data(self):
         hccl_op_rows = [
             (1, 0, 'op_a', 'g1', 100, 200),

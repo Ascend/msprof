@@ -48,30 +48,28 @@ class CommunicationModel(ViewModel):
             [DBNameConstant.TABLE_HCCL_TASK_SINGLE_DEVICE, DBNameConstant.TABLE_KFC_TASK],
         )
 
-    def get_all_events_from_db(self: any, conditions: dict, top_hccl_ops: tuple = None) -> dict:
+    def get_all_events_from_db(self: any, conditions: dict) -> dict:
         """
         get hccl op names
         :return: {(op_id, iter_id): OpTaskData}
         """
         tasks = []
         params = (conditions.get('iter_end', 0), conditions.get('iter_start', float('inf')))
-        if DBManager.judge_table_exist(self.cur, DBNameConstant.TABLE_HCCL_TASK_SINGLE_DEVICE):
-            sql = self._build_task_sql(DBNameConstant.TABLE_HCCL_TASK_SINGLE_DEVICE)
-            tasks = DBManager.fetch_all_data(self.cur, sql, params, dto_class=HcclTask)
-        if DBManager.judge_table_exist(self.cur, DBNameConstant.TABLE_KFC_TASK):
-            sql = self._build_task_sql(DBNameConstant.TABLE_KFC_TASK)
-            tasks += DBManager.fetch_all_data(self.cur, sql, params, dto_class=HcclTask)
+        for task_table in (DBNameConstant.TABLE_HCCL_TASK_SINGLE_DEVICE, DBNameConstant.TABLE_KFC_TASK):
+            if DBManager.judge_table_exist(self.cur, task_table):
+                sql = self._build_task_sql(task_table)
+                tasks.extend(DBManager.fetch_all_data(self.cur, sql, params, dto_class=HcclTask))
         if not tasks:
             logging.error("Fail to connect %s, hccl parser is interrupted", DBNameConstant.DB_HCCL_SINGLE_DEVICE)
             raise ProfException(ProfException.PROF_INVALID_CONNECT_ERROR)
-        return self._group_tasks_by_op(tasks, top_hccl_ops)
+        return self._group_tasks_by_op(tasks)
 
     @staticmethod
     def _build_task_sql(task_table: str) -> str:
-        """task 表已无 op_name 列，只按时间窗过滤；top_hccl_ops 筛选由 _group_tasks_by_op 按 op_name 匹配完成"""
+        """task 表已无 op_name 列，只按时间窗过滤"""
         return "select * from {} where timestamp < ? and timestamp >= ?".format(task_table)
 
-    def _group_tasks_by_op(self: any, tasks: list, top_hccl_ops: tuple = None) -> dict:
+    def _group_tasks_by_op(self: any, tasks: list) -> dict:
         """按 (op_id, iter_id) 把 task 归属到对应 op，返回 {key: OpTaskData}"""
         op_info = {}
         for op_table in (DBNameConstant.TABLE_HCCL_OP_SINGLE_DEVICE, DBNameConstant.TABLE_KFC_OP):
@@ -81,21 +79,17 @@ class CommunicationModel(ViewModel):
                 self.cur, "select connection_id, iter_id, op_name, group_name, start, end from {}".format(op_table)
             )
             for connection_id, iter_id, op_name, group_name, start, end in rows:
-                if top_hccl_ops is not None and op_name not in top_hccl_ops:
-                    continue
-                op_info[(connection_id, iter_id)] = (op_name, group_name, start, end)
+                op_info[(connection_id, iter_id)] = OpTaskData(
+                    op_name=op_name, group_name=group_name, start=start, end=end
+                )
         op_task_map = {}
         for task in tasks:
             key = (task.op_id, task.iter_id)
-            info = op_info.get(key)
-            if info is None:
+            op_task = op_info.get(key)
+            if op_task is None:
                 # 无对应 op 的 task 不合法，跳过不处理
                 continue
-            op_task = op_task_map.get(key)
-            if op_task is None:
-                op_task = OpTaskData(op_name=info[0], group_name=info[1], start=info[2], end=info[3])
-                op_task_map[key] = op_task
-            op_task.tasks.append(task)
+            op_task_map.setdefault(key, op_task).tasks.append(task)
         return op_task_map
 
     def get_all_ops_from_db(self, conditions: dict) -> dict:
@@ -132,13 +126,3 @@ class CommunicationModel(ViewModel):
                 *first_duplicate,
             )
         return op_task_map
-
-    def get_all_communication_data(self: any) -> list:
-        data = []
-        if DBManager.judge_table_exist(self.cur, DBNameConstant.TABLE_HCCL_TASK_SINGLE_DEVICE):
-            sql = "select * from {}".format(DBNameConstant.TABLE_HCCL_TASK_SINGLE_DEVICE)
-            data = DBManager.fetch_all_data(self.cur, sql, dto_class=HcclTask)
-        if DBManager.judge_table_exist(self.cur, DBNameConstant.TABLE_KFC_TASK):
-            sql = "select * from {}".format(DBNameConstant.TABLE_KFC_INFO)
-            data += DBManager.fetch_all_data(self.cur, sql, dto_class=HcclTask)
-        return data

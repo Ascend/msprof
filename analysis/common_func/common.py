@@ -314,8 +314,10 @@ def init_log(output_path: str) -> None:
     log_level = get_log_level()
     log_path = PathManager.get_collection_log_path(output_path)
     root_logger = logging.getLogger()
-    for log in root_logger.handlers:
+    for log in list(root_logger.handlers):
         root_logger.removeHandler(log)
+        if isinstance(log, logging.FileHandler):
+            log.close()
     logging.basicConfig(
         level=log_level,
         format='%(asctime)s [%(levelname)s] [%(filename)s:%(lineno)d] - %(message)s',

@@ -16,11 +16,15 @@
 
 # pylint: disable=duplicate-code
 
-import os
 import logging
+import os
 
 from common_func.db_manager import DBManager
 from common_func.db_name_constant import DBNameConstant
+from common_func.ms_constant.str_constant import CommunicationMatrixInfo
+from common_func.ms_constant.str_constant import OpAnalysisType
+from common_func.ms_constant.str_constant import OpBandWidthType
+from common_func.ms_constant.str_constant import StrConstant
 from msmodel.interface.base_model import BaseModel
 
 
@@ -29,46 +33,62 @@ class CommunicationAnalyzerModel(BaseModel):
     export analyzer result of communication to db
     """
 
+    TIME_COLUMNS = (
+        OpAnalysisType.START_TIME,
+        OpAnalysisType.ELAPSE_TIME,
+        OpAnalysisType.TRANSIT_TIME,
+        OpAnalysisType.WAIT_TIME,
+        OpAnalysisType.SYNCHRONIZATION_TIME,
+        OpAnalysisType.IDLE_TIME,
+    )
+    BANDWIDTH_COLUMNS = (
+        OpBandWidthType.TRANSIT_SIZE_MB,
+        OpBandWidthType.TRANSIT_TIME_MS,
+        OpBandWidthType.BANDWIDTH_GB_S,
+        OpBandWidthType.LARGE_PACKET_RATIO,
+    )
+    MATRIX_COLUMNS = (
+        CommunicationMatrixInfo.TRANSPORT_TYPE,
+        CommunicationMatrixInfo.TRANSIT_SIZE_MB,
+        CommunicationMatrixInfo.TRANSIT_TIME_MS,
+        CommunicationMatrixInfo.BANDWIDTH_GB_S,
+    )
+
     def __init__(self, export_path, export_tables):
         super().__init__(export_path, DBNameConstant.DB_COMMUNICATION_ANALYZER, export_tables)
-
-        if DBNameConstant.TABLE_COMM_ANALYZER_MATRIX in export_tables:
-            self.analyzer_type = "matrix"
-        else:
-            self.analyzer_type = "communication"
+        self.analyzer_type = "matrix" if DBNameConstant.TABLE_COMM_ANALYZER_MATRIX in export_tables else "communication"
         self.conn = None
         self.cur = None
 
     @staticmethod
-    def get_time_info(op_name, raw_time_info):
-        time_info = op_name.split('@')
-        for key, value in raw_time_info.items():
-            if "Ratio" not in key:
-                time_info.append(value)
-        return time_info
+    def _split_op_group(op_key: str, op_group_map: dict = None):
+        if op_group_map and op_key in op_group_map:
+            return list(op_group_map[op_key])
+        if '@' in op_key:
+            return op_key.rsplit('@', 1)
+        return None
 
-    @staticmethod
-    def get_band_info(op_name, raw_band_info):
+    @classmethod
+    def _build_time_row(cls, op_parts: list, raw_time_info: dict) -> list:
+        return [*op_parts, *(raw_time_info.get(key) for key in cls.TIME_COLUMNS)]
+
+    @classmethod
+    def _build_band_rows(cls, op_parts: list, raw_band_info: dict) -> list:
         band_info_list = []
         for band_name, band_value in raw_band_info.items():
-            transit_data = list(band_value.values())
-            package_data = transit_data.pop()
-            if sum(transit_data) == 0:
+            transit_data = []
+            for key in cls.BANDWIDTH_COLUMNS:
+                val = band_value.get(key)
+                transit_data.append(0 if val is None else val)
+            if not any(transit_data):
                 continue
-            if len(package_data) == 0:
-                band_info = op_name.split('@')
-                band_info.append(band_name)
-                band_info.extend(transit_data)
-                band_info.extend([0, 0, 0])
-                band_info_list.append(band_info)
-            elif len(package_data) >= 1:
+            prefix = [*op_parts, band_name, *transit_data]
+            package_data = band_value.get(OpBandWidthType.SIZE_DISTRIBUTION) or {}
+            if not package_data:
+                band_info_list.append([*prefix, 0, 0, 0])
+            else:
                 for key, value in package_data.items():
-                    band_info = op_name.split('@')
-                    band_info.append(band_name)
-                    band_info.extend(transit_data)
-                    band_info.append(key)
-                    band_info.extend(value)
-                    band_info_list.append(band_info)
+                    band_info_list.append([*prefix, key, *value[:2]])
         return band_info_list
 
     def init(self: any) -> bool:
@@ -92,53 +112,50 @@ class CommunicationAnalyzerModel(BaseModel):
             sql = DBManager.sql_create_general_table(table_map, table_name, self.TABLES_PATH)
             DBManager.execute_sql(self.conn, sql)
 
-    def flush_communication_data_to_db(self, communication_info: dict) -> list:
-        """
-        :return:
-        """
-        if "Total HCCL Operators" in communication_info.keys():
-            communication_info.pop("Total HCCL Operators")
+    def flush_communication_data_to_db(self, communication_info: dict, op_group_map: dict = None) -> None:
+        """Write analyzed communication or matrix records into communication_analyzer.db."""
+        if not self.conn:
+            logging.warning("Database connection is not initialized for %s.", self.db_name)
+            return
         if self.analyzer_type == "communication":
-            time_data, band_data = self.get_op_data(communication_info)
+            time_data, band_data = self.get_op_data(communication_info, op_group_map=op_group_map)
             self.insert_data_to_db(DBNameConstant.TABLE_COMM_ANALYZER_TIME, time_data)
             self.insert_data_to_db(DBNameConstant.TABLE_COMM_ANALYZER_BAND, band_data)
         elif self.analyzer_type == "matrix":
-            matrix_data = self.get_matrix_data(communication_info)
+            matrix_data = self.get_matrix_data(communication_info, op_group_map=op_group_map)
             self.insert_data_to_db(DBNameConstant.TABLE_COMM_ANALYZER_MATRIX, matrix_data)
 
-    def get_op_data(self, raw_info: dict):
+    def _iter_valid_ops(self, raw_info: dict, op_group_map: dict = None):
+        if not raw_info:
+            logging.warning("The communication info is empty.")
+            return
+        for op_name, comm_info in raw_info.items():
+            if op_name == StrConstant.TOTAL:
+                continue
+            op_parts = self._split_op_group(op_name, op_group_map)
+            if op_parts is None:
+                logging.error("invalid communication info format.")
+                continue
+            yield op_parts, comm_info
+
+    def get_op_data(self, raw_info: dict, op_group_map: dict = None):
         time_data = []
         band_data = []
-        if raw_info is None:
-            logging.warning("The communication info is empty.")
-            return time_data, band_data
-        for op_name, comm_info in raw_info.items():
-            if '@' not in op_name:
-                logging.error("invalid communication info format.")
-                continue
-            if 'Communication Time Info' in comm_info.keys():
-                time_data.append(self.get_time_info(op_name, comm_info['Communication Time Info']))
-            if 'Communication Bandwidth Info' in comm_info.keys():
-                band_data.extend(self.get_band_info(op_name, comm_info['Communication Bandwidth Info']))
+        for op_parts, comm_info in self._iter_valid_ops(raw_info, op_group_map):
+            raw_time = comm_info.get(StrConstant.COMMUNICATION_TIME_INFO)
+            if raw_time:
+                time_data.append(self._build_time_row(op_parts, raw_time))
+            if StrConstant.COMMUNICATION_BANDWIDTH_INFO in comm_info:
+                band_data.extend(self._build_band_rows(op_parts, comm_info[StrConstant.COMMUNICATION_BANDWIDTH_INFO]))
         return time_data, band_data
 
-    def get_matrix_data(self, raw_info: dict):
+    def get_matrix_data(self, raw_info: dict, op_group_map: dict = None):
         matrix_data = []
-        if raw_info is None:
-            logging.warning("The communication info is empty.")
-            return matrix_data
-        for op_name, comm_info in raw_info.items():
-            if '@' in op_name:
-                op_name, group_name = op_name.split('@')
-            else:
-                logging.error("invalid communication info format.")
-                continue
+        for op_parts, comm_info in self._iter_valid_ops(raw_info, op_group_map):
             for connection, band_value in comm_info.items():
-                matrix_info = [op_name, group_name]
-                if '-' in connection:
-                    matrix_info.extend(connection.split('-'))
-                else:
+                parts = connection.split("-") if connection else []
+                if len(parts) != 2 or not all(parts):
                     logging.error("invalid communication matrix info format.")
-                matrix_info.extend(list(band_value.values()))
-                matrix_data.append(matrix_info)
+                    continue
+                matrix_data.append([*op_parts, *parts, *(band_value.get(key) for key in self.MATRIX_COLUMNS)])
         return matrix_data

@@ -102,6 +102,21 @@ class PathManager:
         return os.path.realpath(cls.get_path_under_result_dir(result_dir, "..", cls.HOST))
 
     @classmethod
+    def get_msprof_db_path(cls, prof_dir: str) -> str:
+        """Return the latest msprof_*.db file directly under prof_dir, or "" if none exists."""
+        if not prof_dir or not os.path.isdir(prof_dir):
+            return ""
+        with os.scandir(prof_dir) as entries:
+            candidates = [
+                (entry.stat(follow_symlinks=False).st_mtime, entry.name, entry.path)
+                for entry in entries
+                if entry.name.startswith("msprof_")
+                and entry.name.endswith(".db")
+                and entry.is_file(follow_symlinks=False)
+            ]
+        return max(candidates)[2] if candidates else ""
+
+    @classmethod
     def get_db_path(cls: any, result_dir: str, db_name: str) -> str:
         """
         get db name path in result directory

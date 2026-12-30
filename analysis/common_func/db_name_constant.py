@@ -394,6 +394,16 @@ class DBNameConstant(metaclass=ABCMeta):
     # fusion task
     TABLE_FUSION_TASK = "FusionTask"
 
+    # unified msprof db
+    TABLE_COMMUNICATION_OP = "COMMUNICATION_OP"
+    TABLE_COMMUNICATION_TASK_INFO = "COMMUNICATION_TASK_INFO"
+    TABLE_TASK = "TASK"
+    TABLE_STRING_IDS = "STRING_IDS"
+    TABLE_ENUM_HCCL_TRANSPORT_TYPE = "ENUM_HCCL_TRANSPORT_TYPE"
+    TABLE_ENUM_HCCL_LINK_TYPE = "ENUM_HCCL_LINK_TYPE"
+    TABLE_ENUM_HCCL_RDMA_TYPE = "ENUM_HCCL_RDMA_TYPE"
+    TABLE_ENUM_HCCL_DATA_TYPE = "ENUM_HCCL_DATA_TYPE"
+
     @abstractmethod
     def get_db_name(self: any) -> str:
         """

@@ -24,6 +24,7 @@ from common_func.cpp_pipeline_decision import CppPipelineDecisionRequest
 from common_func.cpp_pipeline_decision import decide_cpp_pipeline
 from common_func.msprof_common import prepare_log
 from common_func.msprof_exception import ProfException
+from common_func.path_manager import PathManager
 from msconfig.cpp_pipeline_capability_config import PipelineCommand
 from msinterface import msprof_c_interface
 
@@ -88,12 +89,7 @@ class CppPipelineRunner:
     @staticmethod
     def _has_unified_db(collection_path: str) -> bool:
         """Match exported msprof_*.db files directly under the collection directory."""
-        if not os.path.isdir(collection_path):
-            return False
-        with os.scandir(collection_path) as entries:
-            return any(
-                entry.name.startswith("msprof_") and entry.name.endswith(".db") and entry.is_file() for entry in entries
-            )
+        return bool(PathManager.get_msprof_db_path(collection_path))
 
     @staticmethod
     def _has_sqlite_data(result_path: str) -> bool:

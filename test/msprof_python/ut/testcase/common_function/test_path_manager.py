@@ -15,6 +15,7 @@
 # -------------------------------------------------------------------------
 import os
 import shutil
+import tempfile
 import unittest
 from unittest import mock
 
@@ -78,4 +79,31 @@ class TestPathManager(unittest.TestCase):
         self.assertNotIn(level3_path, paths)
         shutil.rmtree(PROF_DIR, ignore_errors=True)
 
+    def test_get_msprof_db_path_returns_latest_and_skips_symlink_and_dir(self):
+        self.assertEqual(PathManager.get_msprof_db_path(""), "")
+        with tempfile.TemporaryDirectory() as tmp:
+            self.assertEqual(PathManager.get_msprof_db_path(tmp), "")
+            self.assertEqual(PathManager.get_msprof_db_path(os.path.join(tmp, "missing")), "")
 
+            older = os.path.join(tmp, "msprof_20260101000000.db")
+            newer = os.path.join(tmp, "msprof_20260101000001.db")
+            link_path = os.path.join(tmp, "msprof_20260101000009.db")
+            dir_path = os.path.join(tmp, "msprof_20260101000010.db")
+            with open(older, "wb"):
+                pass
+            with open(newer, "wb"):
+                pass
+            os.utime(older, ns=(1000, 1000))
+            os.utime(newer, ns=(2000, 2000))
+            os.symlink(older, link_path)
+            os.mkdir(dir_path)
+
+            self.assertEqual(PathManager.get_msprof_db_path(tmp), newer)
+            wal = os.path.join(tmp, "msprof_20260101000001.db-wal")
+            with open(wal, "wb"):
+                pass
+            tie = os.path.join(tmp, "msprof_20260101000002.db")
+            with open(tie, "wb"):
+                pass
+            os.utime(tie, ns=(2000, 2000))
+            self.assertEqual(PathManager.get_msprof_db_path(tmp), tie)

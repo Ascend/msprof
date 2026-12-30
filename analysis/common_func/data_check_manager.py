@@ -21,10 +21,8 @@ from common_func.common import warn
 from common_func.constant import Constant
 from common_func.file_manager import check_dir_readable
 from common_func.path_manager import PathManager
-from common_func.config_mgr import ConfigMgr
 from common_func.msprof_common import get_path_dir
 from common_func.msprof_common import get_valid_sub_path
-from common_func.ms_constant.str_constant import StrConstant
 from common_func.profiling_scene import ProfilingScene
 from common_func.cpp_enable_scene import DataCheckScene
 
@@ -37,20 +35,6 @@ class DataCheckManager:
     DATA_NAME_LENGTH = 4
     HOST_DATA_NAME_LENGTH = 3
     DEVICE_ID_INDEX = 2
-
-    @staticmethod
-    def check_prof_level0(result_dir: str) -> bool:
-        sub_dirs = sorted(get_path_dir(result_dir), reverse=True)
-        sample_config = {}
-        for sub_dir in sub_dirs:
-            sub_path = os.path.realpath(os.path.join(result_dir, sub_dir))
-            if os.path.exists(os.path.join(sub_path, Constant.SAMPLE_FILE)):
-                sample_config = ConfigMgr.read_sample_config(sub_path)
-                break
-        return (
-            sample_config.get("profLevel", "") == StrConstant.PROF_LEVEL_0
-            or sample_config.get("prof_level", "") == StrConstant.PROF_LEVEL_0_HISI
-        )
 
     @classmethod
     def check_export_with_so(cls):

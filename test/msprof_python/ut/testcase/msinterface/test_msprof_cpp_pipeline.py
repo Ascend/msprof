@@ -277,6 +277,7 @@ class TestCppPipelineSqliteReuse(unittest.TestCase):
             (self.collection / name).touch()
         (self.collection / "msprof_directory.db").mkdir()
         (self.paths[0] / "sqlite" / "msprof_123.db").touch()
+        (self.collection / "msprof_link.db").symlink_to(self.paths[0] / "sqlite" / "msprof_123.db")
         self.assertFalse(CppPipelineRunner._has_unified_db(str(self.collection)))
         with mock.patch(NAMESPACE + ".msprof_c_interface.run_pipeline", return_value=0) as native:
             CppPipelineRunner()._run(self.request)
