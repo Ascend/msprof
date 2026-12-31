@@ -15,9 +15,40 @@
 # -------------------------------------------------------------------------
 """使用 torch_npu.profiler 和 torch.profiler 采集 MSPTI 单线程及多线程负载。"""
 
+import ctypes
 import sys
 
 from pta_profiler_workload import prepare_profiler, run_matmul
+
+
+def _mspti_all_activities(torch, torch_npu, out_dir):
+    npu = torch_npu.npu
+    buf = torch.empty(4096, dtype=torch.uint8, device="npu:0")
+    source = torch.ones_like(buf, device="cpu")
+    stream = npu.current_stream()
+    memset = ctypes.CDLL("libascendcl.so").aclrtMemsetAsync
+    memset.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_int32, ctypes.c_size_t, ctypes.c_void_p]
+    memset.restype = ctypes.c_int32
+    size = buf.numel() * buf.element_size()
+    matrix = torch.ones((64, 64), device="npu:0")
+    torch.matmul(matrix, matrix)
+    npu.synchronize()
+    activities = [torch.profiler.ProfilerActivity.CPU, torch.profiler.ProfilerActivity.PrivateUse1]
+    with torch.profiler.profile(activities=activities) as prof:
+        npu.mstx.mark("mspti_mark", stream)
+        marker = npu.mstx.range_start("mspti_range", stream)
+        try:
+            buf.copy_(source)
+            status = memset(buf.data_ptr(), size, 7, size, stream.npu_stream)
+            if status:
+                raise RuntimeError(f"aclrtMemsetAsync failed: {status}")
+            result = buf.clone().cpu()
+            torch.matmul(matrix, matrix)
+        finally:
+            npu.mstx.range_end(marker)
+        npu.synchronize()
+    torch.testing.assert_close(result, torch.full_like(source, 7))
+    prof.export_chrome_trace(str(out_dir / "trace_view.json"))
 
 
 def _torch_npu_mspti(torch, torch_npu, out_dir):
@@ -135,7 +166,9 @@ def _torch_npu_mspti_active_stop(torch, torch_npu, out_dir):
 
 def main(case_id, out_dir, queue="0", per_stream="0"):
     torch, torch_npu, out_dir = prepare_profiler(out_dir, queue, per_stream)
-    if case_id == "torch_npu_mspti":
+    if case_id == "torch_profiler_mspti_all_activities":
+        _mspti_all_activities(torch, torch_npu, out_dir)
+    elif case_id == "torch_npu_mspti":
         _torch_npu_mspti(torch, torch_npu, out_dir)
     elif case_id == "torch_profiler_mspti":
         _torch_profiler_mspti(torch, torch_npu, out_dir)

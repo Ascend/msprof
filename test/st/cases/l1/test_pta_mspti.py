@@ -19,10 +19,11 @@ from itertools import product
 
 import pytest
 from checkers.pta import outputs, run_pta
-from checkers.pta_profiler_trace import check_flows, check_native_mspti, check_profiler_output
+from checkers.pta_profiler_trace import check_flows, check_mspti_activities, check_native_mspti, check_profiler_output
 
 pytestmark = [
     pytest.mark.l1,
+    pytest.mark.daily_smoke,
     pytest.mark.torchnpu_profiler,
     pytest.mark.needs_cann,
     pytest.mark.cards(1),
@@ -53,6 +54,11 @@ def test_pta_mspti_taskqueue(collector, npu_lease, tmp_path, queue, per_stream):
     root = run_pta(collector, npu_lease, tmp_path, "pta_mspti.py", case_id, queue, per_stream)
     [output] = outputs(root)
     check_flows(output)
+
+
+def test_pta_mspti_all_activities(collector, npu_lease, tmp_path):
+    root = run_pta(collector, npu_lease, tmp_path, "pta_mspti.py", "torch_profiler_mspti_all_activities")
+    check_mspti_activities(root)
 
 
 def test_pta_mspti_profile_twice(collector, npu_lease, tmp_path):

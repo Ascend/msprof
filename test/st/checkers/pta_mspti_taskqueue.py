@@ -36,6 +36,29 @@ def _position(event):
     return event.get("pid"), event.get("tid"), event.get("ts")
 
 
+def check_allreduce(root, device_ids):
+    """两个 rank 均需上报同一通信域的 AllReduce，并落在各自设备的通信流上。"""
+    lanes = []
+    groups = set()
+    for rank in range(2):
+        path = root / f"allreduce_rank{rank}.json"
+        records = [
+            event for event in _trace_events(path)
+            if event.get("cat") == "collective_comm" and "allreduce" in event["name"].lower()
+        ]
+        assert records, f"{path}: missing AllReduce communication"
+        for event in records:
+            args = event["args"]
+            assert event["dur"] > 0 and event["tid"] == args["streamId"], f"{path}: invalid stream or duration"
+            assert args.get("commName"), f"{path}: missing commName"
+            groups.add(args["commName"])
+        devices = {event["pid"] for event in records}
+        assert len(devices) == 1, f"{path}: unexpected device lanes {devices}"
+        lanes.append(devices.pop())
+    assert tuple(lanes) in ((0, 1), tuple(device_ids)), f"Unexpected AllReduce device lanes: {lanes}"
+    assert len(groups) == 1, f"AllReduce communication groups differ: {groups}"
+
+
 def _flow_audit(events):
     """校验整份 trace 的关联。含 ac2g 时必须完整配对，不能用 Kernel 字段补缺。"""
     kernels = [e for e in events if e.get("cat") == "kernel"]

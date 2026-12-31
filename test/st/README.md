@@ -25,7 +25,7 @@ test/st/
 │   ├── markers.py              #   marker 规则与派生（single_card/multi_card/exclusive）
 │   ├── options.py              #   采集开关单一来源（替代 16 份重复开关串）
 │   └── reporting.py            #   覆盖矩阵汇总
-├── cases/                      # pytest 用例（21 文件 / 119 item）
+├── cases/                      # pytest 用例（22 文件 / 122 item）
 │   ├── l0/                     #   冒烟门禁
 │   └── l1/                     #   集成/回归
 ├── checkers/                   # 交付件校验（由 src/l*_test_*.py 迁移，保留断言语义）
@@ -85,7 +85,7 @@ test/st/
 | `needs_cann` / `needs_hccl` / `needs_triton` / `needs_torchair` / `needs_ascendc` / `needs_network` | 环境不满足时 skip 并注明原因（不 fail）；`needs_network` 会探测 `gitcode.com` 可达性，`MSPROF_ST_REQUIRE_NETWORK=1` 可强制运行并以拉取失败判失败 |
 | `flaky` | 允许按配置重跑（需 `pytest-rerunfailures`） |
 | `negative` / `boundary` / `stability` | 预留用例性质 |
-| `daily_smoke` | profile冒烟，27 个源场景、33 个参数化节点，见 [场景索引](CASE_PANORAMA.md#profile冒烟) 和 [运行与归档指南](../AGENTS.md) |
+| `daily_smoke` | profile冒烟，共 94 个节点，覆盖原有 PTA、MSPTI、ACLprof 和 Graph 回放，见 [场景索引](CASE_PANORAMA.md#profile冒烟) 和 [运行与归档指南](../AGENTS.md) |
 | `unit` | 框架自测，不参与 l0/l1 门禁 |
 
 ### 2.5 常用筛选
@@ -137,7 +137,7 @@ bash run_all.sh --level=l0,l1 -m daily_smoke --devices=0,1,2  # 示例卡号，�
 
 ```bash
 cd test/st
-python -m pytest --collect-only -q -m "l0 or l1"     # 结构自检（119 item）
+python -m pytest --collect-only -q -m "l0 or l1"     # 结构自检（122 item）
 python -m pytest cases/l0 -m l0 -n 8                 # 冒烟并行
 python -m pytest "cases/l1/test_ai_core_metrics.py::test_ai_core_metrics[sample-memory]"
 python -m pytest -m cpu_only                          # 无需 NPU

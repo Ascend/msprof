@@ -1,6 +1,6 @@
 # profile冒烟
 
-在 ARM64 / 910B 上执行 `daily_smoke`、复跑和记录 Issue。[场景清单](st/CASE_PANORAMA.md#profile冒烟)共 27 个场景、33 个节点。
+在 ARM64 / 910B 上执行 `daily_smoke`、复跑和记录 Issue。[场景清单](st/CASE_PANORAMA.md#profile冒烟)共 50 个场景、94 个节点。
 
 ## 运行环境
 

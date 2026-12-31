@@ -1,6 +1,6 @@
 # test/st 用例全景
 
-> 119 个 pytest item（21 个文件）。marker 说明与运行方式见 [README.md](README.md)。
+> 122 个 pytest item（22 个文件）。marker 说明与运行方式见 [README.md](README.md)。
 > 采集用例通过 `msprof` CLI 包裹应用，或在代码内调用 `torch_npu.profiler`、`torch.profiler`。
 
 | # | 用例 item | 层级 | 场景 marker | 卡 | 采集方式 | 校验重点 |
@@ -28,9 +28,9 @@
 
 ## profile冒烟
 
-`daily_smoke` 覆盖 `smoke_test/910b_arm/testcase/pta_smoke` 的 26 个启用场景及恢复的 GC。下表节点均相对于 `cases/l1/`。AI Core 的 7 组参数各自运行一次，共 33 个节点。执行、复跑和结果记录见 [Agent 指南](../AGENTS.md)。
+`daily_smoke` 共 94 个节点，包含下表的 33 个 PTA 节点、[MSPTI 与 ACLprof 专项](#mspti-与-aclprof-专项)的 59 个节点和 [Graph 回放专项](#graph-回放专项)的 2 个节点。执行、复跑和结果记录见 [Agent 指南](../AGENTS.md)。
 
-所有节点都通过 `torch_npu.profiler` 或动态接口采集，复用 ST 卡池和子进程。CLI 指标、CLI 通信及原 TorchAir Add 的采集入口或断言不同，仍按原 marker 运行。表中独占用例申请整个卡池，数字表示实际使用的卡数。
+下表覆盖 `smoke_test/910b_arm/testcase/pta_smoke` 的 26 个启用场景及恢复的 GC，AI Core 的 7 组参数各自运行一次。节点均相对于 `cases/l1/`。表中独占用例申请整个卡池，数字表示实际使用的卡数。CLI 指标、CLI 通信及原 TorchAir Add 仍按原 marker 运行。
 
 | 源场景 | pytest 节点 | 卡数 | 核心校验 |
 | --- | --- | --- | --- |
@@ -64,21 +64,31 @@
 
 ## MSPTI 与 ACLprof 专项
 
-以下 58 个节点位于 `cases/l1/`，均标记为 `l1`、`torchnpu_profiler` 和 `needs_cann`，不计入 `daily_smoke`。
+以下 59 个节点位于 `cases/l1/`，包括 MSPTI 53 个和 ACLprof 6 个，均标记为 `l1`、`daily_smoke`、`torchnpu_profiler` 和 `needs_cann`。
 在 `test/st` 下运行 `python -m pytest -m l1 cases/l1/test_pta_mspti*.py cases/l1/test_pta_aclprof.py`，完整运行需要两张可用 NPU。
 
 | pytest 节点 | 数量 | 卡数 | 采集与校验 |
 | --- | ---: | ---: | --- |
 | `test_pta_mspti.py::test_pta_mspti` | 5 | 1 | 两个 profiler 接口的单线程、多线程采集，以及 torch_npu 提前停止。原生 trace 检查 Runtime 和 Kernel 事件，PTA 产物检查 MatMul、Kernel 表头及 Flow 关联。 |
+| `test_pta_mspti.py::test_pta_mspti_all_activities` | 1 | 1 | 原生 MSPTI 检查 MSTX 打点和范围、ACL API、异步 Memset、HtoD/DtoD/DtoH 拷贝、Overhead 及 MatMul Kernel 与 CPU 的 External id 关联。 |
 | `test_pta_mspti.py::test_pta_mspti_taskqueue` | 6 | 1 | 多线程下发，检查 Flow 配对、时间顺序及 CPU 算子归属。 |
 | `test_pta_mspti.py::test_pta_mspti_profile_twice` | 1 | 1 | 同一进程连续采集两次，分别校验两份 trace 的 Flow 配对。 |
 | `test_pta_mspti_taskqueue.py::test_mspti_taskqueue_single_device` | 30 | 1 | 常规采集、同步下发、关闭采集、连续采集两次、CPU 作用域跨越采集启停。关闭采集时验证计算结果且无 trace，其他场景检查 MatMul、Add、ReduceSum 的关联与顺序。 |
-| `test_pta_mspti_taskqueue.py::test_mspti_taskqueue_multi_device` | 10 | 2 | 同一线程向两张卡分别下发 MatMul 和 Add，检查设备归属与算子数量。重启后检查上一轮 ReduceSum 是否错误关联到本轮 CPU 算子。 |
+| `test_pta_mspti_taskqueue.py::test_mspti_taskqueue_multi_device` | 10 | 2 | 单进程跨卡下发 MatMul 和 Add，检查设备归属、算子数量及重启后 ReduceSum 的关联残留。每组再用两个 HCCL rank 采集 AllReduce，核对归约结果、通信域、设备和流。 |
 | `test_pta_aclprof.py::test_pta_aclprof` | 5 | 1 | 使用 LeNet 覆盖基础采集、周期调度、默认 activities、Level2 DB 和 Text + DB。按导出格式检查时间线、算子、内存、步号及数据库表结构。 |
 | `test_pta_aclprof.py::test_pta_aclprof_all_params` | 1 | 1 | 复用 LeNet 全开关校验，检查系统资源、L2 Cache、算子参数、GC、MSTX、调用栈和采集配置，不启用 ftrace。 |
 
 TaskQueue 参数组合覆盖 `TASK_QUEUE_ENABLE=0/1/2` 和 `PER_STREAM_QUEUE=0/1`，其中双卡重启仅使用队列模式 1、2。
 关联专项根据 trace 格式校验 `ac2g` 起止事件与 Kernel 落点，或通过 Kernel 的 `External id` 匹配 CPU 算子。
+
+## Graph 回放专项
+
+`cases/l1/test_msprof_graph_replay.py` 中两个单卡用例均纳入 `daily_smoke`，需要 CMake 和 AscendC 工具链。通过 msprof CLI 动态采集，逐轮检查 Device 数据、task_track、capture_stream_info 和 task_time CSV 中的算子名称。
+
+| pytest 节点 | 采集与校验 |
+| --- | --- |
+| `test_dynamic_repeat_stability` | 每组在同一进程中复用同一张图，连续采集两轮，每轮应有 64 条计算任务，共执行 3 组。 |
+| `test_dynamic_post_after_one_replay` | 24 张图各回放一次后启动采集，检查采集窗口内仍有计算任务且名称有效。 |
 
 ## 校验机制
 

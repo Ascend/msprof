@@ -25,6 +25,7 @@ from utils.file_check import FileChecker
 
 pytestmark = [
     pytest.mark.l1,
+    pytest.mark.daily_smoke,
     pytest.mark.torchnpu_profiler,
     pytest.mark.needs_cann,
     pytest.mark.cards(1),

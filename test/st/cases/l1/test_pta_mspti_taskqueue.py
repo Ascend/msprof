@@ -22,10 +22,11 @@ external correlation stacks (Ascend/pytorch#48814, Ascend/mspti#94).
 import pytest
 
 from checkers.pta import run_pta
-from checkers.pta_mspti_taskqueue import audit_multidevice_trace, audit_trace
+from checkers.pta_mspti_taskqueue import audit_multidevice_trace, audit_trace, check_allreduce
 
 pytestmark = [
     pytest.mark.l1,
+    pytest.mark.daily_smoke,
     pytest.mark.torchnpu_profiler,
     pytest.mark.needs_cann,
     pytest.mark.parametrize("per_stream", [0, 1], ids=["per-stream-off", "per-stream-on"]),
@@ -50,6 +51,8 @@ def test_mspti_taskqueue_single_device(collector, npu_lease, tmp_path, case, que
         assert not failures, f"{path}: " + "\n".join(failures)
 
 
+@pytest.mark.hccl
+@pytest.mark.needs_hccl
 @pytest.mark.cards(2)
 @pytest.mark.parametrize(
     "case,queue",
@@ -70,3 +73,4 @@ def test_mspti_taskqueue_multi_device(collector, npu_lease, tmp_path, case, queu
         device_ids=npu_lease.ids,
     )
     assert not failures, f"{trace}: " + "\n".join(failures)
+    check_allreduce(root, npu_lease.ids)

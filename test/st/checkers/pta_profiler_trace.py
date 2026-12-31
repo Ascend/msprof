@@ -32,6 +32,55 @@ def check_native_mspti(root: Path):
         assert any(event.get("cat") == category for event in events), f"{trace}: missing {category} events"
 
 
+def check_mspti_activities(root: Path):
+    trace = root / "trace_view.json"
+    events = _read_events(trace)
+
+    def find(category, name):
+        matches = [event for event in events if event.get("cat") == category and event.get("name") == name]
+        assert matches, f"{trace}: missing {category} event {name}"
+        return matches
+
+    launches = {event["args"]["External id"] for event in find("cpu_op", "aclnnMatmul")}
+    kernels = [e for e in events if e.get("cat") == "kernel" and e["name"].startswith("MatMul")]
+    assert kernels, f"{trace}: missing MatMul kernel"
+    device = kernels[0]["pid"]
+    for kernel in kernels:
+        assert kernel["args"]["External id"] in launches, f"{trace}: incorrect MatMul attribution"
+        assert kernel["tid"] == kernel["args"]["streamId"] and kernel["dur"] > 0, kernel
+
+    for name in ("aclrtMemsetAsync", "aclnnMatmul"):
+        for api in find("privateuse1_runtime", name):
+            assert "correlation" in api["args"] and api["dur"] >= 0, api
+
+    for direction in ("HtoD", "DtoD", "DtoH"):
+        copies = find("gpu_memcpy", f"Memcpy {direction}")
+        assert any(
+            event["pid"] == device and event["args"]["bytes"] == 4096
+            and "correlation" in event["args"] and isinstance(event["args"]["isAsync"], bool)
+            for event in copies
+        ), f"{trace}: missing 4096-byte {direction} copy"
+    fills = find("gpu_memset", "Memset")
+    assert any(
+        event["pid"] == device and event["tid"] == event["args"]["streamId"]
+        and event["args"]["bytes"] == 4096 and event["args"]["value"] == 7
+        and event["args"]["isAsync"] and "correlation" in event["args"]
+        for event in fills
+    ), f"{trace}: missing asynchronous 4096-byte memset with value 7"
+
+    marks = find("cpu_instant_event", "mspti_mark")
+    assert device in {event["pid"] for event in marks}, f"{trace}: missing device marker"
+    for category in ("user_annotation", "gpu_user_annotation"):
+        for event in find(category, "mspti_range"):
+            assert event["dur"] > 0 and event["args"]["domain"] == "default", event
+            if category == "gpu_user_annotation":
+                assert event["pid"] == device, event
+    overhead = [event for event in events if event.get("cat") == "overhead"]
+    assert overhead, f"{trace}: missing MSPTI overhead"
+    for event in overhead:
+        assert (event["pid"], event["tid"]) == (-1, 0) and event["name"] and event["dur"] >= 0, event
+
+
 def check_profiler_output(output: Path):
     trace = output / "trace_view.json"
     FileChecker.check_timeline_values(str(trace), "name", ["aten::matmul"])

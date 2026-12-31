@@ -132,6 +132,28 @@ def _worker_multidevice(outpath, restart=False):
     prof.export_chrome_trace(outpath)
 
 
+def _allreduce_rank(rank, root, port):
+    import torch
+    import torch_npu
+    from communication_train import DEV_NUM
+    from torch import distributed as dist
+    from torch.profiler import ProfilerActivity, profile
+
+    torch_npu.npu.set_device(rank)
+    dist.init_process_group("hccl", rank=rank, world_size=DEV_NUM, init_method=f"tcp://127.0.0.1:{port}")
+    try:
+        data = torch.full((1024,), rank + 1, dtype=torch.float32, device=f"npu:{rank}")
+        dist.all_reduce(data.clone())
+        torch.npu.synchronize()
+        with profile(activities=[ProfilerActivity.CPU, ProfilerActivity.PrivateUse1]) as prof:
+            dist.all_reduce(data)
+            torch.npu.synchronize()
+        prof.export_chrome_trace(str(Path(root) / f"allreduce_rank{rank}.json"))
+        torch.testing.assert_close(data.cpu(), torch.full((1024,), 3.0))
+    finally:
+        dist.destroy_process_group()
+
+
 def collect(case, out_dir, queue, per_stream):
     # These options must be set before torch or torch_npu is imported.
     os.environ["TORCH_DEVICE_BACKEND_AUTOLOAD"] = "0"
@@ -143,6 +165,11 @@ def collect(case, out_dir, queue, per_stream):
     outpath = str(Path(out_dir) / "trace.json")
     if case in ("multi-device", "multi-device-restart"):
         _worker_multidevice(outpath, restart=case == "multi-device-restart")
+        # 独立采集每个 rank，避免通信内核混入单进程双卡的算子计数。
+        from communication_train import DEV_NUM, _resolve_master_port
+        from torch import multiprocessing as mp
+
+        mp.spawn(_allreduce_rank, args=(out_dir, _resolve_master_port()), nprocs=DEV_NUM)
     elif case in ("profile", "sync-launch", "no-profile", "profile-twice", "active-stop"):
         _worker(
             outpath,
