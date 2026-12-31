@@ -20,24 +20,61 @@
 #include <memory>
 #include <vector>
 #include <thread>
+#include <atomic>
 #include <string>
 #include <set>
 #include <iostream>
 #include <algorithm>
+#include <errno.h>
+#include <dlfcn.h>
+#include <pthread.h>
 #include "gtest/gtest.h"
 #include "analysis/csrc/infrastructure/utils/safe_unordered_map.h"
 #include "analysis/csrc/infrastructure/utils/thread_pool.h"
 
 using namespace Analysis::Utils;
 
+namespace {
+std::atomic<int> g_pthreadCreateFailAfter{-1};
+
+void FailThreadCreationAfter(int failAfter)
+{
+    g_pthreadCreateFailAfter.store(failAfter, std::memory_order_relaxed);
+}
+
+bool ShouldFailPthreadCreate()
+{
+    int remaining = g_pthreadCreateFailAfter.load(std::memory_order_relaxed);
+    while (remaining >= 0) {
+        if (remaining == 0) {
+            if (g_pthreadCreateFailAfter.compare_exchange_weak(remaining, -1, std::memory_order_relaxed)) {
+                return true;
+            }
+            continue;
+        }
+        if (g_pthreadCreateFailAfter.compare_exchange_weak(remaining, remaining - 1, std::memory_order_relaxed)) {
+            return false;
+        }
+    }
+    return false;
+}
+}  // namespace
+
+extern "C" int pthread_create(pthread_t *thread, const pthread_attr_t *attr,
+    void *(*start_routine)(void *), void *arg)
+{
+    using RealPthreadCreate = int (*)(pthread_t *, const pthread_attr_t *, void *(*)(void *), void *);
+    static RealPthreadCreate real = reinterpret_cast<RealPthreadCreate>(dlsym(RTLD_NEXT, "pthread_create"));
+    if (ShouldFailPthreadCreate()) {
+        return EAGAIN;
+    }
+    if (real == nullptr) {
+        return ENOSYS;
+    }
+    return real(thread, attr, start_routine, arg);
+}
+
 class ThreadPoolUTest : public testing::Test {
-protected:
-    virtual void SetUp()
-    {
-    }
-    virtual void TearDown()
-    {
-    }
 };
 
 /* 线程池测试并行执行任务加速效果 */
@@ -264,4 +301,44 @@ TEST_F(ThreadPoolUTest, TestThreadPoolShouldMultiTimesCallAddTaskCorrectly)
     for (int i = 0; i < tasksNum; ++i) {
         EXPECT_EQ(i, res[i]);
     }
+}
+
+/* 首次创建 worker 失败：应回滚为未启动状态，且允许重新 Start */
+TEST_F(ThreadPoolUTest, TestStartShouldRollbackAndAllowRetryWhenThreadCreateFails)
+{
+    const uint32_t threadsNum = 4;
+    ThreadPool pool(threadsNum);
+    FailThreadCreationAfter(0);
+    EXPECT_FALSE(pool.Start());
+    FailThreadCreationAfter(-1);
+    EXPECT_EQ(pool.GetThreadsNum(), 0U);
+    EXPECT_EQ(pool.GetUnassignedTasksNum(), 0U);
+
+    std::atomic<int> executed{0};
+    ASSERT_TRUE(pool.Start());
+    EXPECT_EQ(pool.GetThreadsNum(), threadsNum);
+    for (uint32_t i = 0; i < threadsNum; ++i) {
+        pool.AddTask([&executed]() { executed.fetch_add(1, std::memory_order_relaxed); });
+    }
+    pool.WaitAllTasks();
+    pool.Stop();
+    EXPECT_EQ(executed.load(std::memory_order_relaxed), static_cast<int>(threadsNum));
+}
+
+/* 中途创建 worker 失败：已创建的 worker 必须被回收，且不影响后续重启与任务执行 */
+TEST_F(ThreadPoolUTest, TestStartShouldJoinCreatedThreadsWhenMiddleThreadCreateFails)
+{
+    const uint32_t threadsNum = 4;
+    ThreadPool pool(threadsNum);
+    FailThreadCreationAfter(2);
+    EXPECT_FALSE(pool.Start());
+    FailThreadCreationAfter(-1);
+    EXPECT_EQ(pool.GetThreadsNum(), 0U);
+
+    std::atomic<int> executed{0};
+    ASSERT_TRUE(pool.Start());
+    pool.AddTask([&executed]() { executed.fetch_add(1, std::memory_order_relaxed); });
+    pool.WaitAllTasks();
+    pool.Stop();
+    EXPECT_EQ(executed.load(std::memory_order_relaxed), 1);
 }

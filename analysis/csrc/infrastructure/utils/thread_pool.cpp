@@ -40,6 +40,7 @@ ThreadPool::~ThreadPool()
 
 bool ThreadPool::Start()
 {
+    std::unique_lock<std::mutex> lock(mutex_);
     // 避免多次调用
     if (running_)
     {
@@ -54,18 +55,44 @@ bool ThreadPool::Start()
     }
 
     running_ = true;
-    auto ret = Utils::Reserve(threads_, threadsNum_);
-    if (!ret)
+    bool reserved = false;
+    bool createFailed = false;
+    try
     {
-        ERROR("Reserve threads vector failed");
-        return false;
+        reserved = Utils::Reserve(threads_, threadsNum_);
+        for (uint32_t i = 0; reserved && i < threadsNum_; ++i)
+        {
+            threads_.emplace_back(&ThreadPool::Loop, this);
+        }
     }
-    for (uint32_t i = 0; i < threadsNum_; ++i)
+    catch (...)
     {
-        std::thread t(&ThreadPool::Loop, this);
-        threads_.emplace_back(std::move(t));
+        createFailed = true;
     }
-    return true;
+
+    if (reserved && !createFailed)
+    {
+        return true;
+    }
+
+    // Start 是事务性的：失败时不留下半初始化线程池，已创建的 worker 全部回收。
+    running_ = false;
+    hasTaskToDo_.notify_all();
+    std::vector<std::thread> startedThreads;
+    startedThreads.swap(threads_);
+    lock.unlock();
+    for (auto &thread : startedThreads)
+    {
+        if (thread.joinable())
+        {
+            thread.join();
+        }
+    }
+    if (createFailed)
+    {
+        ERROR("ThreadPool start failed while creating worker threads, requested=%", threadsNum_);
+    }
+    return false;
 }
 
 bool ThreadPool::Stop()

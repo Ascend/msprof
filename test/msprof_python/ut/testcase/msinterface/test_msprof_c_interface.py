@@ -58,8 +58,19 @@ class TestMsprofCInterface(unittest.TestCase):
             _dump_cann_trace("")
 
     def test_dump_device_data(self):
-        with mock.patch('importlib.import_module'):
-            _dump_device_data("")
+        analysis_module = mock.Mock()
+        analysis_module.parser.dump_device_data.return_value = MSPROF_OK
+        with mock.patch('importlib.import_module', return_value=analysis_module):
+            _dump_device_data("/tmp/PROF_0/device_0")
+        analysis_module.parser.dump_device_data.assert_called_once_with("/tmp/PROF_0")
+
+    def test_dump_device_data_logs_warning_when_native_fails(self):
+        analysis_module = mock.Mock()
+        analysis_module.parser.dump_device_data.return_value = MSPROF_ERROR
+        with mock.patch('importlib.import_module', return_value=analysis_module):
+            with self.assertLogs(level='WARNING') as logs:
+                _dump_device_data("/tmp/PROF_0/device_0")
+        self.assertTrue(any("Dump device data failed" in line for line in logs.output))
 
     def test_export_unified_db(self):
         analysis_module = mock.Mock()

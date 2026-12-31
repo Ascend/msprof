@@ -181,7 +181,11 @@ PyObject *WrapDumpDeviceData(PyObject *self, PyObject *args)
     }
     ConsumerLogSinkScope logScope(Log::GetInstance().GetLogFilePath());
     const char *stopAt = "";
-    DeviceContextEntry(parseFilePath, stopAt);
+    if (!DeviceContextEntry(parseFilePath, stopAt))
+    {
+        PRINT_WARN("Dump device data failed: start device worker pool failed, path: %.", parseFilePath);
+        return Py_BuildValue("i", ANALYSIS_ERROR);
+    }
     return Py_BuildValue("i", ANALYSIS_OK);
 }
 

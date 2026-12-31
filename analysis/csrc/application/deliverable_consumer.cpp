@@ -153,6 +153,8 @@ struct DeliverableConsumer::Impl
     std::mutex dbMu;
     std::unordered_map<std::string, std::shared_ptr<DbState>> dbs;
     std::mutex poolMu;
+    std::atomic<Utils::ThreadPool *> poolReady{nullptr};
+    std::atomic<bool> poolInitInProgress{false};
     std::unique_ptr<Utils::ThreadPool> pool;
     std::function<void()> beforeWrite;
     std::atomic<bool> ok{true};
@@ -185,25 +187,63 @@ void DeliverableConsumer::SetBeforeWriteForTest(std::function<void()> hook)
 
 Utils::ThreadPool *DeliverableConsumer::EnsurePool()
 {
-    std::lock_guard<std::mutex> lock(impl_->poolMu);
-    if (impl_->pool != nullptr)
+    // 快速路径：池一旦发布，后续调用不再加锁，也不参与首次初始化。
+    Utils::ThreadPool *ready = impl_->poolReady.load(std::memory_order_acquire);
+    if (ready != nullptr)
     {
-        return impl_->pool.get();
+        return ready;
     }
+    // 用原子门闩串行化首次建池；初始化期间（含失败日志 flush）的重入直接降级为 inline 写，
+    // 不持有 poolMu 等待，也不依赖线程局部状态。
+    if (impl_->poolInitInProgress.exchange(true, std::memory_order_acq_rel))
+    {
+        return nullptr;
+    }
+    struct InitGuard
+    {
+        std::atomic<bool> &flag;
+        explicit InitGuard(std::atomic<bool> &value) : flag(value) {}
+        ~InitGuard() { flag.store(false, std::memory_order_release); }
+    } guard(impl_->poolInitInProgress);
+
+    // 上一个初始化者可能已在本线程 exchange 前完成发布，二次确认避免重复建池。
+    ready = impl_->poolReady.load(std::memory_order_acquire);
+    if (ready != nullptr)
+    {
+        return ready;
+    }
+
     uint32_t threads = std::thread::hardware_concurrency();
     if (threads == 0)
     {
         threads = 2;
     }
     threads = std::max(2U, std::min(kWriterThreads, threads));
-    impl_->pool.reset(new Utils::ThreadPool(threads));
-    if (!impl_->pool->Start())
+    std::unique_ptr<Utils::ThreadPool> candidate;
+    bool started = false;
+    try
+    {
+        candidate.reset(new Utils::ThreadPool(threads));
+        started = candidate->Start();
+    }
+    catch (...)
+    {
+        started = false;
+    }
+    if (!started)
     {
         ERROR("Deliverable writer pool start failed, write on the caller thread.");
-        impl_->pool.reset();
         return nullptr;
     }
-    return impl_->pool.get();
+    {
+        std::lock_guard<std::mutex> lock(impl_->poolMu);
+        if (impl_->pool == nullptr)
+        {
+            impl_->pool = std::move(candidate);
+            impl_->poolReady.store(impl_->pool.get(), std::memory_order_release);
+        }
+    }
+    return impl_->poolReady.load(std::memory_order_acquire);
 }
 
 bool DeliverableConsumer::PushLocked(ByteStream &stream, IoOp op)

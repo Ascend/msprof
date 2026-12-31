@@ -19,6 +19,7 @@
 
 #include <stdint.h>
 
+#include <atomic>
 #include <condition_variable>
 #include <deque>
 #include <functional>
@@ -49,7 +50,7 @@ class ThreadPool
     ThreadPool &operator=(ThreadPool &&other) = delete;
     // 析构时自动释放所有资源
     ~ThreadPool();
-    // 启动线程池，创建threadsNum个线程等待任务
+    // 启动线程池，创建threadsNum个线程等待任务；失败时回滚已创建线程并保持未启动状态
     bool Start();
     // 停止线程池(停止任务分配，获得任务的线程待其执行完毕), 最终释放所有线程
     bool Stop();
@@ -76,7 +77,7 @@ class ThreadPool
     std::vector<std::thread> threads_;
     std::deque<Task> taskQueue_;
     uint32_t threadsNum_;
-    bool running_ = false;
+    std::atomic<bool> running_{false};
 };
 
 }  // namespace Utils

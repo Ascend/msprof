@@ -19,9 +19,12 @@
 #include <cerrno>
 #include <fstream>
 #include <memory>
+#include <set>
 #include <tuple>
 #include <vector>
 
+#include "analysis/csrc/domain/entities/tree/include/event_queue.h"
+#include "analysis/csrc/domain/services/association/cann/include/tree_builder.h"
 #include "analysis/csrc/domain/services/host_worker/host_trace_worker.h"
 #include "analysis/csrc/domain/services/parser/host/cann/event_grouper.h"
 #include "analysis/csrc/domain/services/persistence/host/dpu_task_track_db_dumper.h"
@@ -77,6 +80,33 @@ TEST_F(HostTraceWorkerUtest, TestKernelHostTraceWorkerShouldReturnTrueWhenGroupR
     MOCKER_CPP(&EventGrouper::GetGroupEvents).stubs().will(returnValue(mockWarehouses));
     auto ret = hostTraceWorker.Run();
     EXPECT_EQ(ret, true);
+}
+
+TEST_F(HostTraceWorkerUtest, RunFailsWhenTreeBuildReturnsNullForThreadWithKeyEvents)
+{
+    HostTraceWorker hostTraceWorker{TEST_HOST_FILE_PATH};
+    CANNWarehouses mockWarehouses;
+    CANNWarehouse warehouse;
+    warehouse.kernelEvents = std::make_shared<EventQueue>(0, 0);
+    mockWarehouses.Insert(0, warehouse);
+    std::set<uint32_t> threadIds{0};
+    MOCKER_CPP(&EventGrouper::GetGroupEvents).stubs().will(returnValue(mockWarehouses));
+    MOCKER_CPP(&EventGrouper::GetThreadIdSet).stubs().will(returnValue(threadIds));
+    MOCKER_CPP(&Analysis::Domain::Cann::TreeBuilder::Build)
+        .stubs()
+        .will(returnValue(std::shared_ptr<Analysis::Domain::TreeNode>()));
+    EXPECT_FALSE(hostTraceWorker.Run());
+}
+
+TEST_F(HostTraceWorkerUtest, RunSucceedsWhenThreadHasNoTreeKeyEvents)
+{
+    HostTraceWorker hostTraceWorker{TEST_HOST_FILE_PATH};
+    CANNWarehouses mockWarehouses;
+    mockWarehouses.Insert(0, CANNWarehouse{});
+    std::set<uint32_t> threadIds{0};
+    MOCKER_CPP(&EventGrouper::GetGroupEvents).stubs().will(returnValue(mockWarehouses));
+    MOCKER_CPP(&EventGrouper::GetThreadIdSet).stubs().will(returnValue(threadIds));
+    EXPECT_TRUE(hostTraceWorker.Run());
 }
 
 TEST_F(HostTraceWorkerUtest, GeZeroPhysicalStreamsDoNotCreateDatabase)

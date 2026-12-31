@@ -284,8 +284,8 @@ class DeviceContext : public Infra::Context
 // Executes exactly one device. 数据中心为进程级单例（DataInventory::GetInstance），调用方不再持有 inventory。
 bool RunSingleDevice(const std::string &devicePath, DeviceContext &context, std::string &statistics,
                      const char *stopAt = nullptr);
-// 返回处理的设备目录数（原返回 vector<DataInventory>，其 .size() 即设备目录数；单例化后不再按设备返回 inventory）。
-std::size_t DeviceContextEntry(const char *targetDir, const char *stopAt);
+// 设备解析入口；正常完成（包括无有效设备目录、单设备解析失败）返回 true，线程池启动失败返回 false。
+bool DeviceContextEntry(const char *targetDir, const char *stopAt);
 std::vector<std::string> GetDeviceDirectories(const std::string &path);
 }  // namespace Domain
 }  // namespace Analysis

@@ -25,6 +25,7 @@
 #include "analysis/csrc/domain/services/device_context/device_context.h"
 #include "analysis/csrc/infrastructure/process/include/process_control.h"
 #include "analysis/csrc/infrastructure/process/include/topo_callback_process.h"
+#include "analysis/csrc/infrastructure/utils/thread_pool.h"
 #include "analysis/csrc/infrastructure/utils/utils.h"
 #include "gtest/gtest.h"
 #include "mockcpp/mockcpp.hpp"
@@ -210,9 +211,9 @@ TEST_F(DeviceContextUTest, ShouldDefaultLlcModeWhenSampleJsonOmitsField)
     EXPECT_TRUE(context.deviceContextInfo.sampleInfo.llcProfiling.empty());
 }
 
-TEST_F(DeviceContextUTest, TestDeviceContextEntryShouldReturn1DataInventoryWhenInfoJsonInvalid)
+TEST_F(DeviceContextUTest, TestDeviceContextEntryShouldSucceedWhenInfoJsonInvalid)
 {
-    EXPECT_EQ(1UL, DeviceContextEntry(PROF_DIR, ""));
+    EXPECT_TRUE(DeviceContextEntry(PROF_DIR, ""));
 }
 
 TEST_F(DeviceContextUTest, TestGetDeviceDirectoriesShouldPrintErrorLogWhenOpenDirectoryFailed)
@@ -237,11 +238,18 @@ TEST_F(DeviceContextUTest, TestGetDeviceDirectoriesShouldPrintErrorLogWhenReadDi
     GlobalMockObject::verify();
 }
 
-TEST_F(DeviceContextUTest, TestDeviceContextEntryShouldReturnEmptyVectorWhenNoProfDir)
+TEST_F(DeviceContextUTest, TestDeviceContextEntryShouldSucceedWhenNoProfDir)
 {
     MOCKER_CPP(opendir).stubs().will(returnValue((DIR*)nullptr));
     const char *stopAt = "";
-    EXPECT_EQ(0UL, DeviceContextEntry(PROF_DIR, stopAt));
+    EXPECT_TRUE(DeviceContextEntry(PROF_DIR, stopAt));
+    GlobalMockObject::verify();
+}
+
+TEST_F(DeviceContextUTest, TestDeviceContextEntryShouldReturnFalseWhenThreadPoolStartFails)
+{
+    MOCKER_CPP(&ThreadPool::Start).stubs().will(returnValue(false));
+    EXPECT_FALSE(DeviceContextEntry(PROF_DIR, ""));
     GlobalMockObject::verify();
 }
 
@@ -250,7 +258,7 @@ TEST_F(DeviceContextUTest, TestDeviceContextEntryShouldCreateSqliteDirWhenInitSu
     MOCKER_CPP(&DeviceContext::Init).stubs().will(returnValue(true));
     MOCKER_CPP(static_cast<bool (ProcessControl::*)()>(&ProcessControl::ExecuteProcess)).stubs().will(returnValue(true));
     MOCKER_CPP(&ProcessControl::GetExecuteStat).stubs().will(returnValue(ExecuteProcessStat{}));
-    DeviceContextEntry(PROF_DIR, "");
+    EXPECT_TRUE(DeviceContextEntry(PROF_DIR, ""));
     EXPECT_TRUE(File::Exist(File::PathJoin({PROF_DIR, DEVICE_DIR, "sqlite"})));
     GlobalMockObject::verify();
 }
@@ -339,14 +347,13 @@ TEST_F(DeviceContextUTest, TestDeviceContextEntryShouldCreateSqliteDirForEachDev
     MOCKER_CPP(&DeviceContext::Init).stubs().will(returnValue(true));
     MOCKER_CPP(static_cast<bool (ProcessControl::*)()>(&ProcessControl::ExecuteProcess)).stubs().will(returnValue(true));
     MOCKER_CPP(&ProcessControl::GetExecuteStat).stubs().will(returnValue(ExecuteProcessStat{}));
-    EXPECT_EQ(2UL, DeviceContextEntry(PROF_DIR, ""));
+    EXPECT_TRUE(DeviceContextEntry(PROF_DIR, ""));
     EXPECT_TRUE(File::Exist(File::PathJoin({PROF_DIR, DEVICE_DIR, "sqlite"})));
     EXPECT_TRUE(File::Exist(File::PathJoin({device1, "sqlite"})));
     GlobalMockObject::verify();
     // device_1 必须在本用例结束前删掉：PROF_DIR 要到 TearDownTestCase 才整体清理，
-    // 而上面的 TestDeviceContextEntryShouldReturn1DataInventoryWhenInfoJsonInvalid
-    // 断言的是 DeviceContextEntry(PROF_DIR, "").size() == 1。留着 device_1 会让那条
-    // 用例只能靠 gtest 的声明顺序侥幸通过，一旦 shuffle 或调整顺序就会失败。
+    // 而上面的 TestDeviceContextEntryShouldSucceedWhenInfoJsonInvalid 用例会处理
+    // PROF_DIR 下当前设备目录；留着 device_1 会让那条用例依赖 gtest 声明顺序，shuffle 时失败。
     File::RemoveDir(device1, 0);
 }
 

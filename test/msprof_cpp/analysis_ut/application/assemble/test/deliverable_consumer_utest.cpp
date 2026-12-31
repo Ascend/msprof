@@ -34,7 +34,9 @@
 #include "analysis/csrc/infrastructure/db/include/connection.h"
 #include "analysis/csrc/infrastructure/dump_tools/include/sync_utils.h"
 #include "analysis/csrc/infrastructure/utils/file.h"
+#include "analysis/csrc/infrastructure/utils/thread_pool.h"
 #include "gtest/gtest.h"
+#include "mockcpp/mockcpp.hpp"
 #include "nlohmann/json.hpp"
 
 using namespace Analysis::Application;
@@ -82,6 +84,26 @@ std::vector<std::string> FilesNamed(const std::string &dir, const std::string &p
     auto files = File::GetOriginData(dir, {prefix}, {});
     std::sort(files.begin(), files.end());
     return files;
+}
+
+struct StartFailureBarrier
+{
+    std::mutex mutex;
+    std::condition_variable cv;
+    bool entered = false;
+    bool release = false;
+};
+
+StartFailureBarrier *startFailureBarrier = nullptr;
+
+bool WaitForStartFailure(ThreadPool *)
+{
+    auto &barrier = *startFailureBarrier;
+    std::unique_lock<std::mutex> lock(barrier.mutex);
+    barrier.entered = true;
+    barrier.cv.notify_all();
+    barrier.cv.wait(lock, [&barrier]() { return barrier.release; });
+    return false;
 }
 }  // namespace
 
@@ -650,5 +672,88 @@ TEST_F(DeliverableConsumerUTest, LogHandleShouldIgnoreNullAndEmpty)
     auto &consumer = DeliverableConsumer::Instance();
     consumer.AcceptLogHandle(nullptr, "should be ignored\n");
     consumer.SyncLogHandle(nullptr);
+    EXPECT_TRUE(consumer.Ok());
+}
+
+TEST_F(DeliverableConsumerUTest, ShouldFallbackAndRecoverWhenWriterPoolStartFails)
+{
+    const std::string failProf = File::PathJoin({BASE_PATH, "pool_fail"});
+    const std::string failOutput = File::PathJoin({failProf, Analysis::Common::OUTPUT_PATH});
+    const std::string logDir = File::PathJoin({BASE_PATH, "pool_fail_log"});
+    PrepareDir(failProf);
+    PrepareDir(failOutput);
+    PrepareDir(logDir);
+    const std::string logPath = File::PathJoin({logDir, "msprof_analysis_pool_fail.log"});
+
+    // 使用独立实例，避免单例中 writer pool 已经被其他用例初始化，从而无法覆盖首次启动失败。
+    DeliverableConsumer consumer;
+    StartFailureBarrier barrier;
+    startFailureBarrier = &barrier;
+    MOCKER_CPP(&ThreadPool::Start).stubs().will(invoke(WaitForStartFailure));
+
+    std::thread first([&consumer]() { consumer.BeginTimeline(); });
+    bool entered = false;
+    {
+        std::unique_lock<std::mutex> lock(barrier.mutex);
+        entered = barrier.cv.wait_for(lock, std::chrono::seconds(5), [&barrier]() { return barrier.entered; });
+    }
+    if (!entered)
+    {
+        {
+            std::lock_guard<std::mutex> lock(barrier.mutex);
+            barrier.release = true;
+        }
+        barrier.cv.notify_all();
+        first.join();
+        MOCKER_CPP(&ThreadPool::Start).reset();
+        startFailureBarrier = nullptr;
+        FAIL() << "EnsurePool did not enter ThreadPool::Start";
+    }
+
+    std::mutex secondDoneMutex;
+    std::condition_variable secondDoneCv;
+    bool secondDone = false;
+    std::thread second([&consumer, &secondDoneMutex, &secondDoneCv, &secondDone]()
+                       {
+                           consumer.BeginTimeline();
+                           std::lock_guard<std::mutex> lock(secondDoneMutex);
+                           secondDone = true;
+                           secondDoneCv.notify_all();
+                       });
+    bool secondReturnedInTime = false;
+    {
+        std::unique_lock<std::mutex> lock(secondDoneMutex);
+        secondReturnedInTime =
+            secondDoneCv.wait_for(lock, std::chrono::seconds(5), [&secondDone]() { return secondDone; });
+    }
+    {
+        std::lock_guard<std::mutex> lock(barrier.mutex);
+        barrier.release = true;
+    }
+    barrier.cv.notify_all();
+    first.join();
+    second.join();
+    EXPECT_TRUE(secondReturnedInTime);
+
+    consumer.AcceptJson({"msprof"}, failProf, {MakeEvent(1)});
+    consumer.AcceptLog(logPath, "fail path line\n");
+    consumer.SyncLog(logPath);
+    consumer.FinishTimeline();
+    MOCKER_CPP(&ThreadPool::Start).reset();
+    startFailureBarrier = nullptr;
+
+    EXPECT_EQ("fail path line\n", ReadTextFile(logPath));
+    EXPECT_EQ(1UL, FilesNamed(failOutput, "msprof").size());
+
+    const std::string okProf = File::PathJoin({BASE_PATH, "pool_retry"});
+    const std::string okOutput = File::PathJoin({okProf, Analysis::Common::OUTPUT_PATH});
+    PrepareDir(okProf);
+    PrepareDir(okOutput);
+
+    consumer.BeginTimeline();
+    consumer.AcceptJson({"msprof"}, okProf, {MakeEvent(2)});
+    consumer.FinishTimeline();
+
+    EXPECT_EQ(1UL, FilesNamed(okOutput, "msprof").size());
     EXPECT_TRUE(consumer.Ok());
 }

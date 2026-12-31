@@ -133,7 +133,11 @@ std::shared_ptr<TreeNode> TreeBuilder::Build()
         ERROR("Build Tree Failed, ThreadId = %", threadId_);
         return nullptr;
     }
-    MultiThreadAddLevelEvents();
+    if (!MultiThreadAddLevelEvents())
+    {
+        ERROR("Add level events failed, ThreadId = %", threadId_);
+        return nullptr;
+    }
     InitTaskTrackApiTypes();
     // 向核心树添加TaskTrack类型的events
     AddTaskTrackEvents(rootNode, taskTrackEvents);
@@ -145,7 +149,7 @@ std::shared_ptr<TreeNode> TreeBuilder::Build()
     return tree;
 }
 
-void TreeBuilder::MultiThreadAddLevelEvents()
+bool TreeBuilder::MultiThreadAddLevelEvents()
 {
     auto fusionOpInfoEvents = cannWarehouse_->fusionOpInfoEvents;
     auto nodeBasicInfoEvents = cannWarehouse_->nodeBasicInfoEvents;
@@ -161,7 +165,11 @@ void TreeBuilder::MultiThreadAddLevelEvents()
     // 多线程添加，每一个Level一个线程
     const uint16_t levels = 3;
     ThreadPool pool(levels);
-    pool.Start();
+    if (!pool.Start())
+    {
+        ERROR("Start tree level event pool failed, threadId: %", threadId_);
+        return false;
+    }
 
     // Model Level
     pool.AddTask([this, &fusionOpInfoEvents]()
@@ -187,6 +195,7 @@ void TreeBuilder::MultiThreadAddLevelEvents()
 
     pool.WaitAllTasks();
     pool.Stop();
+    return true;
 }
 
 std::shared_ptr<TreeNode> TreeBuilder::GenerateRoot()

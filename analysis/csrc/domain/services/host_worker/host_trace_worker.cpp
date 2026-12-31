@@ -362,6 +362,8 @@ void HostTraceWorker::MultiThreadBuildTree()
                                succeeded_ = false;
                                return;
                            }
+                           const bool hasKeyEvents =
+                               cannWareHouse->kernelEvents != nullptr || cannWareHouse->taskTrackEvents != nullptr;
                            std::shared_ptr<TreeBuilder> treeBuilder;
                            treeBuilder.reset(new (std::nothrow) TreeBuilder(cannWareHouse, tid));
                            if (!treeBuilder)
@@ -370,13 +372,21 @@ void HostTraceWorker::MultiThreadBuildTree()
                                return;
                            }
                            auto treeNode = treeBuilder->Build();
-                           if (treeNode)
+                           if (!treeNode)
                            {
-                               // 保存建树完成的根节点
-                               std::lock_guard<std::mutex> lock(mutex_);
-                               treeNodes_.emplace_back(tid, treeNode);
-                               INFO("Multi thread build tree done, threadId = %", tid);
+                               // 无关键事件时 Build
+                               // 返回空属于既有跳过语义；存在关键事件但建树失败时标记失败并记录日志。
+                               if (hasKeyEvents)
+                               {
+                                   succeeded_ = false;
+                                   WARN("Build tree failed, skip tree analyze, threadId = %", tid);
+                               }
+                               return;
                            }
+                           // 保存建树完成的根节点
+                           std::lock_guard<std::mutex> lock(mutex_);
+                           treeNodes_.emplace_back(tid, treeNode);
+                           INFO("Multi thread build tree done, threadId = %", tid);
                        });
     }
 

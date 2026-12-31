@@ -80,7 +80,12 @@ bool EventGrouper::Group()
     dumpWarehouse_ = {};
     const uint32_t poolSize = 10;
     ThreadPool pool(poolSize);
-    pool.Start();
+    if (!pool.Start())
+    {
+        ERROR("Start event grouper pool failed.");
+        result_ = false;
+        return false;
+    }
     GroupTreeEvent(pool);
     GroupLookup(pool);
     pool.WaitAllTasks();

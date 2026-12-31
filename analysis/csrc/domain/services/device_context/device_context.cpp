@@ -102,7 +102,7 @@ std::vector<std::string> GetDeviceDirectories(const std::string &path)
     return subdirs;
 }
 
-std::size_t DeviceContextEntry(const char *targetDir, const char *stopAt)
+bool DeviceContextEntry(const char *targetDir, const char *stopAt)
 {
     Utils::TimeLogger t{"DeviceContextEntry "};
     std::vector<std::string> subdirs = GetDeviceDirectories(targetDir);
@@ -110,7 +110,7 @@ std::size_t DeviceContextEntry(const char *targetDir, const char *stopAt)
     if (subdirs.empty())
     {
         WARN("No valid device directory, the file name should start with 'device'.");
-        return 0;
+        return true;
     }
 
     // 数据中心为进程级单例：并行跑多设备前清空一次，各设备共享同一实例（键按 deviceId 区分）。
@@ -120,6 +120,11 @@ std::size_t DeviceContextEntry(const char *targetDir, const char *stopAt)
     std::atomic<size_t> failedNum{0};
 
     ThreadPool tp(subdirs.size());
+    if (!tp.Start())
+    {
+        ERROR("Start device worker pool failed, device dirs: %.", subdirs.size());
+        return false;
+    }
     size_t i = 0;
     for (const auto &subdir : subdirs)
     {
@@ -135,7 +140,6 @@ std::size_t DeviceContextEntry(const char *targetDir, const char *stopAt)
         };
         tp.AddTask(func);
     }
-    tp.Start();
     tp.WaitAllTasks();
     tp.Stop();
 
@@ -147,8 +151,7 @@ std::size_t DeviceContextEntry(const char *targetDir, const char *stopAt)
     {
         ERROR("% of % device dir(s) failed, see stat info above", failedNum.load(), subdirs.size());
     }
-    // 与原来返回 vector<DataInventory> 时的 .size() 语义一致：设备目录数（不因单设备失败而减少）。
-    return subdirs.size();
+    return true;
 }
 }  // namespace Domain
 }  // namespace Analysis

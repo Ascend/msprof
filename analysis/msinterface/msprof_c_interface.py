@@ -53,7 +53,9 @@ def _dump_device_data(device_path: str):
     sys.path.append(os.path.realpath(SO_DIR))
     logging.info("Device Data will be parsed by msprof_analysis.so!")
     msprof_analysis_module = importlib.import_module("msprof_analysis")
-    msprof_analysis_module.parser.dump_device_data(os.path.dirname(device_path))
+    status = msprof_analysis_module.parser.dump_device_data(os.path.dirname(device_path))
+    if status != MSPROF_OK:
+        logging.warning("Dump device data failed, path: %s, status: %s.", device_path, status)
 
 
 def _export_with_pipeline(project_path: str, flags: int, report_json_path: str):

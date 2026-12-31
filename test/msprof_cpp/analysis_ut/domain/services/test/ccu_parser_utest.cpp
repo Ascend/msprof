@@ -641,7 +641,7 @@ TEST_F(CCUParserUTest, UnifiedDeviceEntryParsesCcuAlongsideOtherRegisteredProces
     WriteBytes(File::PathJoin({DATA_PATH, "ccu0.stat.0.slice_0"}), BuildChannelRecord());
 
     ASSERT_TRUE(context_.Init(DEVICE_PATH));
-    EXPECT_EQ(1UL, DeviceContextEntry(TEST_ROOT.c_str(), ""));
+    EXPECT_TRUE(DeviceContextEntry(TEST_ROOT.c_str(), ""));
     EXPECT_EQ(1UL, nonCcuExecutions.load());
     DBRunner runner(CCU_DB_PATH);
     std::vector<std::tuple<uint32_t>> mission;
