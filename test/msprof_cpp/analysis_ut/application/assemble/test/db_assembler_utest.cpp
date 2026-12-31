@@ -1102,6 +1102,106 @@ TEST_F(DBAssemblerUTest, TestRunHcclDataShouldReturnFalseWhenReserveFailed)
     ResetReserveFailureForVector<CommunicationOpDataFormat>();
 }
 
+TEST_F(DBAssemblerUTest, TestRunHcclDataShouldSkipInvalidConnectionIdWhenSaveCommOp)
+{
+    auto assembler = DBAssembler(PROF, File::PathJoin(std::vector<std::string>{PROF, OUTPUT_PATH}));
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
+    auto opData = GenerateOpData();
+    CommunicationOpData invalidOp = opData.front();
+    invalidOp.connectionId = -1;
+    opData.emplace_back(invalidOp);
+    opData.emplace_back(invalidOp);
+    std::shared_ptr<std::vector<CommunicationOpData>> opDataS;
+    MAKE_SHARED_NO_OPERATION(opDataS, std::vector<CommunicationOpData>, opData);
+    dataInventory.Inject(std::move(opDataS));
+
+    EXPECT_TRUE(assembler.RunSaver(PROCESSOR_NAME_COMMUNICATION));
+
+    std::shared_ptr<DBRunner> dbRunner;
+    MAKE_SHARED0_NO_OPERATION(dbRunner, DBRunner, GetMsprofDbPath());
+    ASSERT_NE(dbRunner, nullptr);
+    std::vector<std::tuple<int64_t>> rows;
+    ASSERT_TRUE(dbRunner->QueryData("SELECT connectionId FROM " + TABLE_NAME_COMMUNICATION_OP, rows));
+    ASSERT_EQ(1ul, rows.size());
+    EXPECT_EQ(2762, std::get<0>(rows[0]));
+}
+
+TEST_F(DBAssemblerUTest, TestRunHcclDataShouldFailWhenAllConnectionIdInvalid)
+{
+    auto assembler = DBAssembler(PROF, File::PathJoin(std::vector<std::string>{PROF, OUTPUT_PATH}));
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
+    auto opData = GenerateOpData();
+    CommunicationOpData invalidOp = opData.front();
+    invalidOp.connectionId = -1;
+    opData.clear();
+    opData.emplace_back(invalidOp);
+    opData.emplace_back(invalidOp);
+    std::shared_ptr<std::vector<CommunicationOpData>> opDataS;
+    MAKE_SHARED_NO_OPERATION(opDataS, std::vector<CommunicationOpData>, opData);
+    dataInventory.Inject(std::move(opDataS));
+
+    // 过滤后无可写入数据，由 SaveData 阶段报错暴露；未进入插入阶段，不生成 msprof db 文件
+    EXPECT_FALSE(assembler.RunSaver(PROCESSOR_NAME_COMMUNICATION));
+    std::vector<std::string> dbFiles = File::GetOriginData(
+        File::PathJoin(std::vector<std::string>{PROF, OUTPUT_PATH}), {DB_NAME_MSPROF_DB}, {".json", ".csv"});
+    EXPECT_TRUE(dbFiles.empty());
+}
+
+TEST_F(DBAssemblerUTest, TestRunHcclDataShouldFailWhenSingleConnectionIdInvalid)
+{
+    auto assembler = DBAssembler(PROF, File::PathJoin(std::vector<std::string>{PROF, OUTPUT_PATH}));
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
+    auto opData = GenerateOpData();
+    opData.front().connectionId = -1;
+    std::shared_ptr<std::vector<CommunicationOpData>> opDataS;
+    MAKE_SHARED_NO_OPERATION(opDataS, std::vector<CommunicationOpData>, opData);
+    dataInventory.Inject(std::move(opDataS));
+
+    // 单条无效记录同样被过滤为空，由 SaveData 阶段报错（旧逻辑下该记录可正常入库）
+    EXPECT_FALSE(assembler.RunSaver(PROCESSOR_NAME_COMMUNICATION));
+}
+
+TEST_F(DBAssemblerUTest, TestRunHcclDataShouldFailWhenInvalidConnectionIdDiffIterId)
+{
+    auto assembler = DBAssembler(PROF, File::PathJoin(std::vector<std::string>{PROF, OUTPUT_PATH}));
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
+    auto opData = GenerateOpData();
+    CommunicationOpData invalidOp = opData.front();
+    invalidOp.connectionId = -1;
+    CommunicationOpData anotherIterOp = invalidOp;
+    anotherIterOp.iterId = 1;
+    opData.clear();
+    opData.emplace_back(invalidOp);
+    opData.emplace_back(anotherIterOp);
+    std::shared_ptr<std::vector<CommunicationOpData>> opDataS;
+    MAKE_SHARED_NO_OPERATION(opDataS, std::vector<CommunicationOpData>, opData);
+    dataInventory.Inject(std::move(opDataS));
+
+    // 旧逻辑下 iterId 不同则 opId 不同、本可正常入库；过滤后为空由 SaveData 阶段报错
+    EXPECT_FALSE(assembler.RunSaver(PROCESSOR_NAME_COMMUNICATION));
+}
+
+TEST_F(DBAssemblerUTest, TestRunHcclDataShouldSkipCommTaskTableWhenLevel0)
+{
+    MOCKER_CPP(&Analysis::Domain::Environment::Context::IsLevel0).stubs().will(returnValue(true));
+    auto assembler = DBAssembler(PROF, File::PathJoin(std::vector<std::string>{PROF, OUTPUT_PATH}));
+    DataInventory& dataInventory = DataInventory::GetInstance();
+    dataInventory.Reset();
+    InjectHcclData();
+
+    EXPECT_TRUE(assembler.RunSaver(PROCESSOR_NAME_COMMUNICATION));
+
+    std::shared_ptr<DBRunner> dbRunner;
+    MAKE_SHARED0_NO_OPERATION(dbRunner, DBRunner, GetMsprofDbPath());
+    ASSERT_NE(dbRunner, nullptr);
+    EXPECT_TRUE(dbRunner->CheckTableExists(TABLE_NAME_COMMUNICATION_OP));
+    EXPECT_FALSE(dbRunner->CheckTableExists(TABLE_NAME_COMMUNICATION_TASK_INFO));
+}
+
 TEST_F(DBAssemblerUTest, TestRunAccPmuDataShouldReturnTrueWhenRunSuccess)
 {
     // accId, readBwLevel, writeBwLevel, readOstLevel, writeOstLevel, timestampNs, deviceId

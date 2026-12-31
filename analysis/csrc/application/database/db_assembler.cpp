@@ -228,10 +228,18 @@ bool SaveMemcpyInfoData(DBInfo& msprofDB, const std::string& profPath)
 }
 
 template <typename T>
-void ConvertOpData(CommunicationOpDataFormat& processedOpData, const std::vector<T>& opData)
+size_t ConvertOpData(CommunicationOpDataFormat& processedOpData, const std::vector<T>& opData)
 {
+    size_t skipped = 0;
     for (const T& item : opData)
     {
+        // connectionId < 0（-1）为无效值：这类记录会共用同一 opId（COMMUNICATION_OP 主键），
+        // 写入时触发主键冲突导致整批插入失败，因此落库前跳过。
+        if (item.connectionId < 0)
+        {
+            ++skipped;
+            continue;
+        }
         uint64_t groupName = IdPool::GetInstance().GetUint64Id(item.groupName);
         uint64_t opName = IdPool::GetInstance().GetUint64Id(item.opName);
         uint64_t algType = IdPool::GetInstance().GetUint64Id(item.algType);
@@ -244,6 +252,7 @@ void ConvertOpData(CommunicationOpDataFormat& processedOpData, const std::vector
                                      item.relay, item.retry, dataType, algType, item.count, opType, item.deviceId,
                                      item.rankSize);
     }
+    return skipped;
 }
 
 bool SaveCommOpData(DBInfo& msprofDB, const std::string& profPath)
@@ -261,7 +270,12 @@ bool SaveCommOpData(DBInfo& msprofDB, const std::string& profPath)
         ERROR("Reserved for communication op data failed.");
         return false;
     }
-    ConvertOpData<CommunicationOpData>(processedOpData, *opData);
+    const size_t skipped = ConvertOpData<CommunicationOpData>(processedOpData, *opData);
+    if (skipped > 0)
+    {
+        ERROR("Skip % communication op record(s) with invalid connectionId when saving %.", skipped,
+              TABLE_NAME_COMMUNICATION_OP);
+    }
     return SaveData(processedOpData, TABLE_NAME_COMMUNICATION_OP, msprofDB);
 }
 
@@ -300,6 +314,11 @@ void ConvertTaskData(CommunicationTaskDataFormat& processedTaskData, const std::
 
 bool SaveCommTaskData(DBInfo& msprofDB, const std::string& profPath)
 {
+    // level0 只有大算子数据，无消费方读取小算子明细，不生成 COMMUNICATION_TASK_INFO 表。
+    if (Environment::Context::GetInstance().IsLevel0(profPath))
+    {
+        return true;
+    }
     DataInventory& dataInventory = DataInventory::GetInstance();
     auto taskData = dataInventory.GetPtr<std::vector<CommunicationTaskData>>();
     if (taskData == nullptr)
