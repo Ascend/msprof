@@ -1,7 +1,7 @@
 # msprof ST（系统测试）
 
-`test/st` 是 msprof 的 NPU 端到端系统测试：在真实昇腾环境上拉起采集（msprof CLI 或
-`torch_npu.profiler`），校验 Timeline / CSV / DB / torch profiler 交付件的结构与取值。
+`test/st` 是 msprof 的 NPU 端到端系统测试。通过 msprof CLI、`torch_npu.profiler` 或
+`torch.profiler` 在真实昇腾环境上采集，校验 Timeline / CSV / DB / torch profiler 交付件的结构与取值。
 
 > 旧实现是 25 个 `l*_test_ascend_msprof_*.sh` + 自研 shell runner（固定 2 卡、无超时、
 > 首个失败即退出、无法按场景筛选）。现已整体迁移为 pytest：
@@ -25,7 +25,7 @@ test/st/
 │   ├── markers.py              #   marker 规则与派生（single_card/multi_card/exclusive）
 │   ├── options.py              #   采集开关单一来源（替代 16 份重复开关串）
 │   └── reporting.py            #   覆盖矩阵汇总
-├── cases/                      # pytest 用例（18 文件 / 61 item）
+├── cases/                      # pytest 用例（21 文件 / 119 item）
 │   ├── l0/                     #   冒烟门禁
 │   └── l1/                     #   集成/回归
 ├── checkers/                   # 交付件校验（由 src/l*_test_*.py 迁移，保留断言语义）
@@ -65,7 +65,7 @@ test/st/
 | `torchair` | TorchAir 编译 |
 | `mc2` | MC² 融合算子（预留，暂无用例） |
 | `ascendc` | AscendC 自定义算子 |
-| `torchnpu_profiler` | torch_npu.profiler 采集路径 |
+| `torchnpu_profiler` | torch_npu.profiler 和 torch.profiler 采集路径，含 [MSPTI 与 ACLprof 专项](CASE_PANORAMA.md#mspti-与-aclprof-专项) |
 | `upstream_enum` | 上游枚举对齐看护 |
 
 ### 2.3 资源（采集用例恰好 1 个 `cards`；CPU 用例 `cpu_only`）
@@ -137,7 +137,7 @@ bash run_all.sh --level=l0,l1 -m daily_smoke --devices=0,1,2  # 示例卡号，�
 
 ```bash
 cd test/st
-python -m pytest --collect-only -q -m "l0 or l1"     # 结构自检（61 item）
+python -m pytest --collect-only -q -m "l0 or l1"     # 结构自检（119 item）
 python -m pytest cases/l0 -m l0 -n 8                 # 冒烟并行
 python -m pytest "cases/l1/test_ai_core_metrics.py::test_ai_core_metrics[sample-memory]"
 python -m pytest -m cpu_only                          # 无需 NPU

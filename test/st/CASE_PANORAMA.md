@@ -1,7 +1,7 @@
 # test/st 用例全景
 
-> 61 个 pytest item（18 个文件）。marker 说明与运行方式见 [README.md](README.md)。
-> 采集方式只有两类且互斥：`msprof` CLI 包裹应用，或代码内 `torch_npu.profiler`。
+> 119 个 pytest item（21 个文件）。marker 说明与运行方式见 [README.md](README.md)。
+> 采集用例通过 `msprof` CLI 包裹应用，或在代码内调用 `torch_npu.profiler`、`torch.profiler`。
 
 | # | 用例 item | 层级 | 场景 marker | 卡 | 采集方式 | 校验重点 |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -61,6 +61,24 @@
 | `msmonitor_npu_trace` | `test_pta_dynamic.py::test_pta_msmonitor[msmonitor_npu_trace]` | 独占，2 | 通过 dyno 启用模块采集，核对 Step 10、11、MatMul、Reduce、allReduce、L2、系统指标及 38 张表字段。 |
 | `complete_process` | `test_pta_dynamic.py::test_pta_msmonitor[complete_process]` | 独占，2 | 开启调用栈，核验两 rank 的 Text 及 42 张表字段。执行 advisor、compare、cluster，检查报告内容与退出状态。 |
 | `opattr_gc_modules` | `test_pta_profile.py::test_gc_records` | 1 | 保留 20 张表及 PYTORCH_API.type=50003 断言，额外要求独立输出中的 GC_RECORD 至少含一条真实事件。 |
+
+## MSPTI 与 ACLprof 专项
+
+以下 58 个节点位于 `cases/l1/`，均标记为 `l1`、`torchnpu_profiler` 和 `needs_cann`，不计入 `daily_smoke`。
+在 `test/st` 下运行 `python -m pytest -m l1 cases/l1/test_pta_mspti*.py cases/l1/test_pta_aclprof.py`，完整运行需要两张可用 NPU。
+
+| pytest 节点 | 数量 | 卡数 | 采集与校验 |
+| --- | ---: | ---: | --- |
+| `test_pta_mspti.py::test_pta_mspti` | 5 | 1 | 两个 profiler 接口的单线程、多线程采集，以及 torch_npu 提前停止。原生 trace 检查 Runtime 和 Kernel 事件，PTA 产物检查 MatMul、Kernel 表头及 Flow 关联。 |
+| `test_pta_mspti.py::test_pta_mspti_taskqueue` | 6 | 1 | 多线程下发，检查 Flow 配对、时间顺序及 CPU 算子归属。 |
+| `test_pta_mspti.py::test_pta_mspti_profile_twice` | 1 | 1 | 同一进程连续采集两次，分别校验两份 trace 的 Flow 配对。 |
+| `test_pta_mspti_taskqueue.py::test_mspti_taskqueue_single_device` | 30 | 1 | 常规采集、同步下发、关闭采集、连续采集两次、CPU 作用域跨越采集启停。关闭采集时验证计算结果且无 trace，其他场景检查 MatMul、Add、ReduceSum 的关联与顺序。 |
+| `test_pta_mspti_taskqueue.py::test_mspti_taskqueue_multi_device` | 10 | 2 | 同一线程向两张卡分别下发 MatMul 和 Add，检查设备归属与算子数量。重启后检查上一轮 ReduceSum 是否错误关联到本轮 CPU 算子。 |
+| `test_pta_aclprof.py::test_pta_aclprof` | 5 | 1 | 使用 LeNet 覆盖基础采集、周期调度、默认 activities、Level2 DB 和 Text + DB。按导出格式检查时间线、算子、内存、步号及数据库表结构。 |
+| `test_pta_aclprof.py::test_pta_aclprof_all_params` | 1 | 1 | 复用 LeNet 全开关校验，检查系统资源、L2 Cache、算子参数、GC、MSTX、调用栈和采集配置，不启用 ftrace。 |
+
+TaskQueue 参数组合覆盖 `TASK_QUEUE_ENABLE=0/1/2` 和 `PER_STREAM_QUEUE=0/1`，其中双卡重启仅使用队列模式 1、2。
+关联专项根据 trace 格式校验 `ac2g` 起止事件与 Kernel 落点，或通过 Kernel 的 `External id` 匹配 CPU 算子。
 
 ## 校验机制
 
