@@ -1,6 +1,6 @@
 # msProf AI Native Development Guide
 
-This guide helps developers use AI agents for requirements analysis, development, verification, PR review, and CI closure in msProf. The mandatory rules for AI agents are provided in [AGENTS.md](https://gitcode.com/Ascend/msprof/blob/master/AGENTS.md). For the Skill index and authoring guidelines, see [.agents/README.md](https://gitcode.com/Ascend/msprof/blob/master/.agents/README.md).
+This guide helps developers use AI agents for requirements analysis, development, verification, PR review, and CI closure in msProf. The mandatory rules for AI agents are provided in [AGENTS.md](../../../AGENTS.md). For the Skill index and authoring guidelines, see [.agents/README.md](../../../.agents/README.md).
 
 ## 1. First Use
 
@@ -81,7 +81,7 @@ You can explicitly authorize `autonomous` mode, but the authorization must speci
 - Destructive operations, force pushes, approvals, or merges.
 - Conflicts among specifications, code, and remote facts.
 
-For authorization levels and remote operation requirements, see Sections 4 and 5 of [AGENTS.md](https://gitcode.com/Ascend/msprof/blob/master/AGENTS.md).
+For authorization levels and remote operation requirements, see Sections 4 and 5 of [AGENTS.md](../../../AGENTS.md).
 
 ## 5. Verification Requirements
 
@@ -92,7 +92,7 @@ The agent must report the checks actually executed and distinguish among:
 - Skipped: the check was explicitly inapplicable. State the reason.
 - Failed: provide the error message, impact, and whether delivery is blocked.
 
-"Test collection succeeded", "Mock tests passed", and "some unit tests passed" must not be described as full verification success. For the verification matrix, see Section 8 of [AGENTS.md](https://gitcode.com/Ascend/msprof/blob/master/AGENTS.md).
+"Test collection succeeded", "Mock tests passed", and "some unit tests passed" must not be described as full verification success. For the verification matrix, see Section 8 of [AGENTS.md](../../../AGENTS.md).
 
 ## 6. AI Asset Maintenance
 
@@ -105,15 +105,15 @@ git diff --check
 
 These checks are configured as the `ai-assets` pre-commit hook and run automatically during local commits. The CI pre-commit job runs only when a PR contains non-documentation changes. Markdown-only changes do not trigger it. Use the manual commands to preview checks before committing or to troubleshoot failures.
 
-- When adding, deleting, or renaming a Skill, update the [.agents/README.md](https://gitcode.com/Ascend/msprof/blob/master/.agents/README.md) index and the `AGENTS.md` intent routing accordingly.
+- When adding, deleting, or renaming a Skill, update the [.agents/README.md](../../../.agents/README.md) index and the `AGENTS.md` intent routing accordingly.
 - Store shared PR facts and line-number rules under `.agents/references/`. Do not duplicate them across multiple Skills.
 - Write project facts that are not readily visible from the code back to `AGENTS.md`, the corresponding Skill, or this directory. Do not leave them only in the conversation.
 - Do not commit tokens, private collected data, machine paths, or temporary artifacts.
 
 ## 7. Related Links
 
-- [Repository AI Entry Point](https://gitcode.com/Ascend/msprof/blob/master/AGENTS.md)
-- [Skill Index and Authoring Guidelines](https://gitcode.com/Ascend/msprof/blob/master/.agents/README.md)
+- [Repository AI Entry Point](../../../AGENTS.md)
+- [Skill Index and Authoring Guidelines](../../../.agents/README.md)
 - [Contributing Guide](../contributing/contributing_guide.md)
 - [Parsing Instructions](../user_guide/msprof_parsing_instruct.md)
 - [Deliverable Field Reference](../user_guide/profile_data_file_references.md)
