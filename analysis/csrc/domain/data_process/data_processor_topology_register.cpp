@@ -262,6 +262,12 @@ REGISTER_PROCESSOR_WITH_DATA(NicProcessor, PROCESSOR_NAME_NIC, true,
 REGISTER_PROCESSOR_WITH_DATA(RoCEProcessor, PROCESSOR_NAME_ROCE, true,
                              TOPO_DEPS(TOPO_NODE(DEVICE_PERSISTENCE, "SysIoPersistence")), SysIoPersistenceData);
 
+REGISTER_PROCESSOR_WITH_DATA(NicReportProcessor, PROCESSOR_NAME_NIC_REPORT, true,
+                             TOPO_DEPS(TOPO_NODE(DEVICE_PERSISTENCE, "SysIoPersistence")), SysIoPersistenceData);
+
+REGISTER_PROCESSOR_WITH_DATA(RoCEReportProcessor, PROCESSOR_NAME_ROCE_REPORT, true,
+                             TOPO_DEPS(TOPO_NODE(DEVICE_PERSISTENCE, "SysIoPersistence")), SysIoPersistenceData);
+
 REGISTER_PROCESSOR_WITH_DATA(QosProcessor, PROCESSOR_NAME_QOS, true,
                              TOPO_DEPS(TOPO_NODE(DEVICE_PERSISTENCE, "QosPersistence")), std::vector<HalQosBwData>,
                              std::vector<QosProfileBwData>);

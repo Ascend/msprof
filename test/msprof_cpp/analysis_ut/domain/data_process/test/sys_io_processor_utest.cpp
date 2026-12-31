@@ -155,6 +155,109 @@ TEST_F(SysIOProcessorUTest, TestNicRunShouldConsumeInventoryRowsBeforeDb)
     ASSERT_FALSE(nicData->empty());
     ASSERT_FALSE(nicData->front().sysIOOriginalData.empty());
     EXPECT_EQ(200000ULL * 1000000ULL, nicData->front().sysIOOriginalData.front().bandwidth);
+    EXPECT_EQ(nullptr, DataInventory::GetInstance().GetPtr<std::vector<NicReportData>>());
+}
+
+TEST_F(SysIOProcessorUTest, TestNicReportRunShouldConsumeInventoryRowsBeforeDb)
+{
+    DataInventory::GetInstance().Reset();
+    auto handoff = std::make_shared<SysIoPersistenceData>();
+    handoff->nicProcessed = true;
+    SysIoReportRow report;
+    report.duration = 1000.0;
+    report.bandwidth = 200000.0;
+    report.rxBandwidthEfficiency = 12.5;
+    report.txBandwidthEfficiency = 25.5;
+    report.rxPacketRate = 1000.0;
+    report.funcId = 3;
+    handoff->nicReport.push_back(report);
+    ASSERT_TRUE(DataInventory::GetInstance().Inject(std::move(handoff), 0));
+
+    auto processor = NicReportProcessor(PROF_DIR);
+    ASSERT_TRUE(processor.Run(PROCESSOR_NAME_NIC_REPORT));
+
+    auto reportData = DataInventory::GetInstance().GetPtr<std::vector<NicReportData>>();
+    ASSERT_NE(reportData, nullptr);
+    ASSERT_FALSE(reportData->empty());
+    ASSERT_FALSE(reportData->front().sysIOReportData.empty());
+    const auto &row = reportData->front().sysIOReportData.front();
+    EXPECT_EQ(0, row.deviceId);
+    EXPECT_EQ(3, row.funcId);
+    EXPECT_DOUBLE_EQ(200000.0, row.bandwidth);
+    EXPECT_DOUBLE_EQ(12.5, row.rxBandwidthEfficiency);
+    EXPECT_DOUBLE_EQ(25.5, row.txBandwidthEfficiency);
+    EXPECT_DOUBLE_EQ(1000.0, row.rxPacketRate);
+    EXPECT_EQ(nullptr, DataInventory::GetInstance().GetPtr<std::vector<NicOriginalData>>());
+}
+
+TEST_F(SysIOProcessorUTest, TestNicReportRunShouldPreferZeroMetricInventoryRows)
+{
+    DataInventory::GetInstance().Reset();
+    auto handoff = std::make_shared<SysIoPersistenceData>();
+    handoff->nicProcessed = true;
+    SysIoReportRow report;
+    report.duration = 1000.0;
+    report.bandwidth = 200000.0;
+    report.funcId = 5;
+    handoff->nicReport.push_back(report);
+    ASSERT_TRUE(DataInventory::GetInstance().Inject(std::move(handoff), 0));
+
+    auto processor = NicReportProcessor(PROF_DIR);
+    ASSERT_TRUE(processor.Run(PROCESSOR_NAME_NIC_REPORT));
+
+    auto reportData = DataInventory::GetInstance().GetPtr<std::vector<NicReportData>>();
+    ASSERT_NE(reportData, nullptr);
+    ASSERT_FALSE(reportData->empty());
+    ASSERT_EQ(1U, reportData->front().sysIOReportData.size());
+    const auto &row = reportData->front().sysIOReportData.front();
+    EXPECT_EQ(5, row.funcId);
+    EXPECT_DOUBLE_EQ(0.0, row.rxBandwidthEfficiency);
+    EXPECT_DOUBLE_EQ(0.0, row.rxPacketRate);
+    EXPECT_DOUBLE_EQ(0.0, row.rxErrorRate);
+    EXPECT_DOUBLE_EQ(0.0, row.rxDroppedRate);
+    EXPECT_DOUBLE_EQ(0.0, row.txBandwidthEfficiency);
+    EXPECT_DOUBLE_EQ(0.0, row.txPacketRate);
+    EXPECT_DOUBLE_EQ(0.0, row.txErrorRate);
+    EXPECT_DOUBLE_EQ(0.0, row.txDroppedRate);
+}
+
+TEST_F(SysIOProcessorUTest, TestNicRunShouldNotFallbackToDbWhenProcessedOriginalIsEmpty)
+{
+    DataInventory::GetInstance().Reset();
+    auto handoff = std::make_shared<SysIoPersistenceData>();
+    handoff->nicProcessed = true;
+    ASSERT_TRUE(DataInventory::GetInstance().Inject(std::move(handoff), 0));
+
+    auto processor = NicProcessor(PROF_DIR);
+    ASSERT_TRUE(processor.Run(PROCESSOR_NAME_NIC));
+
+    EXPECT_EQ(nullptr, DataInventory::GetInstance().GetPtr<std::vector<NicOriginalData>>());
+}
+
+TEST_F(SysIOProcessorUTest, TestNicReportRunShouldNotFallbackToDbWhenProcessedReportIsEmpty)
+{
+    DataInventory::GetInstance().Reset();
+    auto handoff = std::make_shared<SysIoPersistenceData>();
+    handoff->nicProcessed = true;
+    ASSERT_TRUE(DataInventory::GetInstance().Inject(std::move(handoff), 0));
+
+    auto processor = NicReportProcessor(PROF_DIR);
+    ASSERT_TRUE(processor.Run(PROCESSOR_NAME_NIC_REPORT));
+
+    EXPECT_EQ(nullptr, DataInventory::GetInstance().GetPtr<std::vector<NicReportData>>());
+}
+
+TEST_F(SysIOProcessorUTest, TestNicTimelineRunShouldNotFallbackToDbWhenProcessedReceiveIsEmpty)
+{
+    DataInventory::GetInstance().Reset();
+    auto handoff = std::make_shared<SysIoPersistenceData>();
+    handoff->nicProcessed = true;
+    ASSERT_TRUE(DataInventory::GetInstance().Inject(std::move(handoff), 0));
+
+    auto processor = NicTimelineProcessor(PROF_DIR);
+    ASSERT_TRUE(processor.Run(PROCESSOR_NAME_NIC_TIMELINE));
+
+    EXPECT_EQ(nullptr, DataInventory::GetInstance().GetPtr<std::vector<NicReceiveSendData>>());
 }
 
 TEST_F(SysIOProcessorUTest, TestNicRunShouldReturnTrueWhenProcessorRunSuccess)
@@ -170,6 +273,7 @@ TEST_F(SysIOProcessorUTest, TestNicRunShouldReturnTrueWhenProcessorRunSuccess)
     ASSERT_FALSE(nicData->empty());
     ASSERT_FALSE(nicData->front().sysIOOriginalData.empty());
     EXPECT_EQ(200000ULL * 1000000ULL, nicData->front().sysIOOriginalData.front().bandwidth);
+    EXPECT_EQ(nullptr, dataInventory.GetPtr<std::vector<NicReportData>>());
 }
 
 TEST_F(SysIOProcessorUTest, TestNicTimelineRunShouldConsumeInventoryRowsBeforeDb)
@@ -201,6 +305,8 @@ TEST_F(SysIOProcessorUTest, TestRoceRunShouldReturnTrueWhenProcessorRunSuccess)
     DataInventory& dataInventory = DataInventory::GetInstance();
     dataInventory.Reset();
     EXPECT_TRUE(processor.Run(PROCESSOR_NAME_ROCE));
+    EXPECT_NE(nullptr, dataInventory.GetPtr<std::vector<RoceOriginalData>>());
+    EXPECT_EQ(nullptr, dataInventory.GetPtr<std::vector<RoceReportData>>());
 }
 
 TEST_F(SysIOProcessorUTest, TestNicTimelineRunShouldReturnTrueWhenProcessorRunSuccess)
@@ -244,11 +350,9 @@ TEST_F(SysIOProcessorUTest, TestRunShouldReturnFalseWhenSysIOProcessorFail)
     EXPECT_FALSE(processor.Run(PROCESSOR_NAME_NIC));
     MOCKER_CPP(&DataProcessor::CheckPathAndTable).reset();
     // NicReportData表不存在
-    MOCKER_CPP(&DataProcessor::CheckPathAndTable)
-        .stubs()
-        .will(returnValue(CHECK_SUCCESS))
-        .then(returnValue(CHECK_FAILED));
-    EXPECT_FALSE(processor.Run(PROCESSOR_NAME_NIC));
+    MOCKER_CPP(&DataProcessor::CheckPathAndTable).stubs().will(returnValue(CHECK_FAILED));
+    auto reportProcessor = NicReportProcessor(PROF_DIR);
+    EXPECT_FALSE(reportProcessor.Run(PROCESSOR_NAME_NIC_REPORT));
     MOCKER_CPP(&DataProcessor::CheckPathAndTable).reset();
 }
 
@@ -275,12 +379,12 @@ TEST_F(SysIOProcessorUTest, TestProcessDataShouldReturnEmptyVectorWhenSysIOProce
 TEST_F(SysIOProcessorUTest, TestProcessSummaryDataShouldReturnEmptyVectorWhenQueryDataFailed)
 {
     DataInventory::GetInstance().Reset();
-    auto processor = NicProcessor(PROF_DIR);
+    auto processor = NicReportProcessor(PROF_DIR);
     DataInventory& dataInventory = DataInventory::GetInstance();
     dataInventory.Reset();
     // 取到的数据为空
     MOCKER_CPP(&OriSysIOReportData::empty).stubs().will(returnValue(true));
-    EXPECT_FALSE(processor.Run(PROCESSOR_NAME_NIC));
+    EXPECT_FALSE(processor.Run(PROCESSOR_NAME_NIC_REPORT));
     MOCKER_CPP(&OriSysIOReportData::empty).reset();
 }
 
@@ -386,10 +490,11 @@ TEST_F(SysIOProcessorUTest, TestNicReportDataShouldConvertDurationToLocalTimesta
     DBRunner dbRunner(File::PathJoin({sqlitePath, nicDb.GetDBName()}));
     ASSERT_TRUE(dbRunner.InsertData("NicReportData", SYS_IO_REPORT_DATA_IN_WINDOW));
 
-    auto processor = NicProcessor(profDir);
+    auto processor = NicReportProcessor(profDir);
     DataInventory& dataInventory = DataInventory::GetInstance();
     dataInventory.Reset();
-    EXPECT_TRUE(processor.Run(PROCESSOR_NAME_NIC));
+    EXPECT_TRUE(processor.Run(PROCESSOR_NAME_NIC_REPORT));
+    EXPECT_EQ(nullptr, dataInventory.GetPtr<std::vector<NicOriginalData>>());
     auto reportData = dataInventory.GetPtr<std::vector<NicReportData>>();
     ASSERT_NE(reportData, nullptr);
     ASSERT_EQ(1U, reportData->size());

@@ -129,9 +129,11 @@ const std::string TABLE_NAME_ENUM_HCCL_RDMA_TYPE = "ENUM_HCCL_RDMA_TYPE";
 const std::string TABLE_NAME_ENUM_OVERLAP_ANALYSIS_TYPE = "ENUM_OVERLAP_ANALYSIS_TYPE";
 
 const std::string PROCESSOR_NAME_NIC = "NIC";
+const std::string PROCESSOR_NAME_NIC_REPORT = "NIC_REPORT";
 const std::string TABLE_NAME_NIC = "NIC";
 
 const std::string PROCESSOR_NAME_ROCE = "ROCE";
+const std::string PROCESSOR_NAME_ROCE_REPORT = "ROCE_REPORT";
 const std::string TABLE_NAME_ROCE = "ROCE";
 
 const std::string PROCESSOR_NAME_HBM = "HBM";

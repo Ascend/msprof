@@ -199,6 +199,28 @@ class TestConfigDataParsers(unittest.TestCase):
                     expected_netdev = chip == ChipModel.CHIP_V4_1_0 and not cpp_enabled
                     self.assertEqual("NetDevStatsParser" in parser_names, expected_netdev)
 
+    def test_sysio_native_ownership_matches_supported_chips(self):
+        for chip in ChipModel:
+            with self.subTest(chip=chip), mock.patch.object(ChipManager(), "chip_id", chip):
+                for parser in ("ParsingNicData", "ParsingRoceData"):
+                    self.assertEqual(
+                        ConfigDataParsers._load_can_cpp_parse_or_calculate_device_data(parser),
+                        chip == ChipModel.CHIP_V4_1_0)
+
+    def test_get_parsers_skips_sysio_when_device_cpp_enabled(self):
+        for cpp_enabled in (False, True):
+            with self.subTest(cpp_enabled=cpp_enabled), \
+                    mock.patch.object(InfoConfReader(), "get_device_list", return_value=["0"]), \
+                    mock.patch.object(ChipManager(), "chip_id", ChipModel.CHIP_V4_1_0), \
+                    mock.patch.object(CannCalculatorScene, "is_cpp_enable", return_value=False), \
+                    mock.patch.object(DeviceParseScene, "is_cpp_enable", return_value=cpp_enabled), \
+                    mock.patch.object(ProfilingScene(), "is_all_export", return_value=True), \
+                    mock.patch.object(InfoConfReader(), "is_all_export_version", return_value=True):
+                parser_names = self._parser_names(ConfigDataParsers.get_parsers(
+                    ConfigManager.DATA_PARSERS, str(ChipModel.CHIP_V4_1_0.value), True))
+                self.assertEqual("ParsingNicData" in parser_names, not cpp_enabled)
+                self.assertEqual("ParsingRoceData" in parser_names, not cpp_enabled)
+
     def test_load_can_cpp_parse_or_calculate_device_data_should_return_true_when_given_tstrack_parser(self):
         ChipManager().chip_id = ChipModel.CHIP_V4_1_0
         ret = ConfigDataParsers._load_can_cpp_parse_or_calculate_device_data("TstrackParser")

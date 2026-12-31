@@ -195,9 +195,76 @@ TEST_F(SysIoParserUTest, KeepsTxMetricsWhenRxCountersResetWithNoValidInterval)
     std::vector<std::tuple<double, double, double>> reports;
     ASSERT_TRUE(nicRunner.QueryData("SELECT rxbandwidth, rxpacket, txpacket FROM NicReportData", reports));
     ASSERT_EQ(1U, reports.size());
-    EXPECT_DOUBLE_EQ(SYS_IO_UNAVAILABLE_METRIC, std::get<0>(reports[0]));
-    EXPECT_DOUBLE_EQ(SYS_IO_UNAVAILABLE_METRIC, std::get<1>(reports[0]));
+    EXPECT_DOUBLE_EQ(0.0, std::get<0>(reports[0]));
+    EXPECT_DOUBLE_EQ(0.0, std::get<1>(reports[0]));
     EXPECT_DOUBLE_EQ(50.0, std::get<2>(reports[0]));
+}
+
+TEST_F(SysIoParserUTest, ReportsZeroRatesForIdleCountersAndInjectsConsistentHandoff)
+{
+    WriteText("nic.data.0.slice_0",
+              "1:000000000 200000 0 0 0 0 0 0 0 0 0 0 0 0 0\n"
+              "2:000000000 200000 0 0 0 0 0 0 0 0 0 0 0 0 0\n");
+    const auto context = CreateContext();
+
+    SysIoParser parser;
+    SysIoPersistence persistence;
+    ASSERT_EQ(ANALYSIS_OK, parser.Run(context));
+    ASSERT_EQ(ANALYSIS_OK, persistence.Run(context));
+
+    auto handoff = Infra::DataInventory::GetInstance().GetPtr<SysIoPersistenceData>(context.GetDeviceId());
+    ASSERT_NE(nullptr, handoff);
+    ASSERT_TRUE(handoff->nicProcessed);
+    ASSERT_EQ(1U, handoff->nicReport.size());
+    const auto &report = handoff->nicReport.front();
+    EXPECT_DOUBLE_EQ(0.0, report.rxBandwidthEfficiency);
+    EXPECT_DOUBLE_EQ(0.0, report.rxPacketRate);
+    EXPECT_DOUBLE_EQ(0.0, report.rxErrorRate);
+    EXPECT_DOUBLE_EQ(0.0, report.rxDroppedRate);
+    EXPECT_DOUBLE_EQ(0.0, report.txBandwidthEfficiency);
+    EXPECT_DOUBLE_EQ(0.0, report.txPacketRate);
+    EXPECT_DOUBLE_EQ(0.0, report.txErrorRate);
+    EXPECT_DOUBLE_EQ(0.0, report.txDroppedRate);
+
+    Infra::DBRunner nicRunner(Utils::File::PathJoin({SQLITE_DIR, "nic.db"}));
+    std::vector<std::tuple<double, double, double, double, double, double, double, double>> reports;
+    ASSERT_TRUE(nicRunner.QueryData(
+        "SELECT rxbandwidth, rxpacket, rxerrorrate, rxdroppedrate, txbandwidth, txpacket, txerrorrate, "
+        "txdroppedrate FROM NicReportData",
+        reports));
+    ASSERT_EQ(1U, reports.size());
+    EXPECT_DOUBLE_EQ(0.0, std::get<0>(reports[0]));
+    EXPECT_DOUBLE_EQ(0.0, std::get<1>(reports[0]));
+    EXPECT_DOUBLE_EQ(0.0, std::get<2>(reports[0]));
+    EXPECT_DOUBLE_EQ(0.0, std::get<3>(reports[0]));
+    EXPECT_DOUBLE_EQ(0.0, std::get<4>(reports[0]));
+    EXPECT_DOUBLE_EQ(0.0, std::get<5>(reports[0]));
+    EXPECT_DOUBLE_EQ(0.0, std::get<6>(reports[0]));
+    EXPECT_DOUBLE_EQ(0.0, std::get<7>(reports[0]));
+}
+
+TEST_F(SysIoParserUTest, ReportsZeroSnapshotRatesForSingleIdleSample)
+{
+    WriteText("nic.data.0.slice_0", "1:000000000 200000 0 0 0 0 0 0 0 0 0 0 0 0 0\n");
+    const auto context = CreateContext();
+
+    SysIoParser parser;
+    SysIoPersistence persistence;
+    ASSERT_EQ(ANALYSIS_OK, parser.Run(context));
+    ASSERT_EQ(ANALYSIS_OK, persistence.Run(context));
+
+    auto handoff = Infra::DataInventory::GetInstance().GetPtr<SysIoPersistenceData>(context.GetDeviceId());
+    ASSERT_NE(nullptr, handoff);
+    ASSERT_EQ(1U, handoff->nicReport.size());
+    const auto &report = handoff->nicReport.front();
+    EXPECT_DOUBLE_EQ(0.0, report.rxBandwidthEfficiency);
+    EXPECT_DOUBLE_EQ(0.0, report.rxPacketRate);
+    EXPECT_DOUBLE_EQ(0.0, report.rxErrorRate);
+    EXPECT_DOUBLE_EQ(0.0, report.rxDroppedRate);
+    EXPECT_DOUBLE_EQ(0.0, report.txBandwidthEfficiency);
+    EXPECT_DOUBLE_EQ(0.0, report.txPacketRate);
+    EXPECT_DOUBLE_EQ(0.0, report.txErrorRate);
+    EXPECT_DOUBLE_EQ(0.0, report.txDroppedRate);
 }
 
 TEST_F(SysIoParserUTest, PreservesLargeIntegersThroughPersistence)
@@ -266,6 +333,22 @@ TEST_F(SysIoParserUTest, DistinguishesMissingNicInputFromHeaderOnlyRoceInput)
     const auto roce = inventory.GetPtr<HalRoceData>(context.GetDeviceId());
     ASSERT_NE(nullptr, roce);
     EXPECT_TRUE(roce->rows.empty());
+}
+
+TEST_F(SysIoParserUTest, PersistsProcessedEmptyReportForHeaderOnlyRoceInput)
+{
+    WriteText("roce.data.0.slice_0", "rxPacket/s rxError rate\n");
+    const auto context = CreateContext();
+
+    SysIoParser parser;
+    SysIoPersistence persistence;
+    ASSERT_EQ(ANALYSIS_OK, parser.Run(context));
+    ASSERT_EQ(ANALYSIS_OK, persistence.Run(context));
+
+    auto handoff = Infra::DataInventory::GetInstance().GetPtr<SysIoPersistenceData>(context.GetDeviceId());
+    ASSERT_NE(nullptr, handoff);
+    EXPECT_TRUE(handoff->roceProcessed);
+    EXPECT_TRUE(handoff->roceReport.empty());
 }
 
 TEST_F(SysIoParserUTest, ReturnsErrorWhenAllDataLinesFailToParse)

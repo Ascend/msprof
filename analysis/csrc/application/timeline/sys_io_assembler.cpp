@@ -17,6 +17,8 @@
  */
 #include "analysis/csrc/application/timeline/sys_io_assembler.h"
 
+#include <memory>
+
 #include "analysis/csrc/domain/entities/viewer_data/system/include/sys_io_data.h"
 #include "analysis/csrc/domain/services/environment/context.h"
 
@@ -41,6 +43,19 @@ const std::string TX_DROPPED_RATE = "Tx Dropped Rate";
 const std::string TX_ERROR_RATE = "Tx Error Rate";
 const std::string TX_PACKET_RATE = "Tx Packets";
 const std::string TX_BANDWIDTH_EFFICIENCY = "Tx Bandwidth Efficiency";
+
+template <typename Wrapper>
+std::shared_ptr<const std::vector<SysIOReceiveSendData>> LoadReceiveSendData()
+{
+    auto wrapperData = DataInventory::GetInstance().GetPtr<std::vector<Wrapper>>();
+    if (wrapperData == nullptr || wrapperData->empty())
+    {
+        WARN("Can't get SysIOReceiveSendData from dataInventory");
+        return nullptr;
+    }
+    return std::shared_ptr<const std::vector<SysIOReceiveSendData>>(wrapperData,
+                                                                    &(*wrapperData)[0].sysIOReceiveSendData);
+}
 }  // namespace
 
 SysIOAssembler::SysIOAssembler(const std::string &processorName)
@@ -49,6 +64,16 @@ SysIOAssembler::SysIOAssembler(const std::string &processorName)
 }
 NicAssembler::NicAssembler() : SysIOAssembler(PROCESS_NIC) {}
 RoCEAssembler::RoCEAssembler() : SysIOAssembler(PROCESS_ROCE) {}
+
+std::shared_ptr<const std::vector<SysIOReceiveSendData>> NicAssembler::GetReceiveSendData()
+{
+    return LoadReceiveSendData<NicReceiveSendData>();
+}
+
+std::shared_ptr<const std::vector<SysIOReceiveSendData>> RoCEAssembler::GetReceiveSendData()
+{
+    return LoadReceiveSendData<RoceReceiveSendData>();
+}
 
 void GenerateSysIOTrace(const std::vector<SysIOReceiveSendData> &sysIOReceiveSendData,
                         const std::unordered_map<uint16_t, uint32_t> &pidMap, JsonEventSink &res)
@@ -84,35 +109,10 @@ void GenerateSysIOTrace(const std::vector<SysIOReceiveSendData> &sysIOReceiveSen
 
 uint8_t SysIOAssembler::AssembleData(const std::string &profPath)
 {
-    DataInventory &dataInventory = DataInventory::GetInstance();
-
-    std::vector<SysIOReceiveSendData> sysIOReceiveSendData;
-    if (processorName_ == PROCESSOR_NAME_NIC)
+    const auto receiveSendData = GetReceiveSendData();
+    if (receiveSendData == nullptr)
     {
-        auto nicReceiveSendData = dataInventory.GetPtr<std::vector<NicReceiveSendData>>();
-        if (nicReceiveSendData == nullptr)
-        {
-            WARN("Can't get SysIOReceiveSendData from dataInventory");
-            return DATA_NOT_EXIST;
-        }
-        else
-        {
-            // 业务可以保证只要nicReceiveSendData不是nullptr，一定有元素
-            sysIOReceiveSendData = std::move((*nicReceiveSendData)[0].sysIOReceiveSendData);
-        }
-    }
-    else
-    {
-        auto roceReceiveSendData = dataInventory.GetPtr<std::vector<RoceReceiveSendData>>();
-        if (roceReceiveSendData == nullptr)
-        {
-            WARN("Can't get SysIOReceiveSendData from dataInventory");
-            return DATA_NOT_EXIST;
-        }
-        else
-        {
-            sysIOReceiveSendData = std::move((*roceReceiveSendData)[0].sysIOReceiveSendData);
-        }
+        return DATA_NOT_EXIST;
     }
     std::unordered_map<uint16_t, uint32_t> pidMap;
     auto layerInfo = GetLayerInfo(processorName_);
@@ -125,7 +125,7 @@ uint8_t SysIOAssembler::AssembleData(const std::string &profPath)
         pidMap[deviceId] = formatPid;
     }
     GenerateHWMetaData(pidMap, layerInfo, events_);
-    GenerateSysIOTrace(sysIOReceiveSendData, pidMap, events_);
+    GenerateSysIOTrace(*receiveSendData, pidMap, events_);
     if (events_.empty())
     {
         ERROR("Can't Generate any % process data", processorName_);

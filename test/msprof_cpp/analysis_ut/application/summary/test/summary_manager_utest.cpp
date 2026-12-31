@@ -94,6 +94,19 @@ TEST(SummaryManagerUTest, ShouldSelectAllDeliverablesWhenSelectionIsEmpty)
     EXPECT_EQ(uniqueRoots.size(), roots.size());
 }
 
+TEST(SummaryManagerUTest, ShouldDependOnSysIOReportProcessors)
+{
+    for (const auto& item : std::vector<std::pair<std::string, std::string>>{
+             {PROCESSOR_NAME_NIC, PROCESSOR_NAME_NIC_REPORT},
+             {PROCESSOR_NAME_ROCE, PROCESSOR_NAME_ROCE_REPORT}})
+    {
+        const auto* definition = TopoNodeRegistry::Find({TopoNodeStage::SUMMARY_GENERATION, item.first});
+        ASSERT_NE(nullptr, definition);
+        EXPECT_EQ(definition->processDependencies, TOPO_DEPS(TOPO_NODE(DATA_PROCESSING, item.second)));
+        EXPECT_NE(nullptr, TopoNodeRegistry::Find({TopoNodeStage::DATA_PROCESSING, item.second}));
+    }
+}
+
 TEST(SummaryManagerUTest, ShouldRegisterHostNetworkUsageAndOsRuntimeStatisticForCppExport)
 {
     for (const auto& selection : std::vector<std::pair<std::string, std::string>>{

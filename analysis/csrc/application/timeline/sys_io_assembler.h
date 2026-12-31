@@ -17,7 +17,11 @@
 #ifndef ANALYSIS_APPLICATION_SYS_IO_ASSEMBLER_H
 #define ANALYSIS_APPLICATION_SYS_IO_ASSEMBLER_H
 
+#include <memory>
+#include <vector>
+
 #include "analysis/csrc/application/timeline/json_assembler.h"
+#include "analysis/csrc/domain/entities/viewer_data/system/include/sys_io_data.h"
 
 namespace Analysis
 {
@@ -27,6 +31,9 @@ class SysIOAssembler : public JsonAssembler
 {
    public:
     SysIOAssembler(const std::string &processorName);
+
+   protected:
+    virtual std::shared_ptr<const std::vector<SysIOReceiveSendData>> GetReceiveSendData() = 0;
 
    private:
     uint8_t AssembleData(const std::string &profPath) override;
@@ -39,6 +46,9 @@ class NicAssembler : public SysIOAssembler
 {
    public:
     NicAssembler();
+
+   private:
+    std::shared_ptr<const std::vector<SysIOReceiveSendData>> GetReceiveSendData() override;
 };
 
 // 处理RoCE数据
@@ -46,6 +56,9 @@ class RoCEAssembler : public SysIOAssembler
 {
    public:
     RoCEAssembler();
+
+   private:
+    std::shared_ptr<const std::vector<SysIOReceiveSendData>> GetReceiveSendData() override;
 };
 }  // namespace Application
 }  // namespace Analysis

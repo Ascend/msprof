@@ -63,9 +63,9 @@ SampleCounters Rx(const HalSysIoData &row) { return {row.rxPackets, row.rxBytes,
 
 SampleCounters Tx(const HalSysIoData &row) { return {row.txPackets, row.txBytes, row.txErrors, row.txDropped}; }
 
-double Ratio(long double numerator, long double denominator, double missing = 0.0)
+double Ratio(long double numerator, long double denominator)
 {
-    return denominator > 0 ? static_cast<double>(numerator / denominator) : missing;
+    return denominator > 0 ? static_cast<double>(numerator / denominator) : 0.0;
 }
 
 uint64_t CapacityBytesPerSecond(uint32_t bandwidth) { return bandwidth * COMM_BYTES_PER_MB; }
@@ -109,20 +109,16 @@ struct DirectionMetrics
 DirectionMetrics Metrics(const DirectionTotals &totals)
 {
     const long double seconds = static_cast<long double>(totals.durationNs) / NANO_SECOND;
-    return {Ratio(PERCENTAGE * totals.bytes * SYS_IO_BITS_PER_BYTE, totals.capacityBytes, SYS_IO_UNAVAILABLE_METRIC),
-            Ratio(totals.packets, seconds, SYS_IO_UNAVAILABLE_METRIC),
-            Ratio(PERCENTAGE * totals.errors, totals.packets, SYS_IO_UNAVAILABLE_METRIC),
-            Ratio(PERCENTAGE * totals.dropped, totals.packets, SYS_IO_UNAVAILABLE_METRIC)};
+    return {Ratio(PERCENTAGE * totals.bytes * SYS_IO_BITS_PER_BYTE, totals.capacityBytes),
+            Ratio(totals.packets, seconds), Ratio(PERCENTAGE * totals.errors, totals.packets),
+            Ratio(PERCENTAGE * totals.dropped, totals.packets)};
 }
 
 DirectionMetrics SnapshotMetrics(const SampleCounters &counters, double packetRate, double byteRate, uint64_t capacity)
 {
-    return {
-        Ratio(PERCENTAGE * static_cast<long double>(byteRate) * SYS_IO_BITS_PER_BYTE, capacity,
-              SYS_IO_UNAVAILABLE_METRIC),
-        packetRate,
-        Ratio(PERCENTAGE * static_cast<long double>(counters.errors), counters.packets, SYS_IO_UNAVAILABLE_METRIC),
-        Ratio(PERCENTAGE * static_cast<long double>(counters.dropped), counters.packets, SYS_IO_UNAVAILABLE_METRIC)};
+    return {Ratio(PERCENTAGE * static_cast<long double>(byteRate) * SYS_IO_BITS_PER_BYTE, capacity), packetRate,
+            Ratio(PERCENTAGE * static_cast<long double>(counters.errors), counters.packets),
+            Ratio(PERCENTAGE * static_cast<long double>(counters.dropped), counters.packets)};
 }
 
 void BuildReports(const std::vector<HalSysIoData> &samples, std::vector<SysIoReportRow> &reports)

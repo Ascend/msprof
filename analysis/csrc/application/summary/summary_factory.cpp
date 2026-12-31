@@ -33,7 +33,6 @@
 #include "analysis/csrc/application/summary/l2_cache_summary_assembler.h"
 #include "analysis/csrc/application/summary/llc_summary_assembler.h"
 #include "analysis/csrc/application/summary/msprof_tx_summary_assembler.h"
-#include "analysis/csrc/application/summary/nic_summary_assembler.h"
 #include "analysis/csrc/application/summary/npu_memory_assembler.h"
 #include "analysis/csrc/application/summary/npu_module_mem_assembler.h"
 #include "analysis/csrc/application/summary/npu_op_mem_rec_summary_assembler.h"
@@ -43,9 +42,9 @@
 #include "analysis/csrc/application/summary/os_runtime_statistic_assembler.h"
 #include "analysis/csrc/application/summary/page_fault_assembler.h"
 #include "analysis/csrc/application/summary/pcie_summary_assembler.h"
-#include "analysis/csrc/application/summary/roce_summary_assembler.h"
 #include "analysis/csrc/application/summary/soc_pmu_summary_assembler.h"
 #include "analysis/csrc/application/summary/summary_step_trace_assembler.h"
+#include "analysis/csrc/application/summary/sys_io_summary_assembler.h"
 #include "analysis/csrc/application/summary/task_time_assembler.h"
 #include "analysis/csrc/application/summary/ub_summary_assembler.h"
 

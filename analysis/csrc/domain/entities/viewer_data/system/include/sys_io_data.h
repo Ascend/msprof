@@ -27,9 +27,6 @@ namespace Analysis
 {
 namespace Domain
 {
-// Summary metrics are nonnegative. This value is rendered as an empty field.
-constexpr double SYS_IO_UNAVAILABLE_METRIC = -1.0;
-
 struct SysIOOriginalData : public BasicData
 {
     uint16_t deviceId = UINT16_MAX;
@@ -111,6 +108,8 @@ struct SysIoReceiveSendRow : public BasicData
 
 struct SysIoPersistenceData
 {
+    // processed 表示 C++ 解析链路已处理该方向；对应输出 vector 为空时也是
+    // 权威无数据结果，下游不应回退中间库。
     bool nicProcessed = false;
     bool roceProcessed = false;
     std::vector<SysIoOriginalRow> nicOriginal;

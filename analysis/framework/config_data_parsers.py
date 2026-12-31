@@ -239,6 +239,8 @@ class ConfigDataParsers:
             "NpuModuleMemParser",
             "ParsingHBMData",
             "NetDevStatsParser",
+            "ParsingNicData",
+            "ParsingRoceData",
         ]:
             return True
         return False
